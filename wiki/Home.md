@@ -4,6 +4,9 @@
 together ([its plan](https://github.com/CodeMusic/daemons-companion/blob/main/docs/PROJECTS.md),
 section 10). Its first pieces are built, on port 4741: [THE DASHBOARD](The-dashboard), [Accounts and sign-in](Accounts-and-sign-in)
 and [the easter egg](The-easter-egg).
+**Its manual is [PRAXIS AND ARETE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (PDF, 29 pages): THE DASHBOARD, THE SPACES, PRAXIS, ARETE, each lane's working
+memory, the agents, and THE TRIAL before the cut-over from Redmine. It is the site's manual, not a book of the game, and
+has nothing to do with THE EUDAIMON LAYER but a Greek root.
 Beside them the repository still serves what it was named for until 2026-11-20, **the DAEMONS playground**:
 
 **The game in a browser, for demos and beta tests**, from one URL. Choose an edition, start a new game or continue from

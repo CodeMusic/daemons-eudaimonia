@@ -11,6 +11,7 @@
 - [Playing on a phone](Playing-on-a-phone)
 
 **Elsewhere**
+- [PRAXIS AND ARETE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 29 pages) -- this site's manual
 - [MICRO-START](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-microstart.pdf) (PDF, 5 pages)
 - [QUICK-START](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-quickstart.pdf) (PDF, 25 pages)
 - [The player's manual](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-manual.pdf) (PDF)
