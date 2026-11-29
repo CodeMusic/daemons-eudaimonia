@@ -59,7 +59,7 @@ it did before.
 - **The releases** come from DAEMONS' `ROM RELEASE/`, read when asked for. Only their notes are read: never a ROM.
 
 **The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each lane's working memory and THE TRIAL
-before the cut-over -- is the manual, [PRAXIS AND ARETE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 29 pages).
+before the cut-over -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 29 pages).
 
 ## Answering what waits on you
 

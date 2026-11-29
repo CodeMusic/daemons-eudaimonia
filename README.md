@@ -11,10 +11,10 @@ the DAEMONS playground until 2026-11-20, and it still serves that beside the sit
 **Its first pieces answer on port 4741**: **THE DASHBOARD**, the work under way drawn as the daemons doing it, and
 **SIGN IN** beside it, with the accounts behind it. Every word on it is a DRAFT.
 
-**Its manual is [PRAXIS AND ARETE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (29 pages), printed by DAEMONS' `tools/manual.py --book site`, its pictures a
+**Its manual is [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (29 pages), printed by DAEMONS' `tools/manual.py --book site`, its pictures a
 throwaway site with example tickets (`tools/eudaimonia_shots.py`): signing in, THE DASHBOARD, THE SPACES, PRAXIS, ARETE,
 each lane's working memory, the agents, and THE TRIAL before the cut-over. It is the site's manual, not a book of the
-game -- named for what it teaches and shelved on the LIBRARY's MANUALS, so it is never taken for THE EUDAIMON LAYER.
+game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never taken for THE EUDAIMON LAYER.
 
 - **THE DASHBOARD** (E-1, for anyone who reaches the site). Each project's progress; **THE
   LANES**, each drawn with its daemon at a keyboard while it has a ticket in progress and asleep when it has none, with
