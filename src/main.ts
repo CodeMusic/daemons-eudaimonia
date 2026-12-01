@@ -18,6 +18,8 @@
 // for none), the dashboard reads them there, and Redmine only until then.
 import { hubEnv } from "./downdrift.ts";   // C-507
 import { GamePlayer } from "./player.ts";   // E-8
+import { Machines, probeTiiny, sample } from "./machines.ts";   // E-26
+import { machinesEnv } from "./machine_report.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -151,12 +153,27 @@ const followRedmine = async () => { const c = await laneDaemons?.pull(); if (c?.
 void followRedmine();
 setInterval(() => void followRedmine(), 60_000);
 
+// E-26: how much work each machine is doing -- this one sampled here, the others reporting with the machines' key, the
+// Tiiny asked whether it answers. roverbyteseer is the main server; the laptop is where the sessions are made.
+const machinesFile = process.env.EUDAIMONIA_MACHINES_ENV || join(homedir(), ".eudaimonia-machines.env");
+const machinesConf = existsSync(machinesFile) ? machinesEnv(readFileSync(machinesFile, "utf8")) : null;
+const machines = new Machines({ roles: { roverbyteseer: "the main server", M2cBook: "the dev laptop" } });
+const TIINY = process.env.DAEMONS_TIINY_URL || "http://openai.api.tiiny/v1";
+const measure = async () => {
+  try { machines.take(await sample({ name: machinesConf?.name ?? undefined, root: data })); } catch { /* next time */ }
+  machines.probed(await probeTiiny(TIINY));
+};
+void measure();
+setInterval(() => void measure(), 30_000).unref();
+say(machinesConf ? "THE MACHINES: other machines report with the key in " + machinesFile : `THE MACHINES: this one only (no key in ${machinesFile})`);
+
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, minds, laneOf, changes, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),
                            hub,   // C-507
-                           gamePlayer: new GamePlayer({ hub }),   // E-8: WAITING ON YOU's player, as the household's game chose
+                           gamePlayer: new GamePlayer({ hub }),
+                           machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)
                            laneDaemons,
                            publicPlayer: (process.env.EUDAIMONIA_PUBLIC_PLAYER ?? "https://play.daemons.codemusic.ca") || null });

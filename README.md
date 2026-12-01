@@ -156,6 +156,17 @@ Three walls, none of them the agent's good manners (`src/sandbox.ts`, `src/sandb
 Each run is logged in `data/sandbox/runs.jsonl` and its root removed when it ends (`--keep` keeps it, `--dry-run`
 pushes nothing, `--hours` stops it, two by default). It refuses to start with under 3 GB free.
 
+### THE MACHINES: how much work each machine is doing (E-26)
+
+A panel on THE DASHBOARD shows each machine's CPU (its load against its cores), memory and disk, roverbyteseer first as
+the main server, and marks what is too much for one (the CPU past 80% of its cores, memory past 90%, under 5 GB of
+disk); signed in, also the Claude sessions working there by repository and our own login agents. The Tiiny, an
+appliance, is only asked whether its API answers, and how fast. The site samples the machine it runs on every half
+minute; another machine reports with `./bindEudaimonia.sh machine` (once) or `machine always` (every minute, a login
+agent), sending its sample with the machines' key from `~/.eudaimonia-machines.env` (`EUDAIMONIA_MACHINES_KEY`, the same
+random secret on every machine; `EUDAIMONIA_SITE`; `EUDAIMONIA_MACHINE_NAME`). Numbers only: never a file's words, never a
+path beyond a repository's name (`src/machines.ts`, `src/machine_report.ts`, `web/machines.js`).
+
 ### THE REVIEWS: the lanes' daemons read the pull requests (E-16)
 
 Each open pull request that names a ticket is reviewed by **the daemon of that ticket's lane**, in the lane's own

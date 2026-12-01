@@ -18,6 +18,7 @@
 #   ./bindEudaimonia.sh sandbox scope|run --lane L --ticket T-n [...] -- command   an agent in its sandbox (E-15)
 #   ./bindEudaimonia.sh review --all | --repo R --pr N [--dry-run]   the lanes' daemons review pull requests (E-16)
 #   ./bindEudaimonia.sh review always|never   do that every quarter of an hour, as a login agent
+#   ./bindEudaimonia.sh machine [always|never]   tell THE MACHINES this one's load, once or every minute (E-26)
 #
 # It reads the ROMs from DAEMONS beside this repository (../DAEMONS, or $DAEMONS_ROOT) and answers only this machine,
 # a private network and the tailnet. The COMPANION tab is a companion of the playground's own, one for each build,
@@ -97,6 +98,35 @@ need_engine() {   # the engine npm last installed is the commit the lockfile pin
 }
 REPLICA_AGENT="$HOME/Library/LaunchAgents/ca.codemusic.praxis-replica.plist"
 case "${1:-}" in
+  machine) shift; NODE="$(site_node)" || { echo "bindEudaimonia: the machine's report needs Node 22.18 or newer" >&2; exit 69; }
+    MACHINE_AGENT="$HOME/Library/LaunchAgents/ca.codemusic.eudaimonia-machine.plist"
+    if [[ "${1:-}" == always ]]; then   # E-26: tell THE MACHINES this one's load every minute
+      mkdir -p data "$(dirname "$MACHINE_AGENT")"
+      cat > "$MACHINE_AGENT" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>ca.codemusic.eudaimonia-machine</string>
+  <key>ProgramArguments</key>
+  <array><string>$NODE</string><string>$PWD/src/machine_report.ts</string></array>
+  <key>WorkingDirectory</key><string>$PWD</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>$PWD/data/machine.log</string>
+  <key>StandardErrorPath</key><string>$PWD/data/machine.log</string>
+</dict>
+</plist>
+PLIST
+      launchctl bootout "gui/$(id -u)/ca.codemusic.eudaimonia-machine" 2>/dev/null || true
+      launchctl bootstrap "gui/$(id -u)" "$MACHINE_AGENT" && echo "bindEudaimonia: this machine tells THE MACHINES its load every minute (data/machine.log)"
+      exit 0
+    elif [[ "${1:-}" == never ]]; then
+      launchctl bootout "gui/$(id -u)/ca.codemusic.eudaimonia-machine" 2>/dev/null || true
+      rm -f "$MACHINE_AGENT"; echo "bindEudaimonia: this machine reports no more"; exit 0
+    fi
+    exec "$NODE" src/machine_report.ts ;;
   review) shift; NODE="$(site_node)" || { echo "bindEudaimonia: the reviews need Node 22.18 or newer" >&2; exit 69; }
     REVIEW_AGENT="$HOME/Library/LaunchAgents/ca.codemusic.eudaimonia-review.plist"
     if [[ "${1:-}" == always ]]; then   # E-16: every quarter of an hour, every open pull request with a lane

@@ -23,6 +23,8 @@
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
+//   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
+//   POST /api/machines               E-26: a machine's sample, with the machines' key (X-Machines-Key)
 //   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
 //   GET  /api/changes                what was pushed lately in each repository, and the open pull requests, each with
 //                                    the lane whose daemon is to review it (changes.ts)
@@ -49,6 +51,8 @@ import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { type Account, type Accounts, isPlayer, type Kind, Refused, shown } from "./accounts.ts";
 import { type GamePlayer, which } from "./player.ts";
+import { type Machines, shaped } from "./machines.ts";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { type Egg, isEdition } from "./egg.ts";
 import { TICKET_ID, waitsOnUser } from "./redmine.ts";
@@ -74,6 +78,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         hub?: Hub | null;   // C-507: the companion hub, for THE DOWNDRIFT STUDIO (downdrift.ts)
                         /** E-8: the player chosen in the household's game (player.ts; null: none known) */
                         gamePlayer?: GamePlayer | null;
+                        /** E-26: the machines' latest samples, and the key another machine reports with (machines.ts) */
+                        machines?: Machines | null; machinesKey?: string | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
                          *  Redmine until then -- the releases, the companion's art folder */
@@ -218,6 +224,16 @@ export function makeServer(o: Options): Server {
       return json(res, { lane, held: o.minds.hold(lane, b.hold, { about: typeof b.about === "string" ? b.about : undefined,
                                                                   from: typeof b.from === "string" ? b.from : undefined }) });
     }
+    // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
+    if (path === "/api/machines" && method === "POST") {
+      const k = String(req.headers["x-machines-key"] ?? ""), digest = (v: string) => createHash("sha256").update(v).digest();
+      if (!o.machines || !o.machinesKey || !k || !timingSafeEqual(digest(k), digest(o.machinesKey)))
+        throw new Refused("Not a machine of this house's.", 403);
+      const s = shaped(await read(req));
+      if (!s) throw new Refused("That is not a machine's sample.", 400);
+      o.machines.take(s);
+      return json(res, { ok: true });
+    }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     if (method !== "GET" && method !== "HEAD" && !bearer) {
       // a browser's POST: from this site's own page, as JSON
@@ -316,6 +332,12 @@ export function makeServer(o: Options): Server {
         const daemon = p.reviewer ? agents.get(p.reviewer) ?? null : null;
         return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null };
       }) } });
+    }
+    // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
+    if (path === "/api/machines" && method === "GET") {
+      const v = o.machines?.view() ?? { machines: [], tiiny: null };
+      const inside = !!who && !who.limited;
+      return json(res, { ...v, machines: v.machines.map((m) => (inside ? m : { ...m, sessions: [], agents: [] })), detail: inside });
     }
     if (path === "/api/releases" && method === "GET") return json(res, { releases: o.releases?.list() ?? [] });
     const release = /^\/api\/release\/(v[0-9]+\.[0-9]+\.(?:[0-9]+|x))$/.exec(path);

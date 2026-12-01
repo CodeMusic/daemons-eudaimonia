@@ -420,3 +420,13 @@ label.play-way input { width: auto; flex: none; margin: 3px 0 0; }
 .question h3 { margin-top: 0; }
 .question-choices { margin: 6px 0 0; padding-left: 20px; }
 .choice-btn.other { font-style: italic; }
+
+/* E-26: THE MACHINES */
+.machines { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.machine { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.machine h4 { margin: 0 0 2px; font-size: 13px; letter-spacing: .08em; }
+.machine.busy { border-color: var(--bad); }
+.machine.stale { opacity: .6; }
+.machine .warn { color: var(--bad); }
+.meter { display: grid; grid-template-columns: 60px 1fr auto; align-items: center; gap: 8px; margin: 4px 0; }
+.bar.hot span { background: var(--bad); }
