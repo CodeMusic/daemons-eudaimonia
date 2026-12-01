@@ -67,6 +67,7 @@ import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import type { Minds } from "./mind.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
+import { type Copilot, Refusal } from "./copilot.ts";
 import type { Changes } from "./changes.ts";
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
@@ -98,6 +99,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
                         tiiny?: Tiiny | null; redmineUser?: ((key: string) => Promise<string | null>) | null;
+                        /** T-662: THE COPILOT's conversations, each person's own (null: no hub or no PRAXIS here) */
+                        copilot?: Copilot | null;
                         /** E-1's last slice: the commits pushed and the pull requests open (null: none read here) */
                         changes?: Changes | null;
                         /** E-19: public names this site answers through the house's proxy (dashboard.daemons.codemusic.ca) */
@@ -277,6 +280,28 @@ export function makeServer(o: Options): Server {
       if (!corpus) throw new Refused(`The project "${project}" is not one PRAXIS holds yet, so the Tiiny has nothing to read.`, 404);
       log(`the Tiiny answers a question about ${project} for ${login}`);   // never the question: it may be private
       return json(res, { job: tiinyJobs.start(login, async () => ({ answer: await tiiny.ask(project, corpus, question) })) }, 202);
+    }
+    // T-662: THE COPILOT -- a person's conversations with a daemon, asked with their own Redmine key; never by a public name
+    const copilotAt = /^\/api\/copilot\/(say|talks)(?:\/([0-9A-Za-z_-]{6,64}))?$/.exec(path);
+    if (copilotAt && ((method === "POST" && copilotAt[1] === "say" && !copilotAt[2]) || (method === "GET" && copilotAt[1] === "talks"))) {
+      if (isPublic(req)) return notFound(res);
+      if (!o.copilot || !o.redmineUser) throw new Refused("This site keeps no copilot (it needs PRAXIS and the hub).", 503);
+      const key = String(req.headers["x-redmine-key"] ?? ""), login = key ? await o.redmineUser(key) : null;
+      if (!login) throw new Refused("Only someone of this house's Redmine, with their own key, may talk with a daemon here.", 403);
+      try {
+        if (method === "GET" && copilotAt[2]) {
+          const t = o.copilot.talk(login, copilotAt[2]);
+          if (!t) throw new Refused("No such conversation of yours.", 404);
+          return json(res, t);
+        }
+        if (method === "GET") return json(res, { talks: o.copilot.talks(login, url.searchParams.get("context") ?? undefined) });
+        const b = await read(req);
+        log(`${login} talks with a daemon`);   // never the words: they may be private
+        return json(res, await o.copilot.say(login, b as Parameters<Copilot["say"]>[1]));
+      } catch (e) {
+        if (e instanceof Refusal) throw new Refused(e.message, e.status);
+        throw e;
+      }
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     if (method !== "GET" && method !== "HEAD" && !bearer) {

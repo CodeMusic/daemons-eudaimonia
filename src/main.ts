@@ -42,6 +42,7 @@ import { Changes, reposBeside } from "./changes.ts";
 import { laneKeys, Minds } from "./mind.ts";
 import { eitherTickets, PraxisTickets } from "./tickets.ts";
 import { houseModel, redmineUsers, Tiiny } from "./tiiny.ts";
+import { Copilot, hubSay } from "./copilot.ts";
 
 const ROOT = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
 const args = process.argv.slice(2);
@@ -121,7 +122,7 @@ const tickets = eitherTickets(praxisTickets, redmine);
 let giveSaid = "", giving: ReturnType<typeof setTimeout> | null = null;
 const giveToReplica = async () => {
   if (REPLICA === "off") return;
-  const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids()];   // E-12: the lanes' minds too
+  const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(), ...copilot.ids()];   // E-12: the lanes' minds too
   try {
     const r = await give(local, REPLICA, own);
     if (r.sent) say(`PRAXIS: gave ${r.sent} events of the site's own spaces to ${REPLICA}`);
@@ -136,6 +137,10 @@ const soon = () => { if (giving) clearTimeout(giving); giving = setTimeout(() =>
 const spaces = new Spaces(local, { changed: soon });
 // E-12: each lane's WORKING MEMORY, written by tools/tickets.py as the lane -- its Redmine key asked of Redmine
 const minds = new Minds(local, { changed: soon });
+// T-662: THE COPILOT -- each person's conversations with a daemon, kept here privately, thought by the hub
+const copilot = new Copilot(local, { say: hubSay(hub), tickets, changed: soon });
+say(hub ? "THE COPILOT's daemons think through the hub, and each person's talks are kept here" : "THE COPILOT: no hub to think with");
+
 const laneOf = rm ? laneKeys(rm.url) : null;
 const exchange = async () => { await takeFromReplica(); await giveToReplica(); };
 void exchange();
@@ -185,7 +190,7 @@ say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${mod
 
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, minds, laneOf, changes,
-                           tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
+                           tiiny, redmineUser: rm ? redmineUsers(rm.url) : null, copilot, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),
                            hub,   // C-507
