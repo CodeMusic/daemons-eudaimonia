@@ -66,6 +66,7 @@ import { actorOf, type Spaces } from "./spaces.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import type { Minds } from "./mind.ts";
+import { type Inline, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
@@ -95,6 +96,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         spaces?: Spaces | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
+                        /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
+                        tiiny?: Tiiny | null; redmineUser?: ((key: string) => Promise<string | null>) | null;
                         /** E-1's last slice: the commits pushed and the pull requests open (null: none read here) */
                         changes?: Changes | null;
                         /** E-19: public names this site answers through the house's proxy (dashboard.daemons.codemusic.ca) */
@@ -240,6 +243,36 @@ export function makeServer(o: Options): Server {
       if (!s) throw new Refused("That is not a machine's sample.", 400);
       o.machines.take(s);
       return json(res, { ok: true });
+    }
+    // the model away or failing is the Tiiny's answer, not this site's fault
+    const asked = async <T,>(f: () => Promise<T>) => {
+      try { return await f(); } catch (e) { throw new Refused(`The Tiiny did not answer (${(e as Error).message}). Try again in a minute.`, 502); }
+    };
+    // T-661: THE TIINY IN REDMINE -- the plugin asks for its reader, with the reader's own Redmine key; never by a public name
+    const tiinyAt = /^\/api\/tiiny\/(flesh|ask)$/.exec(path);
+    if (tiinyAt && method === "POST") {
+      if (isPublic(req)) return notFound(res);
+      if (!o.tiiny || !o.redmineUser) throw new Refused("This site has no model to ask (LITELLM_KEY, or roverbyteseer's ~/.litellm.env).", 503);
+      const key = String(req.headers["x-redmine-key"] ?? ""), login = key ? await o.redmineUser(key) : null;
+      if (!login) throw new Refused("Only someone of this house's Redmine, with their own key, may ask the Tiiny.", 403);
+      const b = await read(req);
+      if (tiinyAt[1] === "flesh") {
+        const id = typeof b.ticket === "string" ? b.ticket : "";
+        const it = b.item as Inline | undefined;
+        const t = id ? await o.redmine?.ticket(id) : null;
+        const inline = !t && it && typeof it.title === "string" && it.title.trim()
+          ? { title: it.title.slice(0, 300), description: String(it.description ?? "").slice(0, 20_000),
+              notes: Array.isArray(it.notes) ? it.notes.slice(-5).map((n) => String(n).slice(0, 4000)) : [] } : null;
+        if (!t && !inline) throw new Refused(id ? `${id} is not a ticket this site holds yet.` : "Send {ticket: \"T-12\"} or {item: {title, description, notes}}.", 404);
+        log(`the Tiiny fleshes out ${id || "a ticket"} for ${login}`);
+        return json(res, { draft: await asked(() => o.tiiny!.fleshOut(t ?? { ...inline!, id })) });
+      }
+      const project = typeof b.project === "string" ? b.project : "", question = typeof b.question === "string" ? b.question.trim() : "";
+      if (!question) throw new Refused("Ask a question.", 400);
+      const corpus = o.redmine?.corpus ? await o.redmine.corpus(project) : null;
+      if (!corpus) throw new Refused(`The project "${project}" is not one PRAXIS holds yet, so the Tiiny has nothing to read.`, 404);
+      log(`the Tiiny answers a question about ${project} for ${login}`);   // never the question: it may be private
+      return json(res, { answer: await asked(() => o.tiiny!.ask(project, corpus, question)) });
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     if (method !== "GET" && method !== "HEAD" && !bearer) {

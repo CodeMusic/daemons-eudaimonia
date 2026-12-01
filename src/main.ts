@@ -41,6 +41,7 @@ import { Spaces } from "./spaces.ts";
 import { Changes, reposBeside } from "./changes.ts";
 import { laneKeys, Minds } from "./mind.ts";
 import { eitherTickets, PraxisTickets } from "./tickets.ts";
+import { houseModel, redmineUsers, Tiiny } from "./tiiny.ts";
 
 const ROOT = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
 const args = process.argv.slice(2);
@@ -177,8 +178,14 @@ const speaker = tickets ? new Speaker({
 }) : null;
 say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their own voices" : "THE DASHBOARD's daemons speak plainly, in words only: no hub");
 
+// T-661: THE TIINY IN REDMINE -- the house's model, and the Redmine users who may ask it (by their own keys)
+const model = houseModel();
+const tiiny = model ? new Tiiny(model) : null;
+say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
+
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, minds, laneOf, changes, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
+                           redmine: tickets, answers, spaces, minds, laneOf, changes,
+                           tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),
                            hub,   // C-507

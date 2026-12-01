@@ -8,12 +8,15 @@ import { DONE_MOST, DONE_PAGE, HISTORY_MOST, HISTORY_TICKETS, LANES, LEDGER_MOST
          type Ticket } from "./redmine.ts";
 import { closedStates, fieldName, FORM_NAME } from "./work.ts";
 import { newestAsks, talk, type Talk } from "./talk.ts";
+import type { Corpus } from "./tiiny.ts";
 
 /** what the server reads the tickets through: Redmine's reader, or this one. `forget` is awaited after an answer, so
  *  the board the page loads next already shows it. `talk` (E-31) only PRAXIS reads: the questions between lanes are
  *  in every ticket's notes, which Redmine's reader does not hold. */
 export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { forget(id: string): void | Promise<void>;
-  talk?(): Promise<Talk[]> };
+  talk?(): Promise<Talk[]>;
+  /** T-661: a project's tickets as THE TIINY reads them to answer a question (only PRAXIS holds the notes) */
+  corpus?(project: string): Promise<Corpus | null> };
 /** the questions between lanes are read again at most this often */
 const TALK_MS = 30 * 1000;
 /** a pull older than this marks the board stale */
@@ -135,6 +138,15 @@ export class PraxisTickets implements Tickets {
     return this.talked.talk;
   }
 
+  /** T-661: every ticket of one project, open first, each with its words and its newest notes */
+  async corpus(project: string): Promise<Corpus | null> {
+    const p = PROJECTS.find((x) => x.ident === project || x.prefix === project), s = p ? this.spaces().get(p.ident) : undefined;
+    if (!p || !s) return null;
+    return this.rows(s, p.ident).sort((a, b) => Number(a.closed) - Number(b.closed) || b.t.updated.localeCompare(a.t.updated))
+      .map((r) => ({ id: r.t.id, title: r.t.title, status: r.t.status, closed: r.closed, description: text(r.it.fields.description),
+                     notes: this.px.notes(r.it.id).slice(-3).map((x) => x.text) }));
+  }
+
   async lane(name: string): Promise<LaneDetail | null> {
     if (!(LANES as readonly string[]).includes(name)) return null;
     const all = this.all();
@@ -182,6 +194,7 @@ export function eitherTickets(praxis: PraxisTickets | null, redmine: Tickets | n
     ticket: (id) => pick().ticket(id),
     lane: (name) => pick().lane(name),
     talk: async () => (praxis.ready() ? praxis.talk() : []),
+    corpus: async (project) => (praxis.ready() ? praxis.corpus(project) : null),
     forget: async (id) => { redmine?.forget(id); await praxis.forget(id); },
   };
 }
