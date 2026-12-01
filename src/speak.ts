@@ -42,7 +42,8 @@ const TOKENS: Record<Depth, number> = { home: 80, modal: 180, full: 380 };
 /** how each depth is to be said, to the hub's thinker (words to a model, never shown) */
 export function howTo(depth: Depth, name: string, earlier: string[]): string {
   const rules = "Speak aloud, as yourself, to someone looking at the site's dashboard. Plain spoken words only: no lists, no " +
-    "markdown, no headings. Name a ticket by what it is about, not by its number. Never write the word 'demon'.";
+    "markdown, no headings. Name a ticket by what it is about, not by its number. Say only what the facts below say: a " +
+    "ticket waiting is not being built, and nothing is done that they do not say is done. Never write the word 'demon'.";
   const said = earlier.length ? ` You have already said: ${earlier.map((e) => `"${e}"`).join(" and ")} -- do not say any of it again.` : "";
   if (depth === "home")
     return `${rules} Say ONE sentence, at most ${WORDS.home} words, that begins "Hi, I am ${name}," and says what you are ` +
