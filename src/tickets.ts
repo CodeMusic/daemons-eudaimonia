@@ -4,7 +4,7 @@
 // A lane's ARETE is PRAXIS's ledger now -- what the mirror paid it as it closed each ticket -- not counted here.
 import { px, type Item, type Praxis, type Space } from "./praxis.ts";
 import { DONE_MOST, DONE_PAGE, HISTORY_MOST, HISTORY_TICKETS, LANES, LEDGER_MOST, NEXT_MOST, PROJECTS, SHOWN, TICKET_ID,
-         WEEK_MS, waitsOnUser, type Board, type Detail, type LaneDetail, type LaneView, type RedmineReader,
+         WEEK_MS, waitsOnUser, isWorking, isQueued, byQueue, type Board, type Detail, type LaneDetail, type LaneView, type RedmineReader,
          type Ticket } from "./redmine.ts";
 import { closedStates, fieldName, FORM_NAME } from "./work.ts";
 
@@ -75,14 +75,14 @@ export class PraxisTickets implements Tickets {
       .sort((a, b) => (b.closed ?? "").localeCompare(a.closed ?? ""));
     const projects = all.map((p) => ({
       ident: p.ident, name: p.name, open: p.rows.filter((r) => !r.closed).length, closed: p.rows.filter((r) => r.closed).length,
-      working: p.rows.filter((r) => !r.closed && r.t.status === "In progress").length,
+      working: p.rows.filter((r) => !r.closed && isWorking(r.t.status)).length,
     }));
     const lanes = LANES.map((lane): LaneView => {
       const its = open.filter((r) => r.t.lane === lane).map((r) => r.t), done = closed.filter((t) => t.lane === lane).slice(0, DONE_MOST);
       return {
         lane,
-        working: its.filter((t) => t.status === "In progress").sort((a, b) => b.updated.localeCompare(a.updated)),
-        next: its.filter((t) => t.status === "Ready").sort(byOrder).slice(0, NEXT_MOST),
+        working: its.filter((t) => isWorking(t.status)).sort((a, b) => b.updated.localeCompare(a.updated)),
+        next: its.filter((t) => isQueued(t.status)).sort((a, b) => byQueue(a, b) || byOrder(a, b)).slice(0, NEXT_MOST),
         done, open: its.length,
         last: [...its.map((t) => t.updated), ...done.map((t) => t.closed)].reduce<string | null>((a, b) => newest(a, b ?? null), null),
       };
@@ -138,11 +138,11 @@ export class PraxisTickets implements Tickets {
       projects: all.map((p) => {
         const its = mine.filter((r) => r.t.project === p.ident);
         return { ident: p.ident, name: p.name, open: its.filter((r) => !r.closed).length, closed: its.filter((r) => r.closed).length,
-                 working: its.filter((r) => !r.closed && r.t.status === "In progress").length };
+                 working: its.filter((r) => !r.closed && isWorking(r.t.status)).length };
       }).filter((p) => p.open + p.closed),
-      working: open.filter((r) => r.t.status === "In progress").map((r) => r.t),
-      next: open.filter((r) => r.t.status === "Ready").map((r) => r.t).sort(byOrder),
-      waiting: open.filter((r) => r.t.status !== "In progress" && r.t.status !== "Ready").map((r) => r.t),
+      working: open.filter((r) => isWorking(r.t.status)).map((r) => r.t),
+      next: open.filter((r) => isQueued(r.t.status)).map((r) => r.t).sort((a, b) => byQueue(a, b) || byOrder(a, b)),
+      waiting: open.filter((r) => !isWorking(r.t.status) && !isQueued(r.t.status)).map((r) => r.t),
       done: closed.slice(0, DONE_PAGE).map((r) => r.t),
       arete: { total: ledger.reduce((a, l) => a + l.points, 0), tickets: ledger.length,
                week: ledger.filter((l) => (l.closed ?? "") >= weekAgo).reduce((a, l) => a + l.points, 0),

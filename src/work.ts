@@ -13,6 +13,9 @@ export const POINTS_OTHER = 2;
 const PHASE: Record<string, StateDef["phase"]> = {
   "ready": "open", "in-progress": "doing", "blocked": "open", "needs-decision": "open",
   "deferred": "aside", "closed": "done", "superseded": "aside",
+  // T-650's way (DAEMONS FRM/README.md)
+  "backlog": "open", "revolution-backlog": "open", "cycle-backlog": "open", "ready-for-development": "open",
+  "code-review": "doing", "awaiting-feedback": "open",
 };
 /** the fields every ticket has besides its custom ones */
 const OWN: Record<string, { type: "text" | "long" | "number" | "date"; title: string }> = {

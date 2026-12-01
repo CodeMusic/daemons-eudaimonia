@@ -64,9 +64,19 @@ const laneOf = (name: string | undefined) => (name && /^Lane /.test(name) ? name
 const author = (name: string) => laneOf(name) ?? (name === "Claude sessions" ? "a session" : "a person");
 const newest = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
 
-/** Waiting on the user: a decision only they can make, or a ticket blocked on them. */
+/** T-650 (DAEMONS FRM/README.md, "A ticket's way"): Redmine's statuses as a lane's page groups them. Ready and Needs
+ *  decision are the old names, kept while tickets move to Backlog and Awaiting Feedback. */
+export const WORKING = ["In progress", "Code Review"];
+/** waiting to be picked up, nearest first: a lane's NEXT lists them in this order, then by Order */
+export const QUEUE = ["Ready for Development", "Cycle Backlog", "Ready", "Revolution Backlog", "Backlog"];
+export const isWorking = (status: string) => WORKING.includes(status);
+export const isQueued = (status: string) => QUEUE.includes(status);
+export const byQueue = (a: { status: string }, b: { status: string }) => QUEUE.indexOf(a.status) - QUEUE.indexOf(b.status);
+
+/** Waiting on the user: a question put to them (Awaiting Feedback, once Needs decision), or a ticket blocked on them. */
 export const waitsOnUser = (status: string, blockedOn: string | null) =>
-  status === "Needs decision" || (status === "Blocked" && /\bthe user\b|\buser's\b/i.test(blockedOn ?? ""));
+  status === "Needs decision" || status === "Awaiting Feedback" ||
+  (status === "Blocked" && /\bthe user\b|\buser's\b/i.test(blockedOn ?? ""));
 
 export class RedmineReader {
   private readonly url: string;
@@ -163,7 +173,7 @@ export class RedmineReader {
       closed.push(...done.issues.map((i) => this.ticketOf(i, ids)));
       open.push(...mine);
       projects.push({ ident: p.ident, name: p.name, open: mine.length, closed: done.total_count,
-                      working: mine.filter((t) => t.status === "In progress").length });
+                      working: mine.filter((t) => isWorking(t.status)).length });
     }
     closed.sort((a, b) => (b.closed ?? "").localeCompare(a.closed ?? ""));
     const byOrder = (a: Ticket, b: Ticket) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.id.localeCompare(b.id, "en", { numeric: true });
@@ -171,8 +181,8 @@ export class RedmineReader {
       const its = open.filter((t) => t.lane === lane), done = closed.filter((t) => t.lane === lane).slice(0, DONE_MOST);
       return {
         lane,
-        working: its.filter((t) => t.status === "In progress").sort((a, b) => b.updated.localeCompare(a.updated)),
-        next: its.filter((t) => t.status === "Ready").sort(byOrder).slice(0, NEXT_MOST),
+        working: its.filter((t) => isWorking(t.status)).sort((a, b) => b.updated.localeCompare(a.updated)),
+        next: its.filter((t) => isQueued(t.status)).sort((a, b) => byQueue(a, b) || byOrder(a, b)).slice(0, NEXT_MOST),
         done, open: its.length,
         last: [...its.map((t) => t.updated), ...done.map((t) => t.closed)].reduce<string | null>((a, b) => newest(a, b ?? null), null),
       };
@@ -217,11 +227,11 @@ export class RedmineReader {
       projects: PROJECTS.map((p) => {
         const mine = (t: Ticket) => t.project === p.ident;
         return { ident: p.ident, name: p.name, open: open.filter(mine).length, closed: closed.filter(mine).length,
-                 working: open.filter((t) => mine(t) && t.status === "In progress").length };
+                 working: open.filter((t) => mine(t) && isWorking(t.status)).length };
       }).filter((p) => p.open + p.closed),
-      working: open.filter((t) => t.status === "In progress"),
-      next: open.filter((t) => t.status === "Ready").sort(byOrder),
-      waiting: open.filter((t) => t.status !== "In progress" && t.status !== "Ready"),
+      working: open.filter((t) => isWorking(t.status)),
+      next: open.filter((t) => isQueued(t.status)).sort((a, b) => byQueue(a, b) || byOrder(a, b)),
+      waiting: open.filter((t) => !isWorking(t.status) && !isQueued(t.status)),
       done: closed.slice(0, DONE_PAGE),
       arete: { total: ledger.reduce((a, l) => a + l.points, 0), tickets: ledger.length,
                week: ledger.filter((l) => (l.closed ?? "") >= weekAgo).reduce((a, l) => a + l.points, 0),
