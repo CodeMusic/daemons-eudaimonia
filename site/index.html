@@ -903,7 +903,7 @@ function startInplay() {
 }
 async function screenTo(id) {
   let body = null, type = "image/png";
-  try { const png = manager().screenshot(); if (png && png.length) body = png; } catch { /* EmulatorJS without it */ }
+  try { const png = await manager().screenshot(); if (png && png.length) body = png; } catch { /* EmulatorJS without it */ }   // 4.2: a promise of the screen's PNG
   if (!body) {
     const c = window.EJS_emulator && window.EJS_emulator.canvas;
     const blob = c && await new Promise((res) => c.toBlob(res, "image/jpeg", 0.8));
