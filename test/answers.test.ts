@@ -126,7 +126,8 @@ test("the answering key: the user's own once added, the sessions' until then", (
 let server: Server, base = "";
 const answered: { id: string; text: string; choice: string | null; keep: boolean }[] = [];
 const detail = (status: string): Detail => ({ id: "T-465", project: "daemons", title: "a question", status, lane: "game", order: 1,
-  updated: "2026-11-21T10:00:00Z", closed: null, description: "Which?\n\nChoices:\n- One\n- Two", fields: [], notes: [] });
+  updated: "2026-11-21T10:00:00Z", closed: null, description: "Which?\n\nChoices:\n- One\n- Two", fields: [], notes });
+let notes: Detail["notes"] = [];
 let status = "Needs decision", forgot = 0;
 const reader = { ticket: async (id: string) => (id === "T-465" ? detail(status) : null), forget: () => { forgot++; } } as unknown as RedmineReader;
 const writer = { answer: async (id: string, a: { text: string; choice: string | null; keep: boolean }) => {
@@ -171,4 +172,18 @@ test("a waiting ticket shows its choices; only a signed-in admin, past the first
   status = "Ready";
   const after = (await (await fetch(base + "/api/ticket/T-465")).json()).ticket;
   assert.deepEqual([after.waiting, after.choices], [false, []]);
+});
+
+test("E-47: a question only between lanes is not the user's -- not waiting in its modal, and not answered here", async () => {
+  status = "Awaiting Feedback";
+  notes = [{ at: "2026-12-01T08:48:00Z", by: "ops", text: "**Requesting Feedback From: @lane-docs @lane-playground**\nCode review, please.\n\nChoices:\n- Approve\n- Changes needed" }];
+  const t = (await (await fetch(base + "/api/ticket/T-465")).json()).ticket;
+  assert.deepEqual([t.waiting, t.choices, t.question], [false, [], null]);
+  const admin = cookieOf(await post("/api/signin", { name: "admin", password: "a longer one now" }));
+  const r = await post("/api/ticket/T-465/answer", { choice: "Approve" }, admin);
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /waits on a lane/);
+  notes = [{ at: "2026-12-01T09:00:00Z", by: "game", text: "**Requesting Feedback From: @admin**\nWhich key?" }, ...notes];
+  assert.equal((await (await fetch(base + "/api/ticket/T-465")).json()).ticket.waiting, true, "the user's own question, newer");
+  notes = []; status = "Needs decision";
 });

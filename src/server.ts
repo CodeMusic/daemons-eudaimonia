@@ -68,7 +68,7 @@ import type { Avatars } from "./avatars.ts";
 import { type Egg, isEdition } from "./egg.ts";
 import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
-import { isActive } from "./talk.ts";
+import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { Tenancies } from "./tenancies.ts";
@@ -376,7 +376,7 @@ export function makeServer(o: Options): Server {
       if (!o.redmine) throw new Refused("This site has no key to read the tickets with.", 503);
       const t = TICKET_ID.test(ticket[1]) ? await o.redmine.ticket(ticket[1]) : null;
       if (!t) throw new Refused(`No ticket ${ticket[1]} here.`, 404);
-      const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null);
+      const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null) && newestAsks([...t.notes].reverse()) !== "lanes";   // E-47: not a question only between lanes
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
                                    answerable: !!o.answers } });
     }
@@ -568,6 +568,8 @@ export function makeServer(o: Options): Server {
     if (answer && method === "POST") {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can answer a ticket.", 403);
       if (!o.answers) throw new Refused("This site has no key to answer with.", 503);
+      const asked = await o.redmine?.ticket(answer[1]);   // E-47: a question between lanes is theirs to answer, not yours
+      if (asked && newestAsks([...asked.notes].reverse()) === "lanes") throw new Refused(`${answer[1]} waits on a lane, not on you.`, 409);
       const r = await o.answers.answer(answer[1], { text: String(body.text ?? ""), keep: body.keep === true,
                                                      choice: body.choice == null ? null : String(body.choice) });
       await o.redmine?.forget(answer[1]);   // E-9: PRAXIS takes the answer before the page loads the board again
