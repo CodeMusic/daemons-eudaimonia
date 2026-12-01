@@ -61,6 +61,7 @@ function draw() {
     }));
     $("lanes").replaceChildren(...board.lanes.map(laneTile));
     drawWaiting();
+    paintVoices();
   }
   drawReleases();
 }
@@ -71,13 +72,118 @@ function laneTile(l) {
     !working && el("span", { class: "zz", "aria-hidden": "true" }, el("i", {}, "z"), el("i", {}, "z"), el("i", {}, "z")));
   const what = working ? `${plural(l.working.length, "at work", "at work")}${l.next.length ? ` · ${l.open - l.working.length} more` : ""}`
     : l.open ? `asleep · ${l.open} waiting for it` : "asleep";
-  return el("button", { class: `lane ${working ? "working" : "asleep"}`, onclick: () => openLane(l.lane),
+  const tile = el("button", { class: `lane ${working ? "working" : "asleep"}`, onclick: () => openLane(l.lane),
                         "aria-label": `${l.daemonName ?? l.lane}, the ${l.lane} lane: ${what}` },
     scene,
     el("span", { class: "who" }, el("b", {}, (l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `lane ${l.lane}`)),
     el("span", { class: "what" }, working ? inline(`${l.working[0].id} ${l.working[0].title}`) : what),
     l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words).join("\n") }, `IN MIND · ${l.mind[0].words}`) : null);
+  // E-29: its daemon speaks from the tile -- play on hover, beside the tile's own button (never inside it)
+  const cell = el("div", { class: "lane-cell" }, tile, l.daemon != null ? speakButton(l.lane, l.daemonName ?? l.lane, l.daemon, () => "home") : null);
+  cell.dataset.speaks = l.lane;
+  return cell;
 }
+
+// ---- E-29: the daemons speak ---------------------------------------------------------------------------------------
+// Hovering a lane's daemon -- its tile, its modal, its full view -- shows PLAY: it says what it is doing, at that depth,
+// in its own voice (src/speak.ts asks the hub: the companion's persona and voice). While it thinks the button is STOP,
+// while it speaks HUSH; the box it speaks from is marked. One daemon at a time: playing another while one is still
+// preparing asks first (PROCEED or WAIT); one speaking is simply hushed. Its words are shown as it speaks. DRAFT.
+
+let voice = null;                     // { lane, name, daemon, depth, phase: "thinking" | "speaking", ctrl, timer }
+const voicePlayer = new Audio();      // one player, primed by the click itself: a voice made later may still play
+const VOICE_POLL_MS = 1200, VOICE_WAIT_MS = 120 * 1000;
+
+function speakButton(lane, name, daemon, depthOf) {
+  const b = el("button", { class: "speak", type: "button" });
+  Object.assign(b.dataset, { lane, name, daemon: String(daemon) });
+  b.addEventListener("click", (e) => { e.stopPropagation(); pressSpeak(lane, name, daemon, depthOf()); });
+  return b;
+}
+
+function paintVoices() {
+  for (const b of document.querySelectorAll(".speak")) {
+    const phase = voice && voice.lane === b.dataset.lane ? voice.phase : "idle", who = b.dataset.name.toUpperCase();
+    b.dataset.phase = phase;
+    b.textContent = phase === "thinking" ? "STOP" : phase === "speaking" ? "HUSH" : "▶";
+    const said = phase === "thinking" ? `Stop: ${who} is still preparing what to say` : phase === "speaking" ? `Hush ${who}` : `Play: ${who} says what it is doing`;
+    b.setAttribute("aria-label", said); b.title = said;
+  }
+  for (const box of document.querySelectorAll("[data-speaks]")) box.classList.toggle("answering", !!voice && voice.lane === box.dataset.speaks);
+}
+
+/** where a depth's words are shown: the page's own line for the tiles, the lane's modal for the other two */
+const saidBox = (depth) => $(depth === "home" ? "said" : "lane-said");
+function caption(v, text, error) {
+  const box = saidBox(v.depth);
+  box.hidden = false;
+  box.replaceChildren(sprite(v.daemon, 32, "sprite small"),
+    el("div", {}, el("b", {}, v.name.toUpperCase()),
+      error ? el("p", { class: "error" }, error)
+        : text ? el("div", {}, text.split(/\n{2,}/).map((p) => el("p", {}, p)))
+        : el("p", { class: "dim" }, `${v.name.toUpperCase()} is gathering its thoughts…`)),
+    el("button", { class: "said-x", "aria-label": "Close", onclick: () => { if (voice === v) hush(); box.hidden = true; } }, "✕"));
+}
+
+/** one daemon at a time: another still preparing is stopped only if you say so */
+function proceedOver(v) {
+  const d = $("speak-wait");
+  $("speak-wait-line").textContent = `${v.name.toUpperCase()} in the ${v.lane} lane is still preparing your response; if you proceed here, the other request will be stopped.`;
+  return new Promise((done) => { d.addEventListener("close", () => done(d.returnValue === "proceed"), { once: true }); d.returnValue = ""; d.showModal(); });
+}
+
+const pause = (ms, signal) => new Promise((ok, no) => {
+  const t = setTimeout(ok, ms);
+  signal.addEventListener("abort", () => { clearTimeout(t); no(new DOMException("stopped", "AbortError")); }, { once: true });
+});
+
+async function pressSpeak(lane, name, daemon, depth) {
+  if (voice && voice.lane === lane) { hush(voice.phase === "speaking"); return; }   // STOP, or HUSH (its words stay)
+  voicePlayer.muted = true; voicePlayer.src = "/silence.wav"; voicePlayer.play().catch(() => {});   // primed now, while the click counts
+  if (voice?.phase === "thinking" && !(await proceedOver(voice))) return;
+  hush(false);
+  const v = voice = { lane, name, daemon, depth, phase: "thinking", ctrl: new AbortController(), timer: 0 };
+  paintVoices();
+  caption(v, null);
+  try {
+    const r = await fetch("/api/speak", { method: "POST", credentials: "same-origin", signal: v.ctrl.signal,
+                                          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lane, depth }) });
+    const said = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(said.error || `The server said ${r.status}.`);
+    if (voice !== v) return;
+    caption(v, said.text);
+    let state = said.voice;
+    for (const until = Date.now() + VOICE_WAIT_MS; state === "making" && Date.now() < until;) {
+      await pause(VOICE_POLL_MS, v.ctrl.signal);
+      state = (await (await fetch(`/api/speak/${said.id}`, { signal: v.ctrl.signal })).json()).voice;
+    }
+    if (voice !== v) return;
+    v.phase = "speaking"; paintVoices();
+    if (state !== "ready") {   // no voice to be had: its words stay up for as long as reading them takes
+      v.timer = setTimeout(() => { if (voice === v) hush(true); }, 2500 + said.text.split(/\s+/).length * 320);
+      return;
+    }
+    voicePlayer.onended = voicePlayer.onerror = () => { if (voice === v) hush(true); };
+    voicePlayer.muted = false; voicePlayer.src = `/api/speak/${said.id}/voice`;
+    await voicePlayer.play();
+  } catch (e) {
+    if (e.name === "AbortError" || voice !== v) return;
+    caption(v, null, e.message);
+    hush(true);
+  }
+}
+
+/** quiet: the request stopped, the voice cut; `keep` leaves its words up */
+function hush(keep = false) {
+  const v = voice;
+  if (!v) return;
+  voice = null;
+  v.ctrl.abort(); clearTimeout(v.timer);
+  voicePlayer.onended = voicePlayer.onerror = null; voicePlayer.pause();
+  if (!keep) saidBox(v.depth).hidden = true;
+  paintVoices();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && voice?.depth === "home") hush(true); });
 
 /** E-12: what a lane's daemon has in mind now -- its WORKING MEMORY, written by its sessions as they stop (tickets.py
  *  mind), about seven at most, the most lately thought of first. Shown to someone signed in only. Every word DRAFT. */
@@ -229,6 +335,8 @@ function show(id, hash) {
 }
 for (const id of ["lane", "ticket", "release", "talk"])
   $(id).addEventListener("close", () => { if (location.hash) history.replaceState(null, "", location.pathname); $(id).classList.remove("full"); });
+// E-29: a lane's modal closed while its daemon spoke from it: quiet, and its words go with it
+$("lane").addEventListener("close", () => { if (voice && voice.depth !== "home") hush(); $("lane-said").hidden = true; });
 
 /** A lane's own page (E-6, the user 2026-11-21 by multiple choice): the daemon employee's profile, its work, its ARETE
  *  and its history. It opens at once from the board's tile, then fills from /api/lane/<lane>. Every word DRAFT. */
@@ -241,7 +349,11 @@ async function openLane(name) {
       ? el("button", { class: "sprite-pick", title: "Choose this lane's daemon", "aria-label": `Choose the ${name} lane's daemon`,
                        onclick: () => giveDaemon(l) }, sprite(v.daemon, 96))
       : sprite(v.daemon, 96);
-    $("lane-scene").replaceChildren(el("span", { class: `scene big ${v.working.length ? "working" : "asleep"}` }, pick, keyboard()));
+    // E-29: the modal's depth, or the full view's when it fills the tab
+    $("lane-scene").replaceChildren(el("span", { class: "speak-spot" }, el("span", { class: `scene big ${v.working.length ? "working" : "asleep"}` }, pick, keyboard()),
+      v.daemon != null ? speakButton(name, v.daemonName ?? name, v.daemon, () => ($("lane").classList.contains("full") ? "full" : "modal")) : null));
+    $("lane").dataset.speaks = name;
+    paintVoices();
     $("lane-title").textContent = (v.daemonName ?? v.lane).toUpperCase();
     $("lane-line").textContent = [`The ${v.lane} lane`, v.since && `on the tickets since ${day(v.since)}`, v.last && `last moved ${ago(v.last)}`,
       v.stale && "the tickets can't be reached: as they last stood"].filter(Boolean).join(" · ");

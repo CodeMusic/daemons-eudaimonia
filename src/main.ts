@@ -30,7 +30,8 @@ import { Accounts } from "./accounts.ts";
 import { Avatars } from "./avatars.ts";
 import { Egg, firstEggPassword } from "./egg.ts";
 import { RedmineReader, redmineEnv } from "./redmine.ts";
-import { Answers, answersEnv } from "./answers.ts";
+import { Answers, answersEnv, ticketQuestion } from "./answers.ts";
+import { Speaker } from "./speak.ts";
 import { Releases } from "./releases.ts";
 import { makeServer } from "./server.ts";
 import { LaneDaemons, laneKeysFrom } from "./lanedaemons.ts";
@@ -167,6 +168,15 @@ void measure();
 setInterval(() => void measure(), 30_000).unref();
 say(machinesConf ? "THE MACHINES: other machines report with the key in " + machinesFile : `THE MACHINES: this one only (no key in ${machinesFile})`);
 
+// E-29: the lanes' daemons speak -- their words thought and voiced by the hub, as the companion's own (speak.ts)
+const speaker = tickets ? new Speaker({
+  hub, lane: (n) => tickets.lane(n), waiting: async () => (await tickets.board()).waiting,
+  question: async (id) => { const t = await tickets.ticket(id); return t ? ticketQuestion(t) : null; },
+  daemon: (lane) => { const id = accounts.agents().get(lane), d = id == null ? null : avatars.daemon(id); return d ? { species: d.id, name: d.name } : null; },
+  mind: (lane) => minds.held(lane).map((h) => h.words),
+}) : null;
+say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their own voices" : "THE DASHBOARD's daemons speak plainly, in words only: no hub");
+
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, minds, laneOf, changes, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
@@ -175,7 +185,7 @@ const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(RO
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)
-                           laneDaemons,
+                           laneDaemons, speaker,
                            publicPlayer: (process.env.EUDAIMONIA_PUBLIC_PLAYER ?? "https://play.daemons.codemusic.ca") || null });
 server.on("error", (e: NodeJS.ErrnoException) => {
   console.error(`eudaimonia: ${e.code === "EADDRINUSE" ? `port ${port} is in use (is it running already?)` : e.message}`);

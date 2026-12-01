@@ -462,3 +462,27 @@ label.play-way input { width: auto; flex: none; margin: 3px 0 0; }
 .talk-choices { margin: 6px 0 2px; padding-left: 22px; }
 .talk-wait { display: flex; align-items: center; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .bubble.live i { animation: none; } }
+/* E-29: the daemons speak -- PLAY on hover at a daemon's corner, STOP while it thinks, HUSH while it speaks */
+.lane-cell { position: relative; display: grid; min-width: 0; }
+.lane-cell > .lane { height: 100%; }
+.speak-spot { position: relative; display: inline-flex; }
+.speak { position: absolute; z-index: 4; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; font-size: 11px;
+         font-weight: 700; letter-spacing: .06em; background: var(--accent); color: #111; border: 0; opacity: 0;
+         transition: opacity .15s; box-shadow: 0 2px 6px rgb(0 0 0 / .45); }
+.lane-cell > .speak { top: 50px; left: calc(50% + 12px); }
+.speak-spot > .speak { bottom: 18px; right: -6px; }
+.lane-cell:hover > .speak, .speak-spot:hover > .speak, .speak:focus-visible { opacity: 1; }
+.speak[data-phase=thinking] { background: var(--raised); color: var(--text); border: 1px solid var(--accent); }
+.speak[data-phase=speaking] { background: var(--text); color: #111; }
+@media (hover: none) { .speak { opacity: .9; } }
+.lane-cell.answering > .lane { border-color: var(--accent); box-shadow: 0 0 0 2px rgb(233 196 106 / .25); }
+dialog.answering .lane-head .sprite { filter: drop-shadow(0 0 6px rgb(233 196 106 / .6)); }
+.said { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 10px 0; border: 1px solid var(--accent);
+        border-radius: 12px; background: var(--raised); }
+.said[hidden] { display: none; }
+.said > div { flex: 1; min-width: 0; }
+.said b { font-size: 12px; letter-spacing: .08em; }
+.said p { margin: 4px 0 0; }
+.said .said-x { border: 0; background: none; padding: 2px 6px; color: var(--dim); }
+.said.toast { position: fixed; z-index: 20; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px));
+              margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / .5); }

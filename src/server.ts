@@ -21,6 +21,8 @@
 //   GET  /api/board                  the lanes at work, what waits on the user, each project's progress (redmine.ts)
 //   GET  /api/ticket/<T-n|C-n|E-n>   one ticket: its words, fields and last notes, for its modal
 //   GET  /api/talk                   E-31: the questions between lanes' agents and their answers, each lane's daemon
+//   POST /api/speak {lane, depth}    E-29: what a lane's daemon says it is doing, at a depth (home, modal, full)
+//   GET  /api/speak/<id>             E-29: whether its voice is made yet   GET /api/speak/<id>/voice   the voice itself
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
@@ -56,9 +58,10 @@ import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { type Egg, isEdition } from "./egg.ts";
-import { TICKET_ID, waitsOnUser } from "./redmine.ts";
+import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { isActive } from "./talk.ts";
+import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
@@ -70,7 +73,7 @@ export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
 const BODY_MOST = 16 * 1024, FAILS_MOST = 8, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
-                                        ".json": "application/json; charset=utf-8" };
+                                        ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
@@ -99,7 +102,9 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-20: the player's public address, for a page asked by a public name (https://play.daemons.codemusic.ca) */
                         publicPlayer?: string | null;
                         /** each lane's daemon kept in Redmine: the admin's choice here is written back there (lanedaemons.ts) */
-                        laneDaemons?: { push(lane: string, id: number): Promise<boolean> } | null };
+                        laneDaemons?: { push(lane: string, id: number): Promise<boolean> } | null;
+                        /** E-29: the lanes' daemons say what they are doing, through the hub (speak.ts; null: they cannot) */
+                        speaker?: Speaker | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -189,7 +194,7 @@ export function makeServer(o: Options): Server {
         const p = o.avatars.sprite(Number(m[1]));
         return p ? file(res, p, "public, max-age=86400") : notFound(res);
       }
-      if (/^\/[a-z0-9_-]+\.(js|css|svg|png|json)$/.test(path)) return file(res, join(o.web, path.slice(1)), "no-cache");
+      if (/^\/[a-z0-9_-]+\.(js|css|svg|png|json|wav)$/.test(path)) return file(res, join(o.web, path.slice(1)), "no-cache");   // E-29: silence.wav
       // the player as the game draws them, from the companion's art: ours, never Nintendo's. INSTINCT, the striding one
       // (E-8, the user 2026-11-22: "INSTINCT for E-8")
       // E-8: REASON or INSTINCT by name; /art/player.png is the default, REASON
@@ -299,6 +304,23 @@ export function makeServer(o: Options): Server {
       };
       return json(res, { at: new Date(now()).toISOString(), active: all.filter(isActive).length,
         talk: all.slice(0, TALK_MOST).map((t) => ({ ...t, active: isActive(t), asker: face(t.from), answerer: face(t.to) })) });
+    }
+    // E-29: a lane's daemon says what it is doing, at the depth it is seen at; its voice follows its words (speak.ts)
+    if (path === "/api/speak" && method === "POST") {
+      if (!o.speaker) throw new Refused("The daemons can't speak here: this site has no tickets to tell them.", 503);
+      const lane = String(body.lane ?? ""), depth = String(body.depth ?? "home") as Depth;
+      if (!(LANES as readonly string[]).includes(lane) || !DEPTHS.includes(depth)) throw new Refused("speak {lane, depth: home | modal | full}", 400);
+      return json(res, await o.speaker.speak(lane, depth, { inside, client }));
+    }
+    const spoken = /^\/api\/speak\/([0-9a-f]{24})(\/voice)?$/.exec(path);
+    if (spoken && method === "GET") {
+      const v = o.speaker?.voiceOf(spoken[1]);
+      if (!v) throw new Refused("Those words are gone: press play again.", 404);
+      if (!spoken[2]) return json(res, { voice: v.voice });
+      if (v.voice !== "ready" || !v.audio) throw new Refused("Its voice isn't made.", 404);
+      res.writeHead(200, { ...HEADERS, "Content-Type": v.mime ?? "audio/mpeg", "Content-Length": v.audio.length, "Cache-Control": "private, max-age=1800" });
+      res.end(v.audio);
+      return;
     }
     const ticket = /^\/api\/ticket\/([A-Z]-[0-9]+)$/.exec(path);
     if (ticket && method === "GET") {

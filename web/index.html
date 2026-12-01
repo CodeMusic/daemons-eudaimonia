@@ -59,6 +59,7 @@
 </main>
 
 <footer><p class="dim">Every word here is a DRAFT.</p></footer>
+<div id="said" class="said toast" role="status" aria-live="polite" hidden></div>
 
 <dialog id="signin" aria-labelledby="signin-title">
   <form method="dialog" id="signin-form">
@@ -195,6 +196,7 @@
 <dialog id="lane" class="wide" aria-labelledby="lane-title">
   <div class="dialog-head"><div class="lane-head"><span id="lane-scene"></span><div><h2 id="lane-title"></h2><p class="dim small" id="lane-line"></p></div></div>
     <span><a id="lane-full" class="full-link" target="_blank" rel="noopener">FULL VIEW ↗</a><button data-close aria-label="Close">✕</button></span></div>
+  <div id="lane-said" class="said" role="status" aria-live="polite" hidden></div>
   <div id="lane-body"></div>
   <p class="lane-admin" id="lane-admin" hidden></p>
 </dialog>
@@ -239,6 +241,14 @@
   <div class="dialog-head"><h2 id="release-title"></h2>
     <span><a id="release-full" class="full-link" target="_blank" rel="noopener">FULL VIEW ↗</a><button data-close aria-label="Close">✕</button></span></div>
   <div id="release-body"></div>
+</dialog>
+
+<dialog id="speak-wait" aria-labelledby="speak-wait-title">
+  <form method="dialog">
+    <h2 id="speak-wait-title">ONE AT A TIME</h2>
+    <p id="speak-wait-line"></p>
+    <div class="actions"><button value="wait">WAIT</button><button class="primary" value="proceed">PROCEED</button></div>
+  </form>
 </dialog>
 
 <dialog id="secret" aria-labelledby="secret-title">
