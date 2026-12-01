@@ -38,6 +38,7 @@ import { LaneDaemons, laneKeysFrom } from "./lanedaemons.ts";
 import { px, type Db } from "./praxis.ts";
 import { give, pull } from "./replica.ts";
 import { Spaces } from "./spaces.ts";
+import { Tenancies } from "./tenancies.ts";
 import { Changes, reposBeside } from "./changes.ts";
 import { laneKeys, Minds } from "./mind.ts";
 import { eitherTickets, PraxisTickets } from "./tickets.ts";
@@ -121,7 +122,8 @@ const tickets = eitherTickets(praxisTickets, redmine);
 let giveSaid = "", giving: ReturnType<typeof setTimeout> | null = null;
 const giveToReplica = async () => {
   if (REPLICA === "off") return;
-  const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids()];   // E-12: the lanes' minds too
+  const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
+               ...tenancies.ids()];                                                              // E-35: the types and tenancies
   try {
     const r = await give(local, REPLICA, own);
     if (r.sent) say(`PRAXIS: gave ${r.sent} events of the site's own spaces to ${REPLICA}`);
@@ -134,6 +136,8 @@ const giveToReplica = async () => {
 };
 const soon = () => { if (giving) clearTimeout(giving); giving = setTimeout(() => void giveToReplica(), 1000); };
 const spaces = new Spaces(local, { changed: soon });
+// E-35: the types of management, and the tenancies made from them
+const tenancies = new Tenancies(local, { changed: soon });
 // E-12: each lane's WORKING MEMORY, written by tools/tickets.py as the lane -- its Redmine key asked of Redmine
 const minds = new Minds(local, { changed: soon });
 const laneOf = rm ? laneKeys(rm.url) : null;
@@ -184,7 +188,7 @@ const tiiny = model ? new Tiiny(model) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, minds, laneOf, changes,
+                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, changes,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),

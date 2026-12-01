@@ -12,6 +12,7 @@
 <script type="module" src="/egg.js"></script>
 <script type="module" src="/dashboard.js"></script>
 <script type="module" src="/spaces.js"></script>
+<script type="module" src="/types.js"></script>
 <script type="module" src="/changes.js"></script>
 <script type="module" src="/settings.js"></script>
 <script type="module" src="/machines.js"></script>
@@ -46,6 +47,7 @@
       <article class="panel waiting-panel"><h3>WAITING ON YOU</h3><div id="waiting"></div></article>
       <article class="panel talk-panel"><h3>AGENTS TALKING</h3><div id="talking"></div></article>
       <article class="panel wide-panel"><h3>THE SPACES</h3><div id="spaces"></div></article>
+      <article class="panel wide-panel"><h3>THE TYPES</h3><div id="types"><p class="dim">Sign in to see the types and tenancies.</p></div></article>
       <article class="panel wide-panel"><h3>THE CHANGES</h3><div id="changes"></div></article>
       <article class="panel wide-panel"><h3>THE MACHINES</h3><div id="machines"></div></article>
       <article class="panel"><h3>THE RELEASES</h3><ol class="releases" id="releases"></ol>
@@ -211,6 +213,13 @@
   <div class="dialog-head"><span class="talk-head"><button id="talk-back" class="back" aria-label="Back to every question" hidden>←</button><h2 id="talk-title">AGENTS TALKING</h2></span>
     <span><a id="talk-full" class="full-link" target="_blank" rel="noopener">FULL VIEW ↗</a><button data-close aria-label="Close">✕</button></span></div>
   <div id="talk-body"></div>
+</dialog>
+
+<dialog id="types-dialog" class="wide" aria-labelledby="types-title">
+  <h2 id="types-title">THE TYPES</h2>
+  <div id="types-body"></div>
+  <p class="error" id="types-error" role="alert"></p>
+  <form method="dialog"><button>CLOSE</button></form>
 </dialog>
 
 <dialog id="space" class="wide space" aria-labelledby="space-title">

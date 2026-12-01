@@ -41,6 +41,14 @@
 //   POST /api/item/<HANDLE> {action: set | state | note, field?, value?, state?, text?}   (signed in) a change
 //   POST /api/space/<PREFIX> {public: true | false}   (its maker or an admin) E-4: made public, or private again
 //
+// TYPES and TENANCIES (E-35, tenancies.ts): a type of management, and the tree of spaces made from it -- signed in only:
+//   GET  /api/types                  every type (kept and starter), the states in use, the run modes and components
+//   POST /api/types {form}           a type kept, or rewritten under its name
+//   GET  /api/tenancies              every tenancy, as its tree of levels
+//   POST /api/tenancies {type, title, prefix?}                  a tenancy made from a type
+//   POST /api/tenancy/<id>/levels {title, prefix?}             a level under one of its spaces
+//   POST /api/tenancy/<id>/words {words?, mode?}               a level's own words and run mode, carried down
+//
 // WORKING MEMORY for the agents (E-12, mind.ts): what each lane's daemon has in mind now, written as the lane by
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
 //   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?} or {letGo: about | true}
@@ -63,6 +71,8 @@ import type { Tickets } from "./tickets.ts";
 import { isActive } from "./talk.ts";
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
+import type { Tenancies } from "./tenancies.ts";
+import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import type { Minds } from "./mind.ts";
@@ -94,6 +104,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         answers?: Answers | null;
                         /** E-10: every space PRAXIS holds, and changes to the site's own (null: no PRAXIS here) */
                         spaces?: Spaces | null;
+                        /** E-35: types and tenancies (null: no PRAXIS here) */
+                        tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
@@ -379,6 +391,15 @@ export function makeServer(o: Options): Server {
     }
     // ---- THE SPACES (E-10): read by anyone, a space of the site's own only when signed in or public -----------------
     const signedIn = !!who && !who.limited;
+    // ---- TYPES and TENANCIES (E-35): signed in only, since a tenancy may hold a life ------------------------------------
+    if ((path === "/api/types" || path === "/api/tenancies") && method === "GET") {
+      if (!signedIn) throw new Refused("Sign in to see the types and tenancies.", 401);
+      if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
+      if (path === "/api/types")
+        return json(res, { types: o.tenancies.types(), states: o.tenancies.states(), modes: px.RUN_MODES, components: px.COMPONENTS,
+                           phases: px.PHASES, levelsMost: px.LEVELS_MOST });
+      return json(res, { tenancies: o.tenancies.list() });
+    }
     if (path === "/api/spaces" && method === "GET") {
       if (!o.spaces) return json(res, { spaces: [], canMake: false, why: "This site keeps no PRAXIS." });
       return json(res, { spaces: o.spaces.list(signedIn), canMake: signedIn });
@@ -489,6 +510,30 @@ export function makeServer(o: Options): Server {
       }
       const change = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
       if (change) return json(res, { item: o.spaces.change(actorOf(me), change[1], body), canEdit: true });
+    }
+
+    if (o.tenancies && method === "POST") {
+      if (path === "/api/types") {
+        const t = o.tenancies.saveType(actorOf(me), body.form);
+        log(`${addr} ${me.name} kept the type ${t.name}`);
+        return json(res, { type: t }, 201);
+      }
+      if (path === "/api/tenancies") {
+        const t = o.tenancies.make(actorOf(me), body);
+        log(`${addr} ${me.name} made the tenancy ${t.title} (${t.prefix}-) from ${t.type}`);
+        return json(res, { tenancy: t }, 201);
+      }
+      const at = /^\/api\/tenancy\/([0-9a-f-]{36})\/(levels|words)$/.exec(path);
+      if (at && at[2] === "levels") {
+        const l = o.tenancies.addLevel(actorOf(me), at[1], body);
+        log(`${addr} ${me.name} made the level ${l.title} (${l.prefix}-)`);
+        return json(res, { level: l }, 201);
+      }
+      if (at) {
+        const l = o.tenancies.reword(actorOf(me), at[1], body);
+        log(`${addr} ${me.name} changed the words of ${l.title} (${l.prefix}-)`);
+        return json(res, { level: l });
+      }
     }
 
     if (path === "/api/accounts" && method === "GET") {

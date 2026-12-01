@@ -486,3 +486,26 @@ dialog.answering .lane-head .sprite { filter: drop-shadow(0 0 6px rgb(233 196 10
 .said .said-x { border: 0; background: none; padding: 2px 6px; color: var(--dim); }
 .said.toast { position: fixed; z-index: 20; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px));
               margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / .5); }
+
+/* THE TYPES (E-35) */
+.types-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.types-cols h4 { font-size: 12px; color: var(--dim); letter-spacing: .06em; margin: 0 0 8px; }
+ul.types, ul.tree, ul.tree ul { list-style: none; margin: 0; padding: 0; }
+ul.tree ul { padding-left: 18px; border-left: 1px solid var(--line); margin-left: 6px; }
+.type-row, .tree-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.tag.mode-human { color: var(--ok); } .tag.mode-hybrid { color: var(--accent); } .tag.mode-ai { color: var(--bad); }
+.builder fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 14px 0 0; padding: 10px 14px; min-width: 0; }
+.builder legend { color: var(--dim); font-size: 13px; padding: 0 6px; }
+.kind-head { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; align-items: end; }
+@media (max-width: 560px) { .kind-head { grid-template-columns: 1fr; } }
+ol.states-edit { padding-left: 22px; }
+ol.states-edit li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+ol.states-edit input { flex: 1; min-width: 0; }
+.chips { display: grid; gap: 6px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip-row small { width: 90px; }
+button.chip { padding: 3px 10px; border-radius: 999px; font-size: 13px; }
+.states-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 12px; }
+.states-edit input, .states-edit select, label select { padding: 8px 10px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--text); font: inherit; }
+label select { display: block; width: 100%; margin-top: 4px; }

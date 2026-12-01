@@ -1,0 +1,155 @@
+// E-35: TYPES and TENANCIES on EUDAIMONIA (the user, 2026-11-30, by multiple choice; companion docs/PROJECTS.md 14).
+// The first layer is the type of management, not a list of projects. A signed-in person or agent makes a TYPE -- names
+// what its item is called, picks its states from the ones already in use or writes new ones, names its levels, sets
+// its run mode (all human, hybrid, all AI) and the parts it switches on -- then a TENANCY from it, a tree of spaces whose
+// words and run mode are inherited down and may be changed at any level. The engine does the work (daemons-praxis
+// tenancy.ts); this is the site's door to it. Types are kept as items of one TYPES space, so each has its history and
+// goes to the always-on replica like any space of the site's own. Every word here is DRAFT.
+import { px, type Form, type Praxis, type Space } from "./praxis.ts";
+import { Refused } from "./accounts.ts";
+import { MIRRORED_PREFIXES } from "./spaces.ts";
+
+export const SHELF_PREFIX = "TYPE";
+const TITLE_MOST = 120;
+
+export type TypeView = { name: string; starter: boolean; form: Form };
+export type LevelView = {
+  id: string; prefix: string; title: string; type: string; level: number; levelName: string; mode: string; components: string[];
+  own: { words?: unknown; mode?: string } | null;
+  kinds: { name: string; title: string; prefix: string | null; states: { name: string; title: string; phase: string }[] }[];
+  levels: string[]; items: number; children: LevelView[];
+};
+
+/** an engine's refusal, said to the page as a refusal */
+function plainly<T>(fn: () => T): T {
+  try { return fn(); } catch (e) { throw e instanceof Refused ? e : new Refused((e as Error).message); }
+}
+
+export class Tenancies {
+  readonly px: Praxis;
+  private readonly changed: () => void;
+  constructor(p: Praxis, o: { changed?: () => void } = {}) { this.px = p; this.changed = o.changed ?? (() => {}); }
+
+  /** the space the types are kept in, made the first time it is asked for */
+  shelf(actor = "eudaimonia"): string {
+    const had = this.px.spaces().find((s) => s.prefix === SHELF_PREFIX && s.form?.name === px.TYPES.name && !s.archived);
+    if (had) return had.id;
+    const id = this.px.makeSpace({ title: "Types", prefix: SHELF_PREFIX, form: px.TYPES, reach: "home", actor });
+    this.changed();
+    return id;
+  }
+
+  /** every type: the ones kept here, then each starter not yet kept under its name */
+  types(): TypeView[] {
+    const kept = px.types(this.px, this.shelf()).map((form) => ({ name: form.tenancy!.type, starter: false, form }));
+    const names = new Set(kept.map((t) => t.name));
+    return [...kept, ...px.STARTER_TYPES.filter((f) => !names.has(f.tenancy!.type)).map((form) => ({ name: form.tenancy!.type, starter: true, form }))];
+  }
+
+  /** every state any type or tenancy uses, to pick a new type's states from */
+  states() {
+    const forms = [...this.types().map((t) => t.form), ...this.spaces().map((s) => s.form!)];
+    return px.statesInUse(forms);
+  }
+
+  /** a type kept (made, or rewritten under its name) */
+  saveType(actor: string, form: unknown): TypeView {
+    if (typeof form !== "object" || form === null) throw new Refused("Send {form}: the type, as a form.");
+    const f = form as Form;
+    const problems = px.checkType(f);
+    if (problems.length) throw new Refused(`The type: ${problems.join("; ")}.`);
+    if (f.tenancy!.type.trim().length > TITLE_MOST) throw new Refused(`A type's name is at most ${TITLE_MOST} characters.`);
+    plainly(() => px.saveType(this.px, this.shelf(actor), f, { actor }));
+    this.changed();
+    return { name: f.tenancy!.type, starter: false, form: f };
+  }
+
+  /** every space of every tenancy */
+  private spaces(): (Space & { form: Form })[] {
+    return this.px.spaces().filter((s): s is Space & { form: Form } => !s.archived && !!s.form?.tenancy);
+  }
+
+  /** the tenancies, each as its tree of levels */
+  list(): LevelView[] {
+    const all = this.spaces();
+    const count = new Map<string, number>();
+    for (const s of all) count.set(s.id, this.px.items(s.id, { archived: false }).length);
+    const view = (s: Space & { form: Form }, level: number): LevelView => {
+      const t = s.form.tenancy!;
+      return {
+        id: s.id, prefix: s.prefix, title: s.title, type: t.type, level, levelName: t.levels[level] ?? "", mode: t.mode,
+        components: t.components, own: t.own ?? null, levels: t.levels,
+        kinds: Object.entries(s.form.kinds).map(([name, k]) => ({ name, title: k.title, prefix: k.prefix ?? null,
+          states: k.states.map((x) => ({ name: x.name, title: x.title ?? x.name, phase: x.phase })) })),
+        items: count.get(s.id) ?? 0,
+        children: all.filter((c) => c.parent === s.id).sort((a, b) => a.made.localeCompare(b.made)).map((c) => view(c, level + 1)),
+      };
+    };
+    return px.tenancies(this.px).sort((a, b) => a.made.localeCompare(b.made)).map((s) => view(s as Space & { form: Form }, 0));
+  }
+
+  /** every space id this keeps, for the always-on replica: the types and every tenancy */
+  ids(): string[] {
+    const shelf = this.px.spaces().find((s) => s.prefix === SHELF_PREFIX && s.form?.name === px.TYPES.name);
+    return [...(shelf ? [shelf.id] : []), ...this.spaces().map((s) => s.id)];
+  }
+
+  private prefix(p: unknown, title: string): string {
+    const prefix = (typeof p === "string" && p.trim() ? p : title).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+    if (!/^[A-Z][A-Z0-9]{0,9}$/.test(prefix)) throw new Refused("A prefix is a capital letter and up to nine more letters or digits.");
+    if (MIRRORED_PREFIXES.has(prefix) || prefix === SHELF_PREFIX || this.px.spaces().some((s) => s.prefix === prefix))
+      throw new Refused(`${prefix}- is taken already.`);
+    return prefix;
+  }
+
+  private title(t: unknown): string {
+    const title = typeof t === "string" ? t.replace(/\s+/g, " ").trim() : "";
+    if (!title) throw new Refused("A space needs a title.");
+    if (title.length > TITLE_MOST) throw new Refused(`A title is at most ${TITLE_MOST} characters.`);
+    return title;
+  }
+
+  private mine(id: string) {
+    const s = this.px.space(id);
+    if (!s || s.archived || !s.form?.tenancy) throw new Refused("No such tenancy here.", 404);
+    return s;
+  }
+
+  /** a tenancy made from a type, by the type's name */
+  make(actor: string, body: { type?: unknown; title?: unknown; prefix?: unknown }): LevelView {
+    const t = this.types().find((x) => x.name === body.type);
+    if (!t) throw new Refused(`No type ${String(body.type)} here.`);
+    const title = this.title(body.title);
+    const id = plainly(() => px.makeTenancy(this.px, t.form, { title, prefix: this.prefix(body.prefix, title), reach: "home", actor }));
+    this.changed();
+    return this.list().find((v) => v.id === id)!;
+  }
+
+  /** a level under a space of a tenancy */
+  addLevel(actor: string, parent: string, body: { title?: unknown; prefix?: unknown }): LevelView {
+    this.mine(parent);
+    const title = this.title(body.title);
+    const id = plainly(() => px.makeLevel(this.px, parent, { title, prefix: this.prefix(body.prefix, title), actor }));
+    this.changed();
+    return this.find(id)!;
+  }
+
+  /** a level's own words and run mode, carried down to every level under it */
+  reword(actor: string, space: string, body: { words?: unknown; mode?: unknown }): LevelView {
+    this.mine(space);
+    const own: Record<string, unknown> = {};
+    if (body.words !== undefined && body.words !== null) own.words = body.words;
+    if (body.mode !== undefined && body.mode !== null && body.mode !== "") own.mode = body.mode;
+    plainly(() => px.reword(this.px, space, own, { actor }));
+    this.changed();
+    return this.find(space)!;
+  }
+
+  private find(id: string): LevelView | null {
+    const walk = (vs: LevelView[]): LevelView | null => {
+      for (const v of vs) { if (v.id === id) return v; const c = walk(v.children); if (c) return c; }
+      return null;
+    };
+    return walk(this.list());
+  }
+}
