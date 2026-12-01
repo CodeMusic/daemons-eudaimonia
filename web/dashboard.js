@@ -98,13 +98,26 @@ async function loadPlayer() {
 document.addEventListener("player-changed", loadPlayer);
 document.addEventListener("me", loadPlayer);
 
+/** E-30: what WAITING ON YOU shows -- all, a decision asked, blocked on you, or one project's */
+let waitingFilter = "all";
+const KINDS = [["all", "ALL"], ["decision", "TO DECIDE"], ["blocked", "BLOCKED ON YOU"]];
+const PREFIXES = [["T", "THE GAME"], ["C", "THE COMPANION"], ["E", "EUDAIMONIA"], ["B", "BODIES"]];
+const passes = (t, f) => f === "all" || (f === "decision" ? /needs decision/i.test(t.status) : f === "blocked" ? /blocked/i.test(t.status)
+  : t.id.startsWith(f + "-"));
+
 function drawWaiting() {
-  const w = board.waiting, said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
+  const all = board.waiting, w = all.filter((t) => passes(t, waitingFilter)), said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
   $("waiting").replaceChildren(...[
     el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
       alt: "", class: "sprite", title: `${player.player}${said ? `, ${said}` : ""}` }),
-      el("p", {}, w.length ? el("b", {}, plural(w.length, "ticket waits", "tickets wait"), " on you.") : "Nothing waits on you.")),
-    w.length && el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))].filter(Boolean));
+      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : "Nothing waits on you.")),
+    all.length > 1 && el("div", { class: "filters", role: "group", "aria-label": "Show" },
+      [...KINDS, ...PREFIXES].map(([f, label]) => [f, label, all.filter((t) => passes(t, f)).length])
+        .filter(([f, , n]) => f === "all" || n).map(([f, label, n]) =>
+          el("button", { class: "chip", "aria-pressed": String(waitingFilter === f), onclick: () => { waitingFilter = f; drawWaiting(); } },
+            `${label} ${n}`))),
+    w.length ? el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))
+      : all.length && el("p", { class: "dim small" }, "None of these wait on you.")].filter(Boolean));
 }
 
 function drawReleases() {
@@ -207,7 +220,15 @@ async function giveDaemon(l) {
   openLane(l.lane);
 }
 
-/** A waiting ticket's answer: its choices as buttons, the user's own words, and whether it still waits on them. */
+/** E-30: what a waiting ticket asks, readable by anyone -- the question and its choices -- above the answer */
+function question(t) {
+  if (!t.question && !t.choices.length) return null;
+  return el("section", { class: "question" }, el("h3", {}, "THE QUESTION"),
+    t.question ? el("div", { class: "md" }, md(t.question)) : null,
+    t.choices.length ? el("ol", { class: "question-choices" }, t.choices.map((c) => el("li", {}, inline(c)))) : null);
+}
+
+/** A waiting ticket's answer: its choices as buttons, OTHER, the user's own words, and whether it still waits on them. */
 function answerForm(t) {
   const who = me();
   if (!t.answerable) return el("p", { class: "dim small" }, "Answering is off here: this site has no key to answer with.");
@@ -220,7 +241,13 @@ function answerForm(t) {
     el("button", { type: "button", class: "choice-btn", "aria-pressed": "false", "data-c": c, onclick: () => {
       chosen = chosen === c ? null : c;
       for (const b of choices.children) b.setAttribute("aria-pressed", String(b.dataset.c === chosen));
-    } }, inline(c))));
+    } }, inline(c))),
+    // E-30: OTHER -- none of these: the answer is in your own words
+    el("button", { type: "button", class: "choice-btn other", "aria-pressed": "false", "data-c": "", onclick: (ev) => {
+      chosen = null;
+      for (const b of choices.children) b.setAttribute("aria-pressed", String(b === ev.currentTarget));
+      form.text.focus();
+    } }, "OTHER"));
   const form = el("form", { class: "answer" },
     el("h3", {}, "YOUR ANSWER"),
     t.choices.length ? choices : null,
@@ -237,7 +264,8 @@ function answerForm(t) {
     b.disabled = true;
     try {
       const r = await api("POST", `/api/ticket/${encodeURIComponent(t.id)}/answer`, { text: form.text.value, choice: chosen, keep: form.keep.checked });
-      form.replaceWith(el("p", { class: "answered" }, r.status === "Ready" ? "Answered. It is back with its lane, Ready." : "Your note is on it. It still waits on you."));
+      form.replaceWith(el("p", { class: "answered" }, form.keep.checked ? "Your note is on it. It still waits on you."
+        : `Answered. It is back with its lane, ${r.status}.`));
       await load();
       setTimeout(() => { if ($("ticket").open && shown === t.id) openTicket(t.id); }, 1200);
     } catch (e) { err.textContent = e.message; b.disabled = false; }
@@ -273,6 +301,7 @@ function drawTicket(t) {
       .filter(Boolean).join(" · ")),
     el("div", { class: "md" }, md(t.description)),
     t.fields.length ? el("dl", { class: "fields" }, t.fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
+    t.waiting ? question(t) : null,
     t.waiting ? answerForm(t) : null,
     t.notes.length ? el("h3", {}, "LATEST NOTES") : null,
     ...t.notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text))))]
@@ -338,6 +367,7 @@ function drawItem(it, canEdit, t) {
   $("ticket-body").replaceChildren(...[
     title, meta, controls, edit, words, err,
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
+    t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,
     links && el("h3", {}, "LINKED"), links,
     (notes.length || noteForm) && el("h3", {}, `NOTES${notes.length ? ` (${notes.length})` : ""}`), noteForm,

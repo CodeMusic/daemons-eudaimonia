@@ -410,3 +410,13 @@ label.play-way input { width: auto; flex: none; margin: 3px 0 0; }
 .players { display: flex; gap: 10px; }
 .player-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 110px; }
 .signin-player { vertical-align: middle; margin-right: 10px; image-rendering: pixelated; }
+
+/* E-30: Awaiting Feedback -- the filter, the question read by anyone, OTHER */
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.chip { font-size: 11px; letter-spacing: .08em; padding: 3px 10px; border-radius: 999px; }
+.chip[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.question { background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px;
+            padding: 10px 14px; margin: 14px 0; }
+.question h3 { margin-top: 0; }
+.question-choices { margin: 6px 0 0; padding-left: 20px; }
+.choice-btn.other { font-style: italic; }

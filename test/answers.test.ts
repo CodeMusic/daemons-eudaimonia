@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { Accounts, Refused } from "../src/accounts.ts";
-import { Answers, answersEnv, choicesOf, ticketChoices } from "../src/answers.ts";
+import { Answers, answersEnv, choicesOf, ticketChoices, ticketQuestion } from "../src/answers.ts";
 import { Avatars } from "../src/avatars.ts";
 import type { Detail, RedmineReader } from "../src/redmine.ts";
 import { makeServer } from "../src/server.ts";
@@ -16,7 +16,7 @@ import { makeServer } from "../src/server.ts";
 const NOW = Date.parse("2026-11-21T15:00:00Z");
 const refused = (status: number) => (e: unknown) => e instanceof Refused && e.status === status;
 
-function fakeRedmine() {
+function fakeRedmine(o: { inProgress?: boolean } = {}) {
   const issues = [
     { id: 11, ticket: "T-465", project: 2, status: { id: 4, name: "Needs decision" }, blocked: null },
     { id: 12, ticket: "T-500", project: 2, status: { id: 3, name: "Blocked" }, blocked: "the user's pick" },
@@ -31,7 +31,8 @@ function fakeRedmine() {
     const ok = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
     const proj = /^\/projects\/(\w+)\.json$/.exec(url.pathname);
     if (proj) return ok({ project: { id: { daemons: 2, companion: 3, eudaimonia: 4, embodied: 5 }[proj[1]] } });
-    if (url.pathname === "/issue_statuses.json") return ok({ issue_statuses: [{ id: 1, name: "Ready" }, { id: 4, name: "Needs decision" }] });
+    if (url.pathname === "/issue_statuses.json") return ok({ issue_statuses: [{ id: 1, name: "Ready" }, { id: 4, name: "Needs decision" },
+                                                                             ...(o.inProgress ? [{ id: 2, name: "In progress" }] : [])] });
     if (url.pathname === "/issues.json") {
       const want = url.searchParams.get("cf_1");
       return ok({ issues: issues.filter((i) => i.ticket === want || (want === "T-465" && i.ticket === "X-1")).map((i) => ({
@@ -64,6 +65,21 @@ test("an answer: a note in the project's way of quoting the user, and back to Re
     notes: "**The user's answer** (*the user, 2026-11-21, on THE DASHBOARD*): **One way** -- Because it fits." } });
   assert.ok(calls.every((c) => c.headers.get("X-Redmine-API-Key") === "the-key" && !c.headers.has("X-Redmine-Switch-User")));
   assert.equal(calls.filter((c) => c.method === "PUT").length, 1);   // one write, nothing else
+});
+
+test("E-30: where Redmine has In progress, an answer goes back there -- its lane at it", async () => {
+  const { f, calls } = fakeRedmine({ inProgress: true });
+  const a = new Answers("http://redmine.test", "the-key", { fetch: f, now: () => NOW });
+  assert.deepEqual(await a.answer("T-465", { text: "", choice: "One way", keep: false }), { ticket: "T-465", status: "In progress" });
+  assert.equal((calls.find((c) => c.method === "PUT")!.body as { issue: { status_id: number } }).issue.status_id, 2);
+});
+
+test("E-30: the question a ticket asks, to read signed out -- without its list, which is drawn apart", () => {
+  const asked = "**A question for the user** (*lane playground, 2026-11-23*): How far may an agent's sandbox reach?\n\nChoices:\n- NARROW\n- WIDE";
+  assert.equal(ticketQuestion({ notes: [{ text: "Claimed." }, { text: asked }] }), "How far may an agent's sandbox reach?");
+  assert.equal(ticketQuestion({ notes: [{ text: "Which one?\n\n**Choices:**\n1. A\n2. B" }] }), "Which one?");
+  assert.equal(ticketQuestion({ notes: [{ text: "Claimed by lane-game." }] }), null);
+  assert.equal(ticketQuestion({ notes: [] }), null);
 });
 
 test("it still waits on the user: a note only; blocked on the user counts, blocked on a ticket does not", async () => {

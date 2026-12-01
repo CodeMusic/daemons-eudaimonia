@@ -54,7 +54,7 @@ import { type Egg, isEdition } from "./egg.ts";
 import { TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
-import { type Answers, ticketChoices } from "./answers.ts";
+import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import type { Minds } from "./mind.ts";
 import type { Changes } from "./changes.ts";
@@ -277,7 +277,8 @@ export function makeServer(o: Options): Server {
       const t = TICKET_ID.test(ticket[1]) ? await o.redmine.ticket(ticket[1]) : null;
       if (!t) throw new Refused(`No ticket ${ticket[1]} here.`, 404);
       const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null);
-      return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], answerable: !!o.answers } });
+      return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
+                                   answerable: !!o.answers } });
     }
     const lane = /^\/api\/lane\/([a-z0-9-]{1,20})$/.exec(path);
     if (lane && method === "GET") {

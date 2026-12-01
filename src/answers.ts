@@ -4,7 +4,7 @@
 //
 // This is the site's only write to Redmine, and it does exactly one thing: on a ticket of our four projects that is
 // waiting on the user (Needs decision, or Blocked on them), it adds the user's answer as a note and, unless they say it
-// still waits on them, moves it back to Ready. Only a signed-in admin of EUDAIMONIA can ask for it (server.ts). Its key
+// still waits on them, moves it back to In progress (E-30; Ready until then). Only a signed-in admin of EUDAIMONIA can ask for it (server.ts). Its key
 // is its own (main.ts, from ~/.redmine.env), never the reader's, never logged, never sent to a page.
 //
 // A ticket gives its choices the way `tools/tickets.py ask` writes them (DAEMONS): a line "Choices:" and a list under
@@ -28,6 +28,20 @@ export function choicesOf(text: string): string[] {
     else if (out.length) break;
   }
   return out.slice(0, CHOICES_MOST);
+}
+
+/** E-30: the question a ticket asks the user, as words to read (signed out too): the newest note that asks one -- the
+ *  words `tools/tickets.py ask` writes, "**A question for the user**", or a note with Choices: -- without its list of
+ *  choices, which the page draws apart; null when no note asks. */
+export function ticketQuestion(t: { notes: { text: string }[] }): string | null {
+  for (const n of t.notes) {   // newest first
+    const text = String(n.text ?? "");
+    if (!/a question for the user/i.test(text) && !choicesOf(text).length) continue;
+    const words = text.replace(/\r/g, "").split(/\n\s*(?:\*\*)?choices(?:\*\*)?\s*:?\s*(?:\*\*)?\s*\n/i)[0]
+      .replace(/^\*\*A question for the user\*\*\s*(\([^)]*\))?\s*:?\s*/i, "").trim();
+    return words || null;
+  }
+  return null;
 }
 
 /** The choices a ticket gives: its newest note that lists some, else its description. */
@@ -75,12 +89,13 @@ export class Answers {
     const blocked = found.custom_fields?.find((f) => f.name === "Blocked on")?.value ?? null;
     if (!waitsOnUser(found.status.name, blocked)) throw new Refused(`${id} is not waiting on you: it is ${found.status.name}.`, 409);
     const statuses = (await this.call<{ issue_statuses: { id: number; name: string }[] }>("GET", "/issue_statuses.json")).issue_statuses;
-    const ready = statuses.find((s) => s.name === "Ready");
-    if (!ready) throw new Refused("Redmine has no Ready status.", 502);
+    // E-30 (the user, 2026-11-25): "the answer becomes a comment and the ticket returns to In Progress" -- its lane at it
+    const back = statuses.find((s) => /^in progress$/i.test(s.name)) ?? statuses.find((s) => s.name === "Ready");
+    if (!back) throw new Refused("Redmine has no In progress status.", 502);
     const issue: Record<string, unknown> = { notes: this.note({ text, choice, keep: !!a.keep }) };
-    if (!a.keep) issue.status_id = ready.id;
+    if (!a.keep) issue.status_id = back.id;
     await this.call("PUT", `/issues/${found.id}.json`, { issue });
-    return { ticket: id, status: a.keep ? found.status.name : "Ready" };
+    return { ticket: id, status: a.keep ? found.status.name : back.name };
   }
 
   private today() {
