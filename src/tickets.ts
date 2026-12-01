@@ -7,10 +7,15 @@ import { DONE_MOST, DONE_PAGE, HISTORY_MOST, HISTORY_TICKETS, LANES, LEDGER_MOST
          WEEK_MS, waitsOnUser, isWorking, isQueued, byQueue, type Board, type Detail, type LaneDetail, type LaneView, type RedmineReader,
          type Ticket } from "./redmine.ts";
 import { closedStates, fieldName, FORM_NAME } from "./work.ts";
+import { newestAsks, talk, type Talk } from "./talk.ts";
 
 /** what the server reads the tickets through: Redmine's reader, or this one. `forget` is awaited after an answer, so
- *  the board the page loads next already shows it. */
-export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { forget(id: string): void | Promise<void> };
+ *  the board the page loads next already shows it. `talk` (E-31) only PRAXIS reads: the questions between lanes are
+ *  in every ticket's notes, which Redmine's reader does not hold. */
+export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { forget(id: string): void | Promise<void>;
+  talk?(): Promise<Talk[]> };
+/** the questions between lanes are read again at most this often */
+const TALK_MS = 30 * 1000;
 /** a pull older than this marks the board stale */
 export const STALE_MS = 5 * 60 * 1000;
 
@@ -87,7 +92,9 @@ export class PraxisTickets implements Tickets {
         last: [...its.map((t) => t.updated), ...done.map((t) => t.closed)].reduce<string | null>((a, b) => newest(a, b ?? null), null),
       };
     });
-    const waiting = open.filter((r) => waitsOnUser(r.t.status, text(r.it.fields.blocked_on) || null)).map((r) => r.t)
+    // E-31: Awaiting Feedback whose newest question tags only lanes waits on those lanes' agents, not on the user
+    const waiting = open.filter((r) => waitsOnUser(r.t.status, text(r.it.fields.blocked_on) || null)
+                                       && !(r.t.status === "Awaiting Feedback" && newestAsks(this.px.notes(r.it.id)) === "lanes")).map((r) => r.t)
       .sort((a, b) => b.updated.localeCompare(a.updated));
     return { at: new Date(this.now()).toISOString(), stale: this.stale(), projects, lanes, waiting };
   }
@@ -112,7 +119,21 @@ export class PraxisTickets implements Tickets {
 
   /** the mirror is the only writer, so there is nothing to forget: an answer arrives with a pull, which this asks for
    *  at once and waits on (a second or two: the always-on replica mirrors, this one takes it) */
-  async forget(_id: string) { await this.refresh(); }
+  async forget(_id: string) { this.talked = null; await this.refresh(); }
+
+  /** E-31: every question one lane's agent put to another in a ticket, and its answer (talk.ts); every ticket's notes
+   *  are read, so the list is kept for half a minute */
+  private talked: { at: number; talk: Talk[] } | null = null;
+  async talk(): Promise<Talk[]> {
+    if (this.talked && this.now() - this.talked.at < TALK_MS) return this.talked.talk;
+    const tickets = this.all().flatMap((p) => p.rows.map((r) => ({
+      id: r.t.id, title: r.t.title, status: r.t.status, closed: r.closed,
+      redmine: typeof r.it.fields.redmine === "number" ? r.it.fields.redmine : null,
+      notes: this.px.notes(r.it.id).map((x) => ({ at: x.at ?? px.hlcIso(x.hlc), actor: x.actor, text: x.text })),
+    })));
+    this.talked = { at: this.now(), talk: talk(tickets) };
+    return this.talked.talk;
+  }
 
   async lane(name: string): Promise<LaneDetail | null> {
     if (!(LANES as readonly string[]).includes(name)) return null;
@@ -160,6 +181,7 @@ export function eitherTickets(praxis: PraxisTickets | null, redmine: Tickets | n
     board: () => pick().board(),
     ticket: (id) => pick().ticket(id),
     lane: (name) => pick().lane(name),
+    talk: async () => (praxis.ready() ? praxis.talk() : []),
     forget: async (id) => { redmine?.forget(id); await praxis.forget(id); },
   };
 }

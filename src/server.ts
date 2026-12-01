@@ -20,6 +20,7 @@
 //   GET  /api/lane/<lane>            one lane's page: a daemon employee's work, ARETE and history (E-6, redmine.ts)
 //   GET  /api/board                  the lanes at work, what waits on the user, each project's progress (redmine.ts)
 //   GET  /api/ticket/<T-n|C-n|E-n>   one ticket: its words, fields and last notes, for its modal
+//   GET  /api/talk                   E-31: the questions between lanes' agents and their answers, each lane's daemon
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
@@ -57,6 +58,7 @@ import type { Avatars } from "./avatars.ts";
 import { type Egg, isEdition } from "./egg.ts";
 import { TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
+import { isActive } from "./talk.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
@@ -65,7 +67,7 @@ import type { Changes } from "./changes.ts";
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
-const BODY_MOST = 16 * 1024, FAILS_MOST = 8, FAILS_WINDOW_MS = 15 * 60 * 1000;
+const BODY_MOST = 16 * 1024, FAILS_MOST = 8, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8" };
@@ -286,6 +288,17 @@ export function makeServer(o: Options): Server {
         return { ...l, account: agents.has(l.lane), daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null,
                  mind: mindOf(l.lane) };
       }) } });
+    }
+    // E-31: AGENTS TALKING -- the questions one lane's agent put to another in a ticket, and the answers (talk.ts)
+    if (path === "/api/talk" && method === "GET") {
+      if (!o.redmine?.talk) return json(res, { talk: [], active: 0, why: "The questions between lanes are read from PRAXIS, which this site has not reached yet." });
+      const all = await o.redmine.talk(), agents = o.accounts.agents();
+      const face = (lane: string | null) => {
+        const daemon = lane == null ? null : agents.get(lane) ?? null;
+        return { daemon, name: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null };
+      };
+      return json(res, { at: new Date(now()).toISOString(), active: all.filter(isActive).length,
+        talk: all.slice(0, TALK_MOST).map((t) => ({ ...t, active: isActive(t), asker: face(t.from), answerer: face(t.to) })) });
     }
     const ticket = /^\/api\/ticket\/([A-Z]-[0-9]+)$/.exec(path);
     if (ticket && method === "GET") {

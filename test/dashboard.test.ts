@@ -25,7 +25,13 @@ const BOARD: Board = {
   at: "2026-11-21T10:00:00Z", stale: false, projects: [{ ident: "daemons", name: "DAEMONS", open: 2, closed: 9, working: 1 }],
   lanes: [lane("game", 1), lane("art"), lane("ops")], waiting: [t("T-2", "Needs decision", null)],
 };
-const stub = { board: async () => BOARD,
+const TALK = [
+  { key: "T-3/1", ticket: "T-3", title: "the T-3", status: "Awaiting Feedback", redmine: 1003, closed: false, from: "art", to: "game",
+    asked: "2026-11-30T10:00:00Z", question: "Which sprite?", choices: [], answer: null },
+  { key: "T-1/1", ticket: "T-1", title: "the T-1", status: "In progress", redmine: 1001, closed: false, from: "game", to: "ops",
+    asked: "2026-11-29T10:00:00Z", question: "Is the cycle drawn?", choices: [], answer: { at: "2026-11-29T11:00:00Z", text: "Yes." } },
+];
+const stub = { board: async () => BOARD, talk: async () => TALK,
   ticket: async (id: string): Promise<Detail | null> => (id === "T-2" ? { ...t("T-2", "Needs decision", null), description: "**T-2**", fields: [], notes: [] } : null),
 } as unknown as RedmineReader;
 
@@ -68,6 +74,17 @@ test("the board, for anyone: each lane with its agent account's daemon", async (
   const none = await (await fetch(bare + "/api/board")).json();
   assert.equal(none.board, null);
   assert.match(none.why, /no key/);
+});
+
+test("E-31: the questions between lanes, for anyone, each lane drawn as its daemon", async () => {
+  const r = await (await fetch(base + "/api/talk")).json();
+  assert.equal(r.active, 1);
+  assert.deepEqual(r.talk.map((x: { key: string; active: boolean; asker: { daemon: number | null; name: string | null };
+                                    answerer: { daemon: number | null; name: string | null } }) =>
+    [x.key, x.active, x.asker.daemon, x.answerer.daemon, x.answerer.name]), [["T-3/1", true, null, 1, "ONE"], ["T-1/1", false, 1, null, null]]);
+  const none = await (await fetch(bare + "/api/talk")).json();
+  assert.deepEqual([none.talk, none.active], [[], 0]);
+  assert.match(none.why, /PRAXIS/);
 });
 
 test("a ticket, by its id only", async () => {

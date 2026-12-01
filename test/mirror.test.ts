@@ -182,3 +182,30 @@ test("another replica pulls what it lacks and reads the same board", async () =>
   const old = new PraxisTickets(b, { now: () => 3_600_000 + 1, pulled: () => 1 });
   assert.equal((await old.board()).stale, true);
 });
+
+test("E-31: the questions between lanes are read from the mirrored notes, and one asking lanes only waits on them, not on the user", async () => {
+  const issues = [...world(),
+    issue("daemons", "T-20", "Awaiting Feedback", { lane: "game", notes: [
+      ["2026-11-30T10:00:00Z", "game", "Requesting Feedback From: @lane-audio\nDoes the summon's song end on the tonic?"]] }),
+    issue("daemons", "T-21", "In progress", { lane: "art", notes: [
+      ["2026-11-30T09:00:00Z", "art", "Requesting Feedback From: @game\nWhich sprite?"],
+      ["2026-11-30T09:30:00Z", "game", "The new one."]] }),
+    issue("daemons", "T-22", "Awaiting Feedback", { lane: "art", notes: [
+      ["2026-11-30T08:00:00Z", "art", "Requesting Feedback From: @admin\nYours to call."]] })];
+  statuses = [...statuses, { name: "Awaiting Feedback" }];
+  const p = fresh();
+  await new Mirror(p, redmine(issues).get).run();
+  let now = Date.parse("2026-11-30T12:00:00Z");
+  const t = new PraxisTickets(p, { now: () => now });
+  const said = await t.talk();
+  assert.deepEqual(said.map((x) => [x.key, x.from, x.to, x.answer?.text ?? null]),
+                   [["T-20/1", "game", "audio", null], ["T-21/1", "art", "game", "The new one."]]);
+  assert.equal(said[0].redmine, issues.find((i) => i.custom_fields![0].value === "T-20")!.id);
+  const waiting = (await t.board()).waiting.map((x) => x.id);
+  assert.ok(!waiting.includes("T-20"), "a question to another lane is not one for the user");
+  assert.ok(waiting.includes("T-22") && waiting.includes("T-12"));
+  assert.equal(await t.talk(), said, "kept for half a minute");
+  now += 31_000;
+  assert.notEqual(await t.talk(), said, "then read again");
+  assert.deepEqual(await eitherTickets(new PraxisTickets(fresh()), null)!.talk!(), [], "nothing until the replica holds the tickets");
+});

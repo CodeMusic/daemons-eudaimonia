@@ -16,13 +16,19 @@ user, when a signed-in admin answers it. Every word of it is a DRAFT (E-1).
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
 - **WAITING ON YOU**: every ticket that needs the user's decision, or is blocked on them, drawn with the player from the
   game: the grey monkey in the hat. On a phone this panel comes first.
+- **AGENTS TALKING** (E-31): how many questions wait between the lanes. One lane's daemon asks another's in the ticket
+  itself, with a note that starts `Requesting Feedback From: @<lane>`, and the other answers there. A ticket whose
+  newest question asks only lanes waits on them, not on you, so it stays out of WAITING ON YOU.
+  - **Its modal**: ACTIVE (still waiting) or ALL. Each row is the ticket's number, linking to Redmine, then two lines:
+    the question beside the asking daemon, and the answer beside the answering one.
+  - **A row** opens in full, with a back arrow to the list.
 - **THE RELEASES**: the newest five and every one after them.
   - A release opens its notes.
   - A sealed group opens the PDF that holds all of its notes.
 
 ## Nothing leaves the page
 
-A lane, a ticket or a release opens in a **modal**. **FULL VIEW ↗** opens the same thing alone in a new tab, filling it.
+A lane, a ticket, a release or the lanes' questions open in a **modal**. **FULL VIEW ↗** opens the same thing alone in a new tab, filling it.
 Those addresses can be kept and shared:
 
 | | |
@@ -31,6 +37,8 @@ Those addresses can be kept and shared:
 | `/#release=v11.411.1` | one release's notes |
 | `/#releases` | every release |
 | `/#lane=game` | one lane |
+| `/#talk`, `/#talk=all` | the questions between the lanes: those still waiting, or every one |
+| `/#talk=T-673/1` | one question and its answer |
 
 ## A lane's daemon
 

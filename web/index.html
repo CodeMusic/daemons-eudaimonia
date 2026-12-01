@@ -44,6 +44,7 @@
     <div class="panels">
       <article class="panel wide-panel"><h3>THE LANES</h3><div class="lanes" id="lanes"></div></article>
       <article class="panel waiting-panel"><h3>WAITING ON YOU</h3><div id="waiting"></div></article>
+      <article class="panel talk-panel"><h3>AGENTS TALKING</h3><div id="talking"></div></article>
       <article class="panel wide-panel"><h3>THE SPACES</h3><div id="spaces"></div></article>
       <article class="panel wide-panel"><h3>THE CHANGES</h3><div id="changes"></div></article>
       <article class="panel wide-panel"><h3>THE MACHINES</h3><div id="machines"></div></article>
@@ -202,6 +203,12 @@
   <div class="dialog-head"><h3 id="ticket-title" class="kicker"></h3>
     <span><a id="ticket-full" class="full-link" target="_blank" rel="noopener">FULL VIEW ↗</a><button data-close aria-label="Close">✕</button></span></div>
   <div id="ticket-body"></div>
+</dialog>
+
+<dialog id="talk" class="wide" aria-labelledby="talk-title">
+  <div class="dialog-head"><span class="talk-head"><button id="talk-back" class="back" aria-label="Back to every question" hidden>←</button><h2 id="talk-title">AGENTS TALKING</h2></span>
+    <span><a id="talk-full" class="full-link" target="_blank" rel="noopener">FULL VIEW ↗</a><button data-close aria-label="Close">✕</button></span></div>
+  <div id="talk-body"></div>
 </dialog>
 
 <dialog id="space" class="wide space" aria-labelledby="space-title">

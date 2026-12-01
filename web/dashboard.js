@@ -129,6 +129,96 @@ function drawReleases() {
     list.append(el("li", {}, el("button", { class: "link", onclick: openAllReleases }, `Every release (${releases.length})`)));
 }
 
+// ---- E-31: AGENTS TALKING ------------------------------------------------------------------------------------------
+// A lane's agent asks another lane's in the ticket itself ("Requesting Feedback From: @<lane>", DAEMONS FRM/README.md)
+// and the other answers there. The widget counts the questions still waiting; its modal lists them (ACTIVE, or ALL),
+// two lines a row -- the question beside the asking daemon, the answer beside the answering one -- the ticket's number
+// linking to Redmine, and a row opening in full with a back arrow. Read from /api/talk (src/talk.ts). Every word DRAFT.
+
+let talk = { talk: [], active: 0 }, talkAll = false;
+const laneName = (who, lane) => who?.name ?? (lane ? lane.toUpperCase() : "A SESSION");
+const firstLine = (s) => String(s ?? "").replace(/[*_`#>]/g, "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+
+function drawTalking() {
+  const live = talk.talk.filter((t) => t.active), last = live[0] ?? talk.talk[0] ?? null;
+  $("talking").replaceChildren(el("button", { class: "talking", onclick: () => openTalk(),
+      "aria-label": `${plural(talk.active, "question waits", "questions wait")} between the lanes: see them` },
+    el("span", { class: "pair", "aria-hidden": "true" }, sprite(last?.asker.daemon ?? null, 48),
+      el("span", { class: `bubble${talk.active ? " live" : ""}` }, el("i", {}), el("i", {}), el("i", {})),
+      sprite(last?.answerer.daemon ?? null, 48)),
+    el("span", {}, el("b", { class: "count" }, String(talk.active)), " ",
+      talk.active === 1 ? "question waits between the lanes." : "questions wait between the lanes."),
+    el("small", { class: "dim" }, talk.why ? talk.why : talk.talk.length ? `${talk.talk.length} asked in all · see them`
+      : "No lane has asked another anything yet.")));
+}
+
+/** the modal's view changes in place: in a FULL VIEW tab the address follows it, so a reload opens the same view */
+function showTalk(hash) {
+  const d = $("talk");
+  if (d.open && d.classList.contains("full")) history.replaceState(null, "", "/" + hash);
+  show("talk", hash);
+}
+
+function redmineLink(t, words) {
+  return t.redmine ? el("a", { class: "tid", href: `http://roverbyteseer:3333/issues/${t.redmine}`, target: "_blank", rel: "noopener",
+                               title: "Open it in Redmine" }, words ?? t.ticket)
+    : el("span", { class: "tid" }, words ?? t.ticket);
+}
+
+function openTalk(key) {
+  if (key) return openOneTalk(key);
+  const rows = talk.talk.filter((t) => talkAll || t.active);
+  $("talk-back").hidden = true;
+  $("talk-title").textContent = "AGENTS TALKING";
+  $("talk-body").replaceChildren(...[
+    el("p", { class: "dim small" }, "A lane's daemon asks another's in the ticket itself, and the other answers there."),
+    el("div", { class: "filters", role: "group", "aria-label": "Show" },
+      el("button", { class: "chip", "aria-pressed": String(!talkAll), onclick: () => { talkAll = false; openTalk(); } }, `ACTIVE ${talk.active}`),
+      el("button", { class: "chip", "aria-pressed": String(talkAll), onclick: () => { talkAll = true; openTalk(); } }, `ALL ${talk.talk.length}`)),
+    rows.length ? el("ul", { class: "talks" }, rows.map(talkRow))
+      : el("p", { class: "dim" }, talkAll ? "No lane has asked another anything yet." : "No question waits between the lanes just now.")]);
+  showTalk(talkAll ? "#talk=all" : "#talk");
+}
+
+function talkRow(t) {
+  const asker = laneName(t.asker, t.from), answerer = laneName(t.answerer, t.to);
+  return el("li", { class: `talk-row${t.active ? " active" : ""}` }, redmineLink(t),
+    el("button", { class: "talk-lines", onclick: () => openOneTalk(t.key), "aria-label": `${t.ticket}: ${asker} asks ${answerer}` },
+      el("span", { class: "line", title: asker }, sprite(t.asker.daemon, 32, "sprite small"),
+        el("span", { class: "words" }, firstLine(t.question) || "(its choices only)")),
+      el("span", { class: "line", title: answerer }, sprite(t.answerer.daemon, 32, "sprite small"),
+        t.answer ? el("span", { class: "words" }, firstLine(t.answer.text))
+          : el("span", { class: "words dim" }, t.closed ? "Never answered: the ticket closed." : `Waiting for ${answerer} to answer…`))));
+}
+
+function speech(who, lane, verb, at, words, choices = []) {
+  return el("article", { class: "speech" }, sprite(who.daemon, 48),
+    el("div", {}, el("small", { class: "dim" }, `${laneName(who, lane)}${lane ? ` (lane ${lane})` : ""} ${verb} · ${ago(at)}`),
+      el("div", { class: "md" }, md(words)),
+      choices.length ? el("ol", { class: "talk-choices" }, choices.map((c) => el("li", {}, inline(c)))) : null));
+}
+
+function openOneTalk(key) {
+  const t = talk.talk.find((x) => x.key === key);
+  $("talk-back").hidden = false;
+  if (!t) {
+    $("talk-title").textContent = "AGENTS TALKING";
+    $("talk-body").replaceChildren(el("p", { class: "dim" }, `No question ${key} here: it may be older than the newest ${talk.talk.length}.`));
+  } else {
+    $("talk-title").textContent = `${t.ticket} · ${t.status.toUpperCase()}`;
+    $("talk-body").replaceChildren(...[
+      el("h2", { class: "ticket-title" }, inline(t.title)),
+      el("p", { class: "dim small" }, redmineLink(t, "Open it in Redmine ↗"), " · ",
+        el("button", { class: "link", onclick: () => openTicket(t.ticket) }, "its page here")),
+      speech(t.asker, t.from, "asks", t.asked, t.question, t.choices),
+      t.answer ? speech(t.answerer, t.to, "answers", t.answer.at, t.answer.text)
+        : el("p", { class: "dim talk-wait" }, sprite(t.answerer.daemon, 32, "sprite small"),
+            t.closed ? " Never answered: the ticket closed." : ` Waiting for ${laneName(t.answerer, t.to)} to answer.`)]);
+  }
+  showTalk(`#talk=${encodeURIComponent(key)}`);
+}
+$("talk-back").addEventListener("click", () => openTalk());
+
 // ---- the modals ----------------------------------------------------------------------------------------------------
 
 function show(id, hash) {
@@ -137,7 +227,7 @@ function show(id, hash) {
   $(`${id}-full`).href = "/" + hash;
   if (!d.open) d.showModal();
 }
-for (const id of ["lane", "ticket", "release"])
+for (const id of ["lane", "ticket", "release", "talk"])
   $(id).addEventListener("close", () => { if (location.hash) history.replaceState(null, "", location.pathname); $(id).classList.remove("full"); });
 
 /** A lane's own page (E-6, the user 2026-11-21 by multiple choice): the daemon employee's profile, its work, its ARETE
@@ -408,18 +498,21 @@ function openAllReleases() {
 // ---- reading, now and every minute ---------------------------------------------------------------------------------
 
 async function load() {
-  const [b, r] = await Promise.allSettled([api("GET", "/api/board"), api("GET", "/api/releases")]);
+  const [b, r, k] = await Promise.allSettled([api("GET", "/api/board"), api("GET", "/api/releases"), api("GET", "/api/talk")]);
   if (b.status === "fulfilled") { board = b.value.board; why = b.value.why ?? ""; }
   else if (!board) why = b.reason.message;
   if (r.status === "fulfilled") releases = r.value.releases;
+  if (k.status === "fulfilled") talk = k.value;
   draw();
+  drawTalking();
 }
 
 function fromHash() {
-  const m = /^#(ticket|release|lane)=(.+)$/.exec(location.hash);
+  if (location.hash === "#talk" || location.hash === "#talk=all") { talkAll = location.hash === "#talk=all"; openTalk(); return; }
+  const m = /^#(ticket|release|lane|talk)=(.+)$/.exec(location.hash);
   if (!m) { if (location.hash === "#releases") openAllReleases(); return; }
   const v = decodeURIComponent(m[2]);
-  if (m[1] === "ticket") openTicket(v); else if (m[1] === "release") openRelease(v); else openLane(v);
+  if (m[1] === "ticket") openTicket(v); else if (m[1] === "release") openRelease(v); else if (m[1] === "talk") openTalk(v); else openLane(v);
 }
 
 draw();   // "Reading the tickets…" while the first read (a few seconds of Redmine) is under way
