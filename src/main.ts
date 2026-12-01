@@ -17,6 +17,7 @@
 // accounts) has pulled the mirrored tickets from the always-on one ($PRAXIS_REPLICA, or http://roverbyteseer:4742; "off"
 // for none), the dashboard reads them there, and Redmine only until then.
 import { hubEnv } from "./downdrift.ts";   // C-507
+import { GamePlayer } from "./player.ts";   // E-8
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -155,6 +156,7 @@ const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(RO
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),
                            hub,   // C-507
+                           gamePlayer: new GamePlayer({ hub }),   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)
                            laneDaemons,
                            publicPlayer: (process.env.EUDAIMONIA_PUBLIC_PLAYER ?? "https://play.daemons.codemusic.ca") || null });

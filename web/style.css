@@ -405,3 +405,8 @@ label.play-way input { width: auto; flex: none; margin: 3px 0 0; }
 .pull a.review { font-size: 12px; letter-spacing: .06em; font-weight: 700; color: var(--ok); }
 .pull a.review.v-needs-changes { color: var(--bad); }
 .pull a.review.v-questions { color: var(--accent); }
+
+/* E-8: the players -- YOUR PLAYER's two choices, and INSTINCT at SIGN IN, balancing REASON where it is the default */
+.players { display: flex; gap: 10px; }
+.player-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 110px; }
+.signin-player { vertical-align: middle; margin-right: 10px; image-rendering: pixelated; }

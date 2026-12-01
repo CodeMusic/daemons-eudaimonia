@@ -41,6 +41,7 @@ before(async () => {
     cards: { "1": { number: "001", name: "ONE", types: ["GROWTH"], category: "FIRST", art: { front: "gfx/daemons/one_front.png" } } } }));
   mkdirSync(join(dir, "art"));
   writeFileSync(join(dir, "art", "player_instinct.png"), PNG);
+  writeFileSync(join(dir, "art", "player_reason.png"), PNG);
 
   const accounts = new Accounts(null, 1 << 10);
   await accounts.open();
@@ -92,8 +93,11 @@ test("the releases, newest first, and each one's notes; a sealed group's PDF", a
 });
 
 test("the player's sprite, from the companion's art", async () => {
-  const r = await fetch(base + "/art/player.png");
+  const r = await fetch(base + "/art/player.png");   // E-8: REASON, the default
   assert.equal(r.status, 200);
+  for (const p of ["reason", "instinct"]) assert.equal((await fetch(`${base}/art/player/${p}.png`)).status, 200);
+  assert.equal((await fetch(base + "/art/player/other.png")).status, 404);
+  assert.deepEqual(await (await fetch(base + "/api/player")).json(), { player: "REASON", from: "default", own: null });
   assert.equal(r.headers.get("content-type"), "image/png");
   assert.equal((await fetch(bare + "/art/player.png")).status, 404);
   assert.equal((await fetch(base + "/art/../accounts.json")).status, 404);

@@ -89,10 +89,20 @@ function inMind(held) {
     : el("p", { class: "dim" }, "Nothing held just now: its sessions hold what is in flight, what waits on you and what comes next as they stop.")];
 }
 
+/** E-8: the player WAITING ON YOU draws -- the household game's choice, else yours, else REASON (src/player.ts) */
+let player = { player: "REASON", from: "default" };
+async function loadPlayer() {
+  try { player = await api("GET", "/api/player"); } catch { /* REASON */ }
+  if (board) drawWaiting();
+}
+document.addEventListener("player-changed", loadPlayer);
+document.addEventListener("me", loadPlayer);
+
 function drawWaiting() {
-  const w = board.waiting;
+  const w = board.waiting, said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
   $("waiting").replaceChildren(...[
-    el("div", { class: "player" }, el("img", { src: "/art/player.png", width: 64, height: 64, alt: "", class: "sprite" }),
+    el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
+      alt: "", class: "sprite", title: `${player.player}${said ? `, ${said}` : ""}` }),
       el("p", {}, w.length ? el("b", {}, plural(w.length, "ticket waits", "tickets wait"), " on you.") : "Nothing waits on you.")),
     w.length && el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))].filter(Boolean));
 }
@@ -383,6 +393,7 @@ function fromHash() {
 }
 
 draw();   // "Reading the tickets…" while the first read (a few seconds of Redmine) is under way
+loadPlayer();   // E-8
 await load();
 fromHash();
 addEventListener("hashchange", fromHash);

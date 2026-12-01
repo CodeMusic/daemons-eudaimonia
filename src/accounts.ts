@@ -24,6 +24,7 @@ export type Kind = "person" | "agent";
 type Hashed = { salt: string; hash: string; n: number };
 export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
+  player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
   mustChange?: boolean;       // a password someone else chose: changed at the next sign-in
@@ -54,8 +55,13 @@ const scrypt = (pw: string, salt: Buffer, n: number) =>
     (e, k) => (e ? rej(e) : res(k))));
 
 /** What an account shows to the page: never a hash. */
+/** E-8: the game's two players, the monkey in the hat, told apart by the tail */
+export const PLAYERS = ["REASON", "INSTINCT"] as const;
+export type Player = (typeof PLAYERS)[number];
+export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
+
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, mustChange: !!(a.mustChange || a.firstPassword),
+  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword),
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
@@ -139,6 +145,14 @@ export class Accounts {
     this.data.sessions = this.data.sessions.filter((s) => s.account !== a.id);
     const session = this.session(a, false);
     return { session, account: shown(a) };
+  }
+
+  /** E-8: a person's own player, or none (null): it draws them where no game of theirs is known */
+  setPlayer(a: Account, player: Player | null) {
+    if (a.kind !== "person") throw new Refused("Only a person has a player.");
+    if (player) a.player = player; else delete a.player;
+    this.save();
+    return shown(a);
   }
 
   setAvatar(a: Account, species: number | null) {

@@ -22,7 +22,8 @@
 //   GET  /api/ticket/<T-n|C-n|E-n>   one ticket: its words, fields and last notes, for its modal
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
-//   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player.png       the player, the monkey
+//   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
+//   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
 //   GET  /api/changes                what was pushed lately in each repository, and the open pull requests, each with
 //                                    the lane whose daemon is to review it (changes.ts)
 //
@@ -46,7 +47,8 @@ import { askHub, relayed, STUDIO_CSP, STUDIO_FILES, throughRelay, type Hub } fro
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
-import { type Account, type Accounts, type Kind, Refused, shown } from "./accounts.ts";
+import { type Account, type Accounts, isPlayer, type Kind, Refused, shown } from "./accounts.ts";
+import { type GamePlayer, which } from "./player.ts";
 import type { Avatars } from "./avatars.ts";
 import { type Egg, isEdition } from "./egg.ts";
 import { TICKET_ID, waitsOnUser } from "./redmine.ts";
@@ -70,6 +72,8 @@ const HEADERS = {
 
 export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?: (line: string) => void; now?: () => number;
                         hub?: Hub | null;   // C-507: the companion hub, for THE DOWNDRIFT STUDIO (downdrift.ts)
+                        /** E-8: the player chosen in the household's game (player.ts; null: none known) */
+                        gamePlayer?: GamePlayer | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
                          *  Redmine until then -- the releases, the companion's art folder */
@@ -180,7 +184,9 @@ export function makeServer(o: Options): Server {
       if (/^\/[a-z0-9_-]+\.(js|css|svg|png|json)$/.test(path)) return file(res, join(o.web, path.slice(1)), "no-cache");
       // the player as the game draws them, from the companion's art: ours, never Nintendo's. INSTINCT, the striding one
       // (E-8, the user 2026-11-22: "INSTINCT for E-8")
-      if (path === "/art/player.png") return o.art ? file(res, join(o.art, "player_instinct.png"), "public, max-age=86400") : notFound(res);
+      // E-8: REASON or INSTINCT by name; /art/player.png is the default, REASON
+      const pl = /^\/art\/player(?:\/(reason|instinct))?\.png$/.exec(path);
+      if (pl) return o.art ? file(res, join(o.art, `player_${pl[1] ?? "reason"}.png`), "public, max-age=86400") : notFound(res);
       const sealed = /^\/release\/(v[0-9]+\.[0-9]+\.x)\/notes\.pdf$/.exec(path);
       if (sealed) {
         const p = o.releases?.pdf(sealed[1]);
@@ -249,6 +255,11 @@ export function makeServer(o: Options): Server {
     }
 
     if (path === "/api/avatars" && method === "GET") return json(res, { groups: o.avatars.groups });
+    // E-8: WAITING ON YOU's player -- the game's choice, else the signed-in person's own, else REASON (player.ts)
+    if (path === "/api/player" && method === "GET") {
+      const mine = who && !who.limited && who.account.kind === "person" ? who.account.player ?? null : null;
+      return json(res, { ...which(o.gamePlayer ? await o.gamePlayer.player() : null, mine), own: mine });
+    }
 
     // ---- THE DASHBOARD: read-only, for anyone --------------------------------------------------------------------------
     if (path === "/api/board" && method === "GET") {
@@ -355,6 +366,10 @@ export function makeServer(o: Options): Server {
     if (who.limited) throw new Refused("Change the password first.", 403);
 
     if (path === "/api/avatar" && method === "POST") return json(res, { account: o.accounts.setAvatar(me, avatar(body.avatar)) });
+    if (path === "/api/player" && method === "POST") {   // E-8: a person's own player, or none
+      if (body.player !== null && !isPlayer(body.player)) throw new Refused("A player is REASON or INSTINCT, or none.");
+      return json(res, { account: o.accounts.setPlayer(me, body.player === null ? null : body.player) });
+    }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
     if (o.spaces && method === "POST") {

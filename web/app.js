@@ -130,7 +130,23 @@ async function openAccount() {
     await refresh(); line();
   });
   $("account-password").hidden = me.kind !== "person";
+  drawPlayer();
   $("account").showModal();
+}
+
+/** E-8: YOUR PLAYER -- REASON or INSTINCT, drawn where no game of yours is known (the game's own choice comes first) */
+function drawPlayer() {
+  const box = $("account-player-section");
+  box.hidden = me.kind !== "person";
+  if (box.hidden) return;
+  const pick = async (p) => {
+    me = (await api("POST", "/api/player", { player: me.player === p ? null : p })).account;
+    drawPlayer();
+    document.dispatchEvent(new CustomEvent("player-changed"));
+  };
+  $("account-player").replaceChildren(...["REASON", "INSTINCT"].map((p) =>
+    el("button", { class: "daemon player-pick", "aria-pressed": String(me.player === p), onclick: () => pick(p) },
+      el("img", { src: `/art/player/${p.toLowerCase()}.png`, width: 64, height: 64, alt: "", class: "sprite" }), p)));
 }
 $("account-change").addEventListener("click", () => openChange(false));
 

@@ -59,7 +59,7 @@
 
 <dialog id="signin" aria-labelledby="signin-title">
   <form method="dialog" id="signin-form">
-    <h2 id="signin-title">SIGN IN</h2>
+    <h2 id="signin-title"><img class="sprite signin-player" src="/art/player/instinct.png" width="48" height="48" alt="">SIGN IN</h2>
     <label>Name <input name="name" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
     <p class="error" role="alert"></p>
@@ -85,6 +85,12 @@
   <h3>YOUR DAEMON</h3>
   <p class="dim">Its sprite is your picture here, and your lane's on THE DASHBOARD.</p>
   <div class="picker" id="account-picker"></div>
+  <section id="account-player-section">
+    <h3>YOUR PLAYER</h3>
+    <p class="dim">REASON or INSTINCT, drawn on THE DASHBOARD where it waits on you, when no game of yours is known: the
+      one you chose in your game comes first. Choose again to have none.</p>
+    <div class="picker players" id="account-player"></div>
+  </section>
   <h3>YOUR PASSWORD</h3>
   <div id="account-password">
     <button id="account-change">CHANGE YOUR PASSWORD</button>
