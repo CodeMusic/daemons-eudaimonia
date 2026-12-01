@@ -13,6 +13,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { tame } from "./review_main.ts";
+import { randomBytes } from "node:crypto";
 import type { Detail } from "./redmine.ts";
 
 /** one ticket as a project's corpus holds it: enough to answer from, never a whole history */
@@ -22,6 +23,8 @@ export type Inline = { title: string; description?: string; notes?: string[] };
 export type Draft = { summary: string; description: string; acceptance: string[]; questions: string[]; note: string; model: string };
 export type Answer = { answer: string; cited: string[]; read: number; of: number; model: string };
 
+/** room to think and then answer: the Tiiny's big thinker reasons first (about 1300 tokens on a short ticket) */
+export const FLESH_TOKENS = 12_000, ASK_TOKENS = 10_000;
 export const ASK_MOST = 600, CORPUS_CHARS = 28_000, PICK_MOST = 30, TEXT_MOST = 1_500, NOTE_MOST = 400;
 const TICKET = /\b[TCEB]-\d{1,5}\b/g;
 
@@ -55,7 +58,8 @@ export function redmineUsers(url: string, o: { fetch?: typeof fetch; ttl?: numbe
   };
 }
 
-const words = (s: string) => (s.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) ?? []).filter((w) => !STOP.has(w));
+// a word as a question and a title both say it: "COPILOT's" and "copilot" are one word
+const words = (s: string) => (s.toLowerCase().replace(/['\u2019]s\b/g, "").match(/[a-z0-9][a-z0-9-]{2,}/g) ?? []).filter((w) => !STOP.has(w));
 const STOP = new Set("the and for with that this from what which when where who how why are was were has have had not but all any can its our you your about into than then there their they them will would should could does did been being more most some such only also just like over under each very".split(" "));
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + " [...]" : s);
 
@@ -95,9 +99,11 @@ export class Tiiny {
       signal: AbortSignal.timeout(this.model.timeoutMs ?? 5 * 60_000),
     });
     if (!r.ok) throw new Error(`the model said ${r.status}`);
-    const v = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-    // a thinking model's reasoning stays out of the reader's way
-    return (v.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    const v = (await r.json()) as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
+    // a thinking model's reasoning stays out of the reader's way; one that thought until it ran out of room said nothing
+    const said = (v.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    if (!said) throw new Error(v.choices?.[0]?.finish_reason === "length" ? "it thought until it ran out of room" : "it said nothing");
+    return said;
   }
 
   /** FLESH OUT: a DRAFT for the reader to accept; `note` is the text the plugin adds as a note if they do */
@@ -120,7 +126,7 @@ export class Tiiny {
       `\nITS WORDS:\n${clip(t.description ?? "", 6000) || "(none yet)"}`,
       notes.length ? `\nITS NEWEST NOTES:\n${notes.map((n) => "- " + clip(n, 1200)).join("\n")}` : "",
     ].join("\n");
-    const said = await this.chat(system, user, 3000), v = jsonIn(said);
+    const said = await this.chat(system, user, FLESH_TOKENS), v = jsonIn(said);
     const draft = {
       summary: tame(String(v?.summary ?? "")).trim(),
       description: tame(String(v?.description ?? (v ? "" : said))).trim(),
@@ -146,7 +152,7 @@ export class Tiiny {
       "Use only what the tickets say. Name the tickets you used by their ids (like T-12) where you use them.",
       "If the tickets do not answer it, say so plainly and say which tickets come closest. Short, plain answers.",
     ].join("\n");
-    const said = await this.chat(system, `THE TICKETS (${blocks.length} of ${corpus.length}):\n\n${blocks.join("\n\n")}\n\nTHE QUESTION: ${q}`, 2500);
+    const said = await this.chat(system, `THE TICKETS (${blocks.length} of ${corpus.length}):\n\n${blocks.join("\n\n")}\n\nTHE QUESTION: ${q}`, ASK_TOKENS);
     const answer = tame(said).trim() || "The model gave no answer.";
     const ids = new Set(blocks.map((b) => b.split(" ")[0]));
     const cited = [...new Set(answer.match(TICKET) ?? [])].filter((x) => ids.has(x));
@@ -163,4 +169,29 @@ export function noteOf(d: { summary: string; description: string; acceptance: st
     d.acceptance.length ? `\n**Done when**\n${d.acceptance.map((a) => `* ${a}`).join("\n")}` : "",
     d.questions.length ? `\n**Still to decide**\n${d.questions.map((a) => `* ${a}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
+}
+
+/** the Tiiny thinks for minutes, longer than a proxy waits: an asking starts a JOB, and the asker comes back for it.
+ *  A job is the asker's alone (by their Redmine login), kept half an hour after it ends, then let go. */
+export type Job = { state: "thinking" | "done" | "failed"; result?: unknown; error?: string };
+export class Jobs {
+  private readonly jobs = new Map<string, Job & { login: string; at: number }>();
+  private readonly keep: number;
+  private readonly now: () => number;
+  constructor(o: { keepMs?: number; now?: () => number } = {}) { this.keep = o.keepMs ?? 30 * 60_000; this.now = o.now ?? Date.now; }
+
+  start(login: string, work: () => Promise<unknown>): string {
+    this.sweep();
+    const id = randomBytes(12).toString("hex"), job = { state: "thinking" as Job["state"], login, at: this.now() } as Job & { login: string; at: number };
+    this.jobs.set(id, job);
+    work().then((r) => { job.state = "done"; job.result = r; job.at = this.now(); },
+                (e) => { job.state = "failed"; job.error = `The Tiiny did not answer (${(e as Error).message}). Try again in a minute.`; job.at = this.now(); });
+    return id;
+  }
+  get(login: string, id: string): Job | null {
+    this.sweep();
+    const j = this.jobs.get(id);
+    return j && j.login === login ? { state: j.state, result: j.result, error: j.error } : null;
+  }
+  private sweep() { for (const [id, j] of this.jobs) if (j.state !== "thinking" && this.now() - j.at > this.keep) this.jobs.delete(id); }
 }

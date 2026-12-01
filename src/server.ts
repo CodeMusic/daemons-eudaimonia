@@ -66,7 +66,7 @@ import { actorOf, type Spaces } from "./spaces.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import type { Minds } from "./mind.ts";
-import { type Inline, type Tiiny } from "./tiiny.ts";
+import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
@@ -118,6 +118,7 @@ export function makeServer(o: Options): Server {
   const publics = (o.publicHosts ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
   // E-19: a request by a public name, through the proxy in the house: the Host is that name and the hops are said
   const isPublic = (req: IncomingMessage) => proxied(req.headers) && publicName(req.headers.host, publics);
+  const tiinyJobs = new Jobs();   // T-661
   const secure = (req: IncomingMessage) => (isPublic(req) ? "; Secure" : "");
   // the front page frames the playground's page, on this same host, as THE EASTER EGG's player (egg.js)
   const port = o.player ?? 4740;
@@ -244,18 +245,21 @@ export function makeServer(o: Options): Server {
       o.machines.take(s);
       return json(res, { ok: true });
     }
-    // the model away or failing is the Tiiny's answer, not this site's fault
-    const asked = async <T,>(f: () => Promise<T>) => {
-      try { return await f(); } catch (e) { throw new Refused(`The Tiiny did not answer (${(e as Error).message}). Try again in a minute.`, 502); }
-    };
-    // T-661: THE TIINY IN REDMINE -- the plugin asks for its reader, with the reader's own Redmine key; never by a public name
-    const tiinyAt = /^\/api\/tiiny\/(flesh|ask)$/.exec(path);
-    if (tiinyAt && method === "POST") {
+    // T-661: THE TIINY IN REDMINE -- the plugin asks for its reader, with the reader's own Redmine key; never by a public name.
+    // The Tiiny thinks for minutes, so an asking answers at once with a job, and the asker comes back for it.
+    const tiinyAt = /^\/api\/tiiny\/(flesh|ask|job\/([0-9a-f]{24}))$/.exec(path);
+    if (tiinyAt && (method === "POST" || (method === "GET" && tiinyAt[2]))) {
       if (isPublic(req)) return notFound(res);
       if (!o.tiiny || !o.redmineUser) throw new Refused("This site has no model to ask (LITELLM_KEY, or roverbyteseer's ~/.litellm.env).", 503);
       const key = String(req.headers["x-redmine-key"] ?? ""), login = key ? await o.redmineUser(key) : null;
       if (!login) throw new Refused("Only someone of this house's Redmine, with their own key, may ask the Tiiny.", 403);
+      if (tiinyAt[2]) {
+        const j = tiinyJobs.get(login, tiinyAt[2]);
+        if (!j) throw new Refused("No such asking of yours (it may have been let go after half an hour).", 404);
+        return json(res, j);
+      }
       const b = await read(req);
+      const tiiny = o.tiiny;
       if (tiinyAt[1] === "flesh") {
         const id = typeof b.ticket === "string" ? b.ticket : "";
         const it = b.item as Inline | undefined;
@@ -265,14 +269,14 @@ export function makeServer(o: Options): Server {
               notes: Array.isArray(it.notes) ? it.notes.slice(-5).map((n) => String(n).slice(0, 4000)) : [] } : null;
         if (!t && !inline) throw new Refused(id ? `${id} is not a ticket this site holds yet.` : "Send {ticket: \"T-12\"} or {item: {title, description, notes}}.", 404);
         log(`the Tiiny fleshes out ${id || "a ticket"} for ${login}`);
-        return json(res, { draft: await asked(() => o.tiiny!.fleshOut(t ?? { ...inline!, id })) });
+        return json(res, { job: tiinyJobs.start(login, async () => ({ draft: await tiiny.fleshOut(t ?? { ...inline!, id }) })) }, 202);
       }
       const project = typeof b.project === "string" ? b.project : "", question = typeof b.question === "string" ? b.question.trim() : "";
       if (!question) throw new Refused("Ask a question.", 400);
       const corpus = o.redmine?.corpus ? await o.redmine.corpus(project) : null;
       if (!corpus) throw new Refused(`The project "${project}" is not one PRAXIS holds yet, so the Tiiny has nothing to read.`, 404);
       log(`the Tiiny answers a question about ${project} for ${login}`);   // never the question: it may be private
-      return json(res, { answer: await asked(() => o.tiiny!.ask(project, corpus, question)) });
+      return json(res, { job: tiinyJobs.start(login, async () => ({ answer: await tiiny.ask(project, corpus, question) })) }, 202);
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     if (method !== "GET" && method !== "HEAD" && !bearer) {

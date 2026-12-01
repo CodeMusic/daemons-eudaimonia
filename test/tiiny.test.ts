@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { request, type Server } from "node:http";
-import { houseModel, noteOf, pick, redmineUsers, Tiiny, type Corpus } from "../src/tiiny.ts";
+import { houseModel, Jobs, noteOf, pick, redmineUsers, Tiiny, type Corpus } from "../src/tiiny.ts";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { makeServer } from "../src/server.ts";
@@ -45,6 +45,8 @@ test("houseModel: the key from the environment or ~/.litellm.env, else none", ()
 
 test("pick: the tickets a question is about, title words first; the open ones when nothing matches", () => {
   assert.deepEqual(pick(CORPUS, "the ferry timetable?").map((t) => t.id), ["T-3", "T-1"]);
+  assert.deepEqual(pick([...CORPUS, { id: "T-4", title: "THE COPILOT's look", status: "Backlog", closed: false, description: "", notes: [] }],
+                        "what about the copilot").map((t) => t.id), ["T-4"], "a possessive is the same word");
   assert.deepEqual(pick(CORPUS, "what about T-2").map((t) => t.id)[0], "T-2");
   assert.deepEqual(pick(CORPUS, "zzz qqq").map((t) => t.id), ["T-1", "T-3", "T-2"]);
 });
@@ -72,6 +74,8 @@ test("fleshOut: words that are not JSON become the description; a thinking model
   assert.equal(d.description, "Just a paragraph.");
   assert.deepEqual(d.acceptance, []);
   assert.equal(noteOf({ summary: "", description: "x", acceptance: [], questions: [] }, "m").includes("Done when"), false);
+  const empty = (async () => new Response(JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "<think>long</think>" } }] }))) as unknown as typeof fetch;
+  await assert.rejects(new Tiiny(MODEL, { fetch: empty }).fleshOut({ title: "x" }), /ran out of room/, "never a blank draft");
 });
 
 test("ask: answered from the chosen tickets, citing only those it was given", async () => {
@@ -121,18 +125,29 @@ test("the API: a Redmine user's key, a ticket or its words, a project PRAXIS hol
   const post = (path: string, body: unknown, key = KEY, extra: Record<string, string> = {}) =>
     fetch(base + path, { method: "POST", headers: { "X-Redmine-Key": key, "Content-Type": "application/json", ...extra }, body: JSON.stringify(body) });
 
-  const flesh = await post("/api/tiiny/flesh", { ticket: "T-1" });
-  assert.equal(flesh.status, 200);
-  assert.equal((await flesh.json()).draft.summary, "s");
-  assert.equal((await post("/api/tiiny/flesh", { item: { title: "Not mirrored", description: "words" } })).status, 200, "its own words");
+  /** an asking starts a job; the asker comes back for it */
+  const done = async (r: Response, key = KEY) => {
+    assert.equal(r.status, 202);
+    const { job } = await r.json();
+    for (;;) {
+      const j = await (await fetch(`${base}/api/tiiny/job/${job}`, { headers: { "X-Redmine-Key": key } })).json();
+      if (j.state !== "thinking") return j;
+      await new Promise((w) => setTimeout(w, 10));
+    }
+  };
+  const flesh = await done(await post("/api/tiiny/flesh", { ticket: "T-1" }));
+  assert.equal(flesh.state, "done");
+  assert.equal(flesh.result.draft.summary, "s");
+  assert.equal((await done(await post("/api/tiiny/flesh", { item: { title: "Not mirrored", description: "words" } }))).state, "done", "its own words");
   assert.equal((await post("/api/tiiny/flesh", { ticket: "T-9" })).status, 404);
   assert.equal((await post("/api/tiiny/flesh", {})).status, 404);
   assert.equal((await post("/api/tiiny/flesh", { ticket: "T-1" }, "x".repeat(40))).status, 403, "not a Redmine user's key");
-  const ask = await post("/api/tiiny/ask", { project: "daemons", question: "what is the ferry?" });
-  assert.equal(ask.status, 200);
-  assert.equal((await ask.json()).answer.of, 3);
+  const ask = await done(await post("/api/tiiny/ask", { project: "daemons", question: "what is the ferry?" }));
+  assert.equal(ask.result.answer.of, 3);
   assert.equal((await post("/api/tiiny/ask", { project: "elsewhere", question: "q" })).status, 404);
   assert.equal((await post("/api/tiiny/ask", { project: "daemons", question: " " })).status, 400);
+  const { job } = await (await post("/api/tiiny/ask", { project: "daemons", question: "q" })).json();
+  assert.equal((await fetch(`${base}/api/tiiny/job/${job}`, { headers: { "X-Redmine-Key": "x".repeat(40) } })).status, 403, "no key, no job");
   const port = (server.address() as AddressInfo).port;
   const pub = await new Promise<number>((done, fail) => {
     const req = request({ host: "127.0.0.1", port, method: "POST", path: "/api/tiiny/ask",
@@ -147,8 +162,22 @@ test("the API: a Redmine user's key, a ticket or its words, a project PRAXIS hol
                              log: () => {}, redmine, tiiny: new Tiiny(MODEL, { fetch: down }), redmineUser: async () => "chris" });
   servers.push(quiet);
   await new Promise<void>((r) => quiet.listen(0, "127.0.0.1", r));
-  const r = await fetch(`http://127.0.0.1:${(quiet.address() as AddressInfo).port}/api/tiiny/flesh`,
-                        { method: "POST", headers: { "X-Redmine-Key": KEY, "Content-Type": "application/json" }, body: JSON.stringify({ ticket: "T-1" }) });
-  assert.equal(r.status, 502);
-  assert.match((await r.json()).error, /The Tiiny did not answer/);
+  const qb = `http://127.0.0.1:${(quiet.address() as AddressInfo).port}`;
+  const started = await (await fetch(`${qb}/api/tiiny/flesh`, { method: "POST", headers: { "X-Redmine-Key": KEY, "Content-Type": "application/json" },
+                                                               body: JSON.stringify({ ticket: "T-1" }) })).json();
+  let failed: { state: string; error?: string };
+  do { failed = await (await fetch(`${qb}/api/tiiny/job/${started.job}`, { headers: { "X-Redmine-Key": KEY } })).json(); } while (failed.state === "thinking");
+  assert.equal(failed.state, "failed");
+  assert.match(failed.error!, /The Tiiny did not answer/);
+});
+
+test("Jobs: the asker's own, kept a while after they end, then let go", async () => {
+  let t = 0;
+  const jobs = new Jobs({ keepMs: 100, now: () => t });
+  const id = jobs.start("chris", async () => 42);
+  assert.equal(jobs.get("someone", id), null, "only the asker sees it");
+  await new Promise((w) => setImmediate(w));
+  assert.deepEqual(jobs.get("chris", id), { state: "done", result: 42, error: undefined });
+  t = 1000;
+  assert.equal(jobs.get("chris", id), null, "let go");
 });
