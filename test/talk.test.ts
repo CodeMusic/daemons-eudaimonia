@@ -55,3 +55,10 @@ test("Awaiting Feedback waits on the user unless its newest question asks lanes 
   assert.equal(newestAsks([{ text: "Requesting Feedback From: @admin @audio" }]), "user");
   assert.equal(newestAsks([{ text: "**A question for the user**\nWhich?" }]), null);
 });
+
+test("T-653: the note DAEMONS tools/tickets.py ask --to writes is a question to that lane, its words and choices kept", () => {
+  const note = "**Requesting Feedback From: @lane-playground @admin** Does THE DASHBOARD show a review request?\n\nChoices:\n- Yes\n- No";
+  assert.deepEqual(asked(note), { to: ["playground"], words: "Does THE DASHBOARD show a review request?" });
+  assert.equal(newestAsks([{ text: note }]), "user");
+  assert.equal(newestAsks([{ text: note.replace(" @admin", "") }]), "lanes");
+});

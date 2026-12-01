@@ -82,6 +82,20 @@ test("E-30: the question a ticket asks, to read signed out -- without its list, 
   assert.equal(ticketQuestion({ notes: [] }), null);
 });
 
+test("T-653: the user's question under its new heading -- the admin tagged -- and never a question between lanes", () => {
+  // exactly what DAEMONS tools/tickets.py ask writes
+  const asked = "**Requesting Feedback From: @admin** Which way should the road go?\n\nChoices:\n- NORTH\n- SOUTH";
+  assert.equal(ticketQuestion({ notes: [{ text: asked }] }), "Which way should the road go?");
+  assert.deepEqual(ticketChoices({ description: "", notes: [{ text: asked }] }), ["NORTH", "SOUTH"]);
+  assert.equal(ticketQuestion({ notes: [{ text: "Requesting Feedback From: @lane-audio, @admin: Free words?\nAnd more." }] }),
+    "Free words?\nAnd more.");
+  const lanes = "**Requesting Feedback From: @lane-audio** Which key?\n\nChoices:\n- C\n- D minor";
+  assert.equal(ticketQuestion({ notes: [{ text: lanes }, { text: asked }] }), "Which way should the road go?");
+  assert.deepEqual(ticketChoices({ description: "", notes: [{ text: lanes }, { text: asked }] }), ["NORTH", "SOUTH"]);
+  assert.equal(ticketQuestion({ notes: [{ text: lanes }] }), null);
+  assert.deepEqual(ticketChoices({ description: "", notes: [{ text: lanes }] }), []);
+});
+
 test("it still waits on the user: a note only; blocked on the user counts, blocked on a ticket does not", async () => {
   const { f, calls } = fakeRedmine();
   const a = new Answers("http://redmine.test", "k", { fetch: f, now: () => NOW, as: "codeuser" });

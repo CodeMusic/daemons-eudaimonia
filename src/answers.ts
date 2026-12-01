@@ -10,7 +10,7 @@
 // A ticket gives its choices the way `tools/tickets.py ask` writes them (DAEMONS): a line "Choices:" and a list under
 // it, in the ticket's newest note that has one, or else its description.
 import { Refused } from "./accounts.ts";
-import { PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
+import { LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
 
 const TIMEOUT_MS = 15 * 1000, TEXT_MOST = 4000, CHOICE_MOST = 300, CHOICES_MOST = 8;
 
@@ -30,23 +30,47 @@ export function choicesOf(text: string): string[] {
   return out.slice(0, CHOICES_MOST);
 }
 
-/** E-30: the question a ticket asks the user, as words to read (signed out too): the newest note that asks one -- the
- *  words `tools/tickets.py ask` writes, "**A question for the user**", or a note with Choices: -- without its list of
- *  choices, which the page draws apart; null when no note asks. */
+// T-653's heading (DAEMONS FRM/README.md): a note whose first line starts "Requesting Feedback From: @<account>" asks
+// whom it tags -- the user when any account is not a lane's (the admin), else only lanes (E-31's AGENTS TALKING, which
+// reads it the same way in talk.ts; kept apart here so neither file imports the other).
+const ASKS = /^\s*(?:\*\*)?\s*requesting feedback from\b/i, TAGGED = /@([A-Za-z0-9_-]+)/g;
+const isLaneTag = (tag: string) =>
+  (LANES as readonly string[]).includes(tag.toLowerCase().replace(/_/g, "-").replace(/^lane-/, ""));
+
+/** a note's T-653 heading: whom it asks and its words after the tags; null when its first line has none */
+function heading(text: string): { asks: "user" | "lanes"; words: string } | null {
+  const lines = text.replace(/\r/g, "").split("\n"), at = lines.findIndex((l) => l.trim());
+  if (at < 0 || !ASKS.test(lines[at])) return null;
+  const tags = [...lines[at].matchAll(TAGGED)].map((m) => m[1]);
+  const rest = lines[at].replace(ASKS, "").replace(/\*\*/g, "").replace(/^\s*:?\s*/, "").replace(TAGGED, "")
+    .replace(/^[\s,:;-]+/, "").trim();
+  return { asks: tags.length && tags.every(isLaneTag) ? "lanes" : "user", words: [rest, ...lines.slice(at + 1)].join("\n") };
+}
+
+/** E-30: the question a ticket asks the user, as words to read (signed out too): the newest note that asks one --
+ *  T-653's "Requesting Feedback From: @admin" (what `tools/tickets.py ask` writes), the older "**A question for the
+ *  user**", or a note with Choices: -- without its list of choices, which the page draws apart; a question only
+ *  between lanes is never the user's; null when no note asks. */
 export function ticketQuestion(t: { notes: { text: string }[] }): string | null {
   for (const n of t.notes) {   // newest first
-    const text = String(n.text ?? "");
-    if (!/a question for the user/i.test(text) && !choicesOf(text).length) continue;
-    const words = text.replace(/\r/g, "").split(/\n\s*(?:\*\*)?choices(?:\*\*)?\s*:?\s*(?:\*\*)?\s*\n/i)[0]
+    const text = String(n.text ?? ""), h = heading(text);
+    if (h?.asks === "lanes") continue;
+    if (!h && !/a question for the user/i.test(text) && !choicesOf(text).length) continue;
+    const words = (h ? h.words : text).replace(/\r/g, "").split(/\n\s*(?:\*\*)?choices(?:\*\*)?\s*:?\s*(?:\*\*)?\s*\n/i)[0]
       .replace(/^\*\*A question for the user\*\*\s*(\([^)]*\))?\s*:?\s*/i, "").trim();
     return words || null;
   }
   return null;
 }
 
-/** The choices a ticket gives: its newest note that lists some, else its description. */
+/** The choices a ticket gives: its newest note that lists some (not a question only between lanes), else its
+ *  description. */
 export function ticketChoices(t: { description: string; notes: { text: string }[] }): string[] {
-  for (const n of t.notes) { const c = choicesOf(n.text); if (c.length) return c; }   // notes come newest first
+  for (const n of t.notes) {   // notes come newest first
+    if (heading(String(n.text ?? ""))?.asks === "lanes") continue;
+    const c = choicesOf(n.text);
+    if (c.length) return c;
+  }
   return choicesOf(t.description);
 }
 
