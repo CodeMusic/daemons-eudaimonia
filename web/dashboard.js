@@ -102,7 +102,7 @@ document.addEventListener("me", loadPlayer);
 let waitingFilter = "all";
 const KINDS = [["all", "ALL"], ["decision", "TO DECIDE"], ["blocked", "BLOCKED ON YOU"]];
 const PREFIXES = [["T", "THE GAME"], ["C", "THE COMPANION"], ["E", "EUDAIMONIA"], ["B", "BODIES"]];
-const passes = (t, f) => f === "all" || (f === "decision" ? /needs decision/i.test(t.status) : f === "blocked" ? /blocked/i.test(t.status)
+const passes = (t, f) => f === "all" || (f === "decision" ? /needs decision|awaiting feedback/i.test(t.status) : f === "blocked" ? /blocked/i.test(t.status)
   : t.id.startsWith(f + "-"));
 
 function drawWaiting() {
