@@ -92,7 +92,7 @@ function laneTile(l) {
 
 let voice = null;                     // { lane, name, daemon, depth, phase: "thinking" | "speaking", ctrl, timer }
 const voicePlayer = new Audio();      // one player, primed by the click itself: a voice made later may still play
-const VOICE_POLL_MS = 1200, VOICE_WAIT_MS = 120 * 1000;
+const VOICE_POLL_MS = 1200, VOICE_WAIT_MS = 200 * 1000;   // a few paragraphs are voiced in parts: up to three minutes
 
 function speakButton(lane, name, daemon, depthOf) {
   const b = el("button", { class: "speak", type: "button" });
@@ -152,10 +152,11 @@ async function pressSpeak(lane, name, daemon, depth) {
     if (!r.ok) throw new Error(said.error || `The server said ${r.status}.`);
     if (voice !== v) return;
     caption(v, said.text);
-    let state = said.voice;
+    let state = said.voice, missed = 0;
     for (const until = Date.now() + VOICE_WAIT_MS; state === "making" && Date.now() < until;) {
       await pause(VOICE_POLL_MS, v.ctrl.signal);
-      state = (await (await fetch(`/api/speak/${said.id}`, { signal: v.ctrl.signal })).json()).voice;
+      try { state = (await (await fetch(`/api/speak/${said.id}`, { signal: v.ctrl.signal })).json()).voice; missed = 0; }
+      catch (e) { if (e.name === "AbortError" || ++missed >= 5) throw e; }   // a request lost now and then is asked again
     }
     if (voice !== v) return;
     v.phase = "speaking"; paintVoices();
