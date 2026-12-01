@@ -1,15 +1,16 @@
 // E-10: the tickets in EUDAIMONIA -- every space PRAXIS holds, as a list, a board and a roadmap, a ticket's page with its
 // whole history, and editing (companion docs/PROJECTS.md 10; the user, 2026-11-22: "a priority to build and integrate").
-// Redmine is still the source of the mirrored spaces (T-, C-, E-) until the cut-over (E-11), so those read here and
+// Redmine is still the source of the mirrored spaces (T-, C-, E-, B-) until the cut-over (E-11), so those read here and
 // change in Redmine; a space made here is the site's own, and changes here: each change an event in PRAXIS, written as
 // the account that made it (an agent by its key), then given to the always-on replica on roverbyteseer (replica.ts).
 import { px, type Item, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRROR } from "./mirror.ts";
+import { MIRRORED } from "./redmine.ts";
 import { closedStates, FORM_NAME, kindName, workForm } from "./work.ts";
 
-/** the prefixes the mirror keeps for Redmine's three projects: a space of the site's own takes another */
-export const MIRRORED_PREFIXES = new Set(["T", "C", "E"]);
+/** the prefixes the mirror keeps for Redmine's four projects: a space of the site's own takes another */
+export const MIRRORED_PREFIXES = new Set(MIRRORED);
 /** what a space of the site's own is made from: the WORK form, with Redmine's trackers and statuses, so the cut-over
  *  (E-11) reads both kinds of space alike */
 export function ownForm() {

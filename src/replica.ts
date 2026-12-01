@@ -5,6 +5,7 @@
 // only takes theirs; E-10: a space made on the site is the site's own, and the laptop gives its changes back, so the
 // always-on replica holds them too. It refuses anything in a mirrored space, or a new space under Redmine's prefixes.
 import { px, type Have, type Peer, type Praxis, type PxEvent, type Reach, type Received } from "./praxis.ts";
+import { MIRRORED } from "./redmine.ts";
 
 /** what a replica answers another: what it has seen, and what the other lacks (never a space kept on one phone) */
 export const SENT: readonly Reach[] = ["home", "shared", "public"];
@@ -27,8 +28,8 @@ export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Re
   const ours = (e: PxEvent) => {
     if (!e || typeof e !== "object" || mirrored.has(e.space)) return false;
     const v = e.value as { kind?: unknown; prefix?: unknown } | undefined;
-    if (e.op === "make" && e.item === e.space && v?.kind === "space" && ["T", "C", "E"].includes(String(v.prefix))) return false;
-    if (e.op === "set" && e.item === e.space && e.field === "prefix" && ["T", "C", "E"].includes(String(e.value))) return false;
+    if (e.op === "make" && e.item === e.space && v?.kind === "space" && MIRRORED.includes(String(v.prefix))) return false;
+    if (e.op === "set" && e.item === e.space && e.field === "prefix" && MIRRORED.includes(String(e.value))) return false;
     return true;
   };
   const kept = events.filter(ours);

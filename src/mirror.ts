@@ -1,5 +1,5 @@
 // E-9: Redmine mirrored into PRAXIS, read-only (companion docs/PROJECTS.md 10; the user, 2026-11-22, by multiple choice:
-// a mirror, then one cut-over, with no bridge both ways). Each of our three projects is a SPACE made from the WORK form
+// a mirror, then one cut-over, with no bridge both ways). Each of our four projects is a SPACE made from the WORK form
 // (work.ts); each ticket an item that keeps its id as its handle (T-581 is item 581 of the space whose prefix is T); each
 // journal's words a note that keeps its own time and author; each relation a link. Finishing a ticket pays its lane the
 // kind's ARETE, once, as PRAXIS pays anything (the award's actor is the lane it was assigned to).

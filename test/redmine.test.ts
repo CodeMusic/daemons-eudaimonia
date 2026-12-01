@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { RedmineReader, redmineEnv, waitsOnUser } from "../src/redmine.ts";
 import { Refused } from "../src/accounts.ts";
 
-const PROJECT_IDS: Record<string, number> = { daemons: 2, companion: 3, eudaimonia: 4 };
+const PROJECT_IDS: Record<string, number> = { daemons: 2, companion: 3, eudaimonia: 4, embodied: 5 };
 const NAMES: Record<number, string> = { 2: "DAEMONS", 3: "daemons-companion", 4: "daemons-eudaimonia" };
 let n = 100;
 function issue(project: string, id: string, status: string, o: { lane?: string; order?: number; blocked?: string; updated?: string; closed?: string } = {}) {
@@ -27,11 +27,11 @@ const OPEN: Record<string, ReturnType<typeof issue>[]> = {
             issue("daemons", "T-13", "Needs decision"), issue("daemons", "T-14", "Blocked", { blocked: "the user's pick of three" }),
             issue("daemons", "T-15", "Blocked", { lane: "art", blocked: "T-14" })],
   companion: Array.from({ length: 150 }, (_, i) => issue("companion", `C-${i + 1}`, "Ready", i % 3 ? {} : { lane: "app", order: i })),
-  eudaimonia: [issue("eudaimonia", "E-1", "In progress", { lane: "playground" })],
+  eudaimonia: [issue("eudaimonia", "E-1", "In progress", { lane: "playground" })], embodied: [],
 };
 const CLOSED: Record<string, ReturnType<typeof issue>[]> = {
   daemons: [issue("daemons", "T-9", "Closed", { lane: "game", closed: "2026-11-20T12:00:00Z" })],
-  companion: [], eudaimonia: [issue("eudaimonia", "E-5", "Closed", { lane: "playground", closed: "2026-11-21T08:00:00Z" })],
+  companion: [], eudaimonia: [issue("eudaimonia", "E-5", "Closed", { lane: "playground", closed: "2026-11-21T08:00:00Z" })], embodied: [],
 };
 
 function fake() {
@@ -73,10 +73,10 @@ test("the board: each lane at work or asleep, what waits on the user, each proje
   assert.deepEqual(game.done.map((t) => t.id), ["T-9"]);
   assert.equal(game.working[0].title, "A title for T-10");          // the id is not said twice
   assert.equal(b.lanes.find((l) => l.lane === "art")!.working.length, 0);
-  assert.equal(b.lanes.length, 11);
+  assert.equal(b.lanes.length, 12);   // E-25: and body
   assert.deepEqual(b.waiting.map((t) => t.id).sort(), ["T-13", "T-14"]);   // T-15 is blocked on a ticket, not the user
   assert.deepEqual(b.projects.map((p) => [p.ident, p.open, p.closed, p.working]),
-                   [["daemons", 6, 41, 1], ["companion", 150, 40, 0], ["eudaimonia", 1, 41, 1]]);
+                   [["daemons", 6, 41, 1], ["companion", 150, 40, 0], ["eudaimonia", 1, 41, 1], ["embodied", 0, 40, 0]]);
   assert.equal(b.lanes.find((l) => l.lane === "app")!.next.length, 5);
   assert.ok(calls.every((c) => c.method === "GET" && c.key === "the-key"));
   assert.ok(calls.some((c) => c.url.includes("offset=100")), "the second hundred of a project's tickets is read too");
@@ -95,7 +95,7 @@ test("a minute's cache, shared by callers at the same moment; the last board, ma
   setDown(true);
   const stale = await r.board();
   assert.equal(stale.stale, true);
-  assert.equal(stale.lanes.length, 11);
+  assert.equal(stale.lanes.length, 12);
   const cold = new RedmineReader("http://redmine.test", "k", { fetch: f });
   await assert.rejects(cold.board(), (e: unknown) => e instanceof Refused && e.status === 503);
 });

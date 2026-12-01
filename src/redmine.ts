@@ -12,11 +12,14 @@ export const PROJECTS = [
   { ident: "daemons", name: "DAEMONS", prefix: "T" },
   { ident: "companion", name: "THE COMPANION", prefix: "C" },
   { ident: "eudaimonia", name: "EUDAIMONIA", prefix: "E" },
+  { ident: "embodied", name: "DAEMONS EMBODIED", prefix: "B" },   // E-25: BODIES, since 2026-11-25
 ] as const;
-export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "docs", "ops"] as const;
+/** the prefixes Redmine's projects give their tickets: T- C- E- B- */
+export const MIRRORED = PROJECTS.map((p) => p.prefix) as readonly string[];
+export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"] as const;
 /** The fields a ticket's modal shows, in this order (tools/tickets.py's FIELD_NAMES, less its bookkeeping). */
 export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Branch", "Closed by"];
-export const TICKET_ID = /^[TCE]-\d{1,5}$/;
+export const TICKET_ID = /^[TCEB]-\d{1,5}$/;
 /** E-6, DRAFT: ARETE a lane earns for a ticket it finished, by the ticket's kind (Redmine's tracker), paid once per
  *  close and never taken back for a quiet day -- PRAXIS's rule (companion docs/PROJECTS.md 6) on Redmine's tickets until
  *  the bridge (C-434) brings PRAXIS's own ledger, and these numbers with it. */
@@ -247,7 +250,7 @@ export class RedmineReader {
     };
   }
 
-  /** Redmine's own ids for our three projects, read once. */
+  /** Redmine's own ids for our four projects, read once. */
   private async projects() {
     if (!this.projectIds) {
       const m = new Map<number, string>();

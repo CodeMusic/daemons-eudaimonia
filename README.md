@@ -92,7 +92,7 @@ the user's call: **the mirror** (E-9, this), **tickets here** (E-10: the list, t
 and editing), then **the cut-over** (E-11: `tools/tickets.py` talks to PRAXIS, and Redmine stays as a read-only archive).
 
 - **The always-on replica** runs on roverbyteseer beside Redmine: `./bindEudaimonia.sh replica` (port 4742;
-  `replica always` keeps it running as a login agent). Every two minutes it mirrors Redmine's three projects into
+  `replica always` keeps it running as a login agent). Every two minutes it mirrors Redmine's four projects into
   PRAXIS (`src/mirror.ts`): each project a space made from the WORK form (`src/work.ts`), each ticket an item that keeps
   its id (T-581), each journal's words a note with its own time and author, each relation a link. Closing a ticket
   pays its lane the kind's ARETE once, in PRAXIS's ledger (DRAFT numbers: a Job 5, a Bug 3). It only reads Redmine and

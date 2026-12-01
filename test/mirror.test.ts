@@ -11,7 +11,7 @@ import { eitherTickets, PraxisTickets } from "../src/tickets.ts";
 import { POINTS } from "../src/work.ts";
 
 const PROJECTS: Record<string, { id: number; name: string }> = {
-  daemons: { id: 2, name: "DAEMONS" }, companion: { id: 3, name: "daemons-companion" }, eudaimonia: { id: 4, name: "daemons-eudaimonia" },
+  daemons: { id: 2, name: "DAEMONS" }, companion: { id: 3, name: "daemons-companion" }, eudaimonia: { id: 4, name: "daemons-eudaimonia" }, embodied: { id: 5, name: "daemons-embodied" },
 };
 let statuses = [{ name: "Ready" }, { name: "In progress" }, { name: "Blocked" }, { name: "Needs decision" }, { name: "Deferred" },
                 { name: "Closed", is_closed: true }, { name: "Superseded", is_closed: true }];
@@ -82,7 +82,7 @@ test("the first run brings every ticket in, keeping its id, its journals' times 
   assert.deepEqual(ran.skipped, [`#${issues[4].id} (T-184a)`]);
   assert.equal(ran.links, 1);
   const spaces = new Map(p.spaces().map((s) => [s.prefix, s]));
-  assert.deepEqual([...spaces.keys()].sort(), ["C", "E", "T"]);
+  assert.deepEqual([...spaces.keys()].sort(), ["B", "C", "E", "T"]);
   for (const s of spaces.values()) assert.equal(s.reach, "home");
   const t10 = p.numbered(spaces.get("T")!.id, 10)!;
   assert.equal(t10.handle, "T-10");
@@ -140,7 +140,7 @@ test("the dashboard reads PRAXIS as it read Redmine", async () => {
   const b = await t.board();
   assert.equal(b.stale, false);
   assert.deepEqual(b.projects.map((x) => [x.ident, x.open, x.closed, x.working]),
-                   [["daemons", 3, 1, 1], ["companion", 130, 0, 0], ["eudaimonia", 1, 1, 1]]);
+                   [["daemons", 3, 1, 1], ["companion", 130, 0, 0], ["eudaimonia", 1, 1, 1], ["embodied", 0, 0, 0]]);
   assert.deepEqual(b.waiting.map((x) => x.id), ["T-12"]);
   const game = b.lanes.find((l) => l.lane === "game")!;
   assert.deepEqual([game.working.map((x) => x.id), game.next.map((x) => x.id), game.done.map((x) => x.id)], [["T-10"], ["T-11"], ["T-9"]]);

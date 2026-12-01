@@ -30,7 +30,7 @@ function fakeRedmine() {
     calls.push({ method, path: url.pathname + url.search, body: init?.body ? JSON.parse(String(init.body)) : null, headers });
     const ok = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
     const proj = /^\/projects\/(\w+)\.json$/.exec(url.pathname);
-    if (proj) return ok({ project: { id: { daemons: 2, companion: 3, eudaimonia: 4 }[proj[1]] } });
+    if (proj) return ok({ project: { id: { daemons: 2, companion: 3, eudaimonia: 4, embodied: 5 }[proj[1]] } });
     if (url.pathname === "/issue_statuses.json") return ok({ issue_statuses: [{ id: 1, name: "Ready" }, { id: 4, name: "Needs decision" }] });
     if (url.pathname === "/issues.json") {
       const want = url.searchParams.get("cf_1");

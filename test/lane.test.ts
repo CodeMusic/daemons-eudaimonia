@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ARETE_DRAFT, RedmineReader } from "../src/redmine.ts";
 
-const PIDS: Record<string, number> = { daemons: 2, companion: 3, eudaimonia: 4 };
+const PIDS: Record<string, number> = { daemons: 2, companion: 3, eudaimonia: 4, embodied: 5 };
 let n = 500;
 function issue(project: string, id: string, status: string, lane: string, o: { tracker?: string; closed?: string; updated?: string; order?: number } = {}) {
   return {

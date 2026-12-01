@@ -244,7 +244,7 @@ async function openTicket(id) {
   $("ticket-title").textContent = id;
   $("ticket-body").replaceChildren(el("p", { class: "dim" }, "Reading it…"));
   show("ticket", `#ticket=${id}`);
-  const mirroredId = /^[TCE]-[0-9]+$/.test(id);
+  const mirroredId = /^[TCEB]-[0-9]+$/.test(id);
   const [ir, tr] = await Promise.allSettled([api("GET", `/api/item/${encodeURIComponent(id)}`),
     mirroredId ? api("GET", `/api/ticket/${encodeURIComponent(id)}`) : Promise.reject(new Error(`No ticket ${id} here.`))]);
   if (shown !== id) return;

@@ -11,7 +11,7 @@ import type { Tickets } from "./tickets.ts";
 const run = promisify(execFile);
 export const OWNER = "CodeMusic";
 /** a ticket's id in a commit's subject or a pull request's title: T-581, C-437, E-1 */
-const IDS = /\b([TCE]-[0-9]{1,5})\b/g;
+const IDS = /\b([TCEB]-[0-9]{1,5})\b/g;
 const COMMITS_EACH = 12, COMMITS_MOST = 30, COMMITS_MS = 2 * 60 * 1000, PULLS_MS = 15 * 60 * 1000;
 
 export type Repo = { name: string; dir: string; title: string };
@@ -38,6 +38,7 @@ export function reposBeside(daemons: string, companion: string, root: string, pr
     { name: "daemons-companion", dir: companion, title: "THE COMPANION" },
     { name: "daemons-praxis", dir: `${projects}/daemons-praxis`, title: "PRAXIS" },
     { name: "daemons-eudaimonia", dir: root, title: "EUDAIMONIA" },
+    { name: "daemons-embodied", dir: `${projects}/daemons-embodied`, title: "EMBODIED" },
   ].filter((r) => existsSync(r.dir));
 }
 

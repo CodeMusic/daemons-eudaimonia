@@ -2,7 +2,7 @@
 // "the answer is added to the ticket as a note in the user's name and its status moves back ... so its lane's agent
 // picks it up again. Multiple-choice questions shown as choices where the ticket gives them").
 //
-// This is the site's only write to Redmine, and it does exactly one thing: on a ticket of our three projects that is
+// This is the site's only write to Redmine, and it does exactly one thing: on a ticket of our four projects that is
 // waiting on the user (Needs decision, or Blocked on them), it adds the user's answer as a note and, unless they say it
 // still waits on them, moves it back to Ready. Only a signed-in admin of EUDAIMONIA can ask for it (server.ts). Its key
 // is its own (main.ts, from ~/.redmine.env), never the reader's, never logged, never sent to a page.

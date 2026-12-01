@@ -1,5 +1,5 @@
 // THE SPACES (E-10): every space PRAXIS holds, as a LIST, a BOARD and a ROADMAP, each in a modal with FULL VIEW for a
-// new tab (/#space=T&view=board). The mirrored spaces (T-, C-, E-) are Redmine's until the cut-over (E-11), so they read
+// new tab (/#space=T&view=board). The mirrored spaces (T-, C-, E-, B-) are Redmine's until the cut-over (E-11), so they read
 // here; a space of your own -- made here, signed in -- takes new tickets here, and a ticket's page (dashboard.js) changes
 // it. Opening a ticket is the dashboard's: this asks for it with the event "open-ticket". Every word DRAFT.
 import { $, ago, api, bar, day, el } from "./ui.js";
@@ -8,7 +8,7 @@ import { townOf, townChosen, townsReady, wear } from "./settings.js";
 
 const VIEWS = ["list", "board", "roadmap"];
 const LIST_MOST = 150, DONE_MOST = 12, NEXT_MOST = 5;
-const ROLES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "docs", "ops"];
+const ROLES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"];
 let spaces = [], canMake = false, why = "";
 let current = null;   // { prefix, view, data: { space, rows, canEdit }, filter: { q, lane, closed }, making }
 

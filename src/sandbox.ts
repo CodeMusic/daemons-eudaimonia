@@ -21,6 +21,7 @@ export const REPOS_OF: Record<string, string[]> = {
   T: ["DAEMONS", "pokefirered-daemons", "gpt-play-pokemon-firered-daemons"],
   C: ["daemons-companion", "daemons-praxis"],
   E: ["daemons-eudaimonia"],
+  B: ["daemons-embodied"],   // E-25: BODIES
 };
 /** inside DAEMONS, where each engine is reached (CLAUDE.md's symlinks), made relative to the sandbox's root */
 export const ENGINE_LINKS: Record<string, string> = { engineGba: "pokefirered-daemons", engineAi: "gpt-play-pokemon-firered-daemons",
@@ -35,7 +36,7 @@ export function reposFor(tickets: string[]): string[] {
 
 /** the branch an agent's work goes out on: agent/<lane>/<ticket>, never main */
 export function branchFor(lane: string, ticket: string): string {
-  if (!/^[a-z0-9-]{1,20}$/.test(lane) || !/^[TCE]-\d{1,5}$/.test(ticket)) throw new Error(`no branch for ${lane} ${ticket}`);
+  if (!/^[a-z0-9-]{1,20}$/.test(lane) || !/^[TCEB]-\d{1,5}$/.test(ticket)) throw new Error(`no branch for ${lane} ${ticket}`);
   return `agent/${lane}/${ticket.toLowerCase()}`;
 }
 
