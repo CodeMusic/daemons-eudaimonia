@@ -532,6 +532,7 @@ async function onStart() {
   try { mgbaKeys(); } catch { /* EmulatorJS changed its insides: its own keys, then */ }
   setInterval(keep, 5000);
   setInterval(checkNewer, 120000);
+  startInplay();                               // C-494
   if (save) { putSave(save); last = save; toast("Started from " + saveName); return; }
   keptSave = await store.get(game.base);
   if (!keptSave || blank(keptSave.bytes)) { putSave(new Uint8Array(SAVE_SIZE).fill(0xFF)); newGame(); return; }
@@ -870,6 +871,54 @@ function toast(text, ms = 4000) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $("toast").hidden = true; }, ms);
 }
+
+// ---- C-494: THE GAMES IN PLAY -- this game, reported to the household's hub ---------------------------------------------
+// While a game runs here, a heartbeat every five seconds -- with the save whenever it has changed -- and its screen every
+// half minute go to the playground's server, which carries them to the hub with the key its machine keeps (this page
+// never holds it); THE ENGINE ROOM lists the game among those in play. A goodbye as the page is left. When the hub asks
+// it to end, this game stops reporting and goes on being played. Nothing at all when the server reports to no hub.
+const INPLAY_BEAT_MS = 5000, INPLAY_FRAME_MS = 30000;
+let inplay = null;                             // { id, sent, framedAt, timer }
+const base64 = (b) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+function startInplay() {
+  if (!info || !info.inplay || inplay || !game) return;
+  inplay = { id: `playground-${game.build}-${Math.random().toString(36).slice(2, 10)}`, sent: null, framedAt: 0, timer: 0 };
+  const me = inplay;
+  const beat = async () => {
+    if (inplay !== me) return;
+    let save, b = null;
+    try { b = manager().getSaveFile(); } catch { /* not ready */ }
+    if (b && !blank(b) && b.length >= 0x10000 && !same(b, me.sent)) save = base64(b);
+    try {
+      const r = await fetch("inplay/beat", { method: "POST", headers: { "content-type": "application/json" },
+                                             body: JSON.stringify({ id: me.id, edition: game.edition, debug: game.debug, save }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && save) me.sent = b.slice();
+      if (j.end) { stopInplay(false); toast("The household's hub has stopped listening to this game. Play on.", 6000); return; }
+    } catch { /* the hub away for a moment: the next beat */ }
+    if (inplay === me && Date.now() - me.framedAt >= INPLAY_FRAME_MS) { me.framedAt = Date.now(); screenTo(me.id); }
+  };
+  me.timer = setInterval(beat, INPLAY_BEAT_MS);
+  beat();
+}
+async function screenTo(id) {
+  let body = null, type = "image/png";
+  try { const png = manager().screenshot(); if (png && png.length) body = png; } catch { /* EmulatorJS without it */ }
+  if (!body) {
+    const c = window.EJS_emulator && window.EJS_emulator.canvas;
+    const blob = c && await new Promise((res) => c.toBlob(res, "image/jpeg", 0.8));
+    if (!blob) return;
+    body = blob; type = "image/jpeg";
+  }
+  try { await fetch(`inplay/${id}/frame`, { method: "POST", headers: { "content-type": type }, body }); } catch { /* the next */ }
+}
+function stopInplay(goodbye = true) {
+  if (!inplay) return;
+  clearInterval(inplay.timer);
+  if (goodbye) navigator.sendBeacon(`inplay/${inplay.id}/over`, new Blob(["{}"], { type: "application/json" }));
+  inplay = null;
+}
+addEventListener("pagehide", () => stopInplay(true));
 
 // ---- help: how to play, the companion, and where a daemon can go from here (the user, 2026-10-19) ----------------------
 for (const el of document.querySelectorAll(".help")) el.append($("help-text").content.cloneNode(true));

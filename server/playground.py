@@ -32,6 +32,12 @@ so they are served there.
 --companion URL shows another site instead (the Expo dev server's, http://localhost:8081/, to work on the companion);
 with no export to be had -- no app installed, no Node, or the export failed -- the tab falls back to this host's 8081.
 
+THE GAME PLAYED HERE IS REPORTED TO THE HOUSEHOLD'S HUB (C-494; the hub's half is C-478, daemons-companion
+server/src/game/inplay.ts), where THE ENGINE ROOM lists the games in play: a heartbeat every five seconds as source
+"playground", the save with it whenever it changed (the hub reads it as the trainer card does, in memory, and writes it
+nowhere), the screen now and then, and a goodbye as the page is left. The page never holds the hub's key: it asks here
+(/inplay/...), and this server adds the key its machine keeps -- DAEMONS_HUB_URL and DAEMONS_HUB_KEY in the environment,
+else in $PLAYGROUND_HUB_ENV, ~/.eudaimonia-site.env or ~/.redmine.env. With none, or with --no-inplay, nothing is reported.
 THE ROMS ARE NOT IN THIS REPOSITORY, AND NEVER LEAVE THIS MACHINE'S NETWORK. They are read from DAEMONS' ROM RELEASE/
 (beside this repository: ../DAEMONS, or $DAEMONS_ROOT) at the moment they are asked for -- the newest release each time,
 so a release made while this runs is the next one played -- and this server answers only this machine, the private
@@ -51,6 +57,37 @@ COMPANION = os.environ.get("COMPANION_ROOT") or os.path.join(DAEMONS, "companion
 BUILDS = {"content": "daemonsContent", "context": "daemonsContext",
           "content_debug": "daemonsContent_debug", "context_debug": "daemonsContext_debug"}
 SAVE_MOST = 256 * 1024                          # a save is 128 KB (mGBA's, 16 bytes more); anything near this is not one
+BEAT_MOST, FRAME_MOST = 512 * 1024, 400 * 1024  # C-494: a heartbeat with a save in base64; a screen, as the hub takes it
+INPLAY_ID = re.compile(r"^playground-[A-Za-z0-9._-]{1,52}$")
+
+
+def hub_env():
+    """C-494: the household hub's address and this machine's key for it -- the environment first, then the first env file
+    that names both; None when there is none (the game is then reported nowhere)."""
+    if os.environ.get("DAEMONS_HUB_URL") and os.environ.get("DAEMONS_HUB_KEY"):
+        return os.environ["DAEMONS_HUB_URL"].rstrip("/"), os.environ["DAEMONS_HUB_KEY"]
+    for f in (os.environ.get("PLAYGROUND_HUB_ENV"), "~/.eudaimonia-site.env", "~/.redmine.env"):
+        f = f and os.path.expanduser(f)
+        if not f or not os.path.isfile(f):
+            continue
+        v = {}
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                m = re.match(r"^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$", line)
+                if m:
+                    v[m[1]] = re.sub(r"^([\"'])(.*)\1$", r"\2", m[2])
+        if v.get("DAEMONS_HUB_URL") and v.get("DAEMONS_HUB_KEY"):
+            return v["DAEMONS_HUB_URL"].rstrip("/"), v["DAEMONS_HUB_KEY"]
+    return None
+
+
+def to_hub(hub, path, body, kind):
+    """C-494: one call to the hub with this machine's key: (status, the bytes it answered)."""
+    u = urllib.parse.urlsplit(hub[0] + path)
+    c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=15)
+    c.request("POST", u.path, body=body, headers={"Authorization": "Bearer " + hub[1], "Content-Type": kind})
+    r = c.getresponse()
+    return r.status, r.read()
 
 
 def allowed(host):
@@ -462,6 +499,7 @@ NOT_THROUGH = {"/api/pair", "/api/pair/code", "/api/pair/phones", "/api/pair/for
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     build, base, companion, companions, site = False, RELEASES, None, None, None
+    hub, device = None, "THE PLAYGROUND"                                    # C-494: where the game in play is reported
     status = None
 
     def __init__(self, *a, **k):
@@ -554,7 +592,57 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.proxy()
         if path == "/client-log":
             return self.client_log()
+        if path.startswith("/inplay/"):
+            return self.inplay(path)
         self.send_error(404)
+
+    def inplay(self, path):
+        """C-494: the page's heartbeat, screen and goodbye, carried to the household's hub with this machine's key. The
+        source is always the playground's, the device this machine; the page names only its game and its edition."""
+        if not self.hub:
+            return self.json({"error": "this playground reports to no hub"}, status=404)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if path == "/inplay/beat":
+            if n < 0 or n > BEAT_MOST:
+                return self.json({"error": "a heartbeat is a game's id, its edition and its save"}, status=413)
+            try:
+                b = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.json({"error": "send JSON"}, status=400)
+            gid = str(b.get("id") or "")
+            if not INPLAY_ID.match(gid):
+                return self.json({"error": "an id that begins playground-"}, status=400)
+            edition = "CONTEXT" if str(b.get("edition") or "").lower() == "context" else "CONTENT"
+            beat = {"id": gid, "source": "playground", "edition": edition,    # the hub keeps CONTENT or CONTEXT, nothing else
+                    "device": (self.device + (", DEBUG" if b.get("debug") else ""))[:40]}
+            if isinstance(b.get("save"), str) and b["save"]:
+                beat["save"] = b["save"]
+            body, kind = json.dumps(beat).encode(), "application/json"
+            sub = "/api/games/beat"
+        else:
+            m = re.match(r"^/inplay/([A-Za-z0-9._-]{1,64})/(frame|over)$", path)
+            if not m or not INPLAY_ID.match(m[1]):
+                return self.json({"error": "no such game in play"}, status=404)
+            if m[2] == "frame":
+                kind = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+                if kind not in ("image/jpeg", "image/png") or n <= 0 or n > FRAME_MOST:
+                    return self.json({"error": "a screen is a JPEG or PNG, 400 KB at most"}, status=413)
+                body = self.rfile.read(n)
+            else:
+                body, kind = b"{}", "application/json"
+            sub = f"/api/games/{m[1]}/{m[2]}"
+        try:
+            status, data = to_hub(self.hub, sub, body, kind)
+        except OSError as e:
+            return self.json({"error": f"the hub did not answer: {e}"}, status=502)
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def client_log(self):
         """What went wrong on a tester's device (the page's errors, EmulatorJS's warnings), written in this log beside
@@ -643,7 +731,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.json({"release": label, "editions": sorted(roms), "companion": self.companion,
                               "companions": why is None, "companionsWhy": why,
                               "companionSite": self.site and self.site.url(),
-                              "companionSiteWhy": self.site.why() if self.site else "--companion"}, head)
+                              "companionSiteWhy": self.site.why() if self.site else "--companion",
+                              "inplay": bool(self.hub)}, head)
         if path.startswith("/companion/"):
             return self.proxy(head)
         m = re.match(r"^/save/(daemonsCont(?:ent|ext)(?:_debug)?)\.(sav|json)$", path)
@@ -694,6 +783,7 @@ def main():
     ap.add_argument("--releases", default=RELEASES, help="where the releases are (default: ../DAEMONS/ROM RELEASE)")
     ap.add_argument("--no-companion", action="store_true",
                     help="run no companion of the playground's own: the COMPANION tab shows its site's own server")
+    ap.add_argument("--no-inplay", action="store_true", help="report the game played here to no hub (C-494)")
     ap.add_argument("--companion-port", type=int, default=4731,
                     help="the first of the four companions' ports (CONTENT, CONTEXT, then their DEBUG builds; default 4731)")
     a = ap.parse_args()
@@ -705,6 +795,8 @@ def main():
     site = CompanionSite(not a.companion)
     Handler.build, Handler.base, Handler.companion, Handler.companions = a.build, a.releases, a.companion, companions
     Handler.site = site
+    Handler.hub = None if a.no_inplay else hub_env()                       # C-494
+    Handler.device = f"THE PLAYGROUND on {socket.gethostname().split('.')[0]}"
     sys.stdout.reconfigure(line_buffering=True)
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
     print(f"playground: {label} -- {', '.join(sorted(roms))}")
@@ -730,6 +822,8 @@ def main():
         print(f"playground: the COMPANION tab's site is its own export, at {SITE_PREFIX}/ (data/companion-site/), made "
               "again whenever daemons-companion's HEAD moves, from what is committed there")
         site.ensure()
+    print(f"playground: the game played here is reported to the hub at {Handler.hub[0]} (C-494)" if Handler.hub
+          else "playground: the game played here is reported to no hub (no DAEMONS_HUB_URL and DAEMONS_HUB_KEY)")
     print("playground: answering this machine, private addresses and the tailnet only. Ctrl-C stops it.")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:

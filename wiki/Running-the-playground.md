@@ -38,6 +38,19 @@ its carts in this playground's page.
 **Only this machine, a private network and the tailnet.** Anything else is refused before a byte is read. Keep it that
 way: the ROMs run Nintendo's engine, and the playground exists to show the game to people on your own network.
 
+## The game in play, on the hub
+
+While a game runs, the playground tells the household's hub about it (C-494), and THE ENGINE ROOM lists it among the
+games in play, from THE PLAYGROUND. Every five seconds it sends a heartbeat, with the save whenever it has changed. The
+hub reads the save the way the trainer card does, and keeps it nowhere. The screen goes every half minute, and a
+goodbye when the page is left.
+
+- **The page never holds the hub's key.** It sends to the playground's own server, which adds the key its machine
+  keeps: `DAEMONS_HUB_URL` and `DAEMONS_HUB_KEY` in its environment, or else in `$PLAYGROUND_HUB_ENV`,
+  `~/.eudaimonia-site.env` or `~/.redmine.env`.
+- **With no key, nothing is reported.** `--no-inplay` turns it off.
+- **When the hub asks a game to end, it only stops reporting.** The game goes on being played.
+
 ## Its files
 
 `data/` is ignored by git and is this machine's alone: the saves the browser posts (`data/saves/`), the companions'
