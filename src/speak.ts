@@ -12,7 +12,7 @@
 // same words and voice come back at once), and anyone asking for new words is held to a few in ten minutes.
 // Every word DRAFT.
 import { createHash, randomBytes } from "node:crypto";
-import { askHub, type Hub } from "./downdrift.ts";
+import type { Hub } from "./downdrift.ts";
 import { Refused } from "./accounts.ts";
 import type { LaneDetail, Ticket } from "./redmine.ts";
 
@@ -30,9 +30,11 @@ export type SpeakerOptions = {
   daemon(lane: string): { species: number; name: string } | null;
   mind?(lane: string): string[];
   now?: () => number;
-  ask?: (method: string, path: string, body: string) => Promise<Response>;   // the hub, for tests
+  ask?: (method: string, path: string, body: string, ms: number) => Promise<Response>;   // the hub, for tests
 };
 
+// the hub's thinker answers in seconds; a voice read in parts (a few paragraphs, whole) can take minutes
+const THINK_MS = 60 * 1000, VOICE_MS = 3 * 60 * 1000, VOICE_TEXT_MOST = 2400;
 const KEEP_MS = 30 * 60 * 1000, KEPT_MOST = 80, FRESH_MOST = 6, FRESH_WINDOW_MS = 10 * 60 * 1000, VOICE_MOST = 4 * 1024 * 1024;
 const WORDS: Record<Depth, number> = { home: 34, modal: 90, full: 200 };
 const TOKENS: Record<Depth, number> = { home: 80, modal: 180, full: 380 };
@@ -89,6 +91,17 @@ export function cleaned(text: string, depth: Depth): string {
 /** what is handed to a voice: DAEMONS is said DAY-mons, so every daemon is respelled before it is spoken */
 export const sayable = (text: string) => text.replace(/\bdaemons\b/gi, "daymons").replace(/\bdaemon\b/gi, "daymon");
 
+/** the words as handed to the voice: respelled, on one line, whole sentences up to what one reading takes */
+export function forVoice(text: string): string {
+  let t = sayable(text).replace(/\s*\n+\s*/g, " ").trim();
+  if (t.length > VOICE_TEXT_MOST) {
+    t = t.slice(0, VOICE_TEXT_MOST);
+    const end = Math.max(t.lastIndexOf(". "), t.lastIndexOf("? "), t.lastIndexOf("! "));
+    if (end > VOICE_TEXT_MOST / 2) t = t.slice(0, end + 1);
+  }
+  return t;
+}
+
 /** said without the hub: the dashboard's own facts in a sentence, so a play never says nothing */
 export function plainly(depth: Depth, name: string, l: LaneDetail, waiting: Ticket[]): string {
   const doing = l.working[0];
@@ -106,7 +119,7 @@ type Kept = { id: string; key: string; text: string; voice: Voice; audio: Buffer
 export class Speaker {
   private readonly o: SpeakerOptions;
   private readonly now: () => number;
-  private readonly ask: (method: string, path: string, body: string) => Promise<Response>;
+  private readonly ask: (method: string, path: string, body: string, ms: number) => Promise<Response>;
   private readonly kept = new Map<string, Kept>();          // by key: lane, depth, signed in or not, and the lane's state
   private readonly byId = new Map<string, Kept>();
   private readonly asked = new Map<string, number[]>();     // who asked for new words, when
@@ -114,7 +127,8 @@ export class Speaker {
 
   constructor(o: SpeakerOptions) {
     this.o = o; this.now = o.now ?? (() => Date.now());
-    this.ask = o.ask ?? ((m, p, b) => (o.hub ? askHub(o.hub, m, p, b) : Promise.reject(new Error("no hub"))));
+    this.ask = o.ask ?? ((m, p, b, ms) => (o.hub ? fetch(o.hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
+      headers: { authorization: `Bearer ${o.hub.key}`, "content-type": "application/json" } }) : Promise.reject(new Error("no hub"))));
   }
 
   private forget() {
@@ -144,6 +158,7 @@ export class Speaker {
     this.forget();
     const keyOf = (dp: Depth) => `${laneName}|${dp}|${o.inside ? "in" : "out"}|${state}`;
     const hit = this.kept.get(keyOf(depth));
+    if (hit && hit.voice === "none" && (this.o.hub || this.o.ask !== undefined)) { hit.voice = "making"; void this.voice(hit, d.species); }   // its voice tried again
     if (hit) return this.shown(hit);
     const going = this.pending.get(keyOf(depth));
     if (going) return this.shown(await going);
@@ -165,7 +180,7 @@ export class Speaker {
     if (this.o.hub || this.o.ask !== undefined) {
       try {
         const r = await this.ask("POST", "/api/ai/say", JSON.stringify({ species: d.species, nickname: d.name, tokens: TOKENS[depth],
-          how: howTo(depth, d.name, earlier), about: factsFor(depth, l, waiting, mind) }));
+          how: howTo(depth, d.name, earlier), about: factsFor(depth, l, waiting, mind) }), THINK_MS);
         const j = (await r.json().catch(() => ({}))) as { answer?: string; provider?: string };
         if (r.ok && typeof j.answer === "string" && j.answer.trim()) { text = cleaned(j.answer, depth); by = j.provider ?? "the hub"; }
       } catch { /* said plainly, below */ }
@@ -181,8 +196,8 @@ export class Speaker {
   /** its voice, made after the words are shown: the hub's /api/ai/speak, in the daemon's own recipe */
   private async voice(k: Kept, species: number) {
     try {
-      const r = await this.ask("POST", "/api/ai/speak", JSON.stringify({ text: sayable(k.text).replace(/\n+/g, " ").slice(0, 1200),
-        voice: `daemon:${species}`, ...(k.text.length > 600 ? { whole: true } : {}) }));
+      const text = forVoice(k.text);
+      const r = await this.ask("POST", "/api/ai/speak", JSON.stringify({ text, voice: `daemon:${species}`, ...(text.length > 600 ? { whole: true } : {}) }), VOICE_MS);
       const j = (await r.json().catch(() => ({}))) as { audioBase64?: string; audioMime?: string };
       const audio = r.ok && typeof j.audioBase64 === "string" && j.audioBase64 ? Buffer.from(j.audioBase64, "base64") : null;
       if (audio && audio.length <= VOICE_MOST) { k.audio = audio; k.mime = j.audioMime || "audio/mpeg"; k.voice = "ready"; }

@@ -3,7 +3,7 @@
 // nothing reaches the real one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleaned, factsFor, howTo, plainly, sayable, Speaker } from "../src/speak.ts";
+import { cleaned, factsFor, forVoice, howTo, plainly, sayable, Speaker } from "../src/speak.ts";
 import type { LaneDetail, Ticket } from "../src/redmine.ts";
 
 const t = (id: string, title: string, status: string, lane: string | null = "playground"): Ticket =>
@@ -37,6 +37,10 @@ test("the words are cleaned and cut, and respelled only for the voice", () => {
   assert.ok(cleaned(long, "home").split(/\s+/).length <= 48);
   assert.equal(sayable("The daemons and one Daemon."), "The daymons and one daymon.");
   assert.match(plainly("home", "ENSEMBLE", LANE, []), /^Hi, I am ENSEMBLE, and I am working on The dashboard's daemons speak\.$/);
+  const paragraphs = Array.from({ length: 120 }, (_, i) => `Sentence ${i} of the daemon.`).join(" ") + "\n\nThe end.";
+  const said = forVoice(paragraphs);
+  assert.ok(said.length <= 2400 && said.endsWith("daymon."), "whole sentences, up to one reading, respelled");
+  assert.ok(!said.includes("\n"));
 });
 
 function hub(o: { fail?: boolean; voice?: boolean } = {}) {
@@ -95,6 +99,9 @@ test("with no thinker, it says the dashboard's own facts plainly, and with no vo
   assert.equal(a.text, "Hi, I am ENSEMBLE, and I am working on The dashboard's daemons speak.");
   await until(() => s.voiceOf(a.id)?.voice !== "making");
   assert.equal(s.voiceOf(a.id)!.voice, "none");
+  const again = await s.speak("playground", "home", { inside: false, client: "a" });
+  assert.equal(again.id, a.id);
+  assert.equal(again.voice, "making", "a voice that could not be made is tried again when asked again");
 });
 
 test("a few new things for each asker in ten minutes; a lane with no daemon, or none at all, is refused", async () => {
