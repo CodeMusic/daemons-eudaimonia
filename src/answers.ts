@@ -33,7 +33,7 @@ export function choicesOf(text: string): string[] {
 // T-653's heading (DAEMONS FRM/README.md): a note whose first line starts "Requesting Feedback From: @<account>" asks
 // whom it tags -- the user when any account is not a lane's (the admin), else only lanes (E-31's AGENTS TALKING, which
 // reads it the same way in talk.ts; kept apart here so neither file imports the other).
-const ASKS = /^\s*(?:\*\*)?\s*requesting feedback from\b/i, TAGGED = /@([A-Za-z0-9_-]+)/g;
+const ASKS = /^\s*(?:\*\*)?\s*requesting feedback from\b/i, TAGGED = /(?<![\w@.])@([A-Za-z0-9_-]+)/g;
 const isLaneTag = (tag: string) =>
   (LANES as readonly string[]).includes(tag.toLowerCase().replace(/_/g, "-").replace(/^lane-/, ""));
 

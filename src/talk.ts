@@ -21,7 +21,7 @@ export type TalkNote = { at: string; actor: string; text: string };
 export type TalkTicket = { id: string; title: string; status: string; redmine: number | null; closed: boolean; notes: TalkNote[] };
 
 const HEAD = /^\s*(?:\*\*)?\s*requesting feedback from\b/i;
-const TAG = /@([A-Za-z0-9_-]+)/g;
+const TAG = /(?<![\w@.])@([A-Za-z0-9_-]+)/g;   // an account, never the @ inside DAEMONS@973a33ea (T-652)
 const lanes = new Set<string>(LANES);
 
 /** the lane an account names: "lane-pi-zero", "pi_zero" and "PI-ZERO" are all pi-zero; anything else is no lane */

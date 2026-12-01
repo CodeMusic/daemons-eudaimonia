@@ -94,6 +94,9 @@ test("T-653: the user's question under its new heading -- the admin tagged -- an
   assert.deepEqual(ticketChoices({ description: "", notes: [{ text: lanes }, { text: asked }] }), ["NORTH", "SOUTH"]);
   assert.equal(ticketQuestion({ notes: [{ text: lanes }] }), null);
   assert.deepEqual(ticketChoices({ description: "", notes: [{ text: lanes }] }), []);
+  // the question on the line under the heading, as ask writes it since T-652; an @ inside a word is no account
+  assert.equal(ticketQuestion({ notes: [{ text: "**Requesting Feedback From: @admin**\nWhich way?\n\nChoices:\n- A\n- B" }] }), "Which way?");
+  assert.equal(ticketQuestion({ notes: [{ text: "**Requesting Feedback From: @lane-hub**\nCode review, please: DAEMONS@973a33ea." }] }), null);
 });
 
 test("it still waits on the user: a note only; blocked on the user counts, blocked on a ticket does not", async () => {

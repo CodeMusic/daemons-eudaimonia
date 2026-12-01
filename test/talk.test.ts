@@ -62,3 +62,12 @@ test("T-653: the note DAEMONS tools/tickets.py ask --to writes is a question to 
   assert.equal(newestAsks([{ text: note }]), "user");
   assert.equal(newestAsks([{ text: note.replace(" @admin", "") }]), "lanes");
 });
+
+test("T-652: an @ inside a word is no account -- a review naming DAEMONS@973a33ea asks only its lanes", () => {
+  const review = "**Requesting Feedback From: @lane-hub @lane-app**\nCode review, please: DAEMONS@973a33ea.\n\nChoices:\n- Approve\n- Changes needed";
+  assert.deepEqual(asked(review), { to: ["hub", "app"], words: "Code review, please: DAEMONS@973a33ea." });
+  assert.equal(newestAsks([{ text: review }]), "lanes");
+  const onOneLine = "Requesting Feedback From: @lane-hub please read DAEMONS@973a33ea";
+  assert.deepEqual(asked(onOneLine), { to: ["hub"], words: "please read DAEMONS@973a33ea" });
+  assert.equal(newestAsks([{ text: onOneLine }]), "lanes");
+});
