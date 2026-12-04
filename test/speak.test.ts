@@ -3,6 +3,7 @@
 // nothing reaches the real one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { Presence } from "../src/presence.ts";
 import { cleaned, factsFor, forVoice, howTo, plainly, sayable, Speaker } from "../src/speak.ts";
 import type { LaneDetail, Ticket } from "../src/redmine.ts";
 
@@ -118,4 +119,38 @@ test("a few new things for each asker in ten minutes; a lane with no daemon, or 
   await s2.speak("playground", "home", { inside: false, client: "busy" });
   await assert.rejects(speaker(h, { daemon: false }).speak("playground", "home", { inside: false, client: "a" }), /no daemon to speak/);
   await assert.rejects(s.speak("nobody", "home", { inside: false, client: "a" }), /no daemon|No lane/);
+});
+
+// E-48: the speaking daemon says where it is, as the dashboard draws it, and never that it works when it does not
+test("away from its keyboard, it says so -- its work held, never 'working on'", async () => {
+  const NOW = Date.parse("2026-12-04T18:00:00Z"), seen = new Date(NOW - 40 * 60_000).toISOString();
+  const away = { state: "away" as const, seen, sessions: 0 };
+  const facts = factsFor("home", LANE, [], [], away, NOW);
+  assert.match(facts, /looking out of the window; you were last seen at work 40 minutes ago\. You are NOT working right now/);
+  assert.match(facts, /Held in progress, waiting for you: The dashboard's daemons speak/);
+  assert.doesNotMatch(facts, /In hand now/);
+  assert.match(factsFor("home", LANE, [], [], { state: "working", seen: new Date(NOW).toISOString(), sessions: 1 }, NOW), /at your keyboard, working[\s\S]*In hand now/);
+  assert.match(factsFor("home", LANE, [], [], { state: "offline", seen: null, sessions: 0 }, NOW), /offline, asleep; you have not been seen at work here yet/);
+  assert.match(howTo("home", "ENSEMBLE", [], "idle"), /you are not at your keyboard/);
+  assert.doesNotMatch(howTo("home", "ENSEMBLE", [], "idle"), /working on/);
+  assert.equal(plainly("home", "ENSEMBLE", LANE, [], { state: "idle", seen: new Date(NOW - 12 * 60_000).toISOString(), sessions: 0 }, NOW),
+               "Hi, I am ENSEMBLE; I've stepped away for a coffee, last seen at work 12 minutes ago, with The dashboard's daemons speak held for when I'm back.");
+  assert.match(plainly("home", "ENSEMBLE", LANE, [], { state: "working", seen: null, sessions: 1 }, NOW), /I am working on/);
+
+  // the Speaker asks its thinker with where it is, and new words once that changes
+  let where: Presence = away;
+  const h = hub();
+  const s = new Speaker({ hub: null, ask: h.ask, now: () => NOW, lane: async () => LANE, waiting: async () => [],
+                          daemon: () => ({ species: 1, name: "ENSEMBLE" }), presence: () => where });
+  await s.speak("playground", "home", { inside: false, client: "a" });
+  const said = h.calls.filter((c) => c.path === "/api/ai/say");
+  assert.match(said[0].body.about, /You are NOT working right now/);
+  assert.match(said[0].body.how, /not at your keyboard/);
+  await s.speak("playground", "home", { inside: false, client: "a" });
+  assert.equal(h.calls.filter((c) => c.path === "/api/ai/say").length, 1, "kept while it stays where it is");
+  where = { state: "working", seen: new Date(NOW).toISOString(), sessions: 1 };
+  await s.speak("playground", "home", { inside: false, client: "a" });
+  const again = h.calls.filter((c) => c.path === "/api/ai/say");
+  assert.equal(again.length, 2, "back at its keyboard: new words");
+  assert.match(again[1].body.about, /at your keyboard, working/);
 });

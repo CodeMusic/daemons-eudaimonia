@@ -10,11 +10,14 @@
 // the dashboard already shows -- its tickets, their notes, what waits on the user -- and its WORKING MEMORY only for
 // someone signed in. A public page asks it, so what is said is kept while the lane's work stands still (asked again, the
 // same words and voice come back at once), and anyone asking for new words is held to a few in ten minutes.
+// E-48: it says where it is as THE DASHBOARD draws it -- at its keyboard only on a live heartbeat, else getting a
+// coffee, away at the window or asleep, with when it was last seen -- and never says it is working when it is not.
 // Every word DRAFT.
 import { createHash, randomBytes } from "node:crypto";
 import type { Hub } from "./downdrift.ts";
 import { Refused } from "./accounts.ts";
 import type { LaneDetail, Ticket } from "./redmine.ts";
+import type { Presence, PresenceState } from "./presence.ts";
 
 export type Depth = "home" | "modal" | "full";
 export const DEPTHS: readonly Depth[] = ["home", "modal", "full"];
@@ -29,6 +32,8 @@ export type SpeakerOptions = {
   question?(id: string): Promise<string | null>;
   daemon(lane: string): { species: number; name: string } | null;
   mind?(lane: string): string[];
+  /** E-48: where the lane is now (null or absent: not known here, and the tickets alone are spoken of) */
+  presence?(lane: string): Presence | null;
   now?: () => number;
   ask?: (method: string, path: string, body: string, ms: number) => Promise<Response>;   // the hub, for tests
 };
@@ -40,14 +45,16 @@ const WORDS: Record<Depth, number> = { home: 34, modal: 90, full: 200 };
 const TOKENS: Record<Depth, number> = { home: 80, modal: 180, full: 380 };
 
 /** how each depth is to be said, to the hub's thinker (words to a model, never shown) */
-export function howTo(depth: Depth, name: string, earlier: string[]): string {
+export function howTo(depth: Depth, name: string, earlier: string[], state: PresenceState | null = null): string {
   const rules = "Speak aloud, as yourself, to someone looking at the site's dashboard. Plain spoken words only: no lists, no " +
     "markdown, no headings. Name a ticket by what it is about, not by its number. Say only what the facts below say: a " +
     "ticket waiting is not being built, and nothing is done that they do not say is done. Never write the word 'demon'.";
   const said = earlier.length ? ` You have already said: ${earlier.map((e) => `"${e}"`).join(" and ")} -- do not say any of it again.` : "";
   if (depth === "home")
     return `${rules} Say ONE sentence, at most ${WORDS.home} words, that begins "Hi, I am ${name}," and says what you are ` +
-      "working on and how far along it is; if you have nothing in hand, say that you are resting and what waits for you.";
+      (state && state !== "working"
+        ? "says where you are right now, as the facts say (you are not at your keyboard), and what you hold for when you are back."
+        : "working on and how far along it is; if you have nothing in hand, say that you are resting and what waits for you.");
   if (depth === "modal")
     return `${rules} Say ONE short paragraph, at most ${WORDS.modal} words, with the detail your greeting left out: what the ` +
       `work in hand is for, what comes next, and what you finished lately. Do not greet again.${said}`;
@@ -56,12 +63,33 @@ export function howTo(depth: Depth, name: string, earlier: string[]): string {
     `time. Do not greet again.${said}`;
 }
 
+/** E-48: how long ago, said aloud: "a moment", "12 minutes", "3 hours", "2 days" */
+export function agoSaid(iso: string | null, now: number): string | null {
+  if (!iso) return null;
+  const m = Math.max(0, (now - new Date(iso).getTime()) / 60_000);
+  return m < 2 ? "a moment" : m < 90 ? `${Math.round(m)} minutes` : m < 36 * 60 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`;
+}
+
+/** E-48: where the daemon is, in a line to its thinker (words to a model, never shown) */
+export function whereFacts(p: Presence | null, now: number): string | null {
+  if (!p) return null;
+  const seen = agoSaid(p.seen, now), last = seen ? `you were last seen at work ${seen} ago` : "you have not been seen at work here yet";
+  if (p.state === "working") return "Right now you are at your keyboard, working: a session of your lane was seen at work just now.";
+  const where = p.state === "idle" ? "you have stepped away from your keyboard for a coffee"
+    : p.state === "away" ? "you are away from your keyboard, looking out of the window" : "you are offline, asleep";
+  return `Right now ${where}; ${last}. You are NOT working right now: never say you are, and speak of the work in hand as held for when you are back.`;
+}
+
 const line = (t: Ticket) => `${t.title.replace(/\s+/g, " ").slice(0, 160)} (${t.status})`;
 
 /** what the daemon knows at a depth: only what the dashboard shows at it, deeper adding more */
-export function factsFor(depth: Depth, l: LaneDetail, waiting: { t: Ticket; question: string | null }[], mind: string[]): string {
+export function factsFor(depth: Depth, l: LaneDetail, waiting: { t: Ticket; question: string | null }[], mind: string[],
+                         p: Presence | null = null, now = Date.now()): string {
   const out = [`You are the daemon of the ${l.lane} lane of the DAEMONS project.`];
-  out.push(l.working.length ? `In hand now: ${l.working.map(line).join("; ")}.` : "Nothing is in hand now.");
+  const where = whereFacts(p, now);
+  if (where) out.push(where);
+  const away = !!p && p.state !== "working";
+  out.push(l.working.length ? `${away ? "Held in progress, waiting for you" : "In hand now"}: ${l.working.map(line).join("; ")}.` : "Nothing is in hand now.");
   const lately = l.history.slice(0, depth === "home" ? 2 : 6).map((h) => `on ${h.title.slice(0, 80)}: ${h.text.replace(/\s+/g, " ").slice(0, 200)}`);
   if (lately.length) out.push(`Your latest notes: ${lately.join(" | ")}.`);
   out.push(l.next.length ? `Waiting for you to start: ${l.next.length} ticket${l.next.length === 1 ? "" : "s"}` +
@@ -104,8 +132,15 @@ export function forVoice(text: string): string {
 }
 
 /** said without the hub: the dashboard's own facts in a sentence, so a play never says nothing */
-export function plainly(depth: Depth, name: string, l: LaneDetail, waiting: Ticket[]): string {
+export function plainly(depth: Depth, name: string, l: LaneDetail, waiting: Ticket[], p: Presence | null = null, now = Date.now()): string {
   const doing = l.working[0];
+  if (depth === "home" && p && p.state !== "working") {
+    const seen = agoSaid(p.seen, now);
+    const where = p.state === "idle" ? "I've stepped away for a coffee" : p.state === "away" ? "I'm away from my keyboard, looking out of the window"
+      : "I'm offline just now";
+    return `Hi, I am ${name}; ${where}${seen ? `, last seen at work ${seen} ago` : ""}` +
+      (doing ? `, with ${doing.title} held for when I'm back.` : `, with ${l.next.length} tickets waiting for me.`);
+  }
   if (depth === "home")
     return doing ? `Hi, I am ${name}, and I am working on ${doing.title}.` : `Hi, I am ${name}; I am resting, with ${l.next.length} tickets waiting for me.`;
   if (depth === "modal")
@@ -154,7 +189,8 @@ export class Speaker {
     if (!l) throw new Refused(`No lane ${laneName} here.`, 404);
     const mine = (await this.o.waiting()).filter((t) => t.lane === laneName);
     const mind = o.inside ? this.o.mind?.(laneName) ?? [] : [];
-    const state = createHash("sha256").update(JSON.stringify([d, l.working.map((t) => [t.id, t.status, t.updated]), l.next.map((t) => t.id),
+    const where = this.o.presence?.(laneName) ?? null;   // E-48: its words change when where it is changes
+    const state = createHash("sha256").update(JSON.stringify([d, where?.state ?? null, l.working.map((t) => [t.id, t.status, t.updated]), l.next.map((t) => t.id),
       l.done.slice(0, 5).map((t) => t.id), l.history.slice(0, 6).map((h) => h.at), mine.map((t) => [t.id, t.updated]), mind])).digest("hex").slice(0, 16);
     this.forget();
     const keyOf = (dp: Depth) => `${laneName}|${dp}|${o.inside ? "in" : "out"}|${state}`;
@@ -165,7 +201,7 @@ export class Speaker {
     if (going) return this.shown(await going);
     if (!this.allowed(o.client)) throw new Refused("The daemons have said a lot to you just now. Wait a few minutes and ask again.", 429);
     const earlier = DEPTHS.slice(0, DEPTHS.indexOf(depth)).map((dp) => this.kept.get(keyOf(dp))?.text).filter((t): t is string => !!t);
-    const work = this.compose(keyOf(depth), depth, d, l, mine, mind, earlier);
+    const work = this.compose(keyOf(depth), depth, d, l, mine, mind, earlier, where);
     this.pending.set(keyOf(depth), work);
     try { return this.shown(await work); } finally { this.pending.delete(keyOf(depth)); }
   }
@@ -173,7 +209,7 @@ export class Speaker {
   private shown(k: Kept): Spoken { return { id: k.id, text: k.text, voice: k.voice, by: k.by }; }
 
   private async compose(key: string, depth: Depth, d: { species: number; name: string }, l: LaneDetail, mine: Ticket[],
-                        mind: string[], earlier: string[]): Promise<Kept> {
+                        mind: string[], earlier: string[], where: Presence | null): Promise<Kept> {
     const waiting = depth === "full"
       ? await Promise.all(mine.slice(0, 3).map(async (t) => ({ t, question: await this.o.question?.(t.id).catch(() => null) ?? null })))
       : [];
@@ -181,12 +217,12 @@ export class Speaker {
     if (this.o.hub || this.o.ask !== undefined) {
       try {
         const r = await this.ask("POST", "/api/ai/say", JSON.stringify({ species: d.species, nickname: d.name, tokens: TOKENS[depth],
-          how: howTo(depth, d.name, earlier), about: factsFor(depth, l, waiting, mind) }), THINK_MS);
+          how: howTo(depth, d.name, earlier, where?.state ?? null), about: factsFor(depth, l, waiting, mind, where, this.now()) }), THINK_MS);
         const j = (await r.json().catch(() => ({}))) as { answer?: string; provider?: string };
         if (r.ok && typeof j.answer === "string" && j.answer.trim()) { text = cleaned(j.answer, depth); by = j.provider ?? "the hub"; }
       } catch { /* said plainly, below */ }
     }
-    if (!text) text = plainly(depth, d.name, l, mine);
+    if (!text) text = plainly(depth, d.name, l, mine, where, this.now());
     const k: Kept = { id: randomBytes(12).toString("hex"), key, text, voice: this.o.hub || this.o.ask !== undefined ? "making" : "none",
                       audio: null, mime: "audio/mpeg", by, at: this.now() };
     this.kept.set(key, k); this.byId.set(k.id, k);

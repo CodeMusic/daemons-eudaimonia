@@ -183,6 +183,7 @@ const speaker = tickets ? new Speaker({
   question: async (id) => { const t = await tickets.ticket(id); return t ? ticketQuestion(t) : null; },
   daemon: (lane) => { const id = accounts.agents().get(lane), d = id == null ? null : avatars.daemon(id); return d ? { species: d.id, name: d.name } : null; },
   mind: (lane) => minds.held(lane).map((h) => h.words),
+  presence: (lane) => presence.of(lane),   // E-48: it says where it is, as the dashboard draws it
 }) : null;
 say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their own voices" : "THE DASHBOARD's daemons speak plainly, in words only: no hub");
 
