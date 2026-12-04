@@ -6,6 +6,9 @@
 // own page (E-6): where it works, its ARETE, its work and its history. The one thing it changes: a signed-in admin
 // ANSWERS a ticket that waits on the user from its modal -- a choice where the ticket gives them, their own words, and
 // it goes back to its lane (answers.ts). Every word DRAFT.
+// E-48: a lane is at its keyboard only while its sessions' heartbeats say so (presence.ts); after they stop it gets a
+// coffee (IDLE), then looks out of the window (AWAY), then sleeps (OFFLINE), each with when it was last seen. A site
+// that keeps no presence falls back to the tickets: a ticket in progress is all it knows.
 import { $, ago, api, day, el, plural } from "./ui.js";
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
@@ -57,7 +60,7 @@ function draw() {
       const bar = el("span", { class: "bar", role: "img", "aria-label": `${pc}% closed` }, el("span", {}));
       bar.firstChild.style.width = `${pc}%`;
       return el("div", { class: "project" }, el("b", {}, p.name), bar,
-        el("small", { class: "dim" }, `${p.closed} closed · ${p.open} open${p.working ? ` · ${p.working} at work` : ""}`));
+        el("small", { class: "dim" }, `${p.closed} closed · ${p.open} open${p.working ? ` · ${p.working} in progress` : ""}`));
     }));
     $("lanes").replaceChildren(...board.lanes.map(laneTile));
     drawWaiting();
@@ -66,17 +69,66 @@ function draw() {
   drawReleases();
 }
 
+/** E-48: where a lane is -- working, idle, away or offline -- and the words for it, from its presence (or, where the
+ *  site keeps none, from whether it has a ticket in progress, which is all it can say then) */
+function whereIs(l) {
+  const p = l.presence;
+  const state = p ? p.state : l.working.length ? "working" : "offline";
+  const seen = p?.seen ? ago(p.seen) : null;
+  const word = { working: "at work", idle: "getting a coffee", away: "away", offline: "offline" }[state];
+  const when = !p ? "" : state === "working" ? "" : seen ? ` · seen ${seen}` : " · not seen yet";
+  return { state, cls: state === "offline" ? "offline asleep" : state, word, when, seen };
+}
+
+/** E-48: a mug, drawn as the keyboard is -- its steam rising while the lane's daemon takes a break (IDLE) */
+function mug() {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 20 26"); svg.setAttribute("class", "mug"); svg.setAttribute("aria-hidden", "true");
+  const add = (tag, attrs) => { const e = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); svg.append(e); };
+  for (const [i, x] of [[1, 5], [2, 9]]) add("path", { d: `M${x} 10 q-2 -3 0 -5 q2 -2 0 -5`, class: `steam s${i}` });
+  add("path", { d: "M14 13 h2.2 a2.6 2.6 0 0 1 0 5.2 H14", class: "handle" });
+  add("rect", { x: 2, y: 11, width: 12.5, height: 13, rx: 1.6, class: "cup" });
+  add("rect", { x: 2, y: 11, width: 12.5, height: 2.2, rx: 1, class: "brim" });
+  return svg;
+}
+
+/** E-48: a window, drawn as the keyboard is -- the sky behind its panes, a cloud going by while the daemon looks out (AWAY) */
+function windowPane() {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 56 46"); svg.setAttribute("class", "window"); svg.setAttribute("aria-hidden", "true");
+  const add = (tag, attrs) => { const e = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); svg.append(e); return e; };
+  add("rect", { x: 0, y: 0, width: 56, height: 46, rx: 2, class: "frame" });
+  add("rect", { x: 3, y: 3, width: 50, height: 37, rx: 1, class: "sky" });
+  const cloud = add("g", { class: "cloud" });
+  for (const [cx, cy, r] of [[12, 14, 3.4], [16.5, 12.5, 4.2], [21, 14.5, 3.2]]) {
+    const c = document.createElementNS(ns, "circle"); Object.entries({ cx, cy, r }).forEach(([k, v]) => c.setAttribute(k, v)); cloud.append(c);
+  }
+  add("rect", { x: 3, y: 31, width: 50, height: 9, class: "hill" });
+  add("rect", { x: 27, y: 3, width: 2, height: 37, class: "mullion" });
+  add("rect", { x: 3, y: 20.5, width: 50, height: 2, class: "mullion" });
+  add("rect", { x: -1, y: 40, width: 58, height: 5, rx: 1, class: "sill" });
+  return svg;
+}
+
+/** the lane's scene at a state: at its keyboard, with a coffee beside it, at the window, or asleep */
+function sceneOf(state, who, cls = "scene") {
+  if (state === "away") return el("span", { class: `${cls} at-window` }, windowPane(), who);
+  return el("span", { class: cls }, who, keyboard(),
+    state === "idle" && mug(),
+    state === "offline" && el("span", { class: "zz", "aria-hidden": "true" }, el("i", {}, "z"), el("i", {}, "z"), el("i", {}, "z")));
+}
+
 function laneTile(l) {
-  const working = l.working.length > 0;
-  const scene = el("span", { class: "scene" }, sprite(l.daemon), keyboard(),
-    !working && el("span", { class: "zz", "aria-hidden": "true" }, el("i", {}, "z"), el("i", {}, "z"), el("i", {}, "z")));
+  const w = whereIs(l), working = w.state === "working", held = l.working[0];
+  const scene = sceneOf(w.state, sprite(l.daemon));
   const what = working ? `${plural(l.working.length, "at work", "at work")}${l.next.length ? ` · ${l.open - l.working.length} more` : ""}`
-    : l.open ? `asleep · ${l.open} waiting for it` : "asleep";
-  const tile = el("button", { class: `lane ${working ? "working" : "asleep"}`, onclick: () => openLane(l.lane),
+    : held ? `holds ${held.id}, in progress` : l.open ? `${l.open} waiting for it` : "nothing waiting for it";
+  const tile = el("button", { class: `lane ${w.cls}`, onclick: () => openLane(l.lane),
                         "aria-label": `${l.daemonName ?? l.lane}, the ${l.lane} lane: ${what}` },
     scene,
     el("span", { class: "who" }, el("b", {}, (l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `lane ${l.lane}`)),
-    el("span", { class: "what" }, working ? inline(`${l.working[0].id} ${l.working[0].title}`) : what),
+    el("span", { class: "what" }, working && held ? inline(`${held.id} ${held.title}`) : what),
+    el("span", { class: `seen st-${w.state}` }, working ? (w.seen ? `AT WORK · SEEN ${w.seen.toUpperCase()}` : "AT WORK") : `${w.word.toUpperCase()}${w.when.toUpperCase()}`),
     l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words).join("\n") }, `IN MIND · ${l.mind[0].words}`) : null);
   // E-29: its daemon speaks from the tile -- play on hover, beside the tile's own button (never inside it)
   const cell = el("div", { class: "lane-cell" }, tile, l.daemon != null ? speakButton(l.lane, l.daemonName ?? l.lane, l.daemon, () => "home") : null);
@@ -351,12 +403,13 @@ async function openLane(name) {
                        onclick: () => giveDaemon(l) }, sprite(v.daemon, 96))
       : sprite(v.daemon, 96);
     // E-29: the modal's depth, or the full view's when it fills the tab
-    $("lane-scene").replaceChildren(el("span", { class: "speak-spot" }, el("span", { class: `scene big ${v.working.length ? "working" : "asleep"}` }, pick, keyboard()),
+    $("lane-scene").replaceChildren(el("span", { class: "speak-spot" }, el("span", { class: `lane-state ${whereIs(v).cls}` }, sceneOf(whereIs(v).state, pick, "scene big")),
       v.daemon != null ? speakButton(name, v.daemonName ?? name, v.daemon, () => ($("lane").classList.contains("full") ? "full" : "modal")) : null));
     $("lane").dataset.speaks = name;
     paintVoices();
     $("lane-title").textContent = (v.daemonName ?? v.lane).toUpperCase();
-    $("lane-line").textContent = [`The ${v.lane} lane`, v.since && `on the tickets since ${day(v.since)}`, v.last && `last moved ${ago(v.last)}`,
+    const w = whereIs(v);
+    $("lane-line").textContent = [`The ${v.lane} lane`, v.presence && `${w.word}${w.when}`, v.since && `on the tickets since ${day(v.since)}`, v.last && `last moved ${ago(v.last)}`,
       v.stale && "the tickets can't be reached: as they last stood"].filter(Boolean).join(" · ");
   };
   if (l) head(l);
@@ -379,7 +432,7 @@ async function openLane(name) {
     const bar = el("span", { class: "bar", role: "img", "aria-label": `${pc}% of its tickets here closed` }, el("span", {}));
     bar.firstChild.style.width = `${pc}%`;
     return el("div", { class: "project" }, el("b", {}, p.name), bar,
-      el("small", { class: "dim" }, `${p.closed} done · ${p.open} open${p.working ? ` · ${p.working} at work` : ""}`));
+      el("small", { class: "dim" }, `${p.closed} done · ${p.open} open${p.working ? ` · ${p.working} in progress` : ""}`));
   }));
   const ar = v.arete;
   const arete = el("div", { class: "arete" },
