@@ -53,6 +53,10 @@
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
 //   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?} or {letGo: about | true}
 //
+// PRESENCE (E-48, presence.ts): whether a lane's agent is at its keyboard, from the heartbeats its sessions post as they
+// work (DAEMONS' tools/presence_beat.py, a Claude Code hook), with the lane's own Redmine key; shown on THE DASHBOARD:
+//   POST /api/presence/<lane> {session, beat: working | waiting | ended}
+//
 // An agent calls the API with `Authorization: Bearer <its key>`; a person's browser with the session cookie. A POST
 // from a browser must come from a page of this site (its Origin is this Host), as JSON -- another site's page cannot
 // sign anyone in, out or anywhere else.
@@ -76,6 +80,7 @@ import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import type { Minds } from "./mind.ts";
+import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
@@ -108,6 +113,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
+                        /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
+                        presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
                         tiiny?: Tiiny | null; redmineUser?: ((key: string) => Promise<string | null>) | null;
                         /** E-1's last slice: the commits pushed and the pull requests open (null: none read here) */
@@ -247,6 +254,15 @@ export function makeServer(o: Options): Server {
       return json(res, { lane, held: o.minds.hold(lane, b.hold, { about: typeof b.about === "string" ? b.about : undefined,
                                                                   from: typeof b.from === "string" ? b.from : undefined }) });
     }
+    // E-48: a session of a lane says it is at work, waiting, or gone -- as the lane, with its own Redmine key
+    const beatAt = /^\/api\/presence\/([a-z0-9-]{1,20})$/.exec(path);
+    if (beatAt && method === "POST") {
+      if (!o.presence || !o.laneOf) throw new Refused("This site keeps no presence.", 503);
+      const key = String(req.headers["x-redmine-key"] ?? ""), lane = key ? await o.laneOf(key) : null;
+      if (!lane || lane !== beatAt[1]) throw new Refused("Only the lane itself, with its own Redmine key, says where it is.", 403);
+      const b = await read(req), beat = (BEATS as readonly string[]).includes(String(b.beat)) ? (b.beat as Beat) : "working";
+      return json(res, { lane, presence: o.presence.beat(lane, String(b.session ?? ""), beat) });
+    }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
     if (path === "/api/machines" && method === "POST") {
       const k = String(req.headers["x-machines-key"] ?? ""), digest = (v: string) => createHash("sha256").update(v).digest();
@@ -302,6 +318,8 @@ export function makeServer(o: Options): Server {
     const body = method === "POST" ? await read(req) : {};
     const inside = !!who && !who.limited;   // E-12: a lane's working memory is shown to someone signed in only
     const mindOf = (lane: string) => (inside && o.minds ? o.minds.held(lane) : null);
+    // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
+    const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
     if (path === "/api/me" && method === "GET")
       return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count });
@@ -340,7 +358,7 @@ export function makeServer(o: Options): Server {
       return json(res, { board: { ...board, lanes: board.lanes.map((l) => {
         const daemon = agents.get(l.lane) ?? null;
         return { ...l, account: agents.has(l.lane), daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null,
-                 mind: mindOf(l.lane) };
+                 mind: mindOf(l.lane), presence: presenceOf(l.lane) };
       }) } });
     }
     // E-31: AGENTS TALKING -- the questions one lane's agent put to another in a ticket, and the answers (talk.ts)
@@ -387,7 +405,7 @@ export function makeServer(o: Options): Server {
       if (!l) throw new Refused(`No lane ${lane[1]} here.`, 404);
       const agents = o.accounts.agents(), daemon = agents.get(l.lane) ?? null;
       return json(res, { lane: { ...l, account: agents.has(l.lane), daemon,
-                                 daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, mind: mindOf(l.lane) } });
+                                 daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, mind: mindOf(l.lane), presence: presenceOf(l.lane) } });
     }
     // ---- THE SPACES (E-10): read by anyone, a space of the site's own only when signed in or public -----------------
     const signedIn = !!who && !who.limited;

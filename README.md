@@ -17,8 +17,12 @@ each lane's working memory, the agents, and THE TRIAL before the cut-over. It is
 game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never taken for THE EUDAIMON LAYER.
 
 - **THE DASHBOARD** (E-1, for anyone who reaches the site). Each project's progress; **THE
-  LANES**, each drawn with its daemon at a keyboard while it has a ticket in progress and asleep when it has none, with
-  what it is at, what is next and what it closed lately; **WAITING ON YOU**, drawn with the player, the monkey, for every
+  LANES**, each drawn with its daemon at a keyboard **only while a session of that lane is at work** (E-48: a heartbeat
+  seen in the last five minutes, posted by DAEMONS' `tools/presence_beat.py`, a Claude Code hook, to
+  `POST /api/presence/<lane>` with the lane's own Redmine key), then getting a coffee (IDLE, to half an hour), looking
+  out of the window (AWAY, to three hours) and asleep (OFFLINE), each saying when it was last seen -- the thresholds in
+  `src/presence.ts`, its last beats kept in `presence.json` beside the accounts -- with what it is at, what it holds in
+  progress, what is next and what it closed lately; **WAITING ON YOU**, drawn with the player, the monkey, for every
   ticket that needs the user's decision; and **THE RELEASES**, each opening its notes. A lane, a ticket or a release
   opens in a modal, and FULL VIEW opens it alone in a new tab (`/#ticket=T-465`, `/#release=v11.411.1`, `/#lane=game`).
   It reads the tickets from PRAXIS, mirrored from Redmine (E-9, below), and Redmine itself, with the playground lane's

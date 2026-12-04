@@ -41,6 +41,7 @@ import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { Changes, reposBeside } from "./changes.ts";
 import { laneKeys, Minds } from "./mind.ts";
+import { Presences } from "./presence.ts";
 import { eitherTickets, PraxisTickets } from "./tickets.ts";
 import { houseModel, redmineUsers, Tiiny } from "./tiiny.ts";
 
@@ -141,6 +142,9 @@ const tenancies = new Tenancies(local, { changed: soon });
 // E-12: each lane's WORKING MEMORY, written by tools/tickets.py as the lane -- its Redmine key asked of Redmine
 const minds = new Minds(local, { changed: soon });
 const laneOf = rm ? laneKeys(rm.url) : null;
+// E-48: each lane's PRESENCE, from the heartbeats its sessions post -- kept beside the accounts, so a restart still knows
+// when each lane was last seen
+const presence = new Presences({ file: join(data, "presence.json") });
 const exchange = async () => { await takeFromReplica(); await giveToReplica(); };
 void exchange();
 setInterval(() => void exchange(), 60_000);
@@ -188,7 +192,7 @@ const tiiny = model ? new Tiiny(model) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, changes,
+                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, presence, changes,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),
