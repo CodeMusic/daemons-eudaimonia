@@ -16,6 +16,7 @@
 <script type="module" src="/changes.js"></script>
 <script type="module" src="/settings.js"></script>
 <script type="module" src="/machines.js"></script>
+<script type="module" src="/company.js"></script>
 </head>
 <body>
 <header class="top">
@@ -31,6 +32,7 @@
       <div id="menu" role="menu" hidden>
         <button role="menuitem" data-open="account">YOUR ACCOUNT</button>
         <button role="menuitem" data-open="admin" id="admin-item" hidden>ACCOUNTS</button>
+        <button role="menuitem" id="company-open" hidden>THE COMPANY</button>
         <button role="menuitem" id="signout">SIGN OUT</button>
       </div>
     </div>
@@ -244,6 +246,12 @@
     <p class="dim">How a cart made through its door is played.</p>
     <div class="choices" id="settings-egg"></div>
   </section>
+</dialog>
+
+<dialog id="company" class="wide" aria-labelledby="company-title">
+  <div class="dialog-head"><h2 id="company-title">THE COMPANY</h2><button data-close aria-label="Close">✕</button></div>
+  <p class="dim small">A first look. Nothing here can be changed yet.</p>
+  <div id="company-body"></div>
 </dialog>
 
 <dialog id="release" class="wide" aria-labelledby="release-title">

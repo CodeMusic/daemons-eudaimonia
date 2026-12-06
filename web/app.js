@@ -33,6 +33,7 @@ async function refresh() {
     if (me.avatar != null) img.src = `/sprite/${me.avatar}.png`;
     $("me-name").textContent = me.name.toUpperCase();
     $("admin-item").hidden = !me.admin;
+    $("company-open").hidden = !me.admin;
   }
   document.dispatchEvent(new CustomEvent("me"));
   if (me && limited) openChange(me.first);

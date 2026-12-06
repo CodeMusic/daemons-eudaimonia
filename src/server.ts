@@ -8,6 +8,7 @@
 //   POST /api/password {old, new}                             POST /api/avatar  {avatar}
 //   GET  /api/accounts           (admin) every account        POST /api/accounts {name, kind, admin?, avatar?}
 //   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar, avatar?}
+//   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -69,6 +70,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
+import { company } from "./company.ts";   // E-59
 import { type Egg, isEdition } from "./egg.ts";
 import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
@@ -554,6 +556,10 @@ export function makeServer(o: Options): Server {
       }
     }
 
+    if (path === "/api/company" && method === "GET") {
+      if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+      return json(res, company(o.accounts));
+    }
     if (path === "/api/accounts" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
       return json(res, { accounts: o.accounts.list() });
