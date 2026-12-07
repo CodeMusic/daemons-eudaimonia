@@ -26,6 +26,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { Play } from "./play_server.ts";   // E-66
 import { Accounts } from "./accounts.ts";
 import { Avatars } from "./avatars.ts";
 import { Egg, firstEggPassword } from "./egg.ts";
@@ -197,7 +198,10 @@ const model = houseModel();
 const tiiny = model ? new Tiiny(model) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
-const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+// E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
+const play = new Play({ dir: process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play"), log: say });
+
+const server = makeServer({ play, accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
