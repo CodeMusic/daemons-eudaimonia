@@ -186,6 +186,13 @@ test("the daemons' own retros: lane ops makes the room, any lane joins by its ke
   assert.equal(made.status, 201);
   const art = await as("key-art", "POST", at + "/join", { name: "INKLING" });
   assert.equal((await as("key-art", "POST", at + "/do", { do: "write", column: "keep", text: "The sheets" }, art.cookie)).status, 200);
+  // T-801: its host is told who came in signed in and may start a session, so a stranger with the link is never made its runner
+  const ana = await joined(at, "Ana");
+  await call("POST", at + "/join", { name: "Coll" }, host);
+  const signed = (people: { name: string; signed?: boolean }[]) => people.map((p) => [p.name, p.signed]);
+  assert.deepEqual(signed((await as("key-ops", "GET", at + "/view", undefined, made.cookie)).body.people),
+                   [["THE METRONOME", false], ["INKLING", false], ["Ana", false], ["Coll", true]]);
+  assert.ok(signed((await call("GET", at + "/view", undefined, ana)).body.people).every(([, x]) => x === undefined));
   assert.equal((await as("key-ops", "POST", at + "/do", { do: "phase", to: "sort" }, made.cookie)).status, 200);
   assert.equal((await as("key-ops", "POST", at + "/linear", { do: "send" }, made.cookie)).status, 403);
   assert.equal((await as("key-ops", "GET", "/api/play/linear")).status, 401);

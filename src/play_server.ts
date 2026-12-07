@@ -180,7 +180,9 @@ export class Play {
     if (what === "join" && method === "POST") {
       if (me) return json({ ok: true });
       const host = owns ? r.person(k.host) : null;   // its host, on another machine: the same person
-      this.enter(q, r, host ?? r.join(body.name, "", t));
+      const person = host ?? r.join(body.name, "", t);
+      if (!q.lane && mayHost(account)) person.signed = true;   // T-801: retro.py lets only such a person run the daemons' room
+      this.enter(q, r, person);
       return json({ ok: true });
     }
     if (!me) throw new Refused("Join it first.", 401);

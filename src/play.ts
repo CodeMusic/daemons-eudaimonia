@@ -56,7 +56,7 @@ export function offered(votes: readonly string[], deck: readonly string[]): stri
 }
 
 // ---- what a room holds --------------------------------------------------------------------------------------------------
-export type Person = { id: string; name: string; pass: string };
+export type Person = { id: string; name: string; pass: string; /** came in signed in, as someone who may start a session (T-801) */ signed?: boolean };
 export type Item = { id: string; title: string; number: string | null; hand: Hand | null;
                      /** a Linear ticket (play_linear.ts), and how saving its number went */
                      ticket?: Ticket; saved?: { state: "saving" | "saved" | "failed" | "ask"; why?: string; of?: string; estimate?: string }; saving?: Promise<void> };
@@ -323,7 +323,7 @@ export class Room {
     const open = !!r && (r.phase !== "write" || k.ended !== null), tallied = !!r && (r.phase === "talk" || k.ended !== null);
     return {
       code: k.code, kind: k.kind, name: NAMES[k.kind], title: k.title, now, ended: k.ended, you: me, host: me === k.host, runs: this.runs(me),
-      people: k.people.map((x) => ({ id: x.id, name: x.name, here: online.has(x.id), host: x.id === k.host, runner: x.id === k.runner,
+      people: k.people.map((x) => ({ id: x.id, name: x.name, here: online.has(x.id), host: x.id === k.host, runner: x.id === k.runner, ...(me === k.host ? { signed: !!x.signed } : {}),
                                      voted: p ? !!p.votes[x.id] : undefined, card: p?.shown ? p.votes[x.id] ?? null : undefined })),
       plan: p && {
         deck: p.deck, extra: [UNSURE, COFFEE], items: p.items.map(({ id, title, number, hand, ticket, saved }) => ({ id, title, number, hand, key: ticket?.key ?? null, url: ticket?.url || null,
