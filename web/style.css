@@ -543,3 +543,5 @@ label select { display: block; width: 100%; margin-top: 4px; }
 .stop p { margin: 0; }
 .stop.on { padding: .6rem .8rem; border: 1px solid #d9534f; border-radius: 6px; }
 button.danger { border-color: #d9534f; color: #f0817d; }
+/* E-54: THE TESTS */
+.tag.t-pass { color: var(--ok); } .tag.t-fail { color: var(--bad); font-weight: 700; }

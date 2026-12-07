@@ -46,6 +46,7 @@ import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Changes, reposBeside } from "./changes.ts";
+import { Tests } from "./tests.ts";   // E-54
 import { laneKeys, Minds } from "./mind.ts";
 import { Presences } from "./presence.ts";
 import { eitherTickets, PraxisTickets } from "./tickets.ts";
@@ -167,6 +168,8 @@ setInterval(() => void exchange(), 60_000);
 
 // E-1's last slice: THE CHANGES -- what was pushed lately in the clones beside this one, and GitHub's open pull requests
 const changes = new Changes({ repos: reposBeside(DAEMONS, COMPANION, ROOT, dirname(ROOT)), tickets });
+// E-54: THE TESTS -- each suite's latest result
+const tests = new Tests({ repos: reposBeside(DAEMONS, COMPANION, ROOT, dirname(ROOT)), local: join(homedir(), ".daemons/tests") });
 
 // each lane's daemon, kept in Redmine on the lane's user (lanedaemons.ts): read every minute with the lanes' own keys
 const laneKeyMap = existsSync(envFile) ? laneKeysFrom(readFileSync(envFile, "utf8")) : {};
@@ -222,7 +225,7 @@ if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion",
   catch { say("play: Time Machine could not be told to leave its folder out"); }
 
 const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes,
+                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

@@ -41,6 +41,7 @@
 //   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
 //   GET  /api/changes                what was pushed lately in each repository, and the open pull requests, each with
 //                                    the lane whose daemon is to review it (changes.ts)
+//   GET  /api/tests                  E-54: each repository's and suite's latest result (tests.ts)
 //
 // THE SPACES (E-10): every space PRAXIS holds, its tickets and each ticket's page -- the mirrored ones (Redmine's, until
 // the cut-over) for anyone, a space of the site's own when signed in or public; changes only to the site's own:
@@ -95,6 +96,7 @@ import type { Minds } from "./mind.ts";
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
+import type { Tests } from "./tests.ts";   // E-54
 import { toMerge } from "./merges.ts";   // E-58
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
@@ -139,6 +141,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tiiny?: Tiiny | null; redmineUser?: ((key: string) => Promise<string | null>) | null;
                         /** E-1's last slice: the commits pushed and the pull requests open (null: none read here) */
                         changes?: Changes | null;
+                        /** E-54: each suite's latest result */ tests?: Tests | null;
                         /** E-19: public names this site answers through the house's proxy (dashboard.daemons.codemusic.ca) */
                         publicHosts?: readonly string[];
                         /** E-20: the player's public address, for a page asked by a public name (https://play.daemons.codemusic.ca) */
@@ -538,6 +541,8 @@ export function makeServer(o: Options): Server {
       return json(res, { item: it, canEdit: signedIn && !it.mirrored });
     }
 
+    if (path === "/api/tests" && method === "GET")
+      return json(res, o.tests ? { tests: await o.tests.view() } : { tests: null, why: "This site reads no tests." });
     if (path === "/api/changes" && method === "GET") {
       if (!o.changes) return json(res, { changes: null, why: "This site reads no repositories." });
       const v = await o.changes.view(), agents = o.accounts.agents();
