@@ -38,6 +38,14 @@ server/src/game/inplay.ts), where THE ENGINE ROOM lists the games in play: a hea
 nowhere), the screen now and then, and a goodbye as the page is left. The page never holds the hub's key: it asks here
 (/inplay/...), and this server adds the key its machine keeps -- DAEMONS_HUB_URL and DAEMONS_HUB_KEY in the environment,
 else in $PLAYGROUND_HUB_ENV, ~/.eudaimonia-site.env or ~/.redmine.env. With none, or with --no-inplay, nothing is reported.
+
+THE WIRE'S HOST IS THE PAGE (E-22; DAEMONS docs/wire-spike.md 1): a person in the town says a line a mind wrote, when
+something outside the cartridge is listening. The page (site/wire.js) finds the game's memory in the emulator, keeps the
+handshake, and when the game asks -- only with THE WIRE turned on in it -- posts who was talked to and where (POST
+/wire/line). This server names the map as the hub wants it (the folder and the town's name, read from DAEMONS' engineGba at
+that moment) and carries the ask to the same hub with the same key (its POST /api/wire/line, C-569: one mind and one
+checker for every host); the line comes back wrapped and encoded, and the page writes it into the game. One ask at a
+time. With no hub, with --no-wire, or asked by the public name, there is no host and people say their written lines.
 THE ROMS ARE NOT IN THIS REPOSITORY, AND NEVER LEAVE THIS MACHINE'S NETWORK. They are read from DAEMONS' ROM RELEASE/
 (beside this repository: ../DAEMONS, or $DAEMONS_ROOT) at the moment they are asked for -- the newest release each time,
 so a release made while this runs is the next one played -- and this server answers only this machine, the private
@@ -88,6 +96,68 @@ def to_hub(hub, path, body, kind):
     c.request("POST", u.path, body=body, headers={"Authorization": "Bearer " + hub[1], "Content-Type": kind})
     r = c.getresponse()
     return r.status, r.read()
+
+
+WIRE_MOST = 2048                                # E-22: an ask is a few numbers and a name
+WIRE_BUSY = threading.Lock()                    # one line at a time: the hub's mind is one small machine
+
+
+def wire_maps(root=None):
+    """E-22: {(map group, map number): (the map's folder, the town's name as the game prints it or None)}, from DAEMONS'
+    engineGba as it is now -- tools/wire_bridge.py's map_names(). Read again when map_groups.json changes; {} without it."""
+    gba = os.path.join(root or DAEMONS, "engineGba")
+    groups_file = os.path.join(gba, "data", "maps", "map_groups.json")
+    try:
+        stamp = (groups_file, os.path.getmtime(groups_file))
+    except OSError:
+        return {}
+    if wire_maps.kept[0] == stamp:
+        return wire_maps.kept[1]
+    try:
+        with open(groups_file, encoding="utf-8") as f:
+            groups = json.load(f)
+        try:
+            with open(os.path.join(gba, "src", "data", "region_map", "region_map_sections.json"), encoding="utf-8") as f:
+                towns = {x["id"]: x.get("name") for x in json.load(f)["map_sections"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            towns = {}
+        names = {}
+        for g, group in enumerate(groups["group_order"]):
+            for n, folder in enumerate(groups[group]):
+                town = None
+                try:
+                    with open(os.path.join(gba, "data", "maps", folder, "map.json"), encoding="utf-8") as f:
+                        town = towns.get(json.load(f).get("region_map_section"))
+                except (OSError, ValueError):
+                    pass
+                names[(g, n)] = (folder, town)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    wire_maps.kept = (stamp, names)
+    return names
+
+
+wire_maps.kept = (None, {})
+
+
+def wire_ask(b, maps):
+    """E-22: the page's ask made into the hub's (POST /api/wire/line), or a sentence saying what is wrong with it."""
+    try:
+        group, num, local = int(b.get("mapGroup")), int(b.get("mapNum")), int(b.get("localId"))
+    except (TypeError, ValueError, AttributeError):
+        return "an ask is mapGroup, mapNum and localId, as the game holds them"
+    if not 0 <= local <= 255:
+        return "localId is the person's local id, 0 to 255"
+    where = maps.get((group, num))
+    if not where or not re.fullmatch(r"[A-Za-z0-9_]{1,40}", where[0]):
+        return "no such map in this game"
+    ask = {"map": where[0], "localId": local, "edition": "CONTEXT" if str(b.get("edition") or "").lower() == "context" else "CONTENT"}
+    if where[1]:
+        ask["town"] = str(where[1])[:30]
+    name = b.get("name")
+    if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9 ]{1,7}", name.strip()):
+        ask["name"] = name.strip()
+    return ask
 
 
 def allowed(host):
@@ -500,6 +570,7 @@ NOT_THROUGH = {"/api/pair", "/api/pair/code", "/api/pair/phones", "/api/pair/for
 class Handler(http.server.SimpleHTTPRequestHandler):
     build, base, companion, companions, site = False, RELEASES, None, None, None
     hub, device = None, "THE PLAYGROUND"                                    # C-494: where the game in play is reported
+    wire = None                                                             # E-22: the hub THE WIRE's lines come from
     status = None
 
     def __init__(self, *a, **k):
@@ -594,7 +665,41 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.client_log()
         if path.startswith("/inplay/"):
             return self.inplay(path)
+        if path == "/wire/line":
+            return self.wire_line()
         self.send_error(404)
+
+    def wire_line(self):
+        """E-22: one ask of THE WIRE's, from the page's host to the hub's mind and checker, with this machine's key. Never
+        for the public name: a line costs the house's mind its time."""
+        if not self.wire or self.public():
+            return self.json({"error": "nothing is listening on this playground's wire"}, status=404)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > WIRE_MOST:
+            return self.json({"error": "an ask is who was talked to, and where"}, status=413)
+        try:
+            b = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            return self.json({"error": "send JSON"}, status=400)
+        ask = wire_ask(b, wire_maps())
+        if isinstance(ask, str):
+            return self.json({"error": ask}, status=400)
+        if not WIRE_BUSY.acquire(blocking=False):
+            return self.json({"error": "the wire is carrying another line"}, status=429)
+        try:
+            status, data = to_hub(self.wire, "/api/wire/line", json.dumps(ask).encode(), "application/json")
+        except OSError as e:
+            return self.json({"error": f"the hub did not answer: {e}"}, status=502)
+        finally:
+            WIRE_BUSY.release()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def inplay(self, path):
         """C-494: the page's heartbeat, screen and goodbye, carried to the household's hub with this machine's key. The
@@ -732,7 +837,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                               "companions": why is None, "companionsWhy": why,
                               "companionSite": self.site and self.site.url(),
                               "companionSiteWhy": self.site.why() if self.site else "--companion",
-                              "inplay": bool(self.hub)}, head)
+                              "inplay": bool(self.hub), "wire": bool(self.wire) and not self.public()}, head)
         if path.startswith("/companion/"):
             return self.proxy(head)
         m = re.match(r"^/save/(daemonsCont(?:ent|ext)(?:_debug)?)\.(sav|json)$", path)
@@ -784,6 +889,7 @@ def main():
     ap.add_argument("--no-companion", action="store_true",
                     help="run no companion of the playground's own: the COMPANION tab shows its site's own server")
     ap.add_argument("--no-inplay", action="store_true", help="report the game played here to no hub (C-494)")
+    ap.add_argument("--no-wire", action="store_true", help="be no host for THE WIRE: people say their written lines (E-22)")
     ap.add_argument("--companion-port", type=int, default=4731,
                     help="the first of the four companions' ports (CONTENT, CONTEXT, then their DEBUG builds; default 4731)")
     a = ap.parse_args()
@@ -796,6 +902,7 @@ def main():
     Handler.build, Handler.base, Handler.companion, Handler.companions = a.build, a.releases, a.companion, companions
     Handler.site = site
     Handler.hub = None if a.no_inplay else hub_env()                       # C-494
+    Handler.wire = None if a.no_wire else hub_env()                        # E-22
     Handler.device = f"THE PLAYGROUND on {socket.gethostname().split('.')[0]}"
     sys.stdout.reconfigure(line_buffering=True)
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
@@ -824,6 +931,8 @@ def main():
         site.ensure()
     print(f"playground: the game played here is reported to the hub at {Handler.hub[0]} (C-494)" if Handler.hub
           else "playground: the game played here is reported to no hub (no DAEMONS_HUB_URL and DAEMONS_HUB_KEY)")
+    print(f"playground: THE WIRE's lines come from the hub at {Handler.wire[0]} (E-22)" if Handler.wire
+          else "playground: no host for THE WIRE: people say their written lines")
     print("playground: answering this machine, private addresses and the tailnet only. Ctrl-C stops it.")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
