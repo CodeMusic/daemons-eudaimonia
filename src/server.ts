@@ -84,7 +84,7 @@ import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { askFields, fieldsCall, fieldsPage } from "./fields.ts";   // E-78
-import { type Account, type Accounts, isPlayer, levelOf, type Kind, Refused, shown } from "./accounts.ts";
+import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, shown } from "./accounts.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -814,8 +814,10 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/accounts" && method === "POST") {
       const level = body.kind === "person" ? body.level : undefined;   // E-78
-      const r = await o.accounts.make(me, String(body.name ?? ""), String(body.kind ?? "") as Kind, !!body.admin || level === "admin",
-                                       body.avatar == null ? null : avatar(body.avatar), body.host === true || level === "host", level === "observer");
+      if (level !== undefined && !(LEVELS as readonly unknown[]).includes(level)) throw new Refused("A level is admin, contributor, observer or host.");
+      const old = level === undefined;   // a level says it all; without one, the older admin and host do
+      const r = await o.accounts.make(me, String(body.name ?? ""), String(body.kind ?? "") as Kind, (old && !!body.admin) || level === "admin",
+                                       body.avatar == null ? null : avatar(body.avatar), (old && body.host === true) || level === "host", level === "observer");
       log(`${addr} ${me.name} made ${r.account.kind} ${r.account.name}`);
       if (r.account.kind === "agent" && r.account.avatar != null) await toRedmine(r.account.name, r.account.avatar);
       return json(res, r, 201);

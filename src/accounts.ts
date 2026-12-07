@@ -211,6 +211,7 @@ export class Accounts {
     if (host && kind === "person" && !a.admin) a.host = true;   // from the first: never an ordinary account, even for a moment
     else if (observer && kind === "person" && !a.admin) a.observer = true;
     const secret = await this.renew(a);
+    if (this.byName(name)) throw new Refused(`There is already an account called ${name}.`, 409);   // made or approved meanwhile
     this.data.accounts.push(a);
     this.save();
     return { account: shown(a), secret };

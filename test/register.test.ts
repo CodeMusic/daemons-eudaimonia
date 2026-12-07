@@ -264,3 +264,12 @@ test("FIELDS: only what its pages ask for is asked, from this site's page, and i
   assert.equal(r.headers["cache-control"], "no-store");
   assert.match(String(r.headers["content-security-policy"]), /frame-ancestors 'none'/);
 });
+
+test("an account is made with a level that is one, and one name is made once", async () => {
+  const make = (body: object) => as("admin", "POST", "/api/accounts", { kind: "person", ...body });
+  assert.equal((await make({ name: "odd-level", level: "observr" })).status, 400);
+  assert.equal(accounts.byName("odd-level") ?? null, null);
+  assert.equal((await make({ name: "both-said", admin: true, level: "observer" })).body.account.level, "observer");
+  const two = await Promise.all([make({ name: "twice", level: "observer" }), make({ name: "twice", level: "observer" })]);
+  assert.deepEqual(two.map((r) => r.status).sort(), [201, 409]);
+});
