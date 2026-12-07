@@ -65,7 +65,8 @@ Everything is under **`/play`** (*our call*).
 
 After CREATE the host sees the link with a COPY button, the code in large letters to read out, and who has joined. Anyone can
 join late. A name already there gets a number ("Sam 2"). A refresh, or a dropped connection, comes back as the same person.
-**The host** runs the session and can pass that to someone, remove a guest, or end it.
+**The host** runs the session and can remove a guest or end it. They can let a guest **run it** for them (show the cards, move
+it on) and take that back; the host stays its owner, and only they end it, get the automatic download or use Linear (*our call*).
 
 ### ⛳️ GamePlan
 
@@ -134,12 +135,13 @@ people these are action items; with daemons they are offered to the user, and wh
 
 ## What is kept
 
-- **A session lives in memory**, and in one file under `data/`, so a restart does not end a retro. The file is deleted when the
+- **A session lives in memory**, and in one file, so a restart does not end a retro. The file is deleted when the
   session is ended, or 24 hours after anyone last did anything.
 - **Ending it** makes the file (Markdown, *our call*: readable anywhere) and starts the host's download, and shows guests a
   DOWNLOAD button. The room stays for 30 minutes to download again, then everything is erased.
 - The host's browser keeps its own running copy, so if the machine is lost mid-session the host can still download.
-- Logs and backups never hold a session's words: the file sits in a folder the backup leaves out.
+- Logs and backups never hold a session's words: the file is in `~/.cache/daemons/play/`, and the build finds what backs up the
+  machine (Time Machine, the nightly jobs) and leaves that folder out.
 
 ## Linear
 
@@ -177,11 +179,17 @@ and SEND AGAIN makes only what is missing. An accepted number that could not be 
 
 ## The daemons' sessions
 
-The same rooms. A script makes one at a cycle's end (the first run THE METRONOME wakes then), one for each Field, plus the
-user's link in WAITING ON YOU. Each lane's daemon joins with its agent key and adds what its own tickets and notes show,
-through the hub's persona (as E-29 does); it never claims what its records do not hold. The user may walk in and play. With
-nobody there, a day later it finishes by itself, and its file becomes that cycle's retro page in DAEMONS' `FRM/` folder, as a
-pull request. Daemons' GamePlan waits until the FRM says how a vote is used (Agent Field Load); the rooms do not.
+The same rooms, one for each Field, made by a script in THE METRONOME's first run after a cycle ends, with the user's link in
+WAITING ON YOU. The script is the host. Each lane's daemon joins with its agent key, writes what its own tickets and notes show
+through the hub's persona (as E-29 does; it never claims what its records do not hold), and later votes. The room stays open
+for a day, not erased, for the user to walk in. Then the script moves it on and finishes it (*all our call*):
+
+- **The page**: the three Fields on that cycle's one retro page in DAEMONS' `FRM/` folder, as a pull request. The user's merge
+  is what publishes it, after the repo's own check for secrets.
+- **Action items and dials**: offered to the user in WAITING ON YOU. Each the user says yes to becomes a ticket in the Backlog;
+  nothing is changed by a daemon.
+
+Daemons' GamePlan waits until the FRM says how a vote is used (Agent Field Load); the rooms do not.
 
 ## How it is built
 
@@ -195,7 +203,9 @@ pull request. Daemons' GamePlan waits until the FRM says how a vote is used (Age
 - **Limits**: a code is six letters and digits with no look-alikes; ten wrong codes from one address in a quarter of an hour
   and it waits (right ones never count, so a whole office can join). 40 people a room, 20 rooms, 200 entries, 500 letters each.
   Every guest's word is shown as text, never as HTML, in the page, the file and Linear.
-- **Who may create**: an admin, or an account an admin ticked MAY HOST in ACCOUNTS.
+- **Who may create**: an admin, or an account an admin allowed. Today any account sees much more than a guest (spaces,
+  working memory, the studio), so a colleague gets a **HOST account: `/play` and nothing else** (*our call*), refused at every
+  other signed-in route unless that route says otherwise.
 - **Hidden means hidden on the server**: a vote or entry not yet shown is never sent to another browser.
 
 ## In order
