@@ -24,12 +24,13 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { LANES } from "./redmine.ts";
 
-export type Kind = "person" | "agent";
+/** E-80: a DAEMON registered itself and an admin let it in: it carries a key as an agent does, but has a level and is never a
+ *  lane nor the house's. A kind of its own, so that a build from before it opens nothing for one. */
+export type Kind = "person" | "agent" | "daemon";
 type Hashed = { salt: string; hash: string; n: number };
 export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
   host?: boolean;             // E-66: a HOST, who may start a session at /play and is a visitor everywhere else (server.ts)
-  guest?: boolean;            // E-80: a daemon that registered itself: never a lane, never the house's
   observer?: boolean;         // E-78: an OBSERVER, who looks and changes nothing (server.ts)
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
@@ -52,7 +53,7 @@ export const PASSWORD_LEAST = 10;
 /** E-78: a person's level. HOST (E-66) is the admin's to give to someone who has an account. */
 export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APPROVED_AS = ["admin", "contributor", "observer"] as const;
 export type Level = (typeof LEVELS)[number];
-export const levelOf = (a: Account): Level | null => (a.kind !== "person" && !a.guest ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
+export const levelOf = (a: Account): Level | null => (a.kind === "agent" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
 const WORK_MOST = 8, SESSIONS_MOST = 20;
 export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
 // names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
@@ -79,7 +80,7 @@ export type Player = (typeof PLAYERS)[number];
 export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
 
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a), guest: !!a.guest,
+  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
@@ -111,7 +112,7 @@ export class Accounts {
   list() { return this.data.accounts.map(shown); }
   /** THE DASHBOARD's lanes (E-1): each agent account that is open, by its name, with its daemon. Nothing else of it. */
   agents(): Map<string, number | null> {
-    return new Map(this.data.accounts.filter((a) => a.kind === "agent" && !a.guest && !a.disabled).map((a) => [a.name, a.avatar]));
+    return new Map(this.data.accounts.filter((a) => a.kind === "agent" && !a.disabled).map((a) => [a.name, a.avatar]));
   }
   get(id: string) { return this.data.accounts.find((a) => a.id === id) ?? null; }
   byName(name: string) { return this.data.accounts.find((a) => a.name === name.trim().toLowerCase()) ?? null; }
@@ -137,7 +138,7 @@ export class Accounts {
   who(cookie: string | null, bearer: string | null): { account: Account; limited: boolean; session: string | null } | null {
     this.sweep();
     if (bearer) {
-      const h = sha(bearer), a = this.data.accounts.find((x) => x.kind === "agent" && x.key?.hash === h && !x.disabled);
+      const h = sha(bearer), a = this.data.accounts.find((x) => x.kind !== "person" && x.key?.hash === h && !x.disabled);
       if (a) { this.seen(a); return { account: a, limited: false, session: null }; }
       return null;
     }
@@ -179,11 +180,6 @@ export class Accounts {
   }
   /** throws when it could never be an account's name */
   couldName(name: string) { this.named(name); }
-  /** is this a registered daemon's key, not yet approved? */
-  keyWaits(key: string) {
-    const h = sha(key), w = (this.data.waiting ?? []).find((x) => x.key?.hash === h);
-    return !!w && this.waiting().some((x) => x.id === w.id);
-  }
 
   signOut(cookie: string | null) {
     if (!cookie) return;
@@ -242,7 +238,7 @@ export class Accounts {
   /** E-78: who waits for an account. A request nobody answers is let go after thirty days. */
   waiting() {
     const since = new Date(this.now() - WAITING_MS).toISOString();
-    return (this.data.waiting ?? []).filter((w) => w.at > since).map(({ id, name, at, key, avatar }) => ({ id, name, at, kind: (key ? "agent" : "person") as Kind, avatar: avatar ?? null }));
+    return (this.data.waiting ?? []).filter((w) => w.at > since).map(({ id, name, at, key, avatar }) => ({ id, name, at, kind: (key ? "daemon" : "person") as Kind, avatar: avatar ?? null }));
   }
   /** An admin's yes, with the level they picked: there is no other. */
   approve(by: Account, id: string, level: unknown) {
@@ -251,8 +247,8 @@ export class Accounts {
     const w = this.mustWait(id);
     if (w.key && level === "admin") throw new Refused("A daemon is a contributor or an observer.");
     if (this.byName(w.name)) throw new Refused(`There is already an account called ${w.name}.`, 409);
-    const a: Account = { id: randomUUID(), name: w.name, kind: w.key ? "agent" : "person", admin: level === "admin", avatar: w.avatar ?? null,
-                         ...(w.key ? { guest: true, key: w.key } : { password: w.password }), made: this.iso(), madeBy: by.id };
+    const a: Account = { id: randomUUID(), name: w.name, kind: w.key ? "daemon" : "person", admin: level === "admin", avatar: w.avatar ?? null,
+                         ...(w.key ? { key: w.key } : { password: w.password }), made: this.iso(), madeBy: by.id };
     if (level === "observer") a.observer = true;
     this.data.accounts.push(a);
     this.data.waiting = this.data.waiting!.filter((x) => x.id !== id);
@@ -269,8 +265,8 @@ export class Accounts {
   setLevel(by: Account, id: string, level: unknown) {
     this.mustBeAdmin(by);
     const a = this.mustGet(id);
-    if (a.kind !== "person" && !a.guest) throw new Refused("An agent has no level.");
-    if (a.guest && level !== "contributor" && level !== "observer") throw new Refused("A daemon is a contributor or an observer.");
+    if (a.kind === "agent") throw new Refused("An agent has no level.");
+    if (a.kind === "daemon" && level !== "contributor" && level !== "observer") throw new Refused("A daemon is a contributor or an observer.");
     if (!(LEVELS as readonly unknown[]).includes(level)) throw new Refused("A level is admin, contributor, observer or host.");
     if (a.id === by.id) throw new Refused("You can't change your own level.");
     a.admin = level === "admin";
@@ -330,7 +326,7 @@ export class Accounts {
    *  is made and not kept anywhere -- the admin makes a NEW KEY in ACCOUNTS when the lane needs one. */
   async laneDaemon(lane: string, species: number): Promise<"made" | "changed" | "same"> {
     const a = this.byName(lane);
-    if (a && (a.kind !== "agent" || a.guest)) throw new Refused(`${lane} is a person's account, not a lane's.`, 409);
+    if (a && a.kind !== "agent") throw new Refused(`${lane} is another account, not a lane's.`, 409);
     if (a) {
       if (a.avatar === species) return "same";
       a.avatar = species; this.save(); return "changed";
@@ -402,7 +398,7 @@ export class Accounts {
   // ---- inside ---------------------------------------------------------------------------------------------------------
 
   private async renew(a: Account) {
-    if (a.kind === "agent") {
+    if (a.kind !== "person") {
       const key = token("eud_");
       a.key = { hash: sha(key), shown: key.slice(0, 8) };
       delete a.password;

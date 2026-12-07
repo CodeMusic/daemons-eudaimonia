@@ -140,9 +140,9 @@ const tickets = eitherTickets(praxisTickets, redmine);
 let giveSaid = "", giving: ReturnType<typeof setTimeout> | null = null;
 const giveToReplica = async () => {
   if (REPLICA === "off") return;
-  const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
-               ...tenancies.ids()];                                                              // E-35: the types and tenancies
   try {
+    const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
+                 ...tenancies.ids()];                                                              // E-35: the types and tenancies
     const r = await give(local, REPLICA, own, { key: readReplicaEnv().mine });
     if (r.sent) say(`PRAXIS: gave ${r.sent} events of the site's own spaces to ${REPLICA}`);
     giveSaid = "";

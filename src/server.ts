@@ -123,6 +123,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
 const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
+const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -181,7 +182,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
 type Who = { account: Account; limited: boolean } | null;
 
 export function makeServer(o: Options): Server {
-  const log = o.log ?? ((l: string) => console.log("eudaimonia: " + l));
+  const say = o.log ?? ((l: string) => console.log("eudaimonia: " + l)), log = (l: string) => say(l.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, " "));   // one line, whatever is in it
   const now = o.now ?? (() => Date.now());
   const fails = new Map<string, number[]>();
   const publics = (o.publicHosts ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -221,6 +222,15 @@ export function makeServer(o: Options): Server {
     for (const list of [asks, badAsks]) while (list.length && (t - list[0].t >= ASKS_WINDOW_MS || list.length > 5000)) list.shift();
     if ((good && asks.length >= ASKS_ALL) || [...asks, ...badAsks].filter((a) => a.addr === addr).length >= ASKS_MOST) return true;
     (good ? asks : badAsks).push({ t, addr });
+    return false;
+  };
+
+  // E-80: how much a contributor may change in a while: each change is kept for good, and goes to the replica
+  const wrote = new Map<string, number[]>();
+  const wroteTooMuch = (id: string) => {
+    const t = now(), mine = (wrote.get(id) ?? []).filter((x) => t - x < WRITES_WINDOW_MS);
+    if (mine.length < WRITES_MOST) mine.push(t); else { wrote.set(id, mine); return true; }
+    wrote.set(id, mine);
     return false;
   };
 
@@ -476,7 +486,6 @@ export function makeServer(o: Options): Server {
     const signed: Who = o.accounts.who(cookie(req, COOKIE), bearer);
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
-    if (bearer && !signed && o.accounts.keyWaits(bearer)) throw new Refused("An admin hasn't approved this account yet.", 403);   // E-80
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
     const observer = !!signed?.account.observer;   // E-78
     if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
@@ -484,7 +493,7 @@ export function makeServer(o: Options): Server {
     // E-78: what was the house's alone while nobody else could sign in stays so: an admin's, and the house's agents'. E-12's
     // working memory, what a machine is at. E-80: the spaces, types and tenancies are read by everyone signed in; a
     // contributor changes only what they made, the house anyone's. A daemon that registered itself is not the house's.
-    const house = inside && (who!.account.admin || (who!.account.kind === "agent" && !who!.account.guest));
+    const house = inside && (who!.account.admin || who!.account.kind === "agent");
     const changes = inside && !observer, mine = who ? actorOf(who.account) : "";
     const mindOf = (lane: string) => (house && o.minds ? o.minds.held(lane) : null);
     // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
@@ -740,6 +749,8 @@ export function makeServer(o: Options): Server {
     }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
+    if (method === "POST" && !house && /^\/api\/(spaces?|item|types|tenanc(ies|y))(\/|$)/.test(path) && wroteTooMuch(me.id))
+      throw new Refused("That's a lot of changes. Wait ten minutes.", 429);
     if (o.spaces && method === "POST") {
       if (path === "/api/spaces") {
         const s = o.spaces.makeSpace(actorOf(me), body);
@@ -866,7 +877,7 @@ export function makeServer(o: Options): Server {
       else if (action === "host" || action === "unhost") r = { account: o.accounts.setHost(me, id, action === "host") };
       else if (action === "avatar") {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
-        if (a.kind === "agent" && !a.guest && a.avatar != null) await toRedmine(a.name, a.avatar);
+        if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);
         r = { account: a };
       }
       else throw new Refused("No such action.");
@@ -985,7 +996,10 @@ function read(req: IncomingMessage): Promise<Record<string, unknown>> {
     req.on("end", () => {
       if (!size) return resolve({});
       try {
-        const v = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        const v = JSON.parse(Buffer.concat(chunks).toString("utf8"), (k, v) => {
+          if (Object.hasOwn(Object.prototype, k)) throw new Error("a name every object has");   // __proto__, constructor...: never a name here
+          return v;
+        });
         resolve(v && typeof v === "object" && !Array.isArray(v) ? v : {});
       } catch { reject(new Refused("That is not JSON.")); }
     });

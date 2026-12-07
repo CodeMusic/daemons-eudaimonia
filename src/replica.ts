@@ -95,5 +95,10 @@ export async function pull(local: Praxis, url: string, o: { fetch?: typeof fetch
 /** E-10: what the replica at `url` lacks of these spaces of the site's own, given to it */
 export async function give(local: Praxis, url: string, spaces: string[], o: { fetch?: typeof fetch; key?: string | null } = {}) {
   if (!spaces.length) return { sent: 0, ahead: 0 };
-  return px.push(px.local(local), remote(url, o), { batch: 500, reaches: SENT, blobs: false, spaces });
+  // E-80: long words make a batch more than the replica takes at once, so it is sent in smaller ones
+  for (const batch of [500, 50, 5]) {
+    try { return await px.push(px.local(local), remote(url, o), { batch, reaches: SENT, blobs: false, spaces }); }
+    catch (e) { if (batch === 5 || !/ answered 413 /.test((e as Error).message)) throw e; }
+  }
+  throw new Error("unreachable");
 }

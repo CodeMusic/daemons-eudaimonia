@@ -176,8 +176,8 @@ function asking(w) {
     await drawAccounts();
   };
   const yes = el("button", { class: "primary", disabled: true, onclick: () => (pick.value !== "admin" || confirm(`Make ${w.name} an admin? An admin can do everything you can.`)) && answer({ do: "approve", level: pick.value }) }, "APPROVE");
-  const pick = levels({ "aria-label": `${w.name}'s level`, onchange: () => { yes.disabled = !pick.value; } }, null, LEVELS.slice(w.kind === "agent" ? 1 : 0, 3));
-  return el("li", { class: "row" }, w.kind === "agent" && sprite(w.avatar), el("div", { class: "grow" }, el("b", {}, w.name.toUpperCase()), w.kind === "agent" && el("span", { class: "tag warn" }, "A DAEMON"), el("small", {}, `asked ${when(w.at)}`)), pick, yes,
+  const pick = levels({ "aria-label": `${w.name}'s level`, onchange: () => { yes.disabled = !pick.value; } }, null, LEVELS.slice(w.kind === "daemon" ? 1 : 0, 3));
+  return el("li", { class: "row" }, w.kind === "daemon" && sprite(w.avatar), el("div", { class: "grow" }, el("b", {}, w.name.toUpperCase()), w.kind === "daemon" && el("span", { class: "tag warn" }, "A DAEMON"), el("small", {}, `asked ${when(w.at)}`)), pick, yes,
     el("button", { onclick: () => confirm(`Refuse ${w.name}?`) && answer({ do: "refuse" }) }, "REFUSE"));
 }
 
@@ -194,17 +194,17 @@ async function drawAccounts() {
     };
     const tags = [a.admin && el("span", { class: "tag" }, "ADMIN"), a.level === "observer" && el("span", { class: "tag" }, "OBSERVER"), a.level === "contributor" && el("span", { class: "tag" }, "CONTRIBUTOR"), a.mustChange && el("span", { class: "tag warn" }, "PASSWORD TO CHANGE"),
                   a.host && el("span", { class: "tag" }, "HOST"), a.disabled && el("span", { class: "tag off" }, "CLOSED"), a.id === me.id && el("span", { class: "tag" }, "YOU")];
-    const line = [daemonName(a.avatar) ?? "no daemon", a.kind === "agent" && a.key ? `key ${a.key}…` : null, `seen ${when(a.seen)}`]
+    const line = [daemonName(a.avatar) ?? "no daemon", a.kind !== "person" && a.key ? `key ${a.key}…` : null, `seen ${when(a.seen)}`]
       .filter(Boolean).join(" · ");
     return el("li", { class: "row" }, sprite(a.avatar),
       el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, line)),
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
-      el("button", { onclick: act("reset") }, a.kind === "agent" ? "NEW KEY" : "NEW PASSWORD"),
-      (a.kind === "person" || a.guest) && a.id !== me.id && levels({ "aria-label": `${a.name}'s level`, onchange: async (ev) => {
+      el("button", { onclick: act("reset") }, a.kind !== "person" ? "NEW KEY" : "NEW PASSWORD"),
+      (a.kind === "person" || a.kind === "daemon") && a.id !== me.id && levels({ "aria-label": `${a.name}'s level`, onchange: async (ev) => {
         const level = ev.target.value;
         if (level !== "admin" || confirm(`Make ${a.name} an admin? An admin can do everything you can.`)) await act("level", { level })();
         await drawAccounts();   // as it now stands, whether or not it changed
-      } }, a.level, a.guest ? LEVELS.slice(1, 3) : LEVELS),
+      } }, a.level, a.kind === "daemon" ? LEVELS.slice(1, 3) : LEVELS),
       a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"));
   };
   $("asking-section").hidden = !waiting?.length;
@@ -214,7 +214,7 @@ async function drawAccounts() {
     await refresh(); await drawAccounts();
   } }, "REFUSE ALL"))] : []));
   $("people").replaceChildren(...accounts.filter((a) => a.kind === "person").map(row));
-  const agents = accounts.filter((a) => a.kind === "agent");
+  const agents = accounts.filter((a) => a.kind !== "person");
   $("agents").replaceChildren(...(agents.length ? agents.map(row) : [el("li", { class: "dim" }, "None yet.")]));
 }
 

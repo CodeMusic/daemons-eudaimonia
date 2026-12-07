@@ -47,10 +47,12 @@ export function actorName(a: string): string {
   return a.startsWith("redmine:") ? "a person" : a;
 }
 /** who an account writes as */
-export const actorOf = (account: { kind: string; name: string }) => `${account.kind === "agent" ? "agent" : "person"}:${account.name}`;
+export const actorOf = (account: { kind: string; name: string }) => `${account.kind === "person" ? "person" : "agent"}:${account.name}`;
 
 const text = (v: unknown) => (v == null ? "" : String(v));
 
+/** a space of tickets: never a tenancy, whatever its form is called */
+const isWork = (s: Space) => s.form?.name === FORM_NAME && !s.form.tenancy;
 /** E-80: the state in which a ticket waits on whoever made it */
 const WAITS = "needs-decision";
 
@@ -64,7 +66,7 @@ export class Spaces {
 
   /** every WORK space, the mirrored ones first; one of the site's own is shown to anyone only when it is public */
   list(signedIn: boolean): SpaceView[] {
-    return this.px.spaces().filter((s) => !s.archived && s.form?.name === FORM_NAME && s.home === s.id)
+    return this.px.spaces().filter((s) => !s.archived && isWork(s) && s.home === s.id)
       .filter((s) => this.mirrored(s) || signedIn || s.reach === "public")
       .sort((a, b) => Number(this.mirrored(b)) - Number(this.mirrored(a)) || a.made.localeCompare(b.made))
       .map((s) => this.view(s));
@@ -72,7 +74,7 @@ export class Spaces {
 
   /** a space by its prefix, if this reader may see it */
   space(prefix: string, signedIn: boolean): Space {
-    const s = this.px.spaces().find((x) => x.prefix === prefix && x.form?.name === FORM_NAME && !x.archived);
+    const s = this.px.spaces().find((x) => x.prefix === prefix && isWork(x) && !x.archived);
     if (!s || !(this.mirrored(s) || signedIn || s.reach === "public")) throw new Refused(`No space ${prefix} here.`, 404);
     return s;
   }
@@ -197,6 +199,7 @@ export class Spaces {
   setReach(by: string, prefix: string, isPublic: boolean, admin: boolean): SpaceView {
     const s = this.own(prefix);
     if (!this.canReach(s, by, admin)) throw new Refused("Only the space's maker or an admin chooses whether it is public.", 403);
+    if (isPublic && !admin && this.shared(s)) throw new Refused("It holds tickets other people made, so only an admin makes it public.", 403);   // E-80
     const reach = isPublic ? "public" : "home";
     if (s.reach !== reach) { this.px.setSpace(s.id, "reach", reach, { actor: by }); this.changed(); }
     return this.view(this.px.space(s.id)!);
@@ -206,7 +209,7 @@ export class Spaces {
   make(by: string, prefix: string, o: Record<string, unknown>): string {
     const s = this.own(prefix);
     const kind = kindName(text(o.kind) || "Job");
-    if (!s.form?.kinds[kind]) throw new Refused("A ticket is a Job or a Bug.");
+    if (!s.form || !Object.hasOwn(s.form.kinds, kind)) throw new Refused("A ticket is a Job or a Bug.");
     const fields: Record<string, unknown> = { title: this.title(o.title) };
     for (const f of EDITABLE) if (f !== "title" && o[f] != null && o[f] !== "") fields[f] = this.value(f, o[f]);
     const id = this.px.make(s.id, kind, fields as { title: string }, { actor: by });
@@ -217,7 +220,7 @@ export class Spaces {
   /** E-80: may this account change the ticket? The one who made it, or with `any` -- an admin, the house's agents -- anyone's */
   canChange(handle: string, by: string, any: boolean) {
     const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
-    const s = m && this.px.spaces().find((x) => x.prefix === m[1] && x.form?.name === FORM_NAME && !x.archived);
+    const s = m && this.px.spaces().find((x) => x.prefix === m[1] && isWork(x) && !x.archived);
     if (!s || this.mirrored(s)) return false;
     return any || this.px.numbered(s.id, Number(m![2]))?.maker === by;
   }
@@ -226,7 +229,7 @@ export class Spaces {
   waiting(): (Row & { maker: string })[] {
     return this.list(true).filter((v) => !v.mirrored).flatMap((v) => {
       const s = this.px.space(v.id)!;
-      return this.rows(s).filter((r) => r.state === WAITS).map((r) => ({ ...r, maker: this.px.numbered(s.id, Number(r.id.split("-")[1]))!.maker }));
+      return this.rows(s).filter((r) => r.state === WAITS).map((r) => ({ ...r, maker: this.px.numbered(s.id, Number(r.id.split("-")[1]))?.maker ?? "" }));
     });
   }
 
@@ -236,6 +239,9 @@ export class Spaces {
     this.px.archive(it.id, true, { actor: by });
     this.changed();
   }
+
+  /** E-80: does it hold anyone else's ticket? */
+  private shared(s: Space) { return this.px.items(s.id, { archived: false }).some((it) => it.maker !== s.maker); }
 
   private mine(by: string, handle: string, any: boolean) {
     const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);

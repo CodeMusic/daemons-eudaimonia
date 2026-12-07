@@ -133,9 +133,9 @@ test("a daemon registers: a key that opens nothing until an admin makes it a con
   const r = await as("nobody", "POST", "/api/register", { kind: "daemon", name: "Pixel" });
   assert.equal(r.status, 202);
   keys.pixel = r.body.key;
-  assert.equal(await status("pixel", "GET", "/api/spaces"), 403);
+  assert.equal(await status("pixel", "GET", "/api/spaces"), 401);   // as a taken name's key is answered
   const w = (await as("admin", "GET", "/api/accounts")).body.waiting[0], at = `/api/accounts/waiting/${w.id}`;
-  assert.deepEqual([w.name, w.kind, JSON.stringify(w).includes(keys.pixel.slice(8))], ["pixel", "agent", false]);
+  assert.deepEqual([w.name, w.kind, JSON.stringify(w).includes(keys.pixel.slice(8))], ["pixel", "daemon", false]);
   const taken = await as("nobody", "POST", "/api/register", { kind: "daemon", name: "pixel" });   // taken: answered alike
   assert.deepEqual([taken.status, Object.keys(taken.body)], [202, Object.keys(r.body)]);
   assert.equal((await as("nobody", "POST", "/api/register", { kind: "daemon", name: "audio" })).status, 202);   // a lane's name
@@ -143,7 +143,7 @@ test("a daemon registers: a key that opens nothing until an admin makes it a con
   for (const level of ["admin", "host", undefined]) assert.equal(await status("admin", "POST", at, { do: "approve", level }), 400, String(level));
   await assert.rejects(accounts.signIn("pixel", "", true), /match/);
   const ok = await as("admin", "POST", at, { do: "approve", level: "contributor" });
-  assert.deepEqual([ok.body.account.kind, ok.body.account.level, ok.body.account.admin], ["agent", "contributor", false]);
+  assert.deepEqual([ok.body.account.kind, ok.body.account.level, ok.body.account.admin], ["daemon", "contributor", false]);
   const one = `/api/accounts/${ok.body.account.id}`;
   for (const b of [{ action: "level", level: "admin" }, { action: "level", level: "host" }, { action: "admin" }, { action: "host" }]) assert.equal(await status("admin", "POST", one, b), 400);
 
@@ -170,4 +170,49 @@ test("a daemon refused: its key opens nothing", async () => {
   accounts.refuse(admin(), accounts.waiting()[0].id);
   assert.equal(await status("no", "GET", "/api/spaces"), 401);
   assert.equal(await status("nobody", "POST", "/api/register", { kind: "daemon", name: "bad name!" }), 400);
+});
+
+test("the review's: a type holds only what a type is made of, and no name every object has gets in", async () => {
+  const { types } = (await as("ana", "GET", "/api/types")).body, form = structuredClone(types.find((t: { starter: boolean }) => t.starter).form);
+  form.tenancy.type = "Trouble";
+  Object.assign(form, { name: "WORK", rules: 5, views: 5 });
+  Object.assign(form.kinds.job, { prefix: "T" });
+  form.kinds.job.states[0] = { name: "needs-decision", phase: "open", title: 7 };
+  const r = await as("ana", "POST", "/api/types", { form });
+  assert.equal(r.status, 201);
+  assert.deepEqual([r.body.type.form.name, r.body.type.form.rules, r.body.type.form.kinds.job.prefix, r.body.type.form.kinds.job.states[0].title], ["type-trouble", undefined, undefined, "needs-decision"]);
+  const made = await as("ana", "POST", "/api/tenancies", { type: "Trouble", title: "Working memory: ops", prefix: "TRBL" });
+  assert.equal(made.status, 201);
+  assert.equal(await status("ana", "GET", "/api/space/TRBL"), 404);   // not a space of tickets
+  for (const p of ["/api/types", "/api/tenancies", "/api/spaces", "/api/waiting"]) assert.equal(await status("bob", "GET", p), 200, p);
+  for (const bad of [null, 5, [], {}, { tenancy: 5 }, { tenancy: {}, kinds: [1] }, { tenancy: form.tenancy, kinds: { a: null } }, { tenancy: form.tenancy, version: 1, kinds: { a: { title: "A", states: [null] } } }])
+    assert.equal(await status("ana", "POST", "/api/types", { form: bad }), 400, JSON.stringify(bad));
+  const raw = await fetch(`${base}/api/tenancy/${made.body.tenancy.id}/words`, { method: "POST", headers: { Origin: base, "Content-Type": "application/json", Cookie: `eudaimonia=${encodeURIComponent(cookies.ana)}` },
+    body: '{"words":{"kinds":{"__proto__":"OWNED"}}}' });
+  assert.equal(raw.status, 400);
+  assert.equal(({} as { title?: string }).title, undefined);
+  assert.equal(await status("ana", "POST", "/api/space/WORK/items", { title: "x", kind: "constructor" }), 400);
+});
+
+test("the review's: nobody makes public, or rewords, what someone else made under theirs", async () => {
+  assert.equal(await status("ana", "POST", "/api/spaces", { title: "Hers", prefix: "OWNS" }), 201);
+  assert.equal(await status("ana", "POST", "/api/space/OWNS", { public: true }), 200);
+  assert.equal(await status("ana", "POST", "/api/space/OWNS", { public: false }), 200);
+  await as("admin", "POST", "/api/space/OWNS/items", { title: "An admin's" });
+  assert.equal(await status("ana", "POST", "/api/space/OWNS", { public: true }), 403);
+  assert.equal(await status("admin", "POST", "/api/space/OWNS", { public: true }), 200);
+  const t = (await as("bob", "POST", "/api/tenancies", { type: "Software Tickets", title: "Bob's two", prefix: "BTWO" })).body.tenancy;
+  assert.equal(await status("bob", "POST", `/api/tenancy/${t.id}/words`, { mode: "ai" }), 200);
+  assert.equal(await status("admin", "POST", `/api/tenancy/${t.id}/levels`, { title: "Admin's", prefix: "ADML" }), 201);
+  assert.equal(await status("bob", "POST", `/api/tenancy/${t.id}/words`, { mode: "human" }), 403);
+});
+
+test("the review's: a contributor changes only so much in a while; the house as much as it likes", async () => {
+  const id = await ticket("bob", "Busy");
+  let last = 0;
+  for (let i = 0; i < 125; i++) last = await status("bob", "POST", `/api/item/${id}`, { action: "note", text: String(i) });
+  assert.equal(last, 429);
+  assert.equal(await status("ana", "POST", "/api/space/WORK/items", { title: "Ana's still" }), 201);
+  for (let i = 0; i < 125; i++) last = await status("admin", "POST", `/api/item/${id}`, { action: "state", state: i % 2 ? "ready" : "in-progress" });
+  assert.equal(last, 200);
 });

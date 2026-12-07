@@ -61,7 +61,7 @@ export class Tenancies {
   /** a type kept (made, or rewritten under its name) */
   saveType(actor: string, form: unknown, any = false): TypeView {
     if (typeof form !== "object" || form === null) throw new Refused("Send {form}: the type, as a form.");
-    const f = form as Form;
+    const f = this.clean(form as Form, any);
     const problems = px.checkType(f);
     if (problems.length) throw new Refused(`The type: ${problems.join("; ")}.`);
     if (f.tenancy!.type.trim().length > TITLE_MOST) throw new Refused(`A type's name is at most ${TITLE_MOST} characters.`);
@@ -72,6 +72,26 @@ export class Tenancies {
     plainly(() => px.saveType(this.px, this.shelf(actor), f, { actor }));
     this.changed();
     return { name: f.tenancy!.type, starter: false, form: f, maker: maker ?? actor };
+  }
+
+  /** E-80: only what a type is made of, whatever was sent: its form's own name can stand for no other (WORK, the lanes' memory),
+   *  and a kind's numbers, unless the house says, are its space's */
+  private clean(v: Form, any: boolean): Form {
+    const str = (x: unknown) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, TITLE_MOST) : "");
+    const obj = (x: unknown) => Object.entries(x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, any> : {}).slice(0, 40);
+    const list = (x: unknown) => (Array.isArray(x) ? x.slice(0, 40) : []);
+    const t = v.tenancy as unknown as Record<string, unknown> | undefined;
+    const name = str(t?.type);
+    return {
+      name: `type-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50)}`, version: v.version,
+      kinds: Object.fromEntries(obj(v.kinds).map(([k, d]) => [k, {
+        title: str(d?.title), ...(d?.points === undefined ? {} : { points: d.points }), ...(any && str(d?.prefix) ? { prefix: str(d.prefix) } : {}),
+        states: list(d?.states).map((s) => ({ name: str(s?.name), phase: s?.phase, title: str(s?.title) || str(s?.name) })),
+        ...(d?.fields ? { fields: Object.fromEntries(obj(d.fields).map(([n, f]) => [n, { type: f?.type, title: str(f?.title) || n,
+          ...(Array.isArray(f?.choices) ? { choices: list(f.choices).map(str) } : {}) }])) } : {}),
+      }])),
+      ...(t ? { tenancy: { type: name, levels: list(t.levels).map(str), mode: t.mode, components: list(t.components) } } : {}),
+    } as Form;
   }
 
   /** every space of every tenancy */
@@ -148,6 +168,9 @@ export class Tenancies {
   /** a level's own words and run mode, carried down to every level under it */
   reword(actor: string, space: string, body: { words?: unknown; mode?: unknown }, any = false): LevelView {
     this.mine(space, actor, any);
+    // E-80: its words are carried down, so never over a level someone else made
+    const others = (id: string): boolean => this.spaces().some((s) => s.parent === id && (s.maker !== actor || others(s.id)));
+    if (!any && others(space)) throw new Refused("Someone else made a level under it, so only an admin changes its words.", 403);
     const own: Record<string, unknown> = {};
     if (body.words !== undefined && body.words !== null) own.words = body.words;
     if (body.mode !== undefined && body.mode !== null && body.mode !== "") own.mode = body.mode;
