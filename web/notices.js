@@ -66,7 +66,8 @@ function draw() {
 function open() { $("notices").showModal(); draw(); }
 async function load() {
   const me = whoami();
-  try { v = me?.admin && me.kind === "person" && !me.mustChange ? await api("GET", "/api/notices") : null; } catch { v = null; }
+  if (!(me?.admin && me.kind === "person" && !me.mustChange)) v = null;
+  else try { v = await api("GET", "/api/notices"); } catch { /* not answered: what was read last stands */ }
   if (v) toast();
   draw();
   document.dispatchEvent(new CustomEvent("notices"));
