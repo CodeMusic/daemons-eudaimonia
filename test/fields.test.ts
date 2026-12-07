@@ -40,11 +40,25 @@ test("@ picks by daemon or lane, @all everyone, an email nobody", () => {
   assert.equal(chosen("ROVERSEER", TEAM)[0].lane, "pi-zero");
 });
 
-test("a 1:1 answers, citing only tickets it was told of", async () => {
-  const r = rig(async () => "I have T-1, not *T-999*, says the demon."), [m] = await tell(r, group(r.store, ["game"]), "what's up?");
+test("a 1:1 answers, citing its own tickets", async () => {
+  const r = rig(async () => "I have *T-1*, says the demon."), [m] = await tell(r, group(r.store, ["game"]), "what's up?");
   assert.equal(m.from.name, "BOOTROM");
-  assert.equal(m.text, "I have T-1, not T-999, says the daemon.");
+  assert.equal(m.text, "I have T-1, says the daemon.");
   assert.deepEqual(m.cites, ["T-1"]);
+});
+
+test("another lane's ticket is never claimed: asked again, then not said", async () => {
+  const again = rig(async (o) => (o.about.includes("conversation so far") ? "I have T-999." : "I have T-1."));
+  assert.equal((await tell(again, group(again.store, ["game"]), "hm?"))[0].text, "I have T-1.");
+  const never = rig(async () => "I have T-999.");
+  assert.doesNotMatch((await tell(never, group(never.store, ["game"]), "hm?"))[0].text, /T-999/);
+});
+
+test("@all: none hears another's answer to the same question", async () => {
+  const heard: string[] = [], r = rig(async (o) => { heard.push(o.about); return `words of ${o.name}`; });
+  await tell(r, group(r.store), "@all hm?");
+  assert.equal(heard.length, 2);
+  assert.doesNotMatch(heard[1], /words of/);
 });
 
 test("a group: the one chosen answers and a second adds a line", async () => {

@@ -4,7 +4,7 @@ import type { Engineer, Eudaimonia, Records } from "./eudaimonia.ts";
 import type { Say } from "./hub.ts";
 import type { Comm, Message, Store } from "./store.ts";
 
-const ALL_SPEAK = 4, SAID = 12;
+const ALL_SPEAK = 4, SAID = 12, TICKET = /\b[A-Z]-\d+\b/g;
 
 const RULES = "You are in a chat with the person who leads the project. Answer the question they asked, first and directly, in two " +
   "to four plain sentences; one touch of your own manner is enough. No lists, no markdown, no introducing yourself. Use only your records " +
@@ -117,11 +117,20 @@ export class Engine {
       const about = facts(e, r, comms);
       const how = RULES + (/\bcapacity\b|\bbusy\b|\bworkload\b/i.test(text) ? CAPACITY : "") + (way === "line" ? " Someone has answered already: add ONE short sentence they did not say."
         : way === "pass" ? " Everyone was asked. If your records hold nothing on this, reply with only the word PASS; else one or two sentences." : "");
-      const said = whole(cleaned(await this.say({ species: e.species, name: e.name, how, ask: text, tokens: way === "full" ? 260 : 140,
-        about: `${about}\n\nThe conversation so far:\n${transcript(this.store.read(comm.id, 0, SAID))}` })));
+      // asked of everyone, each hears the question and not the others' answers to it; a line added must hear the first
+      const all = this.store.read(comm.id), asked = all.findLastIndex((m) => m.from.kind === "person");
+      const before = transcript(way === "line" ? all : all.slice(0, asked + 1));
+      const think = async (heard: string) => whole(cleaned(await this.say({ species: e.species, name: e.name, how, ask: text, tokens: way === "full" ? 260 : 140,
+        about: about + (heard ? `\n\nThe conversation so far. What another daemon says of its work is its own lane's, never yours:\n${heard}` : "") })));
+      // a ticket that is neither its own nor the asker's was taken from another daemon's words: asked again without hearing them
+      const mine = new Set(`${about}\n${text}`.match(TICKET) ?? []);
+      const borrowed = (t: string) => (t.match(TICKET) ?? []).some((id) => !mine.has(id));
+      let said = await think(before);
+      if (borrowed(said)) said = await think("");
+      if (borrowed(said)) said = "I'm not sure about that one: ask the lane whose ticket it is.";
       if (way !== "full" && /^pass\b[.!]?$/i.test(said)) return false;
       // only the tickets it was really told of
-      const cites = [...new Set(said.match(/\b[A-Z]-\d+\b/g) ?? [])].filter((id) => new RegExp(`\\b${id}\\b`).test(about));
+      const own = new Set(about.match(TICKET) ?? []), cites = [...new Set(said.match(TICKET) ?? [])].filter((id) => own.has(id));
       this.store.add(comm.id, { kind: "daemon", id: e.lane, name: e.name, species: e.species }, said, cites);
       return true;
     } catch (err) { this.notice(comm, `${e.name} can't answer just now: ${(err as Error).message}.`); return false; }
