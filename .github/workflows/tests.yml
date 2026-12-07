@@ -1,0 +1,24 @@
+# E-51: the tests and the types, at every push to main and every pull request. Reads the code and nothing else: no
+# secret, and no write to the repository. The repository is public, so a standard runner is free: never a larger one.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: "tests-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: npm test
+        if: ${{ !cancelled() }}          # a type error does not hide a failing test
+        run: npm test
