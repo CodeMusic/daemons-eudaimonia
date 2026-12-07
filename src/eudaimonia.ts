@@ -1,5 +1,6 @@
 // What Fields knows of the company, read from EUDAIMONIA as the person asking: their own sign-in cookie is passed on, so
 // EUDAIMONIA decides what they may see (a lane's working memory, the Fields). Fields keeps no accounts and no copy.
+export const TICKET = /\b[A-Z]-\d+\b/g;
 export type Account = { id: string; name: string; kind: string; admin: boolean };
 export type Ticket = { id: string; title: string; status: string };
 export type Engineer = { lane: string; species: number; name: string; field: string; presence: { state: string; seen: string | null } | null;
@@ -40,6 +41,11 @@ export class Eudaimonia {
     for (const f of company?.fields ?? []) for (const l of f.lanes) fieldOf.set(l, f.name);
     return board.lanes.filter((l: any) => l.daemon != null).map((l: any): Engineer => ({ lane: l.lane, species: l.daemon,
       name: l.daemonName ?? l.lane, field: fieldOf.get(l.lane) ?? "Engineering", presence: l.presence ?? null, working: l.working ?? [], open: l.open ?? 0 }));
+  }
+
+  /** every lane's role and Field, for an admin */
+  async company(cookie: string): Promise<{ lane: string; role: string; field: string }[]> {
+    return ((await this.get("/api/company/log", cookie)).daemons ?? []).map((d: any) => ({ lane: d.lane, role: d.role, field: d.field }));
   }
 
   async records(lane: string, cookie: string): Promise<Records> {

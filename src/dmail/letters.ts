@@ -24,7 +24,8 @@ export type Incoming = { msgid: string; refs: string[]; from: string; subject: s
 export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; kind: Kind; subject: string;
                        body: string; tickets: string[]; at: string; status: Status; reached: string | null; read: boolean;
                        steps: { by: string; what: string; note: string; at: string }[];
-                       email: { to: string[]; status: string; why: string } | null };
+                       email: { to: string[]; status: string; why: string } | null;
+                       ask: { title: string; ticket: string } | null };   // a ticket it proposes (C-763); "" until the user opens it
 
 export class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
 
@@ -61,6 +62,7 @@ export class Letters {
       CREATE TABLE IF NOT EXISTS dmail_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS dmail_threads (thread INTEGER PRIMARY KEY, lane TEXT, people TEXT NOT NULL, ended INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS dmail_out (letter INTEGER PRIMARY KEY, people TEXT NOT NULL, msgid TEXT NOT NULL UNIQUE, status TEXT NOT NULL, why TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS dmail_asks (letter INTEGER PRIMARY KEY, lane TEXT NOT NULL, title TEXT NOT NULL, ticket TEXT NOT NULL DEFAULT '');
       CREATE TABLE IF NOT EXISTS dmail_in (msgid TEXT PRIMARY KEY, letter INTEGER NOT NULL);`);
     // what was being sent when Fields stopped may have gone
     this.db.exec("UPDATE dmail_out SET status = 'unknown', why = 'Fields stopped while sending it' WHERE status = 'sending'");
@@ -76,7 +78,7 @@ export class Letters {
     return { id: r.id, thread: r.thread, from: r.sender, role: r.role, to: r.addressee, up: !!r.up, kind: r.kind, subject: r.subject, body: r.body,
              tickets: JSON.parse(r.tickets), at: r.at, status: r.status, reached: r.reached, read: !!r.seen,
              steps: this.db.prepare("SELECT who AS \"by\", what, note, at FROM dmail_steps WHERE letter = ? ORDER BY rowid").all(r.id).map((s) => ({ ...s })) as Letter["steps"],
-             email: this.out(r.id) };
+             email: this.out(r.id), ask: (this.db.prepare("SELECT title, ticket FROM dmail_asks WHERE letter = ?").get(r.id) as Letter["ask"]) ?? null };
   }
   private where(sql: string, ...args: (string | number)[]): Letter[] {
     return this.db.prepare(`SELECT * FROM dmail_letters WHERE ${sql} ORDER BY COALESCE(reached, at) DESC, id DESC LIMIT ${PAGE}`).all(...args).map((r) => this.letter(r));
@@ -173,6 +175,26 @@ export class Letters {
       if (l.from === null) this.db.prepare("UPDATE dmail_letters SET reached = ? WHERE id = ?").run(this.iso(), n);   // the user asked: not counted
       return n;
     });
+  }
+  /** the user's letters still to be answered, the oldest first; none that people are on (C-763) */
+  toAnswer(): Letter[] {
+    return this.where("status = 'held' AND sender IS NULL AND addressee IS NOT NULL AND thread NOT IN (SELECT thread FROM dmail_threads)").reverse();
+  }
+  inThread(thread: number): Letter[] { return this.where("thread = ?", thread).sort((a, b) => a.id - b.id); }
+  /** the background answerer's letter back, with the ticket it proposes (C-763) */
+  answered(org: Daemon[], lane: string, id: number, body: string, ticket: string | null): number {
+    const n = this.reply(org, lane, id, body);
+    if (ticket) this.db.prepare("INSERT INTO dmail_asks (letter, lane, title) VALUES (?, ?, ?)").run(n, lane, ticket.slice(0, SUBJECT_MOST));
+    return n;
+  }
+  private readonly opening = new Set<number>();
+  /** the user opens the ticket a letter proposes, in words they may have changed; once */
+  async openTicket(id: unknown, title: unknown, open: (lane: string, title: string) => Promise<string>): Promise<void> {
+    const l = this.one(id), t = words(title, "A ticket", SUBJECT_MOST), r = this.db.prepare("SELECT lane, ticket FROM dmail_asks WHERE letter = ?").get(l.id) as { lane: string; ticket: string } | undefined;
+    if (!r) throw new Refused("That letter proposes no ticket.", 404);
+    if (r.ticket || this.opening.has(l.id)) throw new Refused("That ticket is opened already.", 409);
+    this.opening.add(l.id);
+    try { this.db.prepare("UPDATE dmail_asks SET title = ?, ticket = ? WHERE letter = ?").run(t, await open(r.lane, t), l.id); } finally { this.opening.delete(l.id); }
   }
   private upTo(org: Daemon[], lane: string, id: unknown): Letter {
     const l = this.held(org, lane, id);

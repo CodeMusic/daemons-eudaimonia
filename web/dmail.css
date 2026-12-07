@@ -5,6 +5,6 @@
 .mail.unread { border-color: var(--accent); } .mail time { color: var(--dim); font-size: 13px; flex: none; }
 .letter { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .head { display: flex; align-items: center; gap: 12px; } .head p { margin: 0; } .letter .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-#make input, #make textarea, #make select, .answer textarea { display: block; width: 100%; margin-top: 4px; } .answer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+#make input, #make textarea, #make select, .answer textarea, .answer input { display: block; width: 100%; margin-top: 4px; } .answer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 #waiting { margin: 0; font-size: 14px; } nav a { margin-top: auto; } #log > * { flex: none; }
 #cap { width: 80px; }

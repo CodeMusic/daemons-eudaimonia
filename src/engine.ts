@@ -1,10 +1,10 @@
 // A turn: who answers, what each is told, and what it says. The one 1:1 engine; a group is the same with a choice first.
 // A daemon is a persona over its lane's records and never the live session, so it may not claim or promise work.
-import type { Engineer, Eudaimonia, Records } from "./eudaimonia.ts";
+import { type Engineer, type Eudaimonia, type Records, TICKET } from "./eudaimonia.ts";
 import type { Say } from "./hub.ts";
 import type { Comm, Message, Store } from "./store.ts";
 
-const ALL_SPEAK = 4, SAID = 12, TICKET = /\b[A-Z]-\d+\b/g;
+const ALL_SPEAK = 4, SAID = 12;
 
 const RULES = "You are in a chat with the person who leads the project. Answer the question they asked, first and directly, in two " +
   "to four plain sentences; one touch of your own manner is enough. No lists, no markdown, no introducing yourself. Use only your records " +
@@ -50,7 +50,7 @@ const one = (t: { id: string; title: string; status: string }) => `${t.id} ${t.t
 const some = (label: string, ts: Records["working"], most: number) => `${label}: ${ts.length}${ts.length ? ` -- ${ts.slice(0, most).map(one).join("; ")}` : ""}.`;
 
 export function facts(e: Engineer, r: Records, comms: string[]): string {
-  return [`You are ${e.name}, the daemon of the ${e.lane} lane, in the ${e.field} Field. You are in these comms: ${comms.join(", ")}.`, where(e.presence),
+  return [`You are ${e.name}, the daemon of the ${e.lane} lane, in the ${e.field} Field.${comms.length ? ` You are in these comms: ${comms.join(", ")}.` : ""}`, where(e.presence),
     some("In hand", r.working, 8), some("Waiting for you to start", r.next, 4), some("Waiting on the user", r.waiting, 4),
     some("Finished lately", r.done, 4), `Open tickets in your lane: ${e.open}.`,
     r.history.length ? `Your latest notes: ${r.history.slice(0, 5).map((h) => `${h.ticket}: ${h.text.replace(/\s+/g, " ").slice(0, 200)}`).join(" | ")}.` : "",

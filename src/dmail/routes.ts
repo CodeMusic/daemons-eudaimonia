@@ -1,9 +1,10 @@
 // D-Mail's API, on one path. A lane is known by its own Redmine key, which EUDAIMONIA reads (E-61's company log says which
 // lane it is, and everyone's role and Field); the user is an admin signed in to EUDAIMONIA.
 //   GET /api/dmail   a lane's mailbox, or the user's
-//   POST /api/dmail  a lane: {do: send | reply | forward | fold}      the user: {do: send | read | cap | email | end}
+//   POST /api/dmail  a lane: {do: send | reply | forward | fold}      the user: {do: send | read | cap | email | end | ticket}
 import { type Account, Unreachable } from "../eudaimonia.ts";
 import { type Daemon, type Letters, Refused } from "./letters.ts";
+import type { Opens } from "./tickets.ts";
 
 export type Org = { you: string; daemons: Daemon[] };
 /** which lane a key is, and the company as it stands; null when the key is no lane's */
@@ -25,7 +26,11 @@ export class DMail {
   private readonly lane: LaneOf;
   /** whether real email is switched on (T-793); the user's to switch */
   readonly email: boolean;
-  constructor(letters: Letters, lane: LaneOf, email = false) { this.letters = letters; this.lane = lane; this.email = email; letters.switchEmail(email); }
+  private readonly opens: Opens | null;
+  constructor(letters: Letters, lane: LaneOf, email = false, opens: Opens | null = null) {
+    this.opens = opens;
+    this.letters = letters; this.lane = lane; this.email = email; letters.switchEmail(email);
+  }
 
   async asLane(key: string, method: string, body: () => Promise<Record<string, unknown>>): Promise<unknown> {
     const org = await this.lane(key);
@@ -46,7 +51,7 @@ export class DMail {
     if (!me) throw new Refused("Sign in to EUDAIMONIA first.", 401);
     if (!me.admin) throw new Refused("D-Mail is the project lead's.", 403);
     const m = this.letters;
-    const view = () => ({ ...m.user(), emailOn: this.email });
+    const view = () => ({ ...m.user(), emailOn: this.email, ticketsOn: this.opens !== null });
     if (method === "GET") return view();
     const b = await body();
     switch (b.do) {
@@ -56,8 +61,11 @@ export class DMail {
       case "email":
         if (!this.email) throw new Refused("Real email is switched off.", 409);
         m.email(b.to ? await lanes() : [], b); break;
+      case "ticket":
+        if (!this.opens) throw new Refused("Fields cannot open tickets here.", 409);
+        await m.openTicket(b.id, b.title, this.opens); break;
       case "end": m.end(b.thread); break;
-      default: throw new Refused("You may: send, read, cap, email, end.");
+      default: throw new Refused("You may: send, read, cap, email, end, ticket.");
     }
     return view();
   }

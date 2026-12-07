@@ -35,7 +35,20 @@ function letter(l) {
   return el("article", { class: "letter" }, el("div", { class: "head" }, face(l.from), el("div", {}, el("p", {}, nameOf(l.from)), el("p", { class: "dim" }, `${roleOf(l)} · ${kindOf(l)} · ${ago(l.at)}`))),
     el("p", { class: "text" }, l.body), l.tickets.length > 0 && el("p", { class: "dim" }, "About " + l.tickets.join(", ")),
     l.email && el("p", { class: "dim" }, `${SENT[l.email.status]} to ${l.email.to.join(", ")}${l.email.why ? `: ${l.email.why}` : ""}`),
+    l.ask && asked(l),
     l.steps.map((s) => el("p", { class: "dim" }, `${nameOf(s.by)} ${s.what} it${s.note ? `: ${s.note}` : ""}`)));
+}
+
+// the ticket a letter proposes: the user's words, and the user's click. A ticket is public.
+function asked(l) {
+  if (l.ask.ticket) return el("p", { class: "dim" }, `Opened as ${l.ask.ticket}: ${l.ask.title}`);
+  if (!mail.ticketsOn) return el("p", { class: "dim" }, `It proposes a ticket: ${l.ask.title}`);
+  const t = el("input", { value: l.ask.title, maxlength: 140, "aria-label": "The ticket's title" });
+  const go = el("button", { onclick: async () => {
+    go.disabled = true;
+    try { await act({ do: "ticket", id: l.id, title: t.value }); open([...mail.inbox, ...mail.company, ...mail.sent, ...mail.email].find((x) => x.id === l.id) ?? l); } catch (e) { go.disabled = false; fail(e); }
+  } }, "Open a ticket");
+  return el("div", { class: "answer" }, el("p", { class: "dim" }, "It proposes a ticket. Tickets are public, so change the words if you need to."), t, go);
 }
 
 async function open(l) {

@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
+import type { Answerer } from "./dmail/answerer.ts";
 import type { DMail } from "./dmail/routes.ts";
 import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
@@ -19,7 +20,7 @@ const HEADERS = { "Content-Security-Policy": "default-src 'self'; frame-ancestor
                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60;
 
-export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; web: string; signIn: number; log?: (l: string) => void }): Server {
+export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; answerer?: Answerer; web: string; signIn: number; log?: (l: string) => void }): Server {
   return createServer(async (req, res) => {
     if (!allowed(req.socket.remoteAddress) || !ourHost(req.headers.host)) { res.writeHead(403, HEADERS).end("not an address of this site's\n"); return; }
     try { await route(req, res); } catch (e) {
@@ -44,7 +45,11 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     }
     const cookie = cookieOf(req), me = await o.eud.who(cookie);
     if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name }, signIn: o.signIn });
-    if (o.dmail && path === "/api/dmail") return json(res, await o.dmail.asUser(me, method, () => body(req), async () => (await o.eud.roster(cookie!)).map((e) => e.lane)));
+    if (o.dmail && path === "/api/dmail") {
+      const v = await o.dmail.asUser(me, method, () => body(req), async () => (await o.eud.roster(cookie!)).map((e) => e.lane));
+      void o.answerer?.run(cookie!);   // what they just wrote, and what was not answered before (C-763)
+      return json(res, v);
+    }
     if (!me || !cookie) throw new Refused("Sign in to EUDAIMONIA first.", 401);
     if (path === "/api/roster") return json(res, { roster: await o.eud.roster(cookie) });
     if (path === "/api/comms" && method === "GET") {
