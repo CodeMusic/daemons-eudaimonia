@@ -129,6 +129,7 @@ try {
     roster = (await api("GET", "/api/roster")).roster;
     await loadComms();
     $("app").hidden = false;
+    if (looks && !comms.length) { $("title").textContent = "FIELDS"; $("log").replaceChildren(el("p", { class: "notice" }, "You're an observer here: you can see the daemons, but not write to them. Ask an admin if you'd like to.")); }
     if (matchMedia("(min-width: 641px)").matches && comms.length) show(comms[0]);
     setInterval(async () => { try { roster = (await api("GET", "/api/roster")).roster; drawComms(); } catch { /* the next time */ } }, 60_000);
   }
