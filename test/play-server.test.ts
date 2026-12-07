@@ -24,7 +24,7 @@ before(async () => {
   const linear = new Linear({ file: join(root, "linear.json"), client: "c", back: "https://x.test/play/linear", fetch: (async () => { throw new Error("no network"); }) as any });
   play = new Play({ dir, linear, now: () => clock, log: (l) => logs.push(l) });
   server = makeServer({ accounts, avatars: new Avatars(join(root, "cards.json"), root), web: join(import.meta.dirname, "..", "web"),
-                        log: (l) => logs.push(l), play });
+                        log: (l) => logs.push(l), play, laneOf: async (k: string) => ({ "key-ops": "ops", "key-art": "art" } as Record<string, string>)[k] ?? null });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const first = await call("POST", "/api/signin", { name: "admin", password: "admin" });
@@ -172,4 +172,21 @@ test("what a host sends about Linear is never trusted", async () => {
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(p.items[0].saved.state, "failed");   // Linear is not connected: said, and the site still stands
   assert.equal((await call("GET", at)).status, 200);
+});
+
+test("the daemons' own retros: lane ops makes the room, any lane joins by its key, and neither reaches more", async () => {
+  const as = async (key: string, method: string, path: string, body?: unknown, cookie = "") => {
+    const r = await fetch(base + path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { "X-Redmine-Key": key, ...(cookie ? { Cookie: cookie } : {}) } });
+    return { status: r.status, body: await r.json() as any, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0] };
+  };
+  assert.equal((await as("no key", "POST", "/api/play", { kind: "levelup" })).status, 403);
+  assert.equal((await as("key-art", "POST", "/api/play", { kind: "levelup" })).status, 403);
+  assert.equal((await as("key-ops", "POST", "/api/play", { kind: "gameplan" })).status, 403);
+  const made = await as("key-ops", "POST", "/api/play", { kind: "levelup", title: "Worlds", name: "THE METRONOME" }), at = `/api/play/${made.body.code}`;
+  assert.equal(made.status, 201);
+  const art = await as("key-art", "POST", at + "/join", { name: "INKLING" });
+  assert.equal((await as("key-art", "POST", at + "/do", { do: "write", column: "keep", text: "The sheets" }, art.cookie)).status, 200);
+  assert.equal((await as("key-ops", "POST", at + "/do", { do: "phase", to: "sort" }, made.cookie)).status, 200);
+  assert.equal((await as("key-ops", "POST", at + "/linear", { do: "send" }, made.cookie)).status, 403);
+  assert.equal((await as("key-ops", "GET", "/api/play/linear")).status, 401);
 });
