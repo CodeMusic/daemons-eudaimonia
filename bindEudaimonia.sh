@@ -3,8 +3,7 @@
 # EASTER EGG (E-1, C-436, C-437) -- beside the DAEMONS playground on 4740: the game in a browser, the companion
 # beside it, what's new in each release. The egg's carts play in the playground's player.
 #
-#   ./bindEudaimonia.sh                 both: the playground (the latest ROM RELEASE) and EUDAIMONIA
-#   ./bindEudaimonia.sh --build         the playground plays DAEMONS' engineGba build instead
+#   ./bindEudaimonia.sh                 both: the playground (the latest release) and EUDAIMONIA
 #   ./bindEudaimonia.sh --port 8000     the playground's port
 #   ./bindEudaimonia.sh --companion URL the COMPANION tab's site (default: its own export; http://localhost:8081/ is Metro's)
 #   ./bindEudaimonia.sh --no-companion  no companion of the playground's own: the tab shows its site's own server
@@ -20,7 +19,7 @@
 #   ./bindEudaimonia.sh review always|never   do that every quarter of an hour, as a login agent
 #   ./bindEudaimonia.sh machine [always|never]   tell THE MACHINES this one's load, once or every minute (E-26)
 #
-# It reads the ROMs from DAEMONS beside this repository (../DAEMONS, or $DAEMONS_ROOT) and answers only this machine,
+# It reads the releases' patches from DAEMONS beside this repository (../DAEMONS, or $DAEMONS_ROOT) and answers only this machine,
 # a private network and the tailnet. The COMPANION tab is a companion of the playground's own, one for each build,
 # started when a game of that build first asks for it -- daemons-companion's server (DAEMONS/companion, or
 # $COMPANION_ROOT) with its own database and the browser's save, under data/. Its site is the playground's own as well:
@@ -29,7 +28,7 @@
 # first is admin, its password admin, taken only from home and changed at once. Ctrl-C stops them all.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")"
-case "${1:-}" in -h|--help|help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in -h|--help|help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 
 # -- always / never: the playground's server as a login agent (2026-10-28: it had stopped, and a tester's link went nowhere).
 # launchd starts it at login and again if it stops; its output goes to data/playground.log, where a tester's device
@@ -41,7 +40,7 @@ if [[ "${1:-}" == always ]]; then
   [[ $(uname -s) == Darwin ]] || { echo "bindEudaimonia: 'always' is a Mac login agent" >&2; exit 64; }
   mkdir -p data "$(dirname "$AGENT")"
   py="$(dirname "$(command -v python3)")"
-  args=""; for a in "$@"; do args+="<string>$a</string>"; done   # what it is started with, e.g. --build
+  args=""; for a in "$@"; do args+="<string>$a</string>"; done   # what it is started with, e.g. --no-wire
   cat > "$AGENT" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

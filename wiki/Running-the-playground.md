@@ -3,8 +3,8 @@
 ## What it needs
 
 - **DAEMONS beside it**: `~/Projects/DAEMONS` and `~/Projects/daemons-eudaimonia`, as DAEMONS' `setup.sh` arranges
-  (it links this repository in as `DAEMONS/eudaimonia`). The ROMs are read from DAEMONS' `ROM RELEASE/`, so a release
-  must have been built on this machine.
+  (it links this repository in as `DAEMONS/eudaimonia`). The patches are read from DAEMONS' `ROM RELEASE/`, so a
+  release must have been built on this machine. The game itself is the player's own cart file, chosen in the page.
 - **Python 3.8 or newer**, nothing to install, for the playground itself.
 - **For the COMPANION tab**: daemons-companion beside DAEMONS (linked as `DAEMONS/companion`), `npm install` once in its
   `server/` and its `app/`, and Node 24. Without it the game still plays.
@@ -22,7 +22,6 @@ its carts in this playground's page.
 
 | | |
 |---|---|
-| `./bindEudaimonia.sh --build` | DAEMONS' own `engineGba` build instead of the latest release, to try a change before it is released |
 | `./bindEudaimonia.sh --port 8000` | another port for the playground |
 | `./bindEudaimonia.sh playground` | the playground alone, with any of the options here |
 | `./bindEudaimonia.sh --companion URL` | the COMPANION tab's site from somewhere else -- `http://localhost:8081/` is the Expo dev server's, to work on the companion and see each change at once |
@@ -35,8 +34,8 @@ its carts in this playground's page.
 
 ## Who it answers
 
-**Only this machine, a private network and the tailnet.** Anything else is refused before a byte is read. Keep it that
-way: the ROMs run Nintendo's engine, and the playground exists to show the game to people on your own network.
+**Only this machine, a private network and the tailnet.** Anything else is refused before a byte is read. It sends
+no game (E-46): only a release's patches. The player's own file stays in their browser.
 
 ## The game in play, on the hub
 

@@ -257,7 +257,8 @@ everything around it, from one URL. New to the game itself? **[MICRO-START](http
 companion and a glossary. **Why the name? [THE OLD WORD](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-etymology.pdf)** (PDF) tells how the Greek *daimon* branched, and why it is said *DAY-mons*.
 **From CALLOW SCHOOL: [PRINCIPLES OF MIND](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-textbook.pdf)** (82 pages), its TEXTBOOK written out as a university textbook -- seven floors, Language to Error, each taught from the research.
 
-Open the page, choose **CONTENT** or **CONTEXT** (and the **DEBUG** build, if you want its kit), start a new game or
+Open the page, choose **CONTENT** or **CONTEXT**, and choose your own cart's `.gba` file (FireRed for CONTENT, LeafGreen
+for CONTEXT). The page makes it into DAEMONS in your browser and keeps it there for next time. Start a new game or
 continue from a `.sav`, and play it right there in the browser: on a Mac with the keyboard, on a phone with the buttons
 on the screen. Beside the game:
 
@@ -271,7 +272,8 @@ on the screen. Beside the game:
 - **Download save**: the game's save as a `.sav` at any moment, for mGBA, Delta or a cart. The page also keeps the
   last one in your browser and offers it the next time you come back.
 
-It always serves the **newest release**: the ROMs are read from DAEMONS' `ROM RELEASE/` each time a game starts.
+It always plays the **newest release**: your cart is made with the newest patches in DAEMONS' `ROM RELEASE/` each time
+the page opens. A **DEBUG** game can't be made from a cart: tick DEBUG and choose the DEBUG `.gba` itself.
 
 It is the browser's side of what [the companion's one app](https://github.com/CodeMusic/daemons-companion/wiki/The-one-app)
 does on an iPhone or iPad -- the game and the companion together -- for anyone on your network, with nothing to install.
@@ -299,7 +301,6 @@ companion needs daemons-companion beside DAEMONS (DAEMONS' `setup.sh` links it a
 
 | | |
 |---|---|
-| `./bindEudaimonia.sh --build` | DAEMONS' own `engineGba` build instead of the latest release, to try a change before it is released |
 | `./bindEudaimonia.sh --port 8000` | another port for the playground |
 | `./bindEudaimonia.sh site` | EUDAIMONIA alone (`--port N` for another than 4741, `--data DIR` for another accounts folder) |
 | `./bindEudaimonia.sh playground` | the playground alone, with any of the options here |
@@ -318,17 +319,15 @@ Python 3.8 or newer, nothing to install.
 
 **No ROM, and nothing of Nintendo's.** DAEMONS is built on pret's disassembly of a Nintendo game, so its ROMs are never
 distributed. This repository holds only the page and its small server (and `data/`, ignored: the saves, the
-companions' databases and the export of the companion's site, this machine's alone); the ROMs are read from the DAEMONS checkout
-beside it, on the machine that built them. **The server answers only that machine, a private network and the
+companions' databases and the export of the companion's site, this machine's alone), and **the playground sends no game**
+(E-46): only a release's patches, which every release publishes, and the player's own file never leaves their browser.
+The easter egg's own release, behind its password, is the one exception. **The server answers only that machine, a private network and the
 tailnet**, and refuses anything else before a byte is read. Keep it that way: the playground is for demos and beta
 testing among the people on your own network, never a public site.
 
 **No emulator either.** The game runs on [EmulatorJS](https://emulatorjs.org) (GPL-3.0) and its mGBA core, loaded from
-EmulatorJS's own CDN, version 4.2.3, when a game starts. EmulatorJS keeps a copy of a ROM it has played in the browser and plays it again
-whenever the size matches, and every DAEMONS ROM is the same size, so until 2026-11-21 a browser went on playing the
-first release it ever played here (E-5). The page now names the release in the ROM's address, which EmulatorJS keys its
-copy by, and forgets every other copy of that build before a game starts: the newest release is always the one played,
-and a save still carries from one release to the next.
+EmulatorJS's own CDN, version 4.2.3, when a game starts. The cart goes into it as a file, so it keeps no copy, and any
+copy a browser kept from before E-46 is forgotten as a game starts. A save carries from one release to the next.
 
 ## How the save is kept
 
