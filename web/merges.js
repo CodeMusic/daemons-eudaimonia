@@ -50,9 +50,10 @@ async function openOne(id) {
   const button = (label, send, cls) => {
     const b = el("button", { class: cls ?? "", onclick: async () => {
       buttons.forEach((x) => (x.disabled = true));
+      body().querySelectorAll("textarea").forEach((x) => (x.readOnly = true));   // nothing typed now would be sent
       error.hidden = true;
       try { await api("POST", `/api/private-merges/${id}`, { ...send(), hereWas: v.hereWas, otherWas: v.otherWas }); }
-      catch (e) { error.textContent = e.message; error.hidden = false; buttons.forEach((x) => (x.disabled = false)); return; }
+      catch (e) { error.textContent = e.message; error.hidden = false; buttons.forEach((x) => (x.disabled = false)); body().querySelectorAll("textarea").forEach((x) => (x.readOnly = false)); return; }
       if (still()) openList();
       await count();
     } }, label);
