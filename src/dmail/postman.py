@@ -101,9 +101,15 @@ def look_in(job, box, mail, own, imap=None):
 
 def look(job, boxes, mail, imap=None):
     letters, marks, own = [], dict(job["marks"]), {b.address for b in boxes}
-    for box in boxes[:1]:               # the one it sends from
-        got, marks[box.address] = look_in(job, box, mail, own, imap)
-        letters += got
+    trouble = None
+    for box in boxes:                   # all: which one it sends from can change, and answers still come to the last
+        try:
+            got, marks[box.address] = look_in(job, box, mail, own, imap)
+            letters += got
+        except Exception as e:          # one that will not open does not hold up the others
+            trouble = e
+    if trouble and not letters and marks == job["marks"]:
+        raise trouble
     return {"letters": letters, "marks": marks}
 
 

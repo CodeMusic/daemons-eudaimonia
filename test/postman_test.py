@@ -66,3 +66,12 @@ got = pm.look({**job, "marks": first["marks"]}, [BOX], mail, Imap)
 assert [x["msgid"] for x in got["letters"]] == ["<2@x>"] and got["letters"][0]["text"] == "an answer", got
 assert Imap.opened == [2], Imap.opened
 assert got["marks"]["rover@gmail.com"]["last"] == 5
+
+
+class Broken(Imap):
+    def login(self, a, p):
+        if a == "old@icloud.com": raise OSError("shut")
+
+
+two = pm.look({**job, "marks": first["marks"]}, [mail.Box("old@icloud.com", "made-up", "icloud"), BOX], mail, Broken)
+assert [x["msgid"] for x in two["letters"]] == ["<2@x>"], two       # sent from another box since, and that one is shut
