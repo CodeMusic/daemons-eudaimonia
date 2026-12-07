@@ -30,6 +30,7 @@
   <div id="who">
     <button id="bell" class="icon bell" aria-label="NOTICES" title="NOTICES" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z"/></svg><span id="bell-count"></span></button>
     <button id="settings-open" class="icon" aria-label="SETTINGS" title="SETTINGS">⚙</button>
+    <button id="register-open" hidden>REGISTER</button>
     <button id="signin-open" class="primary" hidden>SIGN IN</button>
     <div id="me" hidden>
       <button id="me-open" class="me" aria-haspopup="menu"><img id="me-avatar" alt=""><span id="me-name"></span></button>
@@ -44,7 +45,7 @@
 </header>
 
 <main>
-  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button></nav>
+  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button><a id="tab-fields" class="chip" href="/fields/" hidden>FIELDS</a><a id="tab-dmail" class="chip" href="/fields/dmail.html" hidden>D-MAIL</a></nav>
   <section id="hr" class="dashboard" aria-labelledby="hr-title" hidden>
     <h2 id="hr-title">HR</h2>
     <p class="dim">The company of daemons: who they are, and what they have done.</p>
@@ -88,6 +89,23 @@
   </form>
 </dialog>
 
+<dialog id="register" aria-labelledby="register-title">
+  <form method="dialog" id="register-form">
+    <h2 id="register-title">REGISTER</h2>
+    <p class="dim">Ask for an account. An admin approves it before it works.</p>
+    <label>Name <input name="name" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+    <label>Password, ten characters or more <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label>The password again <input name="again" type="password" autocomplete="new-password" minlength="10" required></label>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button type="button" data-close>CANCEL</button><button class="primary" value="go">ASK</button></div>
+  </form>
+  <div id="register-done" hidden>
+    <h2>YOU'VE ASKED</h2>
+    <p>Sign in to see where it stands: it says if it is still waiting. If it says the name and password don't match, the name was taken or an admin said no.</p>
+    <div class="actions"><button class="primary" data-close>CLOSE</button></div>
+  </div>
+</dialog>
+
 <dialog id="change" aria-labelledby="change-title">
   <form method="dialog" id="change-form">
     <h2 id="change-title">A NEW PASSWORD</h2>
@@ -120,6 +138,11 @@
 
 <dialog id="admin" class="wide" aria-labelledby="admin-title">
   <div class="dialog-head"><h2 id="admin-title">ACCOUNTS</h2><button data-close aria-label="Close">✕</button></div>
+  <section id="asking-section" hidden>
+    <h3>WAITING FOR YOUR YES</h3>
+    <p class="dim">An admin runs everything and can email people. A contributor uses the site. An observer reads it, and changes nothing. Anyone can type anyone's name, so first ask the person to sign in: if this is them, it says it isn't approved yet.</p>
+    <ul class="accounts" id="asking"></ul>
+  </section>
   <h3>PEOPLE</h3>
   <ul class="accounts" id="people"></ul>
   <h3>AGENTS</h3>
@@ -133,8 +156,7 @@
     </div>
     <label>Name <input name="name" list="lanes-list" required autocapitalize="none" spellcheck="false" pattern="[a-z0-9][a-z0-9._\-]{1,31}"></label>
     <datalist id="lanes-list"></datalist>
-    <label class="check" id="make-admin"><input type="checkbox" name="admin"> An admin too</label>
-    <label class="check" id="make-host"><input type="checkbox" name="host"> A host only: may start a session at /play, and sees the rest as a visitor</label>
+    <label id="make-level">Level <select name="level" required></select></label>
     <p class="error" role="alert"></p>
     <div class="actions"><button class="primary">MAKE IT</button></div>
   </form>

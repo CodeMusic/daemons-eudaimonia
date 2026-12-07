@@ -244,6 +244,7 @@ const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "me
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
                            hub,   // C-507
+                           fieldsUrl: (process.env.EUDAIMONIA_FIELDS ?? "http://127.0.0.1:4743") || null,   // E-78 ("" for none)
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)

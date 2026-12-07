@@ -68,6 +68,15 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   sign-in; **an agent** (a lane, a model at work) never has a password but a key, sent as `Authorization: Bearer <key>`,
   and is never an admin. Either is shown once. The admin can make a new one, close an account and open it again, and
   make another person an admin; there is always one.
+- **REGISTER** (E-78), beside SIGN IN: anyone may ask for an account, by a name and a password of their own. It can do
+  nothing until an admin, in ACCOUNTS, picks its level and approves it, or refuses it. A request is let go after thirty
+  days, twenty may wait at once, and a name that is taken is answered as any other is. **The levels**, held by the server:
+  an **admin** does everything; a **contributor** reads what is public, chats in FIELDS and changes tickets in the public
+  spaces of the site's own; an **observer** reads what a contributor reads and changes nothing but their own password. The
+  lanes' working memory, the private spaces, the types and tenancies, and THE DOWNDRIFT STUDIO are an admin's; a **host** (E-66) may start a session at `/play` and is a visitor everywhere else.
+- **FIELDS and D-MAIL** (E-78), beside THE DASHBOARD's tabs to the signed in: the chat with the lanes' daemons, and an
+  admin's letters. They are another server's (daemons-fields), served here under `/fields/` by relaying only the calls
+  its pages make, as the person signed in (`src/fields.ts`; `$EUDAIMONIA_FIELDS` is its address, empty for none).
 - **Every account picks a daemon** in YOUR ACCOUNT, from the daemons grouped by type, each group in its type's colour.
   Its sprite is the account's picture, and is to be its lane's on THE DASHBOARD. The daemons and their sprites are read
   from DAEMONS and the companion beside this repository, never copied here.
