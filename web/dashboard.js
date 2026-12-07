@@ -574,6 +574,20 @@ function answerForm(t) {
   return form;
 }
 
+/** E-57: while only tickets opted in are woken, each has its own tick (an admin's) */
+function optIn(id) {
+  const box = el("p", {});
+  if (me()?.admin && !me().mustChange) api("GET", "/api/metronome").then((m) => {
+    if (m.lanes !== "manual") return;
+    const err = el("small", { class: "error" });
+    box.replaceChildren(el("label", { class: "check" }, el("input", { type: "checkbox", checked: m.tickets.includes(id), onchange: async (e) => {
+      err.textContent = "";
+      try { await api("POST", "/api/metronome", { ticket: id, on: e.target.checked }); } catch (x) { e.target.checked = !e.target.checked; err.textContent = x.message; }
+    } }), " Its lane may be woken for it with nobody watching"), err);
+  }).catch(() => {});
+  return box;
+}
+
 let shown = null;   // the ticket the modal shows
 /** A ticket's page (E-10): read from PRAXIS (/api/item) -- every field and note, its links and its history -- and, for a
  *  mirrored one waiting on the user, Redmine's answer form beside it (/api/ticket). A ticket of a space of your own is
@@ -670,6 +684,7 @@ function drawItem(it, canEdit, t) {
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
     t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,
+    it.mirrored && !it.closed ? optIn(it.id) : null,
     links && el("h3", {}, "LINKED"), links,
     (notes.length || noteForm) && el("h3", {}, `NOTES${notes.length ? ` (${notes.length})` : ""}`), noteForm,
     ...notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text)))),

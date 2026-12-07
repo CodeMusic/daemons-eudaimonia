@@ -119,7 +119,32 @@ async function drawFrm() {
   all.hidden = false;
 }
 
+/** E-57: THE METRONOME's two choices -- an admin's, kept on the site */
+const LANES_WOKEN = [["desk", "DESK LANES ONLY", "game, story, audio, art, docs, ops, playground and hub"],
+  ["every", "EVERY LANE", "a hardware lane does what it can at the desk, and asks for the rest"],
+  ["manual", "ONLY TICKETS YOU OPT IN", "each has its own tick, on the ticket"]];
+const AFTER_MERGE = [["ops-builds", "OPS BUILDS, YOU RELEASE", "it builds, runs the checks and sends the sheets; a release waits for you"],
+  ["by-hand", "AS TODAY", "what is merged waits for a push you start"],
+  ["ops-all", "OPS RUNS IT ALL", "the whole push, the release too, without stopping"],
+  ["earned", "EARNED RESPONSIBILITY", "an experiment: it starts as today, and the daemons ask for more a step at a time"]];
+async function drawMetronome() {
+  const all = $("settings-metronome-section"), err = $("settings-metronome-error");
+  all.hidden = true; err.textContent = "";
+  if (!whoami()?.admin) return;
+  let now;
+  try { now = await api("GET", "/api/metronome"); } catch { return; }
+  const pick = (box, key, choices) => $(box).replaceChildren(...choices.map(([value, title, line]) => el("label", { class: "play-way" },
+    el("input", { type: "radio", name: box, value, checked: now[key] === value, onchange: async () => {
+      err.textContent = "";
+      try { now = await api("POST", "/api/metronome", { [key]: value }); } catch (e) { err.textContent = e.message; pick(box, key, choices); }
+    } }), el("span", {}, el("b", {}, title), el("small", { class: "dim" }, line)))));
+  pick("settings-lanes", "lanes", LANES_WOKEN);
+  pick("settings-after", "after", AFTER_MERGE);
+  all.hidden = false;
+}
+
 export async function openSettings(section) {
+  void drawMetronome();
   drawEgg();
   void drawFrm();
   $("settings").showModal();

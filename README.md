@@ -37,6 +37,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   it in its sandbox (E-15, E-16: `./bindEudaimonia.sh review`), and its verdict is shown (`src/changes.ts`,
   `web/changes.js`). **WAITING ON YOU also lists what is to merge** (E-58): a woken lane's pull request, once every lane
   asked to review its ticket has said Approve (`src/merges.ts`).
+- **THE METRONOME's choices** (E-57), in SETTINGS for a signed-in admin: which lanes are woken with nobody watching (desk
+  lanes, every lane, or only tickets opted in, each with a tick on the ticket), and what happens after a merge, which
+  nothing acts on yet. Kept in `metronome.json` beside the accounts and read by DAEMONS' `tools/metronome.py`
+  (`src/metronome.ts`).
 - **STOP** (E-58), above THE LANES and in a lane's modal, for a signed-in admin: everything, or that lane. It writes the
   files THE METRONOME and a woken lane read (`~/.daemons/STOP`, `STOP-<lane>`), so it is offered only where THE METRONOME
   runs. A session at work finishes its step and ends (`src/stop.ts`).

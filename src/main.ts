@@ -28,6 +28,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Linear } from "./linear.ts";   // E-66
 import { Play } from "./play_server.ts";   // E-66
+import { MetronomeChoices } from "./metronome.ts";   // E-57
 import { Stops } from "./stop.ts";   // E-58
 import { Frm } from "./frm.ts";   // E-27
 import { Accounts } from "./accounts.ts";
@@ -220,7 +221,7 @@ const play = new Play({ linear, link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[
 if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion", PLAY_DIR], { stdio: "ignore" }); }   // Time Machine leaves it out
   catch { say("play: Time Machine could not be told to leave its folder out"); }
 
-const server = makeServer({ play, stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)

@@ -12,6 +12,7 @@
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
 //   GET  /api/company/available  (the same) which lanes are on shift now
+//   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
@@ -95,6 +96,7 @@ import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import { toMerge } from "./merges.ts";   // E-58
+import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
@@ -150,7 +152,9 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
-                        stops?: Stops | null };
+                        stops?: Stops | null;
+                        /** E-57: THE METRONOME's two choices (null: none kept here) */
+                        metronome?: MetronomeChoices | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -329,6 +333,12 @@ export function makeServer(o: Options): Server {
       o.companyLog.asLane(lane, b);
       log(`${lane} wrote to the company log: ${String(b.do)}`);   // never the words
       return json(res, { ok: true });
+    }
+    // E-57: THE METRONOME reads its choices as a lane, and never writes them
+    if (path === "/api/metronome" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.metronome || !o.laneOf) throw new Refused("This site keeps no choices for THE METRONOME.", 503);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin chooses.", 403);
+      return json(res, o.metronome.view());
     }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
     if (path === "/api/machines" && method === "POST") {
@@ -710,6 +720,16 @@ export function makeServer(o: Options): Server {
       return json(res, r);
     }
 
+    // E-57: THE METRONOME's two choices, an admin's
+    if (path === "/api/metronome" && o.metronome) {
+      if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+      if (method === "GET") return json(res, o.metronome.view());
+      if (method === "POST") {
+        const v = o.metronome.set(body);
+        log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
+        return json(res, v);
+      }
+    }
     // E-58: STOP, for everything or one lane -- anyone signed in sees it, an admin turns it
     if (path === "/api/stop" && o.stops) {
       if (method === "GET") return json(res, { here: o.stops.here, ...o.stops.view() });
