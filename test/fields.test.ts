@@ -137,3 +137,28 @@ test("a reply cut short ends on a whole sentence", () => {
   assert.equal(whole("One thing here. Then anoth"), "One thing here.");
   assert.equal(whole("All of it."), "All of it.");
 });
+
+test("a long comm: its older talk is folded once, and still heard", async () => {
+  const heard: string[] = [], r = rig(async (o) => { if (o.ask.startsWith("Write the summary")) return "U likes blue doors."; heard.push(o.about); return "ok."; });
+  const c = group(r.store, ["game"]);
+  for (let i = 0; i < 12; i++) { await tell(r, c, `line ${i}`); await new Promise((f) => setImmediate(f)); }
+  const s = r.store.summary(c.id);
+  assert.equal(s.text, "U likes blue doors.");
+  assert.ok(r.store.read(c.id).filter((m) => m.id > s.upto).length >= 12);   // what is still heard whole is not folded
+  await tell(r, c, "and now?");
+  assert.match(heard.at(-1)!, /blue doors[\s\S]*and now\?/);
+  assert.ok(heard.at(-1)!.length < 8000);
+});
+
+test("a fold that fails leaves the comm as it was", async () => {
+  const r = rig(async (o) => { if (o.ask.startsWith("Write the summary")) throw new Error("x"); return "ok."; }), c = group(r.store, ["game"]);
+  for (let i = 0; i < 13; i++) await tell(r, c, `line ${i}`);
+  await r.engine.remember(c, "k");
+  assert.deepEqual(r.store.summary(c.id), { upto: 0, text: "" });
+});
+
+test("a role is the company log's: told to its daemon, and @conductor finds it", () => {
+  const lead = { ...TEAM[1], role: "resolution-conductor", navigator: "ANN" };
+  assert.match(facts(lead, R, ["g"]), /Your role in the company is resolution conductor: say so when asked your role\. The Navigator of every Field is ANN/);
+  assert.deepEqual((named("@conductor?", [TEAM[0], lead]) as Engineer[]).map((e) => e.lane), ["art"]);
+});
