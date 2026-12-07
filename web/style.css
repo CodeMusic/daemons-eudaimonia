@@ -569,3 +569,5 @@ a.chip:hover { border-color: var(--dim); }
 .site-tabs { flex-wrap: wrap; }
 .row select, #make-level select { font: inherit; font-size: 13px; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 .me.asked { border-color: var(--accent); }
+#signin-open, #register-open { white-space: nowrap; }
+@media (max-width: 480px) { #signin-open, #register-open { font-size: 13px; padding: 6px 9px; letter-spacing: .02em; } .top { gap: 8px; } .top h1 { font-size: 20px; letter-spacing: .06em; } }
