@@ -14,6 +14,7 @@
 //   GET  /api/company/available  (the same) which lanes are on shift now
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
+//   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
@@ -93,7 +94,7 @@ import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import type { Play } from "./play_server.ts";   // E-66
-import type { Frm } from "./frm.ts";   // E-27
+import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
@@ -447,6 +448,23 @@ export function makeServer(o: Options): Server {
       const lane = String(body.lane ?? ""), depth = String(body.depth ?? "home") as Depth;
       if (!(LANES as readonly string[]).includes(lane) || !DEPTHS.includes(depth)) throw new Refused("speak {lane, depth: home | modal | full}", 400);
       return json(res, await o.speaker.speak(lane, depth, { inside, client }));
+    }
+    // E-28: ask a daemon about a feature it presents -- anyone who can read the demo
+    if (path === "/api/frm/ask" && method === "POST") {
+      if (!o.frm || !o.speaker) throw new Refused("The daemons can't answer here.", 503);
+      if (!o.frm.public().demo && !inside) throw new Refused("Sign in first.", 401);
+      const f = o.frm.feature(body.cycle, body.feature), ask = String(body.question ?? "").trim();
+      if (!f) throw new Refused("No such feature in that demo.", 404);
+      if (!ask) throw new Refused("Ask a question.", 400);
+      if (ask.length > 600) throw new Refused("That is a long question: 600 letters at most.", 400);
+      const by = bestSuited(f, ask), d = o.avatars.byName(by.daemon);
+      if (!d) throw new Refused(`${by.daemon} isn't in the INDEX here.`, 503);
+      const tickets = o.redmine ? (await Promise.all(f.tickets.map((t) => o.redmine!.ticket(t).catch(() => null)))).filter((t) => t !== null) : [];
+      const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
+        .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
+      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: askAbout(f, tickets),
+                                         ask, history, voice: body.voice === true, client });
+      return json(res, { ...r, daemon: by.daemon, sprite: d.id });   // the question is never logged
     }
     const spoken = /^\/api\/speak\/([0-9a-f]{24})(\/voice)?$/.exec(path);
     if (spoken && method === "GET") {

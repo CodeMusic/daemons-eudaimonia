@@ -12,6 +12,7 @@
 // same words and voice come back at once), and anyone asking for new words is held to a few in ten minutes.
 // E-48: it says where it is as THE DASHBOARD draws it -- at its keyboard only on a live heartbeat, else getting a
 // coffee, away at the window or asleep, with when it was last seen -- and never says it is working when it is not.
+// E-28: and one answers a question about a feature it presents in a demo (frm.ts), by the same thinkers and voice.
 // Every word DRAFT.
 import { createHash, randomBytes } from "node:crypto";
 import type { Hub } from "./downdrift.ts";
@@ -41,6 +42,7 @@ export type SpeakerOptions = {
 // the hub's thinker answers in seconds; a voice read in parts (a few paragraphs, whole) can take minutes
 const THINK_MS = 60 * 1000, VOICE_MS = 3 * 60 * 1000, VOICE_TEXT_MOST = 2400;
 const KEEP_MS = 30 * 60 * 1000, KEPT_MOST = 80, FRESH_MOST = 6, FRESH_WINDOW_MS = 10 * 60 * 1000, VOICE_MOST = 4 * 1024 * 1024;
+const ASKED_MOST = 10, ASKED_ALL_MOST = 40;   // E-28: questions in ten minutes, from one asker and from everyone
 const WORDS: Record<Depth, number> = { home: 34, modal: 90, full: 200 };
 const TOKENS: Record<Depth, number> = { home: 80, modal: 180, full: 380 };
 
@@ -174,11 +176,36 @@ export class Speaker {
   }
 
   /** a few new things said for each asker in ten minutes; what is kept is free */
-  private allowed(client: string) {
-    const now = this.now(), times = (this.asked.get(client) ?? []).filter((t) => now - t < FRESH_WINDOW_MS);
-    if (times.length >= FRESH_MOST) return false;
+  private allowed(client: string, most = FRESH_MOST) {
+    const now = this.now();
+    if (this.asked.size > 500) for (const [k, v] of this.asked) if (now - v[v.length - 1] >= FRESH_WINDOW_MS) this.asked.delete(k);
+    const times = (this.asked.get(client) ?? []).filter((t) => now - t < FRESH_WINDOW_MS);
+    if (times.length >= most) return false;
     this.asked.set(client, [...times, now]);
     return true;
+  }
+
+  /** E-28: a daemon answers a question, from what it is told; never kept for anyone else, and never said plainly instead. */
+  async answer(q: { daemon: { species: number; name: string }; how: string; about: string; ask: string;
+                    history: { said: string; answer: string }[]; voice: boolean; client: string }): Promise<Spoken> {
+    const name = q.daemon.name.toUpperCase();
+    if (!this.o.hub && this.o.ask === undefined) throw new Refused("The daemons can't answer here: this site has no hub.", 503);
+    if (!this.allowed(`ask|${q.client}`, ASKED_MOST)) throw new Refused("You have asked a lot just now. Wait a few minutes and ask again.", 429);
+    if (!this.allowed("ask", ASKED_ALL_MOST)) throw new Refused("The daemons are being asked a lot just now. Wait a few minutes and ask again.", 429);
+    let text = "", by = "the hub";
+    try {
+      const r = await this.ask("POST", "/api/ai/say", JSON.stringify({ species: q.daemon.species, nickname: q.daemon.name, tokens: TOKENS.modal,
+        how: q.how, about: q.about.slice(0, 8000), ask: q.ask, history: q.history }), THINK_MS);
+      const j = (await r.json().catch(() => ({}))) as { answer?: string; provider?: string };
+      if (r.ok && typeof j.answer === "string") { text = cleaned(j.answer, "modal"); by = j.provider ?? by; }
+    } catch { /* refused, below */ }
+    if (!text) throw new Refused(`${name} can't be reached to answer just now.`, 503);
+    this.forget();
+    const id = randomBytes(12).toString("hex");
+    const k: Kept = { id, key: `ask|${id}`, text, voice: q.voice ? "making" : "none", audio: null, mime: "audio/mpeg", by, at: this.now() };
+    this.kept.set(k.key, k); this.byId.set(id, k);
+    if (q.voice) void this.voice(k, q.daemon.species);
+    return this.shown(k);
   }
 
   /** what the lane's daemon says at a depth: kept words while its work stands still, else new ones */

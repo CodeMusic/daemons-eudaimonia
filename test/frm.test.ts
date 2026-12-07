@@ -7,8 +7,9 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
-import { Frm, type Run } from "../src/frm.ts";
+import { askAbout, askHow, bestSuited, type Feature, Frm, type Run } from "../src/frm.ts";
 import { makeServer } from "../src/server.ts";
+import { Speaker } from "../src/speak.ts";
 
 function daemons() {
   const root = mkdtempSync(join(tmpdir(), "eud-frm-"));
@@ -113,5 +114,69 @@ test("over HTTP: a visitor reads, hears in parts and changes nothing; an admin s
     assert.equal((await fetch(`${base}/frm/FRM/R1C1F%20Forward/T-604.mp3`)).status, 404);
     assert.equal((await fetch(demo, { headers: { cookie } })).status, 200);
     assert.equal((await fetch(base + "/frm/FRM/index.html")).status, 200);
+  } finally { server.close(); server.closeAllConnections(); }
+});
+
+const FEATURE: Feature = { name: "two ways of speaking", lane: "story", lead: "ALPHA", tickets: ["T-657"], with: [{ daemon: "BRAVO", lane: "pi-zero" }],
+  lines: [{ speaker: "ALPHA", text: "The mainland speaks in words." }, { speaker: "BRAVO", text: "The islands speak with emoji pictures." }] };
+
+test("E-28: the daemon named, the lane named, the one whose words it was, or else the lead", () => {
+  const who = (q: string) => bestSuited(FEATURE, q).daemon;
+  assert.equal(who("Bravo, why?"), "BRAVO");
+  assert.equal(who("what did the Pi Zero lane do?"), "BRAVO");
+  assert.equal(who("which islands have emoji?"), "BRAVO");
+  assert.equal(who("why on the mainland?"), "ALPHA");
+  assert.equal(who("?"), "ALPHA");
+});
+
+test("E-28: what it is told fits what the hub takes", () => {
+  assert.ok(askHow("ALPHA", "story", "n".repeat(120)).length < 2000);
+  const t = { id: "T-657", project: "daemons", title: "t", status: "Closed", lane: "story", order: 1, updated: "", closed: null, description: "long ".repeat(9000), fields: [], notes: [{ at: "", by: "x", text: "a note" }] };
+  const about = askAbout(FEATURE, [t]);
+  assert.ok(about.length <= 8000);
+  assert.match(about, /BRAVO: The islands/);
+  assert.match(about, /T-657 \(Closed\).*a note/);
+});
+
+test("E-28 over HTTP: anyone who can read the demo asks; its answer comes with a voice; a shut demo answers nobody outside", async () => {
+  const root = daemons(), web = mkdtempSync(join(tmpdir(), "eud-ask-"));
+  writeFileSync(join(root, "FRM/R1C1F Forward/T-604.json"), JSON.stringify({ name: "colour by song", lane: "game", lead: "BOOTROM", with: [], tickets: ["T-604"], lines: [] }));
+  writeFileSync(join(web, "cards.json"), JSON.stringify({ type_colours: {}, cards: { 7: { name: "BOOTROM", number: "007", types: ["A"], category: "x", art: { front: "gfx/daemons/bootrom_front.png" } } } }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const asked: any[] = [];
+  let up = true;
+  const speaker = new Speaker({ hub: null, lane: async () => null, waiting: async () => [], daemon: () => null, ask: async (_m, path, body) => {
+    asked.push({ path, ...JSON.parse(body) });
+    if (!up) throw new Error("away");
+    return new Response(JSON.stringify(path === "/api/ai/say" ? { answer: "It **colours** in." } : { audioBase64: Buffer.from("ID3").toString("base64") }));
+  } });
+  const frm = new Frm({ root, file: join(web, "frm.json") });
+  const server = makeServer({ accounts, avatars: new Avatars(join(web, "cards.json"), root), web, frm, speaker, log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const ask = (b: object) => fetch(base + "/api/frm/ask", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ cycle: "R1C1F", feature: "T-604", ...b }) });
+  try {
+    const r = await (await ask({ question: "How?", voice: true, history: [{ said: "a", answer: "b" }, { said: 1 }, null] })).json();
+    assert.equal(r.text, "It colours in.");
+    assert.equal(r.daemon, "BOOTROM");
+    assert.equal(asked[0].species, 7);
+    assert.equal(asked[0].ask, "How?");
+    assert.deepEqual(asked[0].history, [{ said: "a", answer: "b" }]);
+    await new Promise((ok) => setTimeout(ok, 30));
+    assert.equal(await (await fetch(`${base}/api/speak/${r.id}/voice`)).text(), "ID3");
+    const muted = await (await ask({ question: "How?" })).json();
+    assert.equal(muted.voice, "none");
+    assert.equal(asked.filter((a) => a.path === "/api/ai/speak").length, 1, "muted, no voice is made");
+    for (const [b, status] of [[{ question: " " }, 400], [{ question: "x".repeat(601) }, 400], [{ question: "a", feature: "T-9" }, 404], [{ question: "a", cycle: "../x" }, 404]] as const)
+      assert.equal((await ask(b)).status, status);
+    up = false;
+    assert.equal((await ask({ question: "How?" })).status, 503);
+    up = true;
+    frm.setPublic("demo", false);
+    assert.equal((await ask({ question: "How?" })).status, 401);
+    frm.setPublic("demo", true);
+    for (let i = 0; i < 7; i++) await ask({ question: "Again?" });
+    assert.equal((await ask({ question: "Again?" })).status, 429);
   } finally { server.close(); server.closeAllConnections(); }
 });

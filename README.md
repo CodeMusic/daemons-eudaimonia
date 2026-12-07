@@ -42,6 +42,9 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
   ticket for that feature's lane, related to the feature's own, and praise or a thought is a note on it. SETTINGS gives an
   admin THE DEMOS, where each kind of page is public or needs a sign-in (`src/frm.ts`, `web/frm.js`).
+  **Ask about this feature** (E-28), on each feature, for anyone who can read the demo: the daemon who worked on it and is
+  best suited to the question answers in its own voice, from the feature's tickets and nothing else, thought by the
+  house's own models only. The talk is kept in the page and nowhere else.
 
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but
