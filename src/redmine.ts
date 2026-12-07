@@ -7,6 +7,7 @@
 // What a page is shown is what the TODO mirrors already publish: each ticket's id, title, status, lane, its fields and
 // its notes. A minute's cache stands between the page and Redmine, and callers at the same moment share one request.
 import { Refused } from "./accounts.ts";
+import list from "./statuses.json" with { type: "json" };
 
 export const PROJECTS = [
   { ident: "daemons", name: "DAEMONS", prefix: "T" },
@@ -64,18 +65,21 @@ const laneOf = (name: string | undefined) => (name && /^Lane /.test(name) ? name
 const author = (name: string) => laneOf(name) ?? (name === "Claude sessions" ? "a session" : "a person");
 const newest = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
 
-/** T-650 (DAEMONS FRM/README.md, "A ticket's way"): Redmine's statuses as a lane's page groups them. Ready and Needs
- *  decision are the old names, kept while tickets move to Backlog and Awaiting Feedback. */
-export const WORKING = ["In progress", "Code Review"];
+/** T-650 (DAEMONS FRM/README.md, "A ticket's way"): Redmine's statuses as a lane's page groups them, from the one list
+ *  DAEMONS keeps (T-757): src/statuses.json is a copy of its FRM/statuses.json. */
+export const STATUSES: { name: string; group: string; phase: string; retired?: boolean }[] = list.statuses;
+const grouped = (group: string) => STATUSES.filter((s) => s.group === group).map((s) => s.name);
+export const WORKING = grouped("working");
 /** waiting to be picked up, nearest first: a lane's NEXT lists them in this order, then by Order */
-export const QUEUE = ["Ready for Development", "Cycle Backlog", "Ready", "Revolution Backlog", "Backlog"];
+export const QUEUE = grouped("queued");
+const WAITING = grouped("waiting");
 export const isWorking = (status: string) => WORKING.includes(status);
 export const isQueued = (status: string) => QUEUE.includes(status);
 export const byQueue = (a: { status: string }, b: { status: string }) => QUEUE.indexOf(a.status) - QUEUE.indexOf(b.status);
 
 /** Waiting on the user: a question put to them (Awaiting Feedback, once Needs decision), or a ticket blocked on them. */
 export const waitsOnUser = (status: string, blockedOn: string | null) =>
-  status === "Needs decision" || status === "Awaiting Feedback" ||
+  WAITING.includes(status) ||
   (status === "Blocked" && /\bthe user\b|\buser's\b/i.test(blockedOn ?? ""));
 
 export class RedmineReader {

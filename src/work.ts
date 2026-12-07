@@ -3,20 +3,13 @@
 // field arrives as a newer version of the form (an event, like any other). The engine's names cannot hold spaces, so
 // "In progress" is the state in-progress and "Blocked on" the field blocked_on; each keeps Redmine's words as its title.
 import { px, type Form, type KindDef, type StateDef } from "./praxis.ts";
+import { STATUSES } from "./redmine.ts";
 
 export const FORM_NAME = "WORK";
 /** E-6's numbers, DRAFT: the ARETE a finished ticket pays, by its tracker (companion docs/PROJECTS.md 6) */
 export const POINTS: Record<string, number> = { job: 5, bug: 3 };
 export const POINTS_OTHER = 2;
 
-/** where each of Redmine's statuses sits among the engine's four phases (a state is never "failed") */
-const PHASE: Record<string, StateDef["phase"]> = {
-  "ready": "open", "in-progress": "doing", "blocked": "open", "needs-decision": "open",
-  "deferred": "aside", "closed": "done", "superseded": "aside",
-  // T-650's way (DAEMONS FRM/README.md)
-  "backlog": "open", "revolution-backlog": "open", "cycle-backlog": "open", "ready-for-development": "open",
-  "code-review": "doing", "awaiting-feedback": "open",
-};
 /** the fields every ticket has besides its custom ones */
 const OWN: Record<string, { type: "text" | "long" | "number" | "date"; title: string }> = {
   description: { type: "long", title: "Description" }, priority: { type: "text", title: "Priority" },
@@ -29,6 +22,9 @@ const TYPED: Record<string, "number" | "long"> = { order: "number", commits: "lo
 
 /** "In progress" -> in-progress, "Needs decision" -> needs-decision */
 export const stateName = (status: string) => status.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** where each of Redmine's statuses sits among the engine's four phases (a state is never "failed") */
+const PHASE: Record<string, StateDef["phase"]> =
+  Object.fromEntries(STATUSES.map((s) => [stateName(s.name), s.phase as StateDef["phase"]]));
 /** "Blocked on" -> blocked_on, "Why not yet" -> why_not_yet; a name the engine keeps for itself (Redmine's "State" is
  *  the TODO table's column, not the item's state) is cf_state */
 export function fieldName(custom: string) {
