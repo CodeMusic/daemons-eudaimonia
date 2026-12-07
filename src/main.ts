@@ -47,6 +47,7 @@ import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
+import { Hr, HrSettings } from "./hr.ts";   // E-65
 import { Tests } from "./tests.ts";   // E-54
 import { laneKeys, Minds } from "./mind.ts";
 import { Presences } from "./presence.ts";
@@ -227,7 +228,7 @@ if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion",
   catch { say("play: Time Machine could not be told to leave its folder out"); }
 
 const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, notices, presence, changes, tests,
+                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, notices, hr: new Hr({ log: companyLog, settings: new HrSettings(join(data, "hr.json")), releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

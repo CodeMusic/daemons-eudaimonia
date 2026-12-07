@@ -12,6 +12,7 @@
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
+//   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
@@ -85,6 +86,7 @@ import type { Avatars } from "./avatars.ts";
 import { company } from "./company.ts";   // E-59
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
+import type { Hr } from "./hr.ts";   // E-65
 import { type Egg, isEdition } from "./egg.ts";
 import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
@@ -139,6 +141,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
+                        /** E-65: the company as people read it */ hr?: Hr | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
                         presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
@@ -545,6 +548,11 @@ export function makeServer(o: Options): Server {
       return json(res, { item: it, canEdit: signedIn && !it.mirrored });
     }
 
+    if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
+      if (!o.hr) return json(res, { hr: null });
+      const a = who && !who.limited ? who.account : null, v = o.hr.view(!!a?.admin && a.kind === "person"), agents = o.accounts.agents();
+      return json(res, { hr: { ...v, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null }; }) } });
+    }
     if (path === "/api/tests" && method === "GET")
       return json(res, o.tests ? { tests: await o.tests.view() } : { tests: null, why: "This site reads no tests." });
     if (path === "/api/changes" && method === "GET") {
@@ -683,6 +691,12 @@ export function makeServer(o: Options): Server {
       if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
       if (!isLane(ladderAt[1])) return notFound(res);
       return json(res, { ladders: o.companyLog.switches(ladderAt[1]) });
+    }
+    if (path === "/api/hr" && method === "POST" && o.hr) {   // E-65
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const settings = o.hr.settings.set(body);
+      log(`${addr} ${me.name} set HR's ${String(body.dial)}`);
+      return json(res, { settings });
     }
     if (path === "/api/notices" && o.notices) {   // E-63: the user's, like the log's own
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

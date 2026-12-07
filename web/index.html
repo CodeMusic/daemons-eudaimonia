@@ -19,6 +19,7 @@
 <script type="module" src="/machines.js"></script>
 <script type="module" src="/company.js"></script>
 <script type="module" src="/notices.js"></script>
+<script type="module" src="/hr.js"></script>
 </head>
 <body>
 <header class="top">
@@ -43,7 +44,14 @@
 </header>
 
 <main>
-  <section class="dashboard" aria-labelledby="dash-title">
+  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button></nav>
+  <section id="hr" class="dashboard" aria-labelledby="hr-title" hidden>
+    <h2 id="hr-title">HR</h2>
+    <p class="dim">The company of daemons: who they are, and what they have done.</p>
+    <div id="hr-tabs" class="filters" role="group" aria-label="Show"></div>
+    <div id="hr-body"></div>
+  </section>
+  <section id="dashboard" class="dashboard" aria-labelledby="dash-title">
     <h2 id="dash-title">THE DASHBOARD</h2>
     <p class="dim" id="dash-line">The work under way, drawn as the daemons doing it.</p>
     <p><a href="/frm/">THE DEMOS: what each cycle did</a></p>

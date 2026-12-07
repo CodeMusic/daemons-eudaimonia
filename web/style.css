@@ -555,3 +555,10 @@ button.danger { border-color: #d9534f; color: #f0817d; }
 .pull-body.grow { flex: 1; } .notice-said { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto; }
 .pull-body .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; margin: 8px 0 2px; } .pull-body .actions textarea { width: 100%; }
 .ladders ol { padding: 0; } .rung.held { border-color: var(--ok); } .rung .actions input { width: 100%; }   /* E-64 */
+/* E-65: HR */
+.site-tabs { display: flex; gap: 8px; margin: 0 0 16px; } #hr[hidden], #dashboard[hidden] { display: none; } #hr-body { margin-top: 16px; display: grid; gap: 12px; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.person { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; } .person p { margin: 6px 0; overflow-wrap: anywhere; }
+.person-head { display: flex; gap: 10px; align-items: center; } .person-head small { display: block; }
+.field-lanes { display: flex; flex-wrap: wrap; gap: 8px; } .lane-chip { display: flex; gap: 8px; align-items: center; }
+label.dial { display: flex; justify-content: space-between; gap: 16px; align-items: center; max-width: 480px; margin: 0; } label.dial span { white-space: nowrap; } label.dial input[type=number] { width: 6em; flex: none; margin: 0; }
