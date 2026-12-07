@@ -5,22 +5,32 @@
 // one; a Conductor, or an engineer whose Field has none, writes to the user. A complaint about its own chain goes past
 // the Conductor. THE CAP holds how many reach the user in a week (five, a setting): past it they wait, oldest first. A
 // reply to the user's own letter is never counted -- and each letter is answered once, so a reply is no way around it.
+//
+// REAL EMAIL (T-793): a letter can carry people's addresses too. Only the signed-in user puts an address on one (email());
+// a lane's key never does. A daemon the user includes may answer those people, in that thread, until the user ends it --
+// one answer to each letter. A person's letter is `from` their address, which no lane can be: a lane has no @.
 // Every word DRAFT.
+import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export type Daemon = { lane: string; role: string; field: string };
 export const KINDS = ["request", "feedback", "complaint", "compliment", "rung-request", "reply"] as const;
 export type Kind = (typeof KINDS)[number];
 /** held: someone is to deal with it; queued: waiting for the cap; inbox: it reached the user */
-export type Status = "held" | "queued" | "inbox" | "answered" | "folded";
+export type Status = "held" | "queued" | "inbox" | "answered" | "folded" | "mailed";   // mailed: only people were written to
+/** an email to go, or that went. unknown: it may have gone, so it is never sent again by itself */
+export type Outgoing = { letter: number; to: string[]; subject: string; body: string; msgid: string; refs: string[] };
+export type Incoming = { msgid: string; refs: string[]; from: string; subject: string; text: string };
 export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; kind: Kind; subject: string;
                        body: string; tickets: string[]; at: string; status: Status; reached: string | null; read: boolean;
-                       steps: { by: string; what: string; note: string; at: string }[] };
+                       steps: { by: string; what: string; note: string; at: string }[];
+                       email: { to: string[]; status: string; why: string } | null };
 
 export class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
 
 export const CAP = 5, CAP_MOST = 100;
 const SUBJECT_MOST = 140, BODY_MOST = 8000, TICKETS_MOST = 10, PAGE = 200;
+const PEOPLE_MOST = 5, ADDRESS = /^[a-z0-9._%+'-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 const CONDUCTOR = "resolution-conductor";
 
 const words = (v: unknown, what: string, most: number) => {
@@ -48,7 +58,12 @@ export class Letters {
         up INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, tickets TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL,
         status TEXT NOT NULL, queued TEXT, reached TEXT, counted INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS dmail_steps (letter INTEGER NOT NULL REFERENCES dmail_letters(id), who TEXT NOT NULL, what TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS dmail_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS dmail_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS dmail_threads (thread INTEGER PRIMARY KEY, lane TEXT, people TEXT NOT NULL, ended INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS dmail_out (letter INTEGER PRIMARY KEY, people TEXT NOT NULL, msgid TEXT NOT NULL UNIQUE, status TEXT NOT NULL, why TEXT NOT NULL DEFAULT '');
+      CREATE TABLE IF NOT EXISTS dmail_in (msgid TEXT PRIMARY KEY, letter INTEGER NOT NULL);`);
+    // what was being sent when Fields stopped may have gone
+    this.db.exec("UPDATE dmail_out SET status = 'unknown', why = 'Fields stopped while sending it' WHERE status = 'sending'");
   }
   close() { this.db.close(); }
 
@@ -60,10 +75,15 @@ export class Letters {
   private letter(r: Record<string, any>): Letter {
     return { id: r.id, thread: r.thread, from: r.sender, role: r.role, to: r.addressee, up: !!r.up, kind: r.kind, subject: r.subject, body: r.body,
              tickets: JSON.parse(r.tickets), at: r.at, status: r.status, reached: r.reached, read: !!r.seen,
-             steps: this.db.prepare("SELECT who AS \"by\", what, note, at FROM dmail_steps WHERE letter = ? ORDER BY rowid").all(r.id).map((s) => ({ ...s })) as Letter["steps"] };
+             steps: this.db.prepare("SELECT who AS \"by\", what, note, at FROM dmail_steps WHERE letter = ? ORDER BY rowid").all(r.id).map((s) => ({ ...s })) as Letter["steps"],
+             email: this.out(r.id) };
   }
   private where(sql: string, ...args: (string | number)[]): Letter[] {
     return this.db.prepare(`SELECT * FROM dmail_letters WHERE ${sql} ORDER BY COALESCE(reached, at) DESC, id DESC LIMIT ${PAGE}`).all(...args).map((r) => this.letter(r));
+  }
+  private out(id: number): Letter["email"] {
+    const r = this.db.prepare("SELECT people, status, why FROM dmail_out WHERE letter = ?").get(id) as Record<string, string> | undefined;
+    return r ? { to: JSON.parse(r.people), status: r.status, why: r.why } : null;
   }
   private one(id: unknown): Letter {
     const r = typeof id === "number" && Number.isInteger(id) ? this.db.prepare("SELECT * FROM dmail_letters WHERE id = ?").get(id) : undefined;
@@ -144,8 +164,9 @@ export class Letters {
       return id;
     });
   }
-  reply(org: Daemon[], lane: string, id: unknown, body: unknown): number {
+  reply(org: Daemon[], lane: string, id: unknown, body: unknown, all: unknown = false): number {
     const d = this.me(org, lane), l = this.held(org, lane, id), text = words(body, "A reply", BODY_MOST);
+    if (all === true || l.from?.includes("@")) return this.mailBack(l, d, text, all === true);
     return this.tx(() => {
       this.status(l.id, "answered"); this.step(l.id, lane, "answered");
       const n = this.write({ thread: l.thread, from: lane, role: d.role, to: l.from, kind: "reply", subject: l.subject, body: text, status: l.from === null ? "inbox" : "held" });
@@ -182,7 +203,9 @@ export class Letters {
   user() {
     this.settle();
     const n = (w: string) => (this.db.prepare(`SELECT COUNT(*) AS n FROM dmail_letters WHERE ${w}`).get() as { n: number }).n;
-    return { inbox: this.where("status = 'inbox'"), company: this.where("sender IS NOT NULL AND status IN ('held', 'answered', 'folded')"),
+    return { inbox: this.where("status = 'inbox'"), company: this.where("sender IS NOT NULL AND status IN ('held', 'answered', 'folded') AND thread NOT IN (SELECT thread FROM dmail_threads)"),
+             email: this.where("thread IN (SELECT thread FROM dmail_threads)"),
+             threads: this.db.prepare("SELECT thread, lane, people, ended FROM dmail_threads").all().map((r) => ({ ...r, people: JSON.parse(String(r.people)), ended: !!r.ended })),
              sent: this.where("sender IS NULL"), unread: n("status = 'inbox' AND seen = 0"), waiting: n("status = 'queued'"), cap: this.cap() };
   }
   seen(id: unknown) { this.db.prepare("UPDATE dmail_letters SET seen = 1 WHERE id = ? AND status = 'inbox'").run(this.one(id).id); }
@@ -191,6 +214,7 @@ export class Letters {
     const body = words(b.body, "A letter", BODY_MOST);
     if (b.re !== undefined) {
       const l = this.one(b.re);
+      if (this.thread(l.thread)) return this.emailAgain(l, body);
       if (l.status !== "inbox" || !l.from) throw new Refused("Answer a letter from your inbox.", 409);
       const to = l.from;
       return this.tx(() => { this.seen(l.id); return this.write({ thread: l.thread, from: null, role: null, to, kind: "reply", subject: l.subject, body, status: "held" }); });
@@ -198,4 +222,106 @@ export class Letters {
     if (!lanes.includes(String(b.to))) throw new Refused("No daemon holds that lane.");
     return this.tx(() => this.write({ from: null, role: null, to: String(b.to), kind: "request", subject: words(b.subject, "A subject", SUBJECT_MOST), body, status: "held" }));
   }
+
+  // ---- real email (T-793) ----------------------------------------------------------------------------------------------------
+  private thread(t: number): { lane: string | null; people: string[]; ended: boolean } | null {
+    const r = this.db.prepare("SELECT lane, people, ended FROM dmail_threads WHERE thread = ?").get(t) as Record<string, any> | undefined;
+    return r ? { lane: r.lane, people: JSON.parse(r.people), ended: !!r.ended } : null;
+  }
+  private going(letter: number, people: string[]) {
+    this.db.prepare("INSERT INTO dmail_out (letter, people, msgid, status) VALUES (?, ?, ?, 'queued')")
+      .run(letter, JSON.stringify(people), `<dmail.${letter}.${randomBytes(12).toString("hex")}@dmail.local>`);
+  }
+  private opened(t: number) {
+    const th = this.thread(t);
+    if (!th) throw new Refused("No real person is on that letter.", 403);
+    if (th.ended) throw new Refused("The user has ended that correspondence.", 403);
+    return th;
+  }
+  /** THE ONE WAY an address gets onto a letter: the signed-in user's own request, naming the people and the words */
+  email(lanes: string[], b: Record<string, unknown>): number {
+    const people = [...new Set((Array.isArray(b.emails) ? b.emails : []).map((x) => String(x).trim().toLowerCase()))];
+    if (!people.length || people.length > PEOPLE_MOST || people.some((p) => !ADDRESS.test(p) || p.length > 254)) throw new Refused(`Email one to ${PEOPLE_MOST} people, by their addresses.`);
+    const lane = b.to ? String(b.to) : null;
+    if (lane !== null && !lanes.includes(lane)) throw new Refused("No daemon holds that lane.");
+    const subject = words(b.subject, "A subject", SUBJECT_MOST).replace(/[\x00-\x1f\x7f]+/g, " "), body = words(b.body, "A letter", BODY_MOST);
+    return this.tx(() => {
+      const id = this.write({ from: null, role: null, to: lane, kind: "request", subject, body, status: lane ? "held" : "mailed" });
+      this.db.prepare("INSERT INTO dmail_threads (thread, lane, people) VALUES (?, ?, ?)").run(id, lane, JSON.stringify(people));
+      this.going(id, people);
+      return id;
+    });
+  }
+  /** the user writes again, to everyone in it */
+  private emailAgain(l: Letter, body: string): number {
+    const th = this.opened(l.thread);
+    return this.tx(() => {
+      if (l.status === "inbox") this.seen(l.id);
+      const id = this.write({ thread: l.thread, from: null, role: null, to: th.lane, kind: "reply", subject: l.subject, body, status: th.lane ? "held" : "mailed" });
+      this.going(id, th.people);
+      return id;
+    });
+  }
+  /** an included daemon answers: the person who wrote, or with `all` everyone in it. The addresses are the thread's, never the lane's to give. */
+  private mailBack(l: Letter, d: Daemon, text: string, all: boolean): number {
+    const th = this.opened(l.thread);
+    if (th.lane !== d.lane) throw new Refused("The user has not put you on that correspondence.", 403);
+    const person = l.from !== null && th.people.includes(l.from) ? l.from : null;
+    if (!all && !person) throw new Refused("That person is not on the letter.", 403);
+    return this.tx(() => {
+      this.status(l.id, "answered"); this.step(l.id, d.lane, "answered");
+      const id = this.write({ thread: l.thread, from: d.lane, role: d.role, to: all ? null : person, kind: "reply", subject: l.subject, body: text, status: l.from === null ? "inbox" : "mailed" });
+      if (l.from === null) this.db.prepare("UPDATE dmail_letters SET reached = ? WHERE id = ?").run(this.iso(), id);
+      this.going(id, all ? th.people : [person!]);
+      return id;
+    });
+  }
+  /** the user ends a correspondence: nothing more goes out or is taken in, what had not gone yet included */
+  end(t: unknown) {
+    if (typeof t !== "number" || !this.thread(t)) throw new Refused("No such correspondence.", 404);
+    this.tx(() => {
+      this.db.prepare("UPDATE dmail_threads SET ended = 1 WHERE thread = ?").run(t);
+      this.db.prepare("UPDATE dmail_out SET status = 'failed', why = 'you ended it first' WHERE status = 'queued' AND letter IN (SELECT id FROM dmail_letters WHERE thread = ?)").run(t);
+      this.db.prepare("UPDATE dmail_letters SET status = 'answered' WHERE thread = ? AND status = 'held'").run(t);
+    });
+  }
+  /** the next email to go, marked as going before it goes, so it can never go twice */
+  nextOut(): Outgoing | null {
+    return this.tx(() => {
+      const r = this.db.prepare("SELECT letter, people, msgid FROM dmail_out WHERE status = 'queued' ORDER BY letter LIMIT 1").get() as Record<string, any> | undefined;
+      if (!r) return null;
+      this.db.prepare("UPDATE dmail_out SET status = 'sending' WHERE letter = ?").run(r.letter);
+      const l = this.one(r.letter);
+      const refs = (this.db.prepare(`SELECT msgid FROM (SELECT o.msgid, o.letter FROM dmail_out o JOIN dmail_letters x ON x.id = o.letter WHERE x.thread = ?1 AND o.status = 'sent'
+        UNION SELECT i.msgid, i.letter FROM dmail_in i JOIN dmail_letters x ON x.id = i.letter WHERE x.thread = ?1) ORDER BY letter DESC LIMIT 20`).all(l.thread) as { msgid: string }[]).map((x) => x.msgid).reverse();
+      const body = l.from === null ? l.body : `${l.body}\n\n-- \nWritten by the ${l.from} daemon, an AI.`;   // DRAFT
+      return { letter: r.letter, to: JSON.parse(r.people), subject: l.id === l.thread ? l.subject : `Re: ${l.subject}`, body, msgid: r.msgid, refs };
+    });
+  }
+  wentOut(letter: number, status: "sent" | "failed" | "unknown", why = "") { this.db.prepare("UPDATE dmail_out SET status = ?, why = ? WHERE letter = ? AND status = 'sending'").run(status, why.slice(0, 200), letter); }
+  /** what an answer may be an answer to, and from whom: all the postman ever opens */
+  awaited(): { ids: string[]; people: string[] } {
+    const ids = (this.db.prepare(`SELECT o.msgid FROM dmail_out o JOIN dmail_letters l ON l.id = o.letter JOIN dmail_threads t ON t.thread = l.thread
+      WHERE t.ended = 0 AND o.status IN ('sent', 'unknown')`).all() as { msgid: string }[]).map((r) => r.msgid);
+    const people = (this.db.prepare("SELECT people FROM dmail_threads WHERE ended = 0").all() as { people: string }[]).flatMap((r) => JSON.parse(r.people) as string[]);
+    return { ids, people: [...new Set(people)] };
+  }
+  /** a person's answer, its sender already proved by the postman. False when it is in no correspondence of theirs. */
+  cameIn(m: Incoming): boolean {
+    if (this.db.prepare("SELECT 1 FROM dmail_in WHERE msgid = ?").get(m.msgid)) return false;
+    for (const ref of [...m.refs].reverse()) {
+      const r = this.db.prepare("SELECT l.thread, l.subject FROM dmail_out o JOIN dmail_letters l ON l.id = o.letter WHERE o.msgid = ? AND o.status IN ('sent', 'unknown')").get(ref) as { thread: number; subject: string } | undefined;
+      const th = r && this.thread(r.thread);
+      if (!r || !th || th.ended || !th.people.includes(m.from)) continue;
+      this.tx(() => {
+        const id = this.write({ thread: r.thread, from: m.from, role: null, to: th.lane, kind: "reply", subject: r.subject, body: m.text.slice(0, BODY_MOST) || "(no words)", status: th.lane ? "held" : "inbox" });
+        if (!th.lane) this.db.prepare("UPDATE dmail_letters SET reached = ? WHERE id = ?").run(this.iso(), id);
+        this.db.prepare("INSERT INTO dmail_in VALUES (?, ?)").run(m.msgid, id);
+      });
+      return true;
+    }
+    return false;
+  }
+  marks(): Record<string, unknown> { return JSON.parse((this.db.prepare("SELECT value FROM dmail_settings WHERE name = 'marks'").get() as { value?: string } | undefined)?.value ?? "{}"); }
+  setMarks(m: unknown) { this.db.prepare("INSERT INTO dmail_settings VALUES ('marks', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").run(JSON.stringify(m)); }
 }

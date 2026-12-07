@@ -14,10 +14,12 @@
 </div>
 <dialog id="make"><form method="dialog">
   <h2>Write a letter</h2>
-  <label>To <select id="to"></select></label>
+  <label>Daemon <select id="to"></select></label>
+  <label id="people-row" hidden>Email people too <input id="people" placeholder="name@example.com, another@example.com"></label>
   <label>Subject <input id="subject" maxlength="140"></label>
   <label>Letter <textarea id="body" rows="7" maxlength="8000"></textarea></label>
   <p class="dim">A letter waits for its daemon. It is not a chat.</p>
+  <p class="dim" id="people-note" hidden>An email goes from Rover's address. A daemon you choose here may read and answer these people, until you end it.</p>
   <p id="make-error" class="error" role="alert"></p>
   <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="create" class="primary">Send</button></div>
 </form></dialog>

@@ -1,15 +1,16 @@
 import { $, ago, api, el } from "./ui.js";
 
-const BOXES = { inbox: "Inbox", company: "In the company", sent: "Sent", settings: "Settings" };
+const BOXES = { inbox: "Inbox", company: "In the company", sent: "Sent", email: "Email", settings: "Settings" };
 const ROLES = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor" };
 let roster = [], mail = null, box = "inbox";
 const daemon = (lane) => roster.find((e) => e.lane === lane);
 const nameOf = (lane) => (lane === null ? "You" : daemon(lane)?.name ?? lane);
 const face = (lane) => { const d = daemon(lane); return d ? el("img", { src: `/sprite/${d.species}.png`, alt: "" }) : el("img", { src: "/art/player.png", alt: "" }); };
 // as it was when it was sent, which may not be now
-const roleOf = (l) => (l.from === null ? `to ${nameOf(l.to)}, ${l.to}` : `${ROLES[l.role] ?? l.role}, ${l.from}`);
+const roleOf = (l) => (l.from === null ? (l.to ? `to ${nameOf(l.to)}, ${l.to}` : "by email") : l.from.includes("@") ? "a person" : `${ROLES[l.role] ?? l.role}, ${l.from}`);
 const kindOf = (l) => l.kind.replace("-", " ");
-const where = (l) => ({ held: l.from === null ? "waiting for an answer" : l.up ? "with its Conductor" : `with ${nameOf(l.to)}`, answered: "answered", folded: "folded into another", queued: "", inbox: "" })[l.status];
+const where = (l) => ({ held: l.from === null ? "waiting for an answer" : l.up ? "with its Conductor" : `with ${nameOf(l.to)}`, answered: "answered", folded: "folded into another", queued: "", inbox: "", mailed: "" })[l.status];
+const SENT = { queued: "to be emailed", sending: "being emailed", sent: "emailed", failed: "NOT emailed", unknown: "may not have been emailed" };
 
 function nav() {
   $("comms").replaceChildren(...Object.entries(BOXES).map(([k, name]) => el("button", { "aria-current": String(k === box), onclick: () => list(k) },
@@ -33,18 +34,22 @@ function list(k) {
 function letter(l) {
   return el("article", { class: "letter" }, el("div", { class: "head" }, face(l.from), el("div", {}, el("p", {}, nameOf(l.from)), el("p", { class: "dim" }, `${roleOf(l)} · ${kindOf(l)} · ${ago(l.at)}`))),
     el("p", { class: "text" }, l.body), l.tickets.length > 0 && el("p", { class: "dim" }, "About " + l.tickets.join(", ")),
+    l.email && el("p", { class: "dim" }, `${SENT[l.email.status]} to ${l.email.to.join(", ")}${l.email.why ? `: ${l.email.why}` : ""}`),
     l.steps.map((s) => el("p", { class: "dim" }, `${nameOf(s.by)} ${s.what} it${s.note ? `: ${s.note}` : ""}`)));
 }
 
 async function open(l) {
   $("title").textContent = l.subject; $("waiting").hidden = true;
-  const all = [...mail.inbox, ...mail.company, ...mail.sent].filter((x) => x.thread === l.thread).sort((a, b) => a.id - b.id);
+  const all = [...mail.inbox, ...mail.company, ...mail.sent, ...mail.email].filter((x, i, a) => x.thread === l.thread && a.findIndex((y) => y.id === x.id) === i).sort((a, b) => a.id - b.id);
   const text = el("textarea", { rows: 5, maxlength: 8000, "aria-label": "Your answer" });
   const send = el("button", { class: "primary", onclick: async () => {
     send.disabled = true;
     try { await act({ do: "send", re: l.id, body: text.value }); list("sent"); } catch (e) { send.disabled = false; fail(e); }   // the words stay
   } }, "Reply");
-  $("log").replaceChildren(el("div", {}, el("button", { onclick: () => list(box) }, `‹ ${BOXES[box]}`)), ...all.map(letter), ...(l.status === "inbox" ? [el("div", { class: "answer" }, text, send)] : []));
+  const th = mail.threads.find((t) => t.thread === l.thread), may = th ? mail.emailOn && !th.ended : l.status === "inbox";
+  const end = th && !th.ended && el("button", { onclick: async () => { try { await act({ do: "end", thread: l.thread }); list(box); } catch (e) { fail(e); } } }, "End this correspondence");
+  const note = th && el("p", { class: "dim" }, th.ended ? "Ended." : `A reply is emailed to ${th.people.join(", ")}.${th.lane ? ` ${nameOf(th.lane)} may answer them.` : ""}`);
+  $("log").replaceChildren(el("div", {}, el("button", { onclick: () => list(box) }, `‹ ${BOXES[box]}`)), ...all.map(letter), ...(note ? [note] : []), ...(may ? [el("div", { class: "answer" }, text, send)] : []), ...(end ? [end] : []));
   $("log").scrollTop = 0;
   if (l.status === "inbox" && !l.read) act({ do: "read", id: l.id }).catch(fail);
 }
@@ -58,14 +63,17 @@ function settings() {
 
 $("back").addEventListener("click", () => $("app").classList.remove("open"));
 $("new").addEventListener("click", () => {
-  $("to").replaceChildren(...roster.map((e) => el("option", { value: e.lane }, `${e.name} · ${e.lane}`)));
-  $("subject").value = $("body").value = $("make-error").textContent = ""; $("make").showModal();
+  $("people-row").hidden = $("people-note").hidden = !mail.emailOn;
+  $("to").replaceChildren(...(mail.emailOn ? [el("option", { value: "" }, "No daemon")] : []), ...roster.map((e) => el("option", { value: e.lane }, `${e.name} · ${e.lane}`)));
+  if (mail.emailOn && roster[0]) $("to").value = roster[0].lane;
+  $("people").value = $("subject").value = $("body").value = $("make-error").textContent = ""; $("make").showModal();
 });
 $("cancel").addEventListener("click", () => $("make").close());
 $("make").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); $("create").click(); });
 $("create").addEventListener("click", async () => {
   $("create").disabled = true;
-  try { await act({ do: "send", to: $("to").value, subject: $("subject").value, body: $("body").value }); $("make").close(); list("sent"); }
+  const emails = $("people").value.split(/[\s,;]+/).filter(Boolean);
+  try { await act({ do: emails.length ? "email" : "send", emails, to: $("to").value, subject: $("subject").value, body: $("body").value }); $("make").close(); list(emails.length ? "email" : "sent"); }
   catch (e) { $("make-error").textContent = e.message; } finally { $("create").disabled = false; }
 });
 
