@@ -24,7 +24,7 @@ const COOKIE = "eudaimonia-play", STREAMS_MOST = 4, POLLED_MS = 15_000, GRACE_MS
 const sha = (s: string) => createHash("sha256").update(s).digest("base64url");
 type Stream = { person: string; res: ServerResponse };
 export type Asked = { req: IncomingMessage; res: ServerResponse; path: string; method: string; body: Record<string, unknown>;
-                      account: Account | null; client: string; secure: string; cookie: (name: string) => string | null;
+                      account: Account | null; /** E-66: a lane, by its own Redmine key (DAEMONS' tools/retro.py) */ lane?: string | null; client: string; secure: string; cookie: (name: string) => string | null;
                       json: (v: unknown, status?: number) => void; headers: Record<string, string> };
 
 export const mayHost = (a: Account | null) => !!a && a.kind === "person" && (a.admin || !!a.host);
@@ -151,15 +151,18 @@ export class Play {
     const { method, path, body, account, json } = q, t = this.now();
     if (path === "/api/play" && method === "GET") return json({ mayHost: mayHost(account), names: NAMES });
     if (path === "/api/play" && method === "POST") {
-      if (!account) throw new Refused("Sign in first.", 401);
-      if (!mayHost(account)) throw new Refused("Ask an admin to let you start a session.", 403);
+      // the daemons' own retros: lane ops makes the rooms, and any lane joins one
+      if (q.lane && (q.lane !== "ops" || body.kind === "gameplan")) throw new Refused("Only lane ops makes a room, and only for a retro.", 403);
+      if (!account && !q.lane) throw new Refused("Sign in first.", 401);
+      if (!q.lane && !mayHost(account)) throw new Refused("Ask an admin to let you start a session.", 403);
       if (!isKind(body.kind)) throw new Refused("Choose what to play.");
       if (this.rooms.size >= ROOMS_MOST) throw new Refused("There are too many sessions open. End one first.", 409);
-      let r = Room.make(body.kind, account.id, body, t);
-      while (this.rooms.has(r.kept.code)) r = Room.make(body.kind, account.id, body, t);
+      const owner = q.lane ? `lane:${q.lane}` : account!.id;
+      let r = Room.make(body.kind, owner, body, t);
+      while (this.rooms.has(r.kept.code)) r = Room.make(body.kind, owner, body, t);
       this.rooms.set(r.kept.code, r);
-      this.enter(q, r, r.join(body.name || account.name, "", t));
-      this.o.log?.(`play: ${account.name} started ${NAMES[body.kind]}`);
+      this.enter(q, r, r.join(body.name || account?.name || "The host", "", t));
+      this.o.log?.(`play: ${account?.name ?? owner} started ${NAMES[body.kind]}`);
       return json({ code: r.kept.code }, 201);
     }
     const li = /^\/api\/play\/linear(?:\/(connect|back|forget|teams|projects|find))?$/.exec(path);
@@ -172,7 +175,7 @@ export class Play {
     const m = /^\/api\/play\/([A-Za-z0-9]{6})(?:\/(join|live|view|do|file|linear))?$/.exec(path);
     if (!m) throw new Refused("Nothing here.", 404);
     const r = this.room(m[1], q.client), k = r.kept, what = m[2] ?? "", pass = q.cookie(COOKIE), me = pass ? r.byPass(sha(pass)) : null;
-    const owns = !!account && account.id === k.owner && mayHost(account);
+    const owns = !q.lane && !!account && account.id === k.owner && mayHost(account);
     if (!what && method === "GET") return json({ code: k.code, kind: k.kind, name: NAMES[k.kind], title: k.title, ended: k.ended !== null, in: !!me, owns, link: this.o.link ? this.o.link + k.code : null });
     if (what === "join" && method === "POST") {
       if (me) return json({ ok: true });

@@ -276,6 +276,14 @@ export function makeServer(o: Options): Server {
       const b = await read(req), beat = (BEATS as readonly string[]).includes(String(b.beat)) ? (b.beat as Beat) : "working";
       return json(res, { lane, presence: o.presence.beat(lane, String(b.session ?? ""), beat) });
     }
+    // E-66: /play, for a lane -- by its key too, so no browser's page can do it for one
+    if ((path === "/api/play" || path.startsWith("/api/play/")) && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.play || !o.laneOf) throw new Refused("This site takes no lanes at /play.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no lane's.", 403);
+      return o.play.route({ req, res, path, method, body: method === "POST" ? await read(req) : {}, account: null, lane, client, secure: secure(req),
+                            cookie: (n) => cookie(req, n), json: (v, status) => json(res, v, status), headers: HEADERS });
+    }
     // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
     const logAt = path === "/api/company/log" || path === "/api/company/available";
     // whether each lane is on, never why: a daemon's time off is its own
