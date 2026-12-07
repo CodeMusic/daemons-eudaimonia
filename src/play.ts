@@ -75,7 +75,7 @@ export type Act = Record<string, unknown>;
 
 const words = (v: unknown, most: number = MOST.text) => Array.from(String(v ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim()).slice(0, most).join("");
 /** Anyone's words as plain words in a Markdown file. */
-export const md = (s: string) => s.replace(/[\\`*_{}[\]<>()#+\-.!|~&]/g, "\\$&");
+export const md = (s: string) => s.replace(/[\\`*_[\]<>|~&]/g, "\\$&").replace(/^[#+\-=]/, "\\$&").replace(/^(\d+)([.)])/, "$1\\$2");
 
 function deckOf(v: unknown): string[] {
   if (typeof v === "string" && Object.hasOwn(DECKS, v)) return [...DECKS[v]];

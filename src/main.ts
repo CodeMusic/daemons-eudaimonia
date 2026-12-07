@@ -199,13 +199,15 @@ const tiiny = model ? new Tiiny(model) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
 // E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
-const play = new Play({ dir: process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play"), log: say });
+const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
+const play = new Play({ link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}/play/` : null,
+                        dir: process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play"), log: say });
 
 const server = makeServer({ play, accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
-                           publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),
+                           publicHosts: PUBLIC_HOSTS,
                            hub,   // C-507
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose

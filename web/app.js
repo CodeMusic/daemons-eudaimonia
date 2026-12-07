@@ -173,7 +173,7 @@ async function drawAccounts() {
       } catch (e) { alert(e.message); }
     };
     const tags = [a.admin && el("span", { class: "tag" }, "ADMIN"), a.mustChange && el("span", { class: "tag warn" }, "PASSWORD TO CHANGE"),
-                  a.disabled && el("span", { class: "tag off" }, "CLOSED"), a.id === me.id && el("span", { class: "tag" }, "YOU")];
+                  a.host && el("span", { class: "tag" }, "HOST"), a.disabled && el("span", { class: "tag off" }, "CLOSED"), a.id === me.id && el("span", { class: "tag" }, "YOU")];
     const line = [daemonName(a.avatar) ?? "no daemon", a.kind === "agent" && a.key ? `key ${a.key}…` : null, `seen ${when(a.seen)}`]
       .filter(Boolean).join(" · ");
     return el("li", { class: "row" }, sprite(a.avatar),
@@ -181,6 +181,7 @@ async function drawAccounts() {
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
       el("button", { onclick: act("reset") }, a.kind === "agent" ? "NEW KEY" : "NEW PASSWORD"),
       a.kind === "person" && a.id !== me.id && el("button", { onclick: act(a.admin ? "member" : "admin") }, a.admin ? "NOT ADMIN" : "MAKE ADMIN"),
+      a.kind === "person" && !a.admin && el("button", { onclick: act(a.host ? "unhost" : "host"), title: "A HOST may start a session at /play, and sees the rest as a visitor does" }, a.host ? "NOT HOST" : "HOST ONLY"),
       a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"));
   };
   $("people").replaceChildren(...accounts.filter((a) => a.kind === "person").map(row));
@@ -200,13 +201,14 @@ function openPick(a) {
 }
 
 const makeForm = $("make-form");
-makeForm.addEventListener("change", () => { $("make-admin").hidden = makeForm.kind.value !== "person"; });
+makeForm.addEventListener("change", () => { $("make-admin").hidden = $("make-host").hidden = makeForm.kind.value !== "person"; });
 makeForm.addEventListener("submit", (ev) => {
   ev.preventDefault();
   busy(makeForm, async () => {
     const kind = makeForm.kind.value;
-    const r = await api("POST", "/api/accounts", { name: makeForm.name.value, kind, admin: kind === "person" && makeForm.admin.checked });
-    makeForm.reset(); $("make-admin").hidden = false;
+    const r = await api("POST", "/api/accounts", { name: makeForm.name.value, kind, admin: kind === "person" && makeForm.admin.checked,
+                                                   host: kind === "person" && makeForm.host.checked });
+    makeForm.reset(); $("make-admin").hidden = $("make-host").hidden = false;
     showSecret(r.account, r.secret);
     await drawAccounts();
   });

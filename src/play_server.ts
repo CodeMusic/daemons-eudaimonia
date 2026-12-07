@@ -33,10 +33,10 @@ export class Play {
   private readonly polled = new Map<string, number>();   // a person whose browser asks instead of listening
   private readonly wrong = new Map<string, number[]>();
   private readonly due = new Set<string>();
-  private readonly o: { dir: string | null; now?: () => number; log?: (l: string) => void };
+  private readonly o: { dir: string | null; /** where an invitation points: https://name/play/ */ link?: string | null; now?: () => number; log?: (l: string) => void };
   private readonly timers: NodeJS.Timeout[] = [];
 
-  constructor(o: { dir: string | null; now?: () => number; log?: (l: string) => void }) {
+  constructor(o: { dir: string | null; /** where an invitation points: https://name/play/ */ link?: string | null; now?: () => number; log?: (l: string) => void }) {
     this.o = o;
     if (o.dir) {
       mkdirSync(o.dir, { recursive: true, mode: 0o700 });
@@ -131,7 +131,7 @@ export class Play {
     if (!m) throw new Refused("Nothing here.", 404);
     const r = this.room(m[1], q.client), k = r.kept, what = m[2] ?? "", pass = q.cookie(COOKIE), me = pass ? r.byPass(sha(pass)) : null;
     const owns = !!account && account.id === k.owner && mayHost(account);
-    if (!what && method === "GET") return json({ code: k.code, kind: k.kind, name: NAMES[k.kind], title: k.title, ended: k.ended !== null, in: !!me, owns });
+    if (!what && method === "GET") return json({ code: k.code, kind: k.kind, name: NAMES[k.kind], title: k.title, ended: k.ended !== null, in: !!me, owns, link: this.o.link ? this.o.link + k.code : null });
     if (what === "join" && method === "POST") {
       if (me) return json({ ok: true });
       const host = owns ? r.person(k.host) : null;   // its host, on another machine: the same person
