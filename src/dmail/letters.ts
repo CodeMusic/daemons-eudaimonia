@@ -132,7 +132,8 @@ export class Letters {
     if (!kind) throw new Refused(`A letter is a ${KINDS.filter((k) => k !== "reply").join(", ")}.`);
     const l = { from: lane, role: d.role, kind, subject: words(b.subject, "A subject", SUBJECT_MOST), body: words(b.body, "A letter", BODY_MOST), tickets: ticketsOf(b.tickets) };
     if (b.to !== undefined && b.to !== "up") {
-      if (kind !== "compliment" || !org.some((x) => x.lane === b.to) || b.to === lane) throw new Refused("A letter goes up; only a compliment goes to another lane.");
+      if (!org.some((x) => x.lane === b.to) || b.to === lane) throw new Refused("No such lane to write to.");
+      if (kind === "rung-request") throw new Refused("A rung is asked for up the chain: only the user grants one.");
       const to = String(b.to);
       return this.tx(() => this.write({ ...l, to, status: "held" }));
     }

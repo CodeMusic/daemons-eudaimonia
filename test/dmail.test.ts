@@ -29,7 +29,11 @@ test("an engineer's letter goes to its Conductor, who sends it up; with none, or
   assert.throws(() => m.forward(ORG, "art", a, ""), /isn't yours/, "once");
   const c = m.send(ORG, "game", L({ kind: "complaint", chain: true })), d = m.send(ORG, "app", L()), e = m.send(ORG, "art", L());
   assert.deepEqual(ids(m.user().inbox).sort(), [a, c, d, e]);
-  assert.throws(() => m.send(ORG, "game", L({ kind: "request", to: "app" })), /compliment/);
+  const p = m.send(ORG, "game", L({ to: "app" }));
+  assert.deepEqual(ids(m.mailbox(ORG, "app").waiting), [p], "daemons write to each other");
+  assert.ok(ids(m.user().company).includes(p), "and the user can read it");
+  assert.throws(() => m.send(ORG, "game", L({ kind: "rung-request", to: "app" })), /up the chain/);
+  assert.throws(() => m.send(ORG, "game", L({ to: "game" })), /No such lane/);
   assert.throws(() => m.send(ORG, "game", L({ kind: "reply" })), /A letter is/);
 });
 
