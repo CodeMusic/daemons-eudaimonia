@@ -1,0 +1,102 @@
+// Fields' pages and API. Signed in means signed in to EUDAIMONIA: a cookie belongs to a host and not a port, so the one
+// EUDAIMONIA sets reaches Fields on the same machine, and Fields asks EUDAIMONIA whose it is. A comm is its maker's alone.
+//   GET  /api/me      GET /api/roster      GET /api/comms      POST /api/comms {members: [lane], name?, entangled?}
+//   GET  /api/comms/<id>/messages?after=N  -> {messages, thinking}      POST the same {text} -> 202, the answers follow
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { extname, join } from "node:path";
+import type { Engine } from "./engine.ts";
+import { type Eudaimonia, Unreachable } from "./eudaimonia.ts";
+import { allowed, ourHost } from "./reach.ts";
+import type { Store } from "./store.ts";
+
+class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+const HEADERS = { "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+                  "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60;
+
+export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; web: string; signIn: number; log?: (l: string) => void }): Server {
+  return createServer(async (req, res) => {
+    if (!allowed(req.socket.remoteAddress) || !ourHost(req.headers.host)) { res.writeHead(403, HEADERS).end("not an address of this site's\n"); return; }
+    try { await route(req, res); } catch (e) {
+      if (e instanceof Refused) return json(res, { error: e.message }, e.status);
+      if (e instanceof Unreachable) return json(res, { error: e.message }, 502);
+      o.log?.(`${req.method} ${req.url}: ${(e as Error).stack}`);
+      json(res, { error: "Something went wrong on the server." }, 500);
+    }
+  });
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", "http://fields"), path = url.pathname, method = req.method ?? "GET";
+    if (method !== "GET" && method !== "POST") throw new Refused("Not that.", 405);
+    if (!path.startsWith("/api/")) return page(res, path);
+    if (method === "POST") {
+      let from = ""; try { from = new URL(req.headers.origin ?? "").host; } catch { /* none */ }
+      if (!from || from !== req.headers.host) throw new Refused("Not from a page of this site's.", 403);
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
+    }
+    const cookie = cookieOf(req), me = await o.eud.who(cookie);
+    if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name }, signIn: o.signIn });
+    if (!me || !cookie) throw new Refused("Sign in to EUDAIMONIA first.", 401);
+    if (path === "/api/roster") return json(res, { roster: await o.eud.roster(cookie) });
+    if (path === "/api/comms" && method === "GET") {
+      o.store.make({ owner: me.id, name: "Unified Field", kind: "unified", members: [], entangled: true });
+      return json(res, { comms: o.store.list(me.id) });
+    }
+    if (path === "/api/comms") {
+      const b = await body(req), roster = await o.eud.roster(cookie);
+      const lanes = [...new Set(Array.isArray(b.members) ? b.members.map(String) : [])];
+      const es = lanes.map((l) => roster.find((e) => e.lane === l) ?? (() => { throw new Refused(`No daemon holds the lane ${l.slice(0, 20)}.`); })());
+      if (!es.length) throw new Refused("Choose at least one daemon.");
+      const across = new Set(es.map((e) => e.field)).size > 1;
+      if (across && b.entangled !== true) throw new Refused("Those daemons are in different Fields: turn on Entangled Fields Comms.");
+      const name = (typeof b.name === "string" && b.name.trim()) || es.map((e) => e.name).join(" · ");
+      return json(res, { comm: o.store.make({ owner: me.id, name: name.slice(0, NAME_MOST), kind: es.length === 1 ? "direct" : "group", members: lanes, entangled: across }) });
+    }
+    const at = /^\/api\/comms\/([0-9a-f-]{36})\/messages$/.exec(path);
+    if (!at) throw new Refused("Nothing here.", 404);
+    const comm = o.store.of(at[1], me.id);
+    if (!comm) throw new Refused("No such comm of yours.", 404);
+    if (method === "GET") {
+      // read before the messages: a turn that ends between the two leaves one more poll, never a lost answer
+      const thinking = o.engine.thinking(comm.id);
+      return json(res, { thinking, messages: o.store.read(comm.id, Math.max(0, Number(url.searchParams.get("after")) || 0)) });
+    }
+    const b = await body(req), text = typeof b.text === "string" ? b.text.trim() : "";
+    if (!text) throw new Refused("Say something.");
+    if (text.length > TEXT_MOST) throw new Refused(`That is too long: ${TEXT_MOST} characters at most.`, 413);
+    if (o.engine.thinking(comm.id) !== null) throw new Refused("Someone is still answering here.", 409);
+    const message = o.store.add(comm.id, { kind: "person", id: me.id, name: me.name, species: null }, text);
+    void o.engine.turn(comm, text, cookie);
+    return json(res, { message }, 202);
+  }
+
+  async function page(res: ServerResponse, path: string): Promise<void> {
+    if (/^\/sprite\/\d{1,4}\.png$/.test(path) || path === "/art/player.png") {
+      const r = await o.eud.raw(path);
+      res.writeHead(r.ok ? 200 : 404, { ...HEADERS, "Content-Type": "image/png", "Cache-Control": "max-age=3600" }).end(r.ok ? Buffer.from(await r.arrayBuffer()) : undefined);
+      return;
+    }
+    const name = path === "/" ? "index.html" : path.slice(1), file = join(o.web, name);
+    if (!/^[a-z]+\.(html|js|css)$/.test(name) || !existsSync(file)) { res.writeHead(404, HEADERS).end("nothing here\n"); return; }
+    res.writeHead(200, { ...HEADERS, "Content-Type": TYPES[extname(file)], "Cache-Control": "no-cache" }).end(readFileSync(file));
+  }
+}
+
+function cookieOf(req: IncomingMessage): string | null {
+  for (const p of (req.headers.cookie ?? "").split(";")) {
+    const [k, ...v] = p.trim().split("=");
+    if (k === "eudaimonia" && v.length) try { return decodeURIComponent(v.join("=")); } catch { return null; }
+  }
+  return null;
+}
+async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let s = "";
+  req.setEncoding("utf8");
+  for await (const c of req) { s += c; if (s.length > BODY_MOST) throw new Refused("Too much.", 413); }
+  try { const v = JSON.parse(s); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { throw new Refused("That is not JSON."); }
+}
+function json(res: ServerResponse, v: unknown, status = 200) {
+  res.writeHead(status, { ...HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(v));
+}

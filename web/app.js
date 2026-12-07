@@ -1,0 +1,101 @@
+import { $, api, el } from "./ui.js";
+
+// each lane's colour, its own everywhere
+const COLOURS = ["#e9c46a", "#81b29a", "#e07a5f", "#b08be0", "#5bb8c9", "#d98cb3", "#a3c957", "#e8a05c", "#8fa6e8", "#c9b79c", "#6fcf97", "#f28b82"];
+let roster = [], comms = [], open = null, last = 0, timer = null;
+const colour = (lane) => COLOURS[Math.max(0, roster.findIndex((e) => e.lane === lane)) % COLOURS.length];
+const sprite = (id, cls = "") => el("img", { src: `/sprite/${id}.png`, alt: "", class: cls });
+const tint = (e, c) => { e.style.setProperty("--c", c); return e; };   // set by script: the page's policy allows no inline style
+
+function drawComms() {
+  $("comms").replaceChildren(...comms.map((c) => el("button", { "aria-current": String(c.id === open?.id), onclick: () => show(c) },
+    `${c.kind === "unified" ? "●" : c.kind === "direct" ? "@" : "#"} ${c.name}`)));
+}
+async function loadComms() { comms = (await api("GET", "/api/comms")).comms; drawComms(); }
+
+function show(c) {
+  open = c; last = 0;
+  $("app").classList.add("open");
+  $("log").replaceChildren(); $("error").textContent = ""; $("title").textContent = c.name; $("thinking").hidden = true;
+  const members = c.kind === "unified" ? roster : roster.filter((e) => c.members.includes(e.lane));
+  $("faces").replaceChildren(...members.map((e) => {
+    const at = e.presence?.state === "working" ? "at work" : e.presence?.state ?? "not known";
+    const i = sprite(e.species, "face" + (at === "at work" ? "" : " away"));
+    i.title = i.alt = `${e.name}, ${e.lane}: ${at}`;
+    return i;
+  }));
+  drawComms(); poll();
+}
+
+function row(m) {
+  if (m.from.kind === "notice") return el("p", { class: "notice" }, m.text);
+  if (m.from.kind === "person") return el("div", { class: "row mine" }, el("img", { src: "/art/player.png", alt: "" }), el("div", { class: "bubble" }, m.text));
+  return tint(el("div", { class: "row" }, sprite(m.from.species), el("div", {}, el("p", { class: "by" }, `${m.from.name} · ${m.from.id}`),
+    el("div", { class: "bubble" }, m.text), m.cites.length > 0 && el("p", { class: "cites" }, "from " + m.cites.join(", ")))), colour(m.from.id));
+}
+
+async function poll() {
+  clearTimeout(timer);
+  const c = open;
+  if (!c) return;
+  let wait = 4000;
+  try {
+    const { messages, thinking } = await api("GET", `/api/comms/${c.id}/messages?after=${last}`);
+    if (open?.id !== c.id) return;                     // another comm was opened meanwhile
+    const fresh = messages.filter((m) => m.id > last);   // two polls may overlap: each message drawn once
+    for (const m of fresh) { $("log").append(row(m)); last = m.id; }
+    if (fresh.length) $("log").scrollTop = $("log").scrollHeight;
+    $("thinking").hidden = thinking === null;
+    $("thinking").textContent = thinking ? `${thinking} is thinking…` : "…";
+    $("say").querySelector("button").disabled = thinking !== null;
+    if (thinking !== null) wait = 1000;
+    $("error").textContent = "";
+  } catch (e) { if (open?.id === c.id) $("error").textContent = e.message; }
+  if (open?.id === c.id) { clearTimeout(timer); timer = setTimeout(poll, wait); }
+}
+
+$("say").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const text = $("text").value.trim(), button = $("say").querySelector("button");
+  if (!text || !open || button.disabled) return;
+  button.disabled = true;
+  try { await api("POST", `/api/comms/${open.id}/messages`, { text }); $("text").value = ""; await poll(); loadComms().catch(() => {}); }
+  catch (e) { button.disabled = false; $("error").textContent = e.message; }   // the words stay in the box
+});
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("say").requestSubmit(); } });
+$("back").addEventListener("click", () => { $("app").classList.remove("open"); open = null; clearTimeout(timer); drawComms(); });
+
+function people() {
+  const all = $("entangled").checked, fields = [...new Set(roster.map((e) => e.field))].filter((f) => all || f === $("field").value);
+  $("field-label").hidden = all;
+  $("people").replaceChildren(...fields.flatMap((f) => [el("h3", {}, f), ...roster.filter((e) => e.field === f).map((e) =>
+    el("label", {}, el("input", { type: "checkbox", value: e.lane }), sprite(e.species, "face"), `${e.name} · ${e.lane}`))]));
+}
+$("new").addEventListener("click", () => {
+  $("field").replaceChildren(...[...new Set(roster.map((e) => e.field))].map((f) => el("option", { value: f }, f)));
+  $("entangled").checked = false; $("name").value = ""; $("make-error").textContent = "";
+  people(); $("make").showModal();
+});
+$("entangled").addEventListener("change", people); $("field").addEventListener("change", people);
+$("cancel").addEventListener("click", () => $("make").close());
+$("make").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); $("create").click(); });
+$("create").addEventListener("click", async () => {
+  try {
+    const { comm } = await api("POST", "/api/comms", { members: [...$("people").querySelectorAll(":checked")].map((i) => i.value), name: $("name").value, entangled: $("entangled").checked });
+    $("make").close(); await loadComms(); show(comm);
+  } catch (e) { $("make-error").textContent = e.message; }
+});
+
+try {
+  const { account, signIn } = await api("GET", "/api/me");
+  if (!account) {
+    $("gate").hidden = false;
+    $("gate").replaceChildren("FIELDS uses your EUDAIMONIA sign-in. ", el("a", { href: `http://${location.hostname}:${signIn}/` }, "Sign in there"), ", then reload this page.");
+  } else {
+    roster = (await api("GET", "/api/roster")).roster;
+    await loadComms();
+    $("app").hidden = false;
+    if (matchMedia("(min-width: 641px)").matches) show(comms[0]);
+    setInterval(async () => { try { roster = (await api("GET", "/api/roster")).roster; } catch { /* the next time */ } }, 60_000);
+  }
+} catch (e) { $("gate").hidden = false; $("gate").textContent = e.message; }
