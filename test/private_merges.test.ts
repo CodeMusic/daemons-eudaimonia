@@ -27,11 +27,11 @@ const refused = (status: number) => (e: unknown) => e instanceof Refused && e.st
 
 test("what is found: only where the private files are, and whose each is", () => {
   const { root, p, merges } = house();
-  for (const f of [p("docs", "private", "deep", `a note${C}.md`), p("books", `sealed${C}.pdf`), p("books", "under", `no${C}.txt`), p("open", `no${C}.txt`), p("docs", "private", ".stversions", `no${C}.md`), p("docs", "private", "plain.md")])
+  for (const f of [p("docs", "private", "deep", `a note${C}.md`), p("books", `sealed${C}.pdf`), p("docs", "private", `${C}.env`), p("docs", "private", C), p("books", "under", `no${C}.txt`), p("open", `no${C}.txt`), p("docs", "private", ".stversions", `no${C}.md`), p("docs", "private", "plain.md")])
     writeFileSync(f, "x");
   symlinkSync(p("open"), p("docs", "private", "link"));
   symlinkSync(p("open", "x"), p("docs", "private", `link${C}.md`));
-  assert.deepEqual(merges.list().map((m) => [m.path, m.here, m.other, m.at]), [["books/sealed.pdf", "SEER", "LAPTOP", "2026-12-07T14:03:11"], ["docs/private/deep/a note.md", "SEER", "LAPTOP", "2026-12-07T14:03:11"]]);
+  assert.deepEqual(merges.list().map((m) => [m.path, m.here, m.other, m.at]), [["books/sealed.pdf", "LAPTOP", "SEER", "2026-12-07T14:03:11"], ["docs/private/.env", "LAPTOP", "SEER", "2026-12-07T14:03:11"], ["docs/private/deep/a note.md", "LAPTOP", "SEER", "2026-12-07T14:03:11"]]);
   assert.equal(new PrivateMerges({ repos: [{ name: "X", root }], kept: p("kept") }).list()[0].here, "The one in place");
 });
 
@@ -82,6 +82,20 @@ test("refused, and nothing changed: one changed meanwhile, an id that is none, a
   assert.throws(() => merges.settle(v.id, { text: "x".repeat(2 * TEXT_MOST + 1), ...was(w) }), refused(413));
   assert.throws(() => merges.view("0".repeat(16)), refused(404));
   assert.deepEqual([readFileSync(place, "utf8"), readFileSync(other, "utf8"), existsSync(p("kept"))], ["changed", "b", false]);
+});
+
+test("a write that lands while one is being settled is never lost", () => {
+  const { p, merges } = house(), place = p("docs", "private", "n.md"), other = p("docs", "private", `n${C}.md`);
+  writeFileSync(place, "A"); writeFileSync(other, "B");
+  const v = merges.view(merges.list()[0].id);
+  for (const take of ["other", "here"]) {
+    // the write comes between the first look and the last: as the choice is read, after both were
+    const body = { hereWas: v.hereWas, otherWas: v.otherWas, get take() { writeFileSync(place, "NEW"); return take; } };
+    assert.throws(() => merges.settle(v.id, body), refused(409));
+    assert.deepEqual([readFileSync(place, "utf8"), readFileSync(other, "utf8")], ["NEW", "B"]);
+    assert.deepEqual(readdirSync(p("docs", "private")).filter((f) => f.startsWith("~")), []);
+    writeFileSync(place, "A");
+  }
 });
 
 test("the API: anyone learns how many; only a signed-in admin, which and what; a log never says", async () => {

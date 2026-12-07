@@ -803,7 +803,7 @@ export function makeServer(o: Options): Server {
       const id = PRIVATE_MERGE.exec(path)?.[1];
       if (!o.merges) return notFound(res);
       try {
-        if (!id) return method === "GET" ? json(res, { files: o.merges.list() }) : notFound(res);
+        if (!id) return method === "GET" ? json(res, { files: o.merges.list(), cut: o.merges.cut() }) : notFound(res);
         if (method === "GET") return json(res, o.merges.view(id));
         if (method !== "POST") return notFound(res);
         const r = o.merges.settle(id, body);

@@ -1,6 +1,6 @@
 // E-24: PRIVATE MERGES (the user, 2026-11-25). The private files are kept in step between the two machines by Syncthing
 // (T-636), one folder for each `!/` line of a repository's .stignore. A file changed on both machines is left as two: the
-// one in place, and NAME.sync-conflict-<day>-<time>-<machine>.EXT beside it. This finds them, gives an admin both, and
+// one in place, and NAME.sync-conflict-<day>-<time>-<machine>.EXT beside it, the machine being whose change won its place. This finds them, gives an admin both, and
 // puts back one file. Nothing is lost: both are kept, as they were, in the site's own data first. Their words go to a
 // signed-in admin and nowhere else -- never a log, nor a page anyone else can read, who may learn only how many there are.
 import { createHash, randomBytes } from "node:crypto";
@@ -8,7 +8,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
 import { basename, dirname, join } from "node:path";
 import { Refused } from "./accounts.ts";
 
-const CONFLICT = /^(.+)\.sync-conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-([A-Z2-7]{7})(\.[^.]*)?$/;
+const CONFLICT = /^(.*)\.sync-conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-([A-Z2-7]{7})(\.[^.]*)?$/;
 export const TEXT_MOST = 512 * 1024, MERGE_BODY_MOST = 2 * 1024 * 1024;
 const SCAN_MS = 30_000, ENTRIES_MOST = 50_000;
 
@@ -35,7 +35,7 @@ export class PrivateMerges {
   private readonly kept: string;
   private readonly machines: () => Map<string, string>;
   private readonly now: () => number;
-  private last: { at: number; found: Found[] } | null = null;
+  private last: { at: number; found: Found[]; cut: boolean } | null = null;
   /** `kept`: the site's own folder, where both files of every pair go before one is put back */
   constructor(o: { repos: Repo[]; kept: string; machines?: () => Map<string, string>; now?: () => number }) {
     this.repos = o.repos; this.kept = o.kept; this.machines = o.machines ?? (() => new Map()); this.now = o.now ?? Date.now;
@@ -71,23 +71,26 @@ export class PrivateMerges {
           const p = join(dir, e.name);
           if (e.isDirectory()) { if (deep && e.name !== ".stversions" && e.name !== ".stfolder") walk(p, true); continue; }   // never a link
           const m = e.isFile() ? CONFLICT.exec(e.name) : null;
-          if (!m) continue;
+          if (!m || !(m[1] + (m[9] ?? ""))) continue;   // a dotfile's is all after the machine: .env's is .sync-conflict-….env
           const id = createHash("sha256").update(p).digest("hex").slice(0, 16);
           found.set(id, { id, repo: r.name, place: join(dir, m[1] + (m[9] ?? "")), other: p, at: `${m[2]}-${m[3]}-${m[4]}T${m[5]}:${m[6]}:${m[7]}`, machine: m[8] });
         }
       };
       for (const { dir, deep } of this.places(r)) walk(dir, deep);
     }
-    this.last = { at: this.now(), found: [...found.values()].sort((a, b) => a.at.localeCompare(b.at) || a.other.localeCompare(b.other)) };
+    this.last = { at: this.now(), cut: seen > ENTRIES_MOST, found: [...found.values()].sort((a, b) => a.at.localeCompare(b.at) || a.other.localeCompare(b.other)) };
     return this.last.found;
   }
 
-  /** whose each file is: the conflict's name says whose the one set aside is, and with two machines the other's is in place */
+  /** whose each file is: the conflict's name says who made the one IN PLACE (Syncthing names the change that won), so
+   *  with two machines the one set aside is the other's */
   private sides(f: Found): { here: string; other: string } {
-    const all = this.machines(), other = all.get(f.machine), rest = [...all].filter(([id]) => id !== f.machine);
-    return { here: other && rest.length === 1 ? rest[0][1] : "The one in place", other: other ?? "The one set aside" };
+    const all = this.machines(), here = all.get(f.machine), rest = [...all].filter(([id]) => id !== f.machine);
+    return { here: here ?? "The one in place", other: here && rest.length === 1 ? rest[0][1] : "The one set aside" };
   }
 
+  /** whether there was too much to look through, so there may be more */
+  cut(): boolean { this.find(); return this.last!.cut; }
   count(): number { return this.find().length; }
   list(): Listed[] {
     return this.find().map((f) => ({ id: f.id, repo: f.repo, path: f.place.slice(this.repos.find((r) => r.name === f.repo)!.root.length + 1), at: f.at, ...this.sides(f) }));
@@ -111,6 +114,10 @@ export class PrivateMerges {
   /** one file put back: a side taken whole, or words of the admin's own choosing. Refused if either changed meanwhile. */
   settle(id: string, body: { take?: unknown; text?: unknown; hereWas?: unknown; otherWas?: unknown }): { left: number } {
     const f = this.get(id), b = this.both(f);
+    const unchanged = () => {
+      if (!isFile(f.other) || body.hereWas !== sha(isFile(f.place) ? readFileSync(f.place) : null) || body.otherWas !== sha(readFileSync(f.other)))
+        throw new Refused("One of them has changed since you opened it. Open it again.", 409);
+    };
     if (body.hereWas !== sha(b.here) || body.otherWas !== sha(b.other)) throw new Refused("One of them has changed since you opened it. Open it again.", 409);
     let put: Buffer | null;
     if (body.take === "here") put = null;
@@ -131,9 +138,12 @@ export class PrivateMerges {
       try {
         writeFileSync(tmp, put, { mode: 0o600, flag: "wx", flush: true });
         chmodSync(tmp, statSync(b.here ? f.place : f.other).mode & 0o777);
+        unchanged();   // again, at the last moment: keeping both took a while
         renameSync(tmp, f.place);
       } catch (e) { rmSync(tmp, { force: true }); throw e; }
     }
+    else unchanged();
+    if (sha(readFileSync(f.other)) !== body.otherWas) { this.last = null; throw new Refused("The one set aside has just changed. Open it again.", 409); }
     unlinkSync(f.other);
     this.last = null;
     return { left: this.count() };
