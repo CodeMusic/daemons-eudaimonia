@@ -5,6 +5,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
+import type { DMail } from "./dmail/routes.ts";
+import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
 import { type Eudaimonia, Unreachable } from "./eudaimonia.ts";
 import { allowed, ourHost } from "./reach.ts";
@@ -16,11 +18,11 @@ const HEADERS = { "Content-Security-Policy": "default-src 'self'; frame-ancestor
                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60;
 
-export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; web: string; signIn: number; log?: (l: string) => void }): Server {
+export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; web: string; signIn: number; log?: (l: string) => void }): Server {
   return createServer(async (req, res) => {
     if (!allowed(req.socket.remoteAddress) || !ourHost(req.headers.host)) { res.writeHead(403, HEADERS).end("not an address of this site's\n"); return; }
     try { await route(req, res); } catch (e) {
-      if (e instanceof Refused) return json(res, { error: e.message }, e.status);
+      if (e instanceof Refused || e instanceof DMailRefused) return json(res, { error: e.message }, e.status);
       if (e instanceof Unreachable) return json(res, { error: e.message }, 502);
       o.log?.(`${req.method} ${req.url}: ${(e as Error).stack}`);
       json(res, { error: "Something went wrong on the server." }, 500);
@@ -31,6 +33,9 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; w
     const url = new URL(req.url ?? "/", "http://fields"), path = url.pathname, method = req.method ?? "GET";
     if (method !== "GET" && method !== "POST") throw new Refused("Not that.", 405);
     if (!path.startsWith("/api/")) return page(res, path);
+    // D-Mail, as a lane: its key is not a browser's, so there is no page for it to come from
+    const key = req.headers["x-redmine-key"];
+    if (o.dmail && path === "/api/dmail" && key !== undefined) return json(res, await o.dmail.asLane(String(key), method, () => body(req)));
     if (method === "POST") {
       let from = ""; try { from = new URL(req.headers.origin ?? "").host; } catch { /* none */ }
       if (!from || from !== req.headers.host) throw new Refused("Not from a page of this site's.", 403);
@@ -38,6 +43,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; w
     }
     const cookie = cookieOf(req), me = await o.eud.who(cookie);
     if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name }, signIn: o.signIn });
+    if (o.dmail && path === "/api/dmail") return json(res, await o.dmail.asUser(me, method, () => body(req), async () => (await o.eud.roster(cookie!)).map((e) => e.lane)));
     if (!me || !cookie) throw new Refused("Sign in to EUDAIMONIA first.", 401);
     if (path === "/api/roster") return json(res, { roster: await o.eud.roster(cookie) });
     if (path === "/api/comms" && method === "GET") {

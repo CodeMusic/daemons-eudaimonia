@@ -1,0 +1,200 @@
+// D-MAIL (T-778): the daemons' letters -- background mail, never chat (DAEMONS' FRM/COMPANY.md section 3). In Fields'
+// database, in tables of its own: a letter between two lanes belongs to no person, so it is in no comm.
+//
+// THE CHAIN: an engineer writes UP, to its Field's Resolution Conductor, who answers, forwards it or folds several into
+// one; a Conductor, or an engineer whose Field has none, writes to the user. A complaint about its own chain goes past
+// the Conductor. THE CAP holds how many reach the user in a week (five, a setting): past it they wait, oldest first. A
+// reply to the user's own letter is never counted -- and each letter is answered once, so a reply is no way around it.
+// Every word DRAFT.
+import { DatabaseSync } from "node:sqlite";
+
+export type Daemon = { lane: string; role: string; field: string };
+export const KINDS = ["request", "feedback", "complaint", "compliment", "rung-request", "reply"] as const;
+export type Kind = (typeof KINDS)[number];
+/** held: someone is to deal with it; queued: waiting for the cap; inbox: it reached the user */
+export type Status = "held" | "queued" | "inbox" | "answered" | "folded";
+export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; kind: Kind; subject: string;
+                       body: string; tickets: string[]; at: string; status: Status; reached: string | null; read: boolean;
+                       steps: { by: string; what: string; note: string; at: string }[] };
+
+export class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
+
+export const CAP = 5, CAP_MOST = 100;
+const SUBJECT_MOST = 140, BODY_MOST = 8000, TICKETS_MOST = 10, PAGE = 200;
+const CONDUCTOR = "resolution-conductor";
+
+const words = (v: unknown, what: string, most: number) => {
+  const t = typeof v === "string" ? v.trim() : "";
+  if (!t) throw new Refused(`${what} needs words.`);
+  if (t.length > most) throw new Refused(`${what} is too long: ${most} characters at most.`, 413);
+  return t;
+};
+const ticketsOf = (v: unknown) => {
+  const t = Array.isArray(v) ? v.map(String) : [];
+  if (t.length > TICKETS_MOST || t.some((x) => !/^[A-Z]-\d{1,6}$/.test(x))) throw new Refused("Tickets are ids like T-581, ten at most.");
+  return t;
+};
+
+type New = { thread?: number; from: string | null; role: string | null; to: string | null; up?: boolean; kind: Kind; subject: string; body: string; tickets?: string[]; status: Status };
+
+export class Letters {
+  private readonly db: DatabaseSync;
+  private readonly now: () => number;
+  constructor(file: string, now: () => number = Date.now) {
+    this.now = now;
+    this.db = new DatabaseSync(file);
+    this.db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS dmail_letters (id INTEGER PRIMARY KEY AUTOINCREMENT, thread INTEGER NOT NULL DEFAULT 0, sender TEXT, role TEXT, addressee TEXT,
+        up INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, tickets TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL,
+        status TEXT NOT NULL, queued TEXT, reached TEXT, counted INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS dmail_steps (letter INTEGER NOT NULL REFERENCES dmail_letters(id), who TEXT NOT NULL, what TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS dmail_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);`);
+  }
+  close() { this.db.close(); }
+
+  private iso() { return new Date(this.now()).toISOString(); }
+  private tx<T>(f: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try { const v = f(); this.db.exec("COMMIT"); return v; } catch (e) { this.db.exec("ROLLBACK"); throw e; }
+  }
+  private letter(r: Record<string, any>): Letter {
+    return { id: r.id, thread: r.thread, from: r.sender, role: r.role, to: r.addressee, up: !!r.up, kind: r.kind, subject: r.subject, body: r.body,
+             tickets: JSON.parse(r.tickets), at: r.at, status: r.status, reached: r.reached, read: !!r.seen,
+             steps: this.db.prepare("SELECT who AS \"by\", what, note, at FROM dmail_steps WHERE letter = ? ORDER BY rowid").all(r.id).map((s) => ({ ...s })) as Letter["steps"] };
+  }
+  private where(sql: string, ...args: (string | number)[]): Letter[] {
+    return this.db.prepare(`SELECT * FROM dmail_letters WHERE ${sql} ORDER BY COALESCE(reached, at) DESC, id DESC LIMIT ${PAGE}`).all(...args).map((r) => this.letter(r));
+  }
+  private one(id: unknown): Letter {
+    const r = typeof id === "number" && Number.isInteger(id) ? this.db.prepare("SELECT * FROM dmail_letters WHERE id = ?").get(id) : undefined;
+    if (!r) throw new Refused("No such letter.", 404);
+    return this.letter(r);
+  }
+  private write(l: New): number {
+    const { id } = this.db.prepare(`INSERT INTO dmail_letters (sender, role, addressee, up, kind, subject, body, tickets, at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+      .get(l.from, l.role, l.to, l.up ? 1 : 0, l.kind, l.subject, l.body, JSON.stringify(l.tickets ?? []), this.iso(), l.status) as { id: number };
+    this.db.prepare("UPDATE dmail_letters SET thread = ? WHERE id = ?").run(l.thread ?? id, id);
+    return id;
+  }
+  private step(id: number, by: string, what: string, note = "") { this.db.prepare("INSERT INTO dmail_steps VALUES (?, ?, ?, ?, ?)").run(id, by, what, note, this.iso()); }
+  private status(id: number, s: Status) { this.db.prepare("UPDATE dmail_letters SET status = ? WHERE id = ?").run(s, id); }
+
+  // ---- the cap -----------------------------------------------------------------------------------------------------------
+  cap(): number { return Number((this.db.prepare("SELECT value FROM dmail_settings WHERE name = 'cap'").get() as { value?: string } | undefined)?.value ?? CAP); }
+  setCap(n: unknown) {
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CAP_MOST) throw new Refused(`A cap is a whole number, 0 to ${CAP_MOST}.`);
+    this.db.prepare("INSERT INTO dmail_settings VALUES ('cap', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").run(String(n));
+    this.settle();
+  }
+  /** when this week began: Monday's midnight, here */
+  private week(): string {
+    const d = new Date(this.now());
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.toISOString();
+  }
+  /** how many may still reach the user this week, those already waiting taken off */
+  left(): number { this.settle(); return Math.max(0, this.cap() - this.reachedThisWeek()); }
+  private reachedThisWeek() { return (this.db.prepare("SELECT COUNT(*) AS n FROM dmail_letters WHERE counted = 1 AND reached >= ?").get(this.week()) as { n: number }).n; }
+  /** let through what the cap allows, the longest waiting first */
+  private settle() {
+    const room = this.cap() - this.reachedThisWeek();
+    if (room > 0) this.db.prepare(`UPDATE dmail_letters SET status = 'inbox', counted = 1, reached = ? WHERE id IN
+      (SELECT id FROM dmail_letters WHERE status = 'queued' ORDER BY queued, id LIMIT ?)`).run(this.iso(), room);
+  }
+  private toUser(id: number) { this.db.prepare("UPDATE dmail_letters SET status = 'queued', queued = ? WHERE id = ?").run(this.iso(), id); this.settle(); }
+
+  // ---- a lane ------------------------------------------------------------------------------------------------------------
+  private conductor(org: Daemon[], field: string) { return org.find((d) => d.field === field && d.role === CONDUCTOR)?.lane ?? null; }
+  private me(org: Daemon[], lane: string): Daemon {
+    const d = org.find((x) => x.lane === lane);
+    if (!d) throw new Refused("No such lane.", 403);
+    return d;
+  }
+  /** may this lane deal with a letter: it is written to it, or it came up to it as its Field's Conductor */
+  private mine(org: Daemon[], lane: string, l: Letter) {
+    if (l.status !== "held") return false;
+    if (l.up) { const f = org.find((d) => d.lane === l.from)?.field; return f !== undefined && this.conductor(org, f) === lane; }
+    return l.to === lane;
+  }
+  private held(org: Daemon[], lane: string, id: unknown): Letter {
+    const l = this.one(id);
+    if (!this.mine(org, lane, l)) throw new Refused("That letter isn't yours to deal with.", 403);
+    return l;
+  }
+  /** what waits on a lane, what it wrote, and how many more may reach the user this week */
+  mailbox(org: Daemon[], lane: string) {
+    return { waiting: this.where("status = 'held'").filter((l) => this.mine(org, lane, l)), sent: this.where("sender = ?", lane), left: this.left() };
+  }
+
+  send(org: Daemon[], lane: string, b: Record<string, unknown>): number {
+    const d = this.me(org, lane), kind = KINDS.find((k) => k === b.kind && k !== "reply");
+    if (!kind) throw new Refused(`A letter is a ${KINDS.filter((k) => k !== "reply").join(", ")}.`);
+    const l = { from: lane, role: d.role, kind, subject: words(b.subject, "A subject", SUBJECT_MOST), body: words(b.body, "A letter", BODY_MOST), tickets: ticketsOf(b.tickets) };
+    if (b.to !== undefined && b.to !== "up") {
+      if (kind !== "compliment" || !org.some((x) => x.lane === b.to) || b.to === lane) throw new Refused("A letter goes up; only a compliment goes to another lane.");
+      const to = String(b.to);
+      return this.tx(() => this.write({ ...l, to, status: "held" }));
+    }
+    const past = kind === "complaint" && b.chain === true, c = this.conductor(org, d.field);
+    return this.tx(() => {
+      const id = this.write({ ...l, to: null, up: !past && c !== null && c !== lane, status: "held" });
+      if (past || c === null || c === lane) this.toUser(id);
+      return id;
+    });
+  }
+  reply(org: Daemon[], lane: string, id: unknown, body: unknown): number {
+    const d = this.me(org, lane), l = this.held(org, lane, id), text = words(body, "A reply", BODY_MOST);
+    return this.tx(() => {
+      this.status(l.id, "answered"); this.step(l.id, lane, "answered");
+      const n = this.write({ thread: l.thread, from: lane, role: d.role, to: l.from, kind: "reply", subject: l.subject, body: text, status: l.from === null ? "inbox" : "held" });
+      if (l.from === null) this.db.prepare("UPDATE dmail_letters SET reached = ? WHERE id = ?").run(this.iso(), n);   // the user asked: not counted
+      return n;
+    });
+  }
+  private upTo(org: Daemon[], lane: string, id: unknown): Letter {
+    const l = this.held(org, lane, id);
+    if (!l.up) throw new Refused("Only a letter sent up is sent on.", 409);
+    return l;
+  }
+  /** a Conductor sends an engineer's letter on to the user, with a word of its own if it likes */
+  forward(org: Daemon[], lane: string, id: unknown, note: unknown) {
+    const l = this.upTo(org, lane, id), n = typeof note === "string" ? note.trim().slice(0, BODY_MOST) : "";
+    this.tx(() => { this.step(l.id, lane, "forwarded", n); this.toUser(l.id); });
+  }
+  /** a Conductor writes several letters up as one of its own */
+  fold(org: Daemon[], lane: string, ids: unknown, subject: unknown, body: unknown): number {
+    const ls = (Array.isArray(ids) ? [...new Set(ids)] : []).map((i) => this.upTo(org, lane, i));
+    if (ls.length < 2) throw new Refused("Fold two letters or more.");
+    const s = words(subject, "A subject", SUBJECT_MOST), t = words(body, "A letter", BODY_MOST), role = this.me(org, lane).role;
+    return this.tx(() => {
+      const id = this.write({ from: lane, role, to: null, kind: "request", subject: s, body: t, status: "held",
+                              tickets: [...new Set(ls.flatMap((l) => l.tickets))].slice(0, TICKETS_MOST) });
+      for (const l of ls) { this.status(l.id, "folded"); this.step(l.id, lane, "folded", `into letter ${id}`); }
+      this.toUser(id);
+      return id;
+    });
+  }
+
+  // ---- the user ------------------------------------------------------------------------------------------------------------
+  /** the inbox; IN THE COMPANY, what was not sent up; and what the user wrote. What waits for the cap is only a count. */
+  user() {
+    this.settle();
+    const n = (w: string) => (this.db.prepare(`SELECT COUNT(*) AS n FROM dmail_letters WHERE ${w}`).get() as { n: number }).n;
+    return { inbox: this.where("status = 'inbox'"), company: this.where("sender IS NOT NULL AND status IN ('held', 'answered', 'folded')"),
+             sent: this.where("sender IS NULL"), unread: n("status = 'inbox' AND seen = 0"), waiting: n("status = 'queued'"), cap: this.cap() };
+  }
+  seen(id: unknown) { this.db.prepare("UPDATE dmail_letters SET seen = 1 WHERE id = ? AND status = 'inbox'").run(this.one(id).id); }
+  /** the user writes to a lane, or answers a letter that reached them */
+  fromUser(lanes: string[], b: Record<string, unknown>): number {
+    const body = words(b.body, "A letter", BODY_MOST);
+    if (b.re !== undefined) {
+      const l = this.one(b.re);
+      if (l.status !== "inbox" || !l.from) throw new Refused("Answer a letter from your inbox.", 409);
+      const to = l.from;
+      return this.tx(() => { this.seen(l.id); return this.write({ thread: l.thread, from: null, role: null, to, kind: "reply", subject: l.subject, body, status: "held" }); });
+    }
+    if (!lanes.includes(String(b.to))) throw new Refused("No daemon holds that lane.");
+    return this.tx(() => this.write({ from: null, role: null, to: String(b.to), kind: "request", subject: words(b.subject, "A subject", SUBJECT_MOST), body, status: "held" }));
+  }
+}
