@@ -216,3 +216,11 @@ test("the review's: a contributor changes only so much in a while; the house as 
   for (let i = 0; i < 125; i++) last = await status("admin", "POST", `/api/item/${id}`, { action: "state", state: i % 2 ? "ready" : "in-progress" });
   assert.equal(last, 200);
 });
+
+test("the review's: twenty types a contributor", async () => {
+  const { types } = (await as("ana", "GET", "/api/types")).body, form = types.find((t: { starter: boolean }) => t.starter).form;
+  let last = 0;
+  for (let i = 0; i < 21; i++) last = await status("ana", "POST", "/api/types", { form: { ...form, tenancy: { ...form.tenancy, type: `Many ${i}` } } });
+  assert.equal(last, 409);
+  assert.equal(await status("ana", "POST", "/api/types", { form: { ...form, tenancy: { ...form.tenancy, type: "Many 0" } } }), 201);   // one of hers, rewritten
+});

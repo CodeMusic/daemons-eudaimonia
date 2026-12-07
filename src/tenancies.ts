@@ -10,7 +10,7 @@ import { Refused } from "./accounts.ts";
 import { MIRRORED_PREFIXES } from "./spaces.ts";
 
 export const SHELF_PREFIX = "TYPE";
-const TITLE_MOST = 120;
+const TITLE_MOST = 120, TYPES_MOST = 20;
 
 export type TypeView = { name: string; starter: boolean; form: Form; maker: string | null };
 export type LevelView = {
@@ -41,20 +41,23 @@ export class Tenancies {
 
   /** every type: the ones kept here, then each starter not yet kept under its name */
   types(): TypeView[] {
-    const kept = px.types(this.px, this.shelf()).map((form) => ({ name: form.tenancy!.type, starter: false, form, maker: this.typeMaker(form.tenancy!.type) }));
+    const makers = this.makers();
+    const kept = px.types(this.px, this.shelf()).map((form) => ({ name: form.tenancy!.type, starter: false, form, maker: makers.get(form.tenancy!.type.trim()) ?? null }));
     const names = new Set(kept.map((t) => t.name));
     return [...kept, ...px.STARTER_TYPES.filter((f) => !names.has(f.tenancy!.type)).map((form) => ({ name: form.tenancy!.type, starter: true, form, maker: null }))];
   }
-  /** E-80: who first kept the type of this name, or null: nobody has */
-  private typeMaker(name: string): string | null {
-    return this.px.items(this.shelf(), { kind: "type" }).find((it) => {
-      try { return String(JSON.parse(String(it.fields.form)).tenancy.type).trim() === name.trim(); } catch { return false; }
-    })?.maker ?? null;
+  /** E-80: who first kept the type of each name */
+  private makers(): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const it of this.px.items(this.shelf(), { kind: "type" })) {
+      try { const n = String(JSON.parse(String(it.fields.form)).tenancy.type).trim(); if (!out.has(n)) out.set(n, it.maker); } catch { /* not a type */ }
+    }
+    return out;
   }
 
   /** every state any type or tenancy uses, to pick a new type's states from */
-  states() {
-    const forms = [...this.types().map((t) => t.form), ...this.spaces().map((s) => s.form!)];
+  states(types = this.types()) {
+    const forms = [...types.map((t) => t.form), ...this.spaces().map((s) => s.form!)];
     return px.statesInUse(forms);
   }
 
@@ -66,9 +69,10 @@ export class Tenancies {
     if (problems.length) throw new Refused(`The type: ${problems.join("; ")}.`);
     if (f.tenancy!.type.trim().length > TITLE_MOST) throw new Refused(`A type's name is at most ${TITLE_MOST} characters.`);
     // E-80: a type is its maker's to rewrite, and a starter, everyone's, the house's
-    const name = f.tenancy!.type.trim(), maker = this.typeMaker(name);
+    const name = f.tenancy!.type.trim(), makers = this.makers(), maker = makers.get(name);
     if (!any && (maker ? maker !== actor : px.STARTER_TYPES.some((x) => x.tenancy!.type === name)))
       throw new Refused(`${name} isn't yours to change. Give yours another name.`, 403);
+    if (!any && !maker && [...makers.values()].filter((m) => m === actor).length >= TYPES_MOST) throw new Refused(`You have ${TYPES_MOST} types already.`, 409);
     plainly(() => px.saveType(this.px, this.shelf(actor), f, { actor }));
     this.changed();
     return { name: f.tenancy!.type, starter: false, form: f, maker: maker ?? actor };

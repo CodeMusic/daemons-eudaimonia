@@ -633,8 +633,9 @@ export function makeServer(o: Options): Server {
     if ((path === "/api/types" || path === "/api/tenancies") && method === "GET") {
       if (!inside) throw new Refused("Sign in to see the types and tenancies.", 401);
       if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
+      const types = path === "/api/types" ? o.tenancies.types() : [];
       if (path === "/api/types")
-        return json(res, { types: o.tenancies.types().map(({ maker, ...t }) => ({ ...t, canEdit: changes && (house || maker === mine) })), canMake: changes, states: o.tenancies.states(), modes: px.RUN_MODES, components: px.COMPONENTS,
+        return json(res, { types: types.map(({ maker, ...t }) => ({ ...t, canEdit: changes && (house || maker === mine) })), canMake: changes, states: o.tenancies.states(types), modes: px.RUN_MODES, components: px.COMPONENTS,
                            phases: px.PHASES, levelsMost: px.LEVELS_MOST });
       const may = ({ maker, children, ...l }: LevelView): object => ({ ...l, canEdit: changes && (house || maker === mine), children: children.map(may) });
       return json(res, { tenancies: o.tenancies.list().map(may) });
