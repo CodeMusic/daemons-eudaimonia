@@ -156,6 +156,7 @@ test("over HTTP: a lane by its key only asks; an admin, signed in, rules; an age
     assert.equal((await post({ cookie, origin: base }, grant)).status, 200);
     assert.equal(c.holds("game", "open-tickets"), true);
     assert.equal((await (await fetch(url, { headers: key })).json()).daemons.length, 12);
+    assert.equal((await (await fetch(url, { headers: key })).json()).you, "game", "D-Mail asks whose key it is");
     assert.equal((await fetch(url, { headers: { cookie } })).status, 200);
     assert.deepEqual((await (await fetch(base + "/api/company/available", { headers: key })).json()).lanes.game, { on: true });
   } finally { server.close(); server.closeAllConnections(); }
