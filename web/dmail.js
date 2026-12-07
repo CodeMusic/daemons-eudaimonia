@@ -1,4 +1,4 @@
-import { $, ago, api, el } from "./ui.js";
+import { $, ago, api, el, eudaimonia, onDashboard } from "./ui.js";
 
 const BOXES = { inbox: "Inbox", company: "In the company", sent: "Sent", email: "Email", settings: "Settings" };
 const ROLES = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor" };
@@ -82,9 +82,10 @@ try {
   const { account, signIn } = await api("GET", "/api/me");
   if (!account) {
     $("gate").hidden = false;
-    $("gate").replaceChildren("D-MAIL uses your EUDAIMONIA sign-in. ", el("a", { href: `http://${location.hostname}:${signIn}/` }, "Sign in there"), ", then reload this page.");
+    $("gate").replaceChildren("D-MAIL uses your EUDAIMONIA sign-in. ", el("a", { href: eudaimonia(signIn) }, "Sign in there"), ", then reload this page.");
   } else {
     [roster] = await Promise.all([api("GET", "/api/roster").then((r) => r.roster), load()]);
+    $("dashboard").hidden = !onDashboard;
     $("app").hidden = false;
     if (matchMedia("(min-width: 641px)").matches) list("inbox");
     setInterval(() => load().catch(() => {}), 60_000);

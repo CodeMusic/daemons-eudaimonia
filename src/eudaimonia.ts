@@ -1,6 +1,7 @@
 // What Fields knows of the company, read from EUDAIMONIA as the person asking: their own sign-in cookie is passed on, so
 // EUDAIMONIA decides what they may see (a lane's working memory, the Fields). Fields keeps no accounts and no copy.
-export type Account = { id: string; name: string; kind: string; admin: boolean };
+export type Account = { id: string; name: string; kind: string; admin: boolean;
+                        /** E-78: admin, contributor, observer or host */ level?: string | null };
 export type Ticket = { id: string; title: string; status: string };
 export type Engineer = { lane: string; species: number; name: string; field: string; presence: { state: string; seen: string | null } | null;
                          /** from THE COMPANY's log; only an admin may read it */ role?: string; navigator?: string;
@@ -25,11 +26,11 @@ export class Eudaimonia {
     return r.json();
   }
 
-  /** whose cookie this is, or null: a person, with a password already changed from the first */
+  /** whose cookie this is, or null: a person, with a password already changed from the first. A HOST is a visitor here. */
   async who(cookie: string | null): Promise<Account | null> {
     if (!cookie) return null;
     const j = await this.get("/api/me", cookie);
-    return j.account && !j.limited && j.account.kind === "person" ? j.account : null;
+    return j.account && !j.limited && j.account.kind === "person" && j.account.level !== "host" && !j.account.host ? j.account : null;
   }
 
   /** every lane with a daemon, in its Field. Only an admin may read the Fields; anyone else sees one group. */

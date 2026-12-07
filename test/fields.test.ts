@@ -162,3 +162,24 @@ test("a role is the company log's: told to its daemon, and @conductor finds it",
   assert.match(facts(lead, R, ["g"]), /Your role in the company is resolution conductor: say so when asked your role\. The Navigator of every Field is ANN/);
   assert.deepEqual((named("@conductor?", [TEAM[0], lead]) as Engineer[]).map((e) => e.lane), ["art"]);
 });
+
+test("E-78: a host is a visitor; an observer reads and changes nothing", async (t) => {
+  const eud = new Eudaimonia("http://eud", (async (u: string, o: RequestInit) => {
+    const p = new URL(u).pathname, level = /eudaimonia=(\w+)/.exec(String((o.headers as Record<string, string>).cookie ?? ""))?.[1];
+    if (p === "/api/me") return Response.json({ account: level ? { id: level, name: level, kind: "person", admin: false, level, host: level === "host" } : null });
+    if (p === "/api/board") return Response.json({ board: { lanes: [] } });
+    return new Response("", { status: 403 });
+  }) as typeof fetch), store = new Store(":memory:");
+  const s = makeServer({ store, eud, engine: rig(async () => "x").engine, web: join(import.meta.dirname, "../web"), signIn: 4741 }).listen(0, "127.0.0.1");
+  t.after(() => { s.closeAllConnections(); s.close(); });
+  await new Promise((r) => s.once("listening", r));
+  const at = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  const go = (level: string, path: string, body?: unknown) => fetch(at + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { cookie: `eudaimonia=${level}`, origin: at, "content-type": "application/json" } });
+  assert.equal((await go("host", "/api/comms")).status, 401);
+  assert.deepEqual(await (await go("observer", "/api/comms")).json(), { comms: [] });   // not even its own first one is made
+  const c = store.make({ owner: "observer", name: "old", kind: "direct", members: ["game"], entangled: false });
+  for (const p of ["/api/comms", `/api/comms/${c.id}/messages`, `/api/comms/${c.id}/drafts/1`]) assert.equal((await go("observer", p, { text: "x", members: ["game"] })).status, 403, p);
+  assert.equal((await go("observer", `/api/comms/${c.id}/messages`)).status, 200);   // from when they wrote
+  assert.equal((await go("contributor", `/api/comms/${c.id}/messages`)).status, 404);   // never anyone else's
+  assert.equal((await (await go("contributor", "/api/comms")).json() as any).comms.length, 1);
+});

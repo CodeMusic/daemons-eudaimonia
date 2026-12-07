@@ -1,8 +1,9 @@
-import { $, api, el } from "./ui.js";
+import { $, api, el, eudaimonia, onDashboard } from "./ui.js";
 
 // each lane's colour, its own everywhere
 const COLOURS = ["#e9c46a", "#81b29a", "#e07a5f", "#b08be0", "#5bb8c9", "#d98cb3", "#a3c957", "#e8a05c", "#8fa6e8", "#c9b79c", "#6fcf97", "#f28b82"];
 let roster = [], comms = [], open = null, last = 0, timer = null;
+let looks = false;   // an observer (E-78)
 const colour = (lane) => COLOURS[Math.max(0, roster.findIndex((e) => e.lane === lane)) % COLOURS.length];
 const sprite = (id, cls = "") => el("img", { src: `/sprite/${id}.png`, alt: "", class: cls });
 const tint = (e, c) => { e.style.setProperty("--c", c); return e; };   // set by script: the page's policy allows no inline style
@@ -14,7 +15,7 @@ function drawComms() {
     const e = c.kind === "direct" && roster.find((x) => x.lane === c.members[0]);
     return el("button", { "aria-current": String(c.id === open?.id), onclick: () => show(c) },
       ...(e ? [sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`] : [`${c.kind === "unified" ? "●" : c.kind === "direct" ? "@" : "#"} ${c.name}`]));
-  }), ...(rest.length ? [el("h3", {}, "DAEMONS"), ...rest.map((e) => el("button", { title: `Talk to ${e.name}`, onclick: () => talk(e) },
+  }), ...(rest.length ? [el("h3", {}, "DAEMONS"), ...rest.map((e) => el("button", { title: looks ? `${e.name}: an observer looks, and does not write` : `Talk to ${e.name}`, disabled: looks, onclick: () => talk(e) },
     sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`))] : []));
 }
 /** pick a daemon, write to it: its 1:1, made the first time */
@@ -121,12 +122,14 @@ try {
   const { account, signIn } = await api("GET", "/api/me");
   if (!account) {
     $("gate").hidden = false;
-    $("gate").replaceChildren("FIELDS uses your EUDAIMONIA sign-in. ", el("a", { href: `http://${location.hostname}:${signIn}/` }, "Sign in there"), ", then reload this page.");
+    $("gate").replaceChildren("FIELDS uses your EUDAIMONIA sign-in. ", el("a", { href: eudaimonia(signIn) }, "Sign in there"), ", then reload this page.");
   } else {
+    looks = account.level === "observer";
+    $("dashboard").hidden = !onDashboard; $("dmail").hidden = !account.admin; $("new").hidden = $("say").hidden = looks;
     roster = (await api("GET", "/api/roster")).roster;
     await loadComms();
     $("app").hidden = false;
-    if (matchMedia("(min-width: 641px)").matches) show(comms[0]);
+    if (matchMedia("(min-width: 641px)").matches && comms.length) show(comms[0]);
     setInterval(async () => { try { roster = (await api("GET", "/api/roster")).roster; drawComms(); } catch { /* the next time */ } }, 60_000);
   }
 } catch (e) { $("gate").hidden = false; $("gate").textContent = e.message; }

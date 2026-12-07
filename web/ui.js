@@ -1,9 +1,14 @@
 // The front page's helpers, shared by app.js (the accounts), egg.js (THE EASTER EGG), dashboard.js and spaces.js.
 export const $ = (id) => document.getElementById(id);
 
-/** A call to this site's API, as JSON; an answer that is not OK throws its own words. */
+/** on THE DASHBOARD, under /fields/, rather than at Fields' own port (E-78) */
+export const onDashboard = location.pathname.startsWith("/fields/");
+/** where to sign in, and the way back */
+export const eudaimonia = (port) => (onDashboard ? "/" : `http://${location.hostname}:${port}/`);
+
+/** A call to this site's API, as JSON (beside this page, wherever it is served); an answer that is not OK throws its own words. */
 export async function api(method, path, body) {
-  const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {},
+  const r = await fetch("." + path, { method, headers: body ? { "Content-Type": "application/json" } : {},
                                 body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
   const v = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(v.error || `The server said ${r.status}.`);

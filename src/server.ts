@@ -43,12 +43,13 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
     }
     const cookie = cookieOf(req), me = await o.eud.who(cookie);
-    if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name }, signIn: o.signIn });
+    if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name, admin: me.admin, level: me.level ?? null }, signIn: o.signIn });
+    if (method === "POST" && me?.level === "observer") throw new Refused("An observer looks, and changes nothing.", 403);   // E-78
     if (o.dmail && path === "/api/dmail") return json(res, await o.dmail.asUser(me, method, () => body(req), async () => (await o.eud.roster(cookie!)).map((e) => e.lane)));
     if (!me || !cookie) throw new Refused("Sign in to EUDAIMONIA first.", 401);
     if (path === "/api/roster") return json(res, { roster: await o.eud.roster(cookie) });
     if (path === "/api/comms" && method === "GET") {
-      o.store.make({ owner: me.id, name: "Unified Field", kind: "unified", members: [], entangled: true });
+      if (me.level !== "observer") o.store.make({ owner: me.id, name: "Unified Field", kind: "unified", members: [], entangled: true });
       return json(res, { comms: o.store.list(me.id) });
     }
     if (path === "/api/comms") {
