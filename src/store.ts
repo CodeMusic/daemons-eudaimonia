@@ -7,7 +7,9 @@ export type Kind = "direct" | "group" | "unified";
 /** `members` are lanes: a lane's daemon is looked up when it is shown, so a new daemon in Redmine is the one that answers */
 export type Comm = { id: string; owner: string; name: string; kind: Kind; members: string[]; entangled: boolean; band: string; via: string; made: string };
 export type From = { kind: "person" | "daemon" | "notice"; id: string; name: string; species: number | null };
-export type Message = { id: number; comm: string; from: From; text: string; at: string; mode: "fields" | "dmail"; cites: string[] };
+export type Message = { id: number; comm: string; from: From; text: string; at: string; mode: "fields" | "dmail"; cites: string[]; draft?: Draft };
+/** an email a daemon drafted (T-793): open until its owner sends or drops it. Its people come from the owner's own message. */
+export type Draft = { emails: string[]; subject: string; body: string; status: "open" | "sent" | "dropped" };
 
 export class Store {
   private readonly db: DatabaseSync;
@@ -22,6 +24,7 @@ export class Store {
       CREATE UNIQUE INDEX IF NOT EXISTS one_direct ON comms (owner, members) WHERE kind = 'direct';
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, comm TEXT NOT NULL REFERENCES comms(id),
         sender TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'fields', cites TEXT NOT NULL DEFAULT '[]');
+      CREATE TABLE IF NOT EXISTS drafts (message INTEGER PRIMARY KEY REFERENCES messages(id), emails TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS by_comm ON messages (comm, id);`);
   }
   close() { this.db.close(); }
@@ -30,7 +33,9 @@ export class Store {
     return { id: r.id, owner: r.owner, name: r.name, kind: r.kind, members: JSON.parse(r.members), entangled: !!r.entangled, band: r.band, via: r.via, made: r.made };
   }
   private message(r: Record<string, any>): Message {
-    return { id: r.id, comm: r.comm, from: JSON.parse(r.sender), text: r.text, at: r.at, mode: r.mode, cites: JSON.parse(r.cites) };
+    const d = this.db.prepare("SELECT emails, subject, body, status FROM drafts WHERE message = ?").get(r.id) as Record<string, any> | undefined;
+    return { id: r.id, comm: r.comm, from: JSON.parse(r.sender), text: r.text, at: r.at, mode: r.mode, cites: JSON.parse(r.cites),
+             ...(d ? { draft: { emails: JSON.parse(d.emails), subject: d.subject, body: d.body, status: d.status } } : {}) };
   }
 
   /** a new comm; a direct or unified one that the owner already has is given back instead */
@@ -61,6 +66,22 @@ export class Store {
     const r = this.db.prepare("INSERT INTO messages (comm, sender, text, at, cites) VALUES (?, ?, ?, ?, ?) RETURNING *")
       .get(comm, JSON.stringify(from), text, new Date(this.now()).toISOString(), JSON.stringify(cites));
     return this.message(r!);
+  }
+
+  addDraft(comm: string, from: From, text: string, d: { emails: string[]; subject: string; body: string }): Message {
+    const m = this.add(comm, from, text);
+    this.db.prepare("INSERT INTO drafts VALUES (?, ?, ?, ?, 'open')").run(m.id, JSON.stringify(d.emails), d.subject, d.body);
+    return this.one(comm, m.id)!;
+  }
+  one(comm: string, id: number): Message | null {
+    const r = this.db.prepare("SELECT * FROM messages WHERE id = ? AND comm = ?").get(id, comm);
+    return r ? this.message(r) : null;
+  }
+  /** move a draft from one state to another; false when it was not in the first, so it can never be sent twice */
+  turnDraft(message: number, was: Draft["status"], now: Draft["status"], words?: { subject: string; body: string }): boolean {
+    const n = this.db.prepare("UPDATE drafts SET status = ?, subject = COALESCE(?, subject), body = COALESCE(?, body) WHERE message = ? AND status = ?")
+      .run(now, words?.subject ?? null, words?.body ?? null, message, was).changes;
+    return Number(n) === 1;
   }
 
   /** the newest `most` of a comm's messages after an id, oldest first */

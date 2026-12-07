@@ -44,7 +44,25 @@ function row(m) {
   if (m.from.kind === "notice") return el("p", { class: "notice" }, m.text);
   if (m.from.kind === "person") return el("div", { class: "row mine" }, el("img", { src: "/art/player.png", alt: "" }), el("div", { class: "bubble" }, m.text));
   return tint(el("div", { class: "row" }, sprite(m.from.species), el("div", {}, el("p", { class: "by" }, `${m.from.name} · ${m.from.id}`),
-    el("div", { class: "bubble" }, m.text), m.cites.length > 0 && el("p", { class: "cites" }, "from " + m.cites.join(", ")))), colour(m.from.id));
+    el("div", { class: "bubble" }, m.text), m.cites.length > 0 && el("p", { class: "cites" }, "from " + m.cites.join(", ")), m.draft && draft(m))), colour(m.from.id));
+}
+
+/** an email a daemon drafted: yours to change, and sent by nothing but its button */
+function draft(m, d = m.draft) {
+  if (d.status !== "open") return el("p", { class: "cites" }, d.status === "dropped" ? "Draft thrown away." : `Handed to D-Mail to send: “${d.subject}”. D-MAIL says when it has gone.`);
+  const subject = el("input", { maxlength: 140, value: d.subject, "aria-label": "Subject" }), body = el("textarea", { rows: 8, maxlength: 8000, "aria-label": "Email" }, d.body);
+  const to = d.emails.map((e) => el("input", { type: "checkbox", value: e, checked: true })), include = el("input", { type: "checkbox" });
+  const error = el("p", { class: "error", role: "alert" });
+  const act = async (b) => {
+    buttons.forEach((x) => { x.disabled = true; });
+    try { card.replaceWith(draft(m, (await api("POST", `/api/comms/${m.comm}/drafts/${m.id}`, b)).draft)); }
+    catch (e) { error.textContent = e.message; buttons.forEach((x) => { x.disabled = false; }); }   // the words stay
+  };
+  const buttons = [el("button", { type: "button", onclick: () => act({ do: "drop" }) }, "Throw away"),
+    el("button", { type: "button", class: "primary", onclick: () => act({ do: "send", emails: to.filter((i) => i.checked).map((i) => i.value), subject: subject.value, body: body.value, include: include.checked }) }, "Send email")];
+  const card = el("div", { class: "draft" }, el("p", { class: "dim" }, "Email, from Rover's address, to:"), to.map((i) => el("label", {}, i, i.value)), subject, body,
+    el("label", {}, include, `Let ${m.from.name} read their answers and write back without asking`), error, el("div", { class: "actions" }, buttons));
+  return card;
 }
 
 async function poll() {

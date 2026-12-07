@@ -2,13 +2,14 @@
 // EUDAIMONIA sets reaches Fields on the same machine, and Fields asks EUDAIMONIA whose it is. A comm is its maker's alone.
 //   GET  /api/me      GET /api/roster      GET /api/comms      POST /api/comms {members: [lane], name?, entangled?}
 //   GET  /api/comms/<id>/messages?after=N  -> {messages, thinking}      POST the same {text} -> 202, the answers follow
+//   POST /api/comms/<id>/drafts/<message>  {do: "drop"} | {do: "send", emails, subject, body, include}   (T-793)
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import type { DMail } from "./dmail/routes.ts";
 import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
-import { type Eudaimonia, Unreachable } from "./eudaimonia.ts";
+import { type Account, type Eudaimonia, Unreachable } from "./eudaimonia.ts";
 import { allowed, ourHost } from "./reach.ts";
 import type { Store } from "./store.ts";
 
@@ -60,6 +61,8 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       const name = (typeof b.name === "string" && b.name.trim()) || es.map((e) => e.name).join(" · ");
       return json(res, { comm: o.store.make({ owner: me.id, name: name.slice(0, NAME_MOST), kind: es.length === 1 ? "direct" : "group", members: lanes, entangled: across }) });
     }
+    const dr = method === "POST" && /^\/api\/comms\/([0-9a-f-]{36})\/drafts\/(\d{1,12})$/.exec(path);
+    if (dr) return json(res, { draft: await draft(me, cookie, dr[1], Number(dr[2]), await body(req)) });
     const at = /^\/api\/comms\/([0-9a-f-]{36})\/messages$/.exec(path);
     if (!at) throw new Refused("Nothing here.", 404);
     const comm = o.store.of(at[1], me.id);
@@ -74,8 +77,26 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     if (text.length > TEXT_MOST) throw new Refused(`That is too long: ${TEXT_MOST} characters at most.`, 413);
     if (o.engine.thinking(comm.id) !== null) throw new Refused("Someone is still answering here.", 409);
     const message = o.store.add(comm.id, { kind: "person", id: me.id, name: me.name, species: null }, text);
-    void o.engine.turn(comm, text, cookie);
+    void o.engine.turn(comm, text, cookie, me.admin === true && o.dmail?.email === true);
     return json(res, { message }, 202);
+  }
+
+  /** an admin's click on a draft. Whoever it goes to was in their own message: the page may leave one out, never add one. */
+  async function draft(me: Account, cookie: string, id: string, message: number, b: Record<string, unknown>) {
+    const comm = o.store.of(id, me.id), m = comm && o.store.one(comm.id, message), d = m?.draft;
+    if (!me.admin || !o.dmail) throw new Refused("Email is the project lead's.", 403);
+    if (!comm || !m || !d) throw new Refused("No such draft of yours.", 404);
+    if (b.do === "drop") { if (!o.store.turnDraft(m.id, "open", "dropped")) throw new Refused("That draft is closed.", 409); }
+    else if (b.do === "send") {
+      const emails = Array.isArray(b.emails) ? b.emails.map(String) : [];
+      if (!emails.length || emails.some((e) => !d.emails.includes(e))) throw new Refused("It can go only to people you named.");
+      const words = { subject: String(b.subject ?? "").trim(), body: String(b.body ?? "").trim() };
+      const lanes = b.include === true ? (await o.eud.roster(cookie)).map((e) => e.lane) : [];   // read before it is claimed
+      if (!o.store.turnDraft(m.id, "open", "sent", words)) throw new Refused("That draft is closed.", 409);
+      try { await o.dmail.asUser(me, "POST", async () => ({ do: "email", emails, to: b.include === true ? m.from.id : "", ...words }), async () => lanes); }
+      catch (e) { o.store.turnDraft(m.id, "sent", "open", { subject: d.subject, body: d.body }); throw e; }   // refused, so nothing was queued
+    } else throw new Refused("Send it or drop it.");
+    return o.store.one(comm.id, m.id)!.draft;
   }
 
   async function page(res: ServerResponse, path: string): Promise<void> {
