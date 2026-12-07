@@ -1,0 +1,26 @@
+// T-782: PAYDAY (DAEMONS' FRM/COMPANY.md, section 7) -- at a cycle's end each lane's daemon is paid, in staters, its role's
+// weekly salary (HR's SETTINGS) times the cycle's weeks. Code and never a model, and nobody can ask for it: the site looks
+// every hour, and a cycle once paid is never paid again. The cycles are DAEMONS' tools/company.py's. Not yet paid, having
+// nowhere to be written yet: overtime (T-780) and a feat's bonus.
+import { execFile } from "node:child_process";
+import type { CompanyLog } from "./company_log.ts";
+import type { HrSettings } from "./hr.ts";
+import { LANES } from "./redmine.ts";
+
+export type Cycle = { name: string; weeks: number };
+/** the first cycle that is paid: the user's to say (T-782); until then nobody is */
+export const PAID_FROM: string | null = null;
+
+export function ended(daemons: string, from: string): Promise<Cycle[]> {
+  return new Promise((done, no) => execFile("python3", ["tools/company.py", "ended", from], { cwd: daemons, timeout: 30_000 }, (e, out) => {
+    try { if (e) throw e; done(JSON.parse(out)); } catch (x) { no(x); }
+  }));
+}
+
+/** pays what is owed for these cycles; how many were paid now */
+export function payday(log: CompanyLog, settings: HrSettings, cycles: Cycle[]): number {
+  const { salaries } = settings.view();
+  let n = 0;
+  for (const c of cycles) for (const l of LANES) if (log.pay(l, salaries[log.role(l)] * c.weeks, `salary ${c.name}`)) n++;
+  return n;
+}

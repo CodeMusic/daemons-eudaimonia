@@ -259,6 +259,14 @@ export class CompanyLog {
     this.p.state(it.id, to, { actor: by });
   }
 
+  // ---- pay ---------------------------------------------------------------------------------------------------------------
+  /** T-782: paid once for each key; false when it was already. Only payday.ts calls it: no route does. */
+  pay(l: string, staters: number, key: string): boolean {
+    if (!isLane(l) || !Number.isFinite(staters) || staters <= 0 || this.items("PAY", l).some((i) => i.fields.key === key)) return false;
+    this.make("eudaimonia", "PAY", `${l}'s pay`, { lane: l, staters, key });
+    return true;
+  }
+
   // ---- reading ---------------------------------------------------------------------------------------------------------
   /** the log as one reader sees it: the user, everything; a lane, everything but others' private entries */
   view(reader: { lane: string } | "user") {

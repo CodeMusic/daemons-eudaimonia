@@ -47,6 +47,7 @@ import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
+import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields } from "./company.ts";
 import { Hr, HrSettings } from "./hr.ts";   // E-65
 import { Tests } from "./tests.ts";   // E-54
@@ -228,9 +229,17 @@ const play = new Play({ linear, link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[
 if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion", PLAY_DIR], { stdio: "ignore" }); }   // Time Machine leaves it out
   catch { say("play: Time Machine could not be told to leave its folder out"); }
 
+const hrSettings = new HrSettings(join(data, "hr.json"));
+// T-782: payday
+const pay = async () => {
+  if (!PAID_FROM) return;
+  try { const n = payday(companyLog, hrSettings, await ended(DAEMONS, PAID_FROM)); if (n) say(`PAYDAY: ${n} paid`); } catch (e) { say(`PAYDAY: not this hour (${(e as Error).message})`); }
+};
+void pay();
+setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
 const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: new HrSettings(join(data, "hr.json")), releases: () => new Releases(egg).list() }), presence, changes, tests,
+                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
