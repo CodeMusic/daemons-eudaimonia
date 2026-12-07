@@ -15,6 +15,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Account, Refused } from "./accounts.ts";
+import type { Linear } from "./linear.ts";
+import { addTickets, linearRoute, retroTicket, saveNumber, sendRetro } from "./play_linear.ts";
 import { CODE, isKind, type Kept, NAMES, type Person, Room } from "./play.ts";
 
 export const IDLE_MS = 24 * 60 * 60_000, ENDED_MS = 30 * 60_000, ROOMS_MOST = 20, WRONG_MOST = 10, WRONG_MS = 15 * 60_000;
@@ -33,10 +35,10 @@ export class Play {
   private readonly polled = new Map<string, number>();   // a person whose browser asks instead of listening
   private readonly wrong = new Map<string, number[]>();
   private readonly due = new Set<string>();
-  private readonly o: { dir: string | null; /** where an invitation points: https://name/play/ */ link?: string | null; now?: () => number; log?: (l: string) => void };
+  private readonly o: { dir: string | null; /** where an invitation points: https://name/play/ */ link?: string | null; linear?: Linear | null; now?: () => number; log?: (l: string) => void };
   private readonly timers: NodeJS.Timeout[] = [];
 
-  constructor(o: { dir: string | null; /** where an invitation points: https://name/play/ */ link?: string | null; now?: () => number; log?: (l: string) => void }) {
+  constructor(o: { dir: string | null; /** where an invitation points: https://name/play/ */ link?: string | null; linear?: Linear | null; now?: () => number; log?: (l: string) => void }) {
     this.o = o;
     if (o.dir) {
       mkdirSync(o.dir, { recursive: true, mode: 0o700 });
@@ -44,7 +46,10 @@ export class Play {
         if (!f.endsWith(".json")) continue;
         try {
           const kept = JSON.parse(readFileSync(join(o.dir, f), "utf8")) as Kept;
-          if (CODE.test(kept.code) && isKind(kept.kind) && Array.isArray(kept.people)) this.rooms.set(kept.code, new Room(kept));
+          if (CODE.test(kept.code) && isKind(kept.kind) && Array.isArray(kept.people)) {
+            for (const i of kept.plan?.items ?? []) if (i.saved?.state === "saving") i.saved = { state: "failed", why: "It was interrupted." };
+            this.rooms.set(kept.code, new Room(kept));
+          }
         } catch { /* a file half written: that room is lost, and its host's browser has a copy */ }
       }
     }
@@ -112,7 +117,33 @@ export class Play {
     throw new Refused("No session has that code. It may be over.", 404);
   }
 
-  route(q: Asked): void {
+  private async linear(q: Asked, r: Room) {
+    const l = this.o.linear, p = r.kept.plan, b = q.body;
+    if (!l) throw new Refused("Linear is not set up on this site.", 409);
+    switch (b.do) {
+      case "add": await addTickets(l, r, b.keys); break;
+      case "cycle": {
+        const team = p?.teams?.[String(b.team)];
+        if (!team || (b.cycle && !team.cycles.some((c) => c.id === b.cycle))) throw new Refused("No such cycle.", 404);
+        team.cycle = b.cycle ? String(b.cycle) : null;
+        break;
+      }
+      case "save": {
+        const item = p?.items.find((i) => i.id === b.id);
+        if (!item?.ticket) throw new Refused("No such ticket.", 404);
+        void saveNumber(l, r, item, () => this.changed(r), b.estimate);
+        break;
+      }
+      case "plan": return retroTicket(r, b);
+      case "send": return sendRetro(l, r, b);
+      default: throw new Refused("No such thing to do.");
+    }
+    r.kept.touched = this.now();
+    this.changed(r);
+    return { ok: true };
+  }
+
+  async route(q: Asked): Promise<void> {
     const { method, path, body, account, json } = q, t = this.now();
     if (path === "/api/play" && method === "GET") return json({ mayHost: mayHost(account), names: NAMES });
     if (path === "/api/play" && method === "POST") {
@@ -127,7 +158,14 @@ export class Play {
       this.o.log?.(`play: ${account.name} started ${NAMES[body.kind]}`);
       return json({ code: r.kept.code }, 201);
     }
-    const m = /^\/api\/play\/([A-Za-z0-9]{6})(?:\/(join|live|view|do|file))?$/.exec(path);
+    const li = /^\/api\/play\/linear(?:\/(connect|back|forget|teams|projects|find))?$/.exec(path);
+    if (li) {
+      if (!account) throw new Refused("Sign in first.", 401);
+      if (!mayHost(account)) throw new Refused("Only someone who may start a session connects Linear.", 403);
+      if (method !== (li[1] ? "POST" : "GET")) throw new Refused("Nothing here.", 404);
+      return json(await linearRoute(this.o.linear ?? null, account, li[1] ?? "", body));
+    }
+    const m = /^\/api\/play\/([A-Za-z0-9]{6})(?:\/(join|live|view|do|file|linear))?$/.exec(path);
     if (!m) throw new Refused("Nothing here.", 404);
     const r = this.room(m[1], q.client), k = r.kept, what = m[2] ?? "", pass = q.cookie(COOKIE), me = pass ? r.byPass(sha(pass)) : null;
     const owns = !!account && account.id === k.owner && mayHost(account);
@@ -140,9 +178,16 @@ export class Play {
     }
     if (!me) throw new Refused("Join it first.", 401);
     if (what === "do" && method === "POST") {
+      const on = k.plan?.at;
       r.act(me.id, body, this.online(k.code), t);
+      const item = body.do === "accept" ? k.plan?.items.find((i) => i.id === on) : null;
+      if (item?.ticket) void saveNumber(this.o.linear ?? null, r, item, () => this.changed(r));
       this.changed(r);
       return json({ ok: true });
+    }
+    if (what === "linear" && method === "POST") {
+      if (!owns) throw new Refused("Sign in as whoever started it.", 403);
+      return json(await this.linear(q, r));
     }
     if (what === "view" && method === "GET") {
       const was = this.online(k.code).has(me.id);

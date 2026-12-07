@@ -9,7 +9,7 @@ function el(tag, props = {}, ...kids) {
     if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v === true ? "" : v);
   }
-  e.append(...kids.flat().filter((k) => k !== false && k != null));
+  e.append(...kids.flat(3).filter((k) => k !== false && k != null));
   return e;
 }
 async function api(method, path, body) {
@@ -105,9 +105,104 @@ async function drawCreate(at) {
                                                  deck: deck.value === "own" ? own.value.split(",") : deck.value });
       enter(r.code);
     } catch (x) { error.textContent = x.message; }
-  } }, kinds, el("label", {}, "Your name there", name), el("label", {}, "Title", title), planOnly, retroOnly, error,
+  } }, linearRow(await linear()), kinds, el("label", {}, "Your name there", name), el("label", {}, "Title", title), planOnly, retroOnly, error,
     el("div", { class: "actions" }, out, el("button", { class: "primary" }, "START"))));
 }
+
+// ---- Linear, the host's own ----------------------------------------------------------------------------------------------
+let lin = null;
+const linear = async () => { try { lin = await api("GET", "/api/play/linear"); } catch { lin = null; } return lin; };
+function linearRow(l) {
+  if (!l?.set) return null;
+  const row = el("p", { class: "line" });
+  const doing = (f) => async () => { try { await f(); } catch (e) { toast(e.message); } };
+  row.append(...(l.who ? [el("span", { class: "dim" }, `Linear: ${l.who}`), el("button", { type: "button", class: "tiny", onclick: doing(async () => { await api("POST", "/api/play/linear/forget", {}); row.replaceWith(linearRow(await linear())); }) }, "DISCONNECT")]
+    : [el("button", { type: "button", class: "tiny", onclick: doing(async () => { location.href = (await api("POST", "/api/play/linear/connect", {})).url; }) }, "CONNECT LINEAR"), el("span", { class: "dim" }, "To vote on its tickets, and to send a retro there.")]));
+  return row;
+}
+/** Back from Linear's permission screen. */
+async function linearBack() {
+  const q = new URLSearchParams(location.search);
+  history.replaceState(null, "", "/play");
+  let note = "";
+  if (q.get("code")) {
+    try { await api("POST", "/api/play/linear/back", { code: q.get("code"), state: q.get("state") }); } catch (e) { note = e.status === 401 ? "Sign in, then connect Linear again." : e.message; }
+  } else if (q.get("error")) note = "Linear was not connected.";
+  door(note);
+}
+const teamPick = (all) => el("select", { "aria-label": "Team" }, all && el("option", { value: "" }, "All teams"));
+async function fillTeams(pick, chosen) {
+  try { for (const t of (await api("POST", "/api/play/linear/teams", {})).teams) pick.append(el("option", { value: t.id, selected: t.id === chosen }, t.name)); } catch (e) { toast(e.message); }
+}
+/** GamePlan: find tickets and put them on the table. */
+function linearAdd() {
+  const team = teamPick(true), q = el("input", { placeholder: "Words, or a number: ABC-123", "aria-label": "Find in Linear" }), found = el("div", {});
+  fillTeams(team);
+  const put = (f) => el("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    const keys = [...f.querySelectorAll("input:checked")].map((x) => x.value);
+    if (!keys.length) return;
+    try { await api("POST", `${at}/linear`, { do: "add", keys }); found.replaceChildren(); q.value = ""; } catch (x) { toast(x.message); }
+  } }, f, el("button", { class: "primary" }, "ADD THESE"));
+  return el("details", {}, el("summary", {}, "ADD FROM LINEAR"), el("form", { class: "line", onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      const { tickets } = await api("POST", "/api/play/linear/find", { q: q.value, team: team.value });
+      found.replaceChildren(tickets.length ? put(el("div", {}, tickets.map((t) => el("label", { class: "check wide" }, el("input", { type: "checkbox", value: t.id, checked: tickets.length === 1 }), `${t.key} ${t.title}`))))
+        : el("p", { class: "dim" }, "Nothing found."));
+    } catch (x) { toast(x.message); }
+  } }, team, q, el("button", {}, "FIND")), found);
+}
+function linearSaved(x) {
+  const s = x.saved;
+  if (!s?.state) return null;
+  const again = async (estimate) => { try { await api("POST", `${at}/linear`, { do: "save", id: x.id, estimate }); } catch (e) { toast(e.message); } };
+  if (s.state === "saved" || s.state === "saving") return el("small", { title: s.why ?? "" }, s.state === "saved" ? "✓ Linear" : "saving…");
+  return [el("small", { class: "bad" }, s.why ?? ""), room.owns && el("button", { class: "tiny", "data-key": "l" + x.id, onclick: () => {
+    if (s.state === "failed") return again();
+    const n = prompt(`${x.title}\n${s.why}`);
+    if (n) again(n.trim());
+  } }, s.state === "failed" ? "RETRY" : "CHOOSE")];
+}
+/** A retro, ended: what would be made in Linear, then SEND. */
+function linearSend(v) {
+  const r = lin.remembered, error = el("p", { class: "error", role: "alert" }), shown = el("div", {}), team = teamPick(false), project = el("select", { "aria-label": "Project" });
+  const tracking = el("input", { value: r.tracking ?? "", placeholder: "ABC-123", required: true }), rev = el("input", { type: "number", min: 1, value: r.revolution ?? 1, required: true }),
+        cyc = el("input", { type: "number", min: 1, value: r.cycle ? r.cycle + 1 : 1, required: true });
+  const projects = async () => {
+    project.replaceChildren(el("option", { value: "" }, "No project"));
+    if (!team.value) return;
+    try { for (const p of (await api("POST", "/api/play/linear/projects", { team: team.value })).projects) project.append(el("option", { value: p.id, selected: p.id === r.project }, p.name)); } catch (e) { error.textContent = e.message; }
+  };
+  fillTeams(team, r.team).then(projects);
+  team.addEventListener("change", projects);
+  const body = () => ({ team: team.value, project: project.value, tracking: tracking.value, revolution: rev.value, cycle: cyc.value });
+  const form = el("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    const asked = body();
+    let p;
+    try { p = await api("POST", `${at}/linear`, { do: "plan", ...asked }); } catch (x) { error.textContent = x.message; return; }
+    const send = el("button", { class: "primary", onclick: async () => {
+      send.disabled = true;
+      error.textContent = "";
+      try {
+        const d = await api("POST", `${at}/linear`, { do: "send", ...asked });
+        done.replaceChildren(el("p", {}, "Made: ", ...[d.ticket, ...d.actions].flatMap((t) => [ticketLink(t), " "])), ...d.failed.map((f) => el("p", { class: "error" }, f)));
+        send.textContent = "SEND AGAIN";
+        send.hidden = d.failed.length === 0;
+        for (const x of form.elements) x.disabled = true;   // it is begun: what is missing goes to the same place
+      } catch (x) { error.textContent = x.message; }
+      send.disabled = false;
+    } }, "SEND"), done = el("div", { role: "status" });
+    shown.replaceChildren(el("h3", {}, "THIS WILL BE MADE"), el("p", {}, el("b", {}, p.title), ` under ${asked.tracking.toUpperCase()}, with the full file`), el("pre", { class: "summary" }, p.summary || "An empty summary."),
+      el("ul", {}, p.actions.map((a) => el("li", {}, a.text, a.owner && `, ${a.owner}`))), send, done);
+  } }, el("div", { class: "line" }, el("label", {}, "Team", team), el("label", {}, "Project", project)), el("div", { class: "line" }, el("label", {}, "Tracking ticket", tracking), el("label", {}, "Revolution", rev), el("label", {}, "Cycle", cyc)),
+    el("div", { class: "actions" }, el("button", {}, "SHOW ME FIRST")));
+  form.addEventListener("input", () => shown.replaceChildren());
+  return el("section", { class: "panel" }, el("h2", {}, "LINEAR"), form, error, shown);
+}
+const ticketLink = (t) => t.url ? el("a", { href: t.url, target: "_blank", rel: "noopener noreferrer" }, t.key) : t.key;
 
 async function enter(code) {
   let room;
@@ -226,6 +321,7 @@ async function drawEnd(v) {
     store.set(key, "1");
     if (await download()) store.set("play-copy", null); else store.set(key, null);
   }
+  if (r && v.host && room.owns && (await linear())?.who && parts?.ended) main.lastElementChild.before(linearSend(v));
 }
 
 // ---- GamePlan -----------------------------------------------------------------------------------------------------------
@@ -237,7 +333,10 @@ function buildPlan(p) {
   p.auto.addEventListener("change", () => act("auto", { on: p.auto.checked }));
   p.add = el("form", { onsubmit: async (e) => { e.preventDefault(); if (p.text.value.trim() && await act("add", { text: p.text.value })) p.text.value = ""; } }, p.text,
     el("div", { class: "line" }, el("button", { class: "primary" }, "ADD"), el("label", { class: "check" }, p.auto, "Show the cards once everyone has voted")));
-  p.body.append(el("section", { class: "panel felt" }, p.on, p.table, p.cards), el("section", { class: "panel" }, el("h2", {}, "THE LIST"), p.items, p.add));
+  p.cycles = el("div", {});
+  const from = el("div", {});
+  if (room.owns) linear().then((l) => { if (l?.who) from.append(linearAdd()); });
+  p.body.append(el("section", { class: "panel felt" }, p.on, p.table, p.cards), el("section", { class: "panel" }, el("h2", {}, "THE LIST"), p.items, p.add, from, p.cycles));
 }
 function drawPlan(v, p, first) {
   const g = v.plan, i = g.items.findIndex((x) => x.id === g.at), item = g.items[i], voters = v.people.filter((x) => x.here), done = voters.filter((x) => x.voted).length;
@@ -260,9 +359,12 @@ function drawPlan(v, p, first) {
   fill(p.cards, [g.at, g.mine, g.shown, g.deck], () => item && [...g.deck, ...g.extra].map((c) =>
     el("button", { class: "pcard", "data-key": "c" + c, "aria-pressed": g.mine === c ? "true" : "false", "aria-label": c === "☕" ? "I need a break" : c === "?" ? "I can't tell" : c,
                    disabled: g.shown, onclick: () => act("vote", { card: view.plan.mine === c ? null : c }) }, c)));
-  fill(p.items, [g.items, g.at, v.runs], () => g.items.map((x) => el("li", { class: x.id === g.at ? "now" : "" }, el("span", {}, x.title), el("b", {}, x.number ?? ""),
+  fill(p.items, [g.items, g.at, v.runs], () => g.items.map((x) => el("li", { class: x.id === g.at ? "now" : "" }, el("span", {}, x.title, x.url && [" ", el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", "aria-label": `${x.key} in Linear` }, "↗")]), linearSaved(x), el("b", {}, x.number ?? ""),
     v.runs && x.id !== g.at && el("button", { class: "tiny", "data-key": "t" + x.id, onclick: () => act("turn", { id: x.id }) }, x.number === null ? "VOTE" : "AGAIN"),
     v.runs && el("button", { class: "tiny", "data-key": "d" + x.id, "aria-label": `Delete ${x.title}`, onclick: () => (x.number === null || sure("Delete it and its number?")) && act("drop", { id: x.id }) }, "✕"))));
+  fill(p.cycles, [g.teams, room.owns], () => room.owns && g.teams.filter((t) => t.cycles.length).map((t) => el("label", {}, `${t.name}: accepted tickets go to`,
+    el("select", { onchange: (e) => api("POST", `${at}/linear`, { do: "cycle", team: t.id, cycle: e.target.value }).catch((x) => toast(x.message)) },
+      el("option", { value: "" }, "The cycle they are in"), t.cycles.map((c) => el("option", { value: c.id, selected: c.id === t.cycle }, c.name))))));
   if (!first && g.shown && g.hand && g.showings > seen) celebrate(g.hand, v.people.map((x) => x.card).filter((c) => g.deck.includes(c)), g);
   if (!g.shown) $("show").hidden = true;
   seen = g.showings;
@@ -385,4 +487,4 @@ function tick() {
 setInterval(tick, 500);
 
 const asked = /^\/play\/([A-Za-z0-9]+)$/.exec(location.pathname)?.[1]?.toUpperCase();
-if (asked) enter(asked); else door();
+if (asked === "LINEAR") linearBack(); else if (asked) enter(asked); else door();

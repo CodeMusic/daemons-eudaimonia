@@ -148,3 +148,12 @@ test("ten wrong codes and it waits; right ones are never counted; another site's
   const r = await fetch(base + at + "/join", { method: "POST", body: "{}", headers: { Origin: "https://example.test", "Content-Type": "application/json" } });
   assert.equal(r.status, 403);
 });
+
+test("Linear is the host's alone", async () => {
+  clock += 16 * 60_000;
+  const { at, pass } = await make(), ana = await joined(at, "Ana");
+  assert.equal((await call("GET", "/api/play/linear")).status, 401);
+  for (const c of [ana, pass]) assert.equal((await call("POST", at + "/linear", { do: "add", keys: ["ABC-1"] }, c)).status, 403);   // a room's pass is not a sign-in
+  for (const p of ["teams", "find", "connect"]) assert.equal((await call("POST", "/api/play/linear/" + p, {}, ana)).status, 401);
+  assert.deepEqual((await call("GET", "/api/play/linear", undefined, admin)).body, { set: false, who: null, remembered: {} });
+});

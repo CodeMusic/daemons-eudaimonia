@@ -26,6 +26,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { Linear } from "./linear.ts";   // E-66
 import { Play } from "./play_server.ts";   // E-66
 import { Accounts } from "./accounts.ts";
 import { Avatars } from "./avatars.ts";
@@ -201,7 +202,12 @@ say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${mod
 // E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
 const PLAY_DIR = process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play");
 const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
-const play = new Play({ link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}/play/` : null,
+// E-66: a host's Linear. Whoever runs this site makes an application in Linear's settings (README) and gives its client id here
+const LINEAR_BACK = process.env.EUDAIMONIA_LINEAR_BACK || `https://${PUBLIC_HOSTS[0]}/play/linear`;
+const linear = process.env.EUDAIMONIA_LINEAR_CLIENT && (PUBLIC_HOSTS[0] || process.env.EUDAIMONIA_LINEAR_BACK)
+  ? new Linear({ file: join(data, "linear.json"), client: process.env.EUDAIMONIA_LINEAR_CLIENT, secret: process.env.EUDAIMONIA_LINEAR_SECRET || null,
+                 back: LINEAR_BACK, scope: process.env.EUDAIMONIA_LINEAR_SCOPE || undefined }) : null;
+const play = new Play({ linear, link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}/play/` : null,
                         dir: PLAY_DIR, log: say });
 if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion", PLAY_DIR], { stdio: "ignore" }); }   // Time Machine leaves it out
   catch { say("play: Time Machine could not be told to leave its folder out"); }
