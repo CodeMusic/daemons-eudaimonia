@@ -8,8 +8,21 @@ const sprite = (id, cls = "") => el("img", { src: `/sprite/${id}.png`, alt: "", 
 const tint = (e, c) => { e.style.setProperty("--c", c); return e; };   // set by script: the page's policy allows no inline style
 
 function drawComms() {
-  $("comms").replaceChildren(...comms.map((c) => el("button", { "aria-current": String(c.id === open?.id), onclick: () => show(c) },
-    `${c.kind === "unified" ? "●" : c.kind === "direct" ? "@" : "#"} ${c.name}`)));
+  const talking = new Set(comms.filter((c) => c.kind === "direct").map((c) => c.members[0]));
+  const rest = roster.filter((e) => !talking.has(e.lane));
+  $("comms").replaceChildren(...comms.map((c) => {
+    const e = c.kind === "direct" && roster.find((x) => x.lane === c.members[0]);
+    return el("button", { "aria-current": String(c.id === open?.id), onclick: () => show(c) },
+      ...(e ? [sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`] : [`${c.kind === "unified" ? "●" : c.kind === "direct" ? "@" : "#"} ${c.name}`]));
+  }), ...(rest.length ? [el("h3", {}, "DAEMONS"), ...rest.map((e) => el("button", { title: `Talk to ${e.name}`, onclick: () => talk(e) },
+    sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`))] : []));
+}
+/** pick a daemon, write to it: its 1:1, made the first time */
+async function talk(e) {
+  try {
+    const { comm } = await api("POST", "/api/comms", { members: [e.lane] });
+    await loadComms(); show(comm); $("text").focus();
+  } catch (err) { $("app").classList.add("open"); $("error").textContent = err.message; }
 }
 async function loadComms() { comms = (await api("GET", "/api/comms")).comms; drawComms(); }
 
@@ -96,6 +109,6 @@ try {
     await loadComms();
     $("app").hidden = false;
     if (matchMedia("(min-width: 641px)").matches) show(comms[0]);
-    setInterval(async () => { try { roster = (await api("GET", "/api/roster")).roster; } catch { /* the next time */ } }, 60_000);
+    setInterval(async () => { try { roster = (await api("GET", "/api/roster")).roster; drawComms(); } catch { /* the next time */ } }, 60_000);
   }
 } catch (e) { $("gate").hidden = false; $("gate").textContent = e.message; }
