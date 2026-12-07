@@ -12,12 +12,15 @@ const run = promisify(execFile);
 export const OWNER = "CodeMusic";
 /** a ticket's id in a commit's subject or a pull request's title: T-581, C-437, E-1 */
 const IDS = /\b([TCEB]-[0-9]{1,5})\b/g;
+const WOKEN = /^lane\/([a-z0-9-]+)\/([TCEB]-\d{1,5})$/;
 const COMMITS_EACH = 12, COMMITS_MOST = 30, COMMITS_MS = 2 * 60 * 1000, PULLS_MS = 15 * 60 * 1000;
 
 export type Repo = { name: string; dir: string; title: string };
 export type Change = { repo: string; title: string; sha: string; subject: string; at: string; tickets: string[]; url: string };
 export type Pull = { repo: string; title: string; number: number; subject: string; at: string; author: string; draft: boolean;
                      url: string; tickets: string[]; reviewer: string | null;
+                     /** E-58: a woken lane's, by its branch lane/<lane>/<ticket> in our own repository (never a fork's) */
+                     woken: { lane: string; ticket: string } | null;
                      /** E-16: its daemon's newest review, and whether it was of the head the pull request has now */
                      review: Review | null };
 export type ChangesView = { at: string; commits: Change[]; pulls: Pull[]; pullsWhy: string | null };
@@ -99,9 +102,10 @@ export class Changes {
                                      { headers: { Accept: "application/vnd.github+json", "User-Agent": "eudaimonia-dashboard" } });
         if (!res.ok) { why = `GitHub said ${res.status}`; continue; }
         for (const p of (await res.json()) as { number: number; title: string; html_url: string; updated_at: string;
-                                                  draft?: boolean; user?: { login?: string }; head?: { ref?: string; sha?: string } }[]) {
+                                                  draft?: boolean; user?: { login?: string }; head?: { ref?: string; sha?: string; repo?: { full_name?: string } | null } }[]) {
           const tickets = ticketsIn(`${p.title} ${p.head?.ref ?? ""}`);
-          v.push({ repo: r.name, title: r.title, number: p.number, subject: p.title, at: p.updated_at, author: p.user?.login ?? "",
+          const woken = p.head?.repo?.full_name === `${OWNER}/${r.name}` ? WOKEN.exec(p.head.ref ?? "") : null;
+          v.push({ woken: woken && { lane: woken[1], ticket: woken[2] }, repo: r.name, title: r.title, number: p.number, subject: p.title, at: p.updated_at, author: p.user?.login ?? "",
                    draft: !!p.draft, url: p.html_url, tickets, reviewer: await this.laneOf(tickets),
                    review: await this.reviewOf(r.name, p.number, p.head?.sha ?? "") });
         }

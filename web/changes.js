@@ -13,6 +13,7 @@ const repoTag = (c) => el("span", { class: "tag repo" }, c.title);
 async function load() {
   try { ({ changes, why = "" } = await api("GET", "/api/changes")); }
   catch (e) { why = e.message; }
+  if (changes) document.dispatchEvent(new CustomEvent("changes", { detail: changes }));   // E-58: WAITING ON YOU
   draw();
 }
 

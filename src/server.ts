@@ -12,6 +12,7 @@
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
 //   GET  /api/company/available  (the same) which lanes are on shift now
+//   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
 //   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone
@@ -93,6 +94,8 @@ import type { Minds } from "./mind.ts";
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
+import { toMerge } from "./merges.ts";   // E-58
+import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
@@ -145,7 +148,9 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-66, T-785: the sessions at /play (null: none here) */
                         play?: Play | null;
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
-                        frm?: Frm | null };
+                        frm?: Frm | null;
+                        /** E-58: STOP, where THE METRONOME runs (null: not here) */
+                        stops?: Stops | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -526,10 +531,13 @@ export function makeServer(o: Options): Server {
     if (path === "/api/changes" && method === "GET") {
       if (!o.changes) return json(res, { changes: null, why: "This site reads no repositories." });
       const v = await o.changes.view(), agents = o.accounts.agents();
-      return json(res, { changes: { ...v, pulls: v.pulls.map((p) => {
+      const named = <P extends { reviewer: string | null }>(p: P) => {
         const daemon = p.reviewer ? agents.get(p.reviewer) ?? null : null;
         return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null };
-      }) } });
+      };
+      // E-58: and those that wait on the user to merge; what cannot be read leaves them out
+      const merges = v.pulls.some((p) => p.woken) && o.redmine?.talk ? toMerge(v.pulls, await o.redmine.talk().catch(() => [])) : [];
+      return json(res, { changes: { ...v, pulls: v.pulls.map(named), merges: merges.map((p) => named({ ...p, reviewer: p.woken!.lane })) } });
     }
     // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
     if (path === "/api/machines" && method === "GET") {
@@ -702,6 +710,16 @@ export function makeServer(o: Options): Server {
       return json(res, r);
     }
 
+    // E-58: STOP, for everything or one lane -- anyone signed in sees it, an admin turns it
+    if (path === "/api/stop" && o.stops) {
+      if (method === "GET") return json(res, { here: o.stops.here, ...o.stops.view() });
+      if (method === "POST") {
+        if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+        const v = o.stops.set(body.which, body.on, me.name);
+        log(`${addr} ${me.name} turned STOP ${body.on ? "on" : "off"} for ${body.which === "all" ? "everything" : `lane ${body.which}`}`);
+        return json(res, { here: true, ...v });
+      }
+    }
     // E-27: what of the FRM's pages is public, and a demo's feedback -- an admin's
     if (o.frm && (path === "/api/frm" || path === "/api/frm/feedback")) {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);

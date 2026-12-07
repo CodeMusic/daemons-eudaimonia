@@ -29,13 +29,17 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   key in `~/.redmine.env`, only to answer and to follow each lane's daemon. A lane's daemon is its agent account's
   avatar: an admin gives one from the lane's modal. **A signed-in admin answers a ticket that waits on the user from
   its modal**: its choices as buttons (a lane gives them with DAEMONS' `tools/tickets.py ask`), the user's own words,
-  a note in the project's way of quoting the user, and the ticket back to Ready for its lane. That is the site's only
-  write to Redmine. It uses the user's own key, `REDMINE_KEY_USER` in `~/.redmine.env`, once it is added there, and
+  a note in the project's way of quoting the user, and the ticket back to In progress for its lane (E-30). It uses the user's own key, `REDMINE_KEY_USER` in `~/.redmine.env`, once it is added there, and
   the sessions' key until then (`src/redmine.ts`, `src/answers.ts`, `src/releases.ts`, `web/dashboard.js`).
   **THE CHANGES** shows what was pushed lately in the five public repositories (read from the clones beside this one,
   each branch's upstream, never a working tree) and the pull requests open on GitHub (its public API, a quarter of an
-  hour at a time), each pull request with the lane whose ticket it names as the daemon to review it. The reviews
-  themselves begin once the agents work in their sandbox (E-15) (`src/changes.ts`, `web/changes.js`).
+  hour at a time), each pull request with the lane whose ticket it names as the daemon to review it. That daemon reviews
+  it in its sandbox (E-15, E-16: `./bindEudaimonia.sh review`), and its verdict is shown (`src/changes.ts`,
+  `web/changes.js`). **WAITING ON YOU also lists what is to merge** (E-58): a woken lane's pull request, once every lane
+  asked to review its ticket has said Approve (`src/merges.ts`).
+- **STOP** (E-58), above THE LANES and in a lane's modal, for a signed-in admin: everything, or that lane. It writes the
+  files THE METRONOME and a woken lane read (`~/.daemons/STOP`, `STOP-<lane>`), so it is offered only where THE METRONOME
+  runs. A session at work finishes its step and ends (`src/stop.ts`).
 
 - **THE DEMOS** (E-27, at `/frm/`, for anyone). Each cycle's demo and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites

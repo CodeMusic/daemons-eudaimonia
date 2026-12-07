@@ -537,3 +537,9 @@ button.chip { padding: 3px 10px; border-radius: 999px; font-size: 13px; }
 .states-edit input, .states-edit select, label select { padding: 8px 10px; background: var(--bg); border: 1px solid var(--line);
   border-radius: 8px; color: var(--text); font: inherit; }
 label select { display: block; width: 100%; margin-top: 4px; }
+
+/* E-58: STOP */
+.stop { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin-bottom: .8rem; }
+.stop p { margin: 0; }
+.stop.on { padding: .6rem .8rem; border: 1px solid #d9534f; border-radius: 6px; }
+button.danger { border-color: #d9534f; color: #f0817d; }

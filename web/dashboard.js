@@ -257,6 +257,41 @@ async function loadPlayer() {
 document.addEventListener("player-changed", loadPlayer);
 document.addEventListener("me", loadPlayer);
 
+// ---- E-58: STOP, and the pull requests to merge --------------------------------------------------------------------
+let merges = [], stop = null;
+document.addEventListener("changes", (e) => { merges = e.detail.merges ?? []; if (board) drawWaiting(); });
+
+async function loadStop() {
+  try { stop = me() && !me().mustChange ? await api("GET", "/api/stop") : null; } catch { stop = null; }
+  drawStop();
+}
+async function turnStop(which, on) {
+  try { stop = await api("POST", "/api/stop", { which, on }); drawStop(); return ""; } catch (e) { drawStop(e.message); return e.message; }
+}
+function stopButton(which, after) {
+  const on = which === "all" ? stop.all : stop.lanes[which], b = el("button", { class: on ? "" : "danger" },
+    which === "all" ? (on ? "LET THEM WORK AGAIN" : "STOP EVERYTHING") : on ? "LET THIS LANE WORK AGAIN" : "STOP THIS LANE");
+  b.addEventListener("click", async () => { b.disabled = true; after?.(await turnStop(which, !on)); });
+  return b;
+}
+function drawStop(error) {
+  const box = $("stop"), lanes = stop ? Object.keys(stop.lanes) : [], admin = me()?.admin;
+  box.hidden = !stop?.here || !(admin || stop.all || lanes.length);
+  if (box.hidden) return;
+  box.classList.toggle("on", !!(stop.all || lanes.length));
+  box.replaceChildren(...[
+    stop.all ? el("p", {}, el("b", {}, "STOP is on for every lane"), `, ${ago(stop.all)}. No lane is woken, and one at work ends after the step it is on.`)
+      : lanes.length ? el("p", {}, el("b", {}, "STOP is on for: "), lanes.join(", ")) : null,
+    admin && stopButton("all"), error && el("p", { class: "error", role: "alert" }, error)].filter(Boolean));
+}
+/** a lane's own STOP, in its modal */
+function laneStop(name) {
+  const box = el("span", {});
+  const paint = (error) => box.replaceChildren(...(stop?.here ? [stopButton(name, paint), error && el("small", { class: "error" }, ` ${error}`)].filter(Boolean) : []));
+  paint();
+  return box;
+}
+
 /** E-30: what WAITING ON YOU shows -- all, a decision asked, blocked on you, or one project's */
 let waitingFilter = "all";
 const KINDS = [["all", "ALL"], ["decision", "TO DECIDE"], ["blocked", "BLOCKED ON YOU"]];
@@ -269,12 +304,18 @@ function drawWaiting() {
   $("waiting").replaceChildren(...[
     el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
       alt: "", class: "sprite", title: `${player.player}${said ? `, ${said}` : ""}` }),
-      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : "Nothing waits on you.")),
+      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : merges.length ? "No ticket waits on you." : "Nothing waits on you.")),
     all.length > 1 && el("div", { class: "filters", role: "group", "aria-label": "Show" },
       [...KINDS, ...PREFIXES].map(([f, label]) => [f, label, all.filter((t) => passes(t, f)).length])
         .filter(([f, , n]) => f === "all" || n).map(([f, label, n]) =>
           el("button", { class: "chip", "aria-pressed": String(waitingFilter === f), onclick: () => { waitingFilter = f; drawWaiting(); } },
             `${label} ${n}`))),
+    // E-58: a woken lane's pull requests, reviewed and waiting to be merged
+    merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
+      p.daemon != null ? sprite(p.daemon, 32, "sprite small") : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),
+      el("span", { class: "pull-body" }, el("a", { href: p.url, target: "_blank", rel: "noopener" }, `#${p.number} ${p.subject}`),
+        el("small", { class: "dim" }, `${p.title} · lane ${p.woken.lane} · ${p.verdicts.map((x) => `${x.lane}: ${x.verdict}`).join(", ")} `,
+          el("button", { class: "link tid", onclick: () => openTicket(p.ticket) }, p.ticket))))))) : null,
     w.length ? el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))
       : all.length && el("p", { class: "dim small" }, "None of these wait on you.")].filter(Boolean));
 }
@@ -418,7 +459,7 @@ async function openLane(name) {
   $("lane-admin").hidden = !admin || !l;
   if (admin && l) {
     $("lane-admin").replaceChildren(el("button", { onclick: () => giveDaemon(l) }, l.account ? "ANOTHER DAEMON FOR IT" : "GIVE IT A DAEMON"),
-      el("small", { class: "dim" }, l.account ? ` Its agent account, ${l.lane}, carries it.` : ` An agent account called ${l.lane} is made to carry it.`));
+      el("small", { class: "dim" }, l.account ? ` Its agent account, ${l.lane}, carries it.` : ` An agent account called ${l.lane} is made to carry it.`), laneStop(l.lane));
   }
   show("lane", `#lane=${name}`);
   let v;
@@ -675,6 +716,7 @@ async function load() {
   if (k.status === "fulfilled") talk = k.value;
   draw();
   drawTalking();
+  void loadStop();
 }
 
 function fromHash() {
@@ -692,5 +734,5 @@ fromHash();
 addEventListener("hashchange", fromHash);
 setInterval(() => { if (document.visibilityState === "visible") load().catch(() => {}); }, REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && board && Date.now() - new Date(board.at) > REFRESH_MS) load(); });
-document.addEventListener("me", () => { draw(); if ($("ticket").open && shown) openTicket(shown); });   // signed in: the answer appears
+document.addEventListener("me", () => { void loadStop(); draw(); if ($("ticket").open && shown) openTicket(shown); });   // signed in: the answer appears
 document.addEventListener("open-ticket", (e) => openTicket(e.detail));   // from THE SPACES (spaces.js)

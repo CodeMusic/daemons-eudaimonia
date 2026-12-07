@@ -6,8 +6,8 @@
 import { px, type Item, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRROR } from "./mirror.ts";
-import { MIRRORED } from "./redmine.ts";
-import { closedStates, FORM_NAME, kindName, workForm } from "./work.ts";
+import { MIRRORED, QUEUE } from "./redmine.ts";
+import { closedStates, FORM_NAME, kindName, stateName, workForm } from "./work.ts";
 
 /** the prefixes the mirror keeps for Redmine's four projects: a space of the site's own takes another */
 export const MIRRORED_PREFIXES = new Set(MIRRORED);
@@ -27,8 +27,11 @@ export const EDITABLE = ["title", "description", "lane", "priority", "order", "b
 export const PRIORITIES = ["Low", "Normal", "High", "Urgent"];
 const TITLE_MOST = 200, TEXT_MOST = 20_000;
 
+/** E-50: how near a state is to being picked up (T-650), or null when it is not waiting for that */
+const NEAR = new Map(QUEUE.map((name, i) => [stateName(name), i]));
+
 export type Row = { id: string; title: string; kind: string; state: string; status: string; phase: string; closed: boolean;
-                    lane: string | null; priority: string | null; order: number | null; updated: string; closedAt: string | null; by: string };
+                    lane: string | null; priority: string | null; order: number | null; queue: number | null; updated: string; closedAt: string | null; by: string };
 export type SpaceView = { id: string; prefix: string; title: string; mirrored: boolean; reach: string; made: string; by: string;
                           kinds: { name: string; title: string }[];
                           states: { name: string; title: string; phase: string; closed: boolean }[];
@@ -105,6 +108,7 @@ export class Spaces {
       closed: isClosed, lane: typeof it.fields.lane === "string" && it.fields.lane ? it.fields.lane : null,
       priority: typeof it.fields.priority === "string" ? it.fields.priority : null,
       order: typeof order === "number" && Number.isFinite(order) ? order : null,
+      queue: NEAR.get(it.state ?? "") ?? null,
       updated: typeof it.fields.updated === "string" ? it.fields.updated : last ? px.hlcIso(last) : it.made,
       closedAt: !isClosed ? null : typeof it.fields.closed === "string" ? it.fields.closed : moved ? px.hlcIso(moved) : null,
       by: actorName(text(it.fields.author) || it.maker),

@@ -160,8 +160,8 @@ function board(rows) {
 function roadmap(rows) {
   const open = rows.filter((r) => !r.closed), done = rows.filter((r) => r.closed).sort(byClosed);
   const working = open.filter((r) => r.phase === "doing").sort((a, b) => b.updated.localeCompare(a.updated));
-  const ready = open.filter((r) => r.state === "ready");
-  const waiting = open.filter((r) => r.phase !== "doing" && r.state !== "ready");
+  const ready = open.filter((r) => r.queue != null && r.phase !== "doing");   // E-50: every state of the queue
+  const waiting = open.filter((r) => r.phase !== "doing" && r.queue == null);
   const lanes = [...new Set(ready.map((r) => r.lane ?? ""))].sort((a, b) => (a === "") - (b === "") || a.localeCompare(b));
   const section = (title, items, empty) => [el("h3", {}, title), items.length ? el("ul", { class: "tickets" }, items.map((r) => row(r))) : el("p", { class: "dim" }, empty)];
   return el("div", { class: "roadmap" },
@@ -170,7 +170,7 @@ function roadmap(rows) {
     ...section("AT WORK", working, "Nothing in progress."),
     el("h3", {}, "NEXT, LANE BY LANE"),
     lanes.length ? el("div", { class: "next-lanes" }, lanes.map((l) => {
-      const its = ready.filter((r) => (r.lane ?? "") === l).sort(byOrder);
+      const its = ready.filter((r) => (r.lane ?? "") === l).sort((a, b) => a.queue - b.queue || byOrder(a, b));
       return el("section", {}, el("h4", {}, l ? `LANE ${l.toUpperCase()}` : "NO LANE YET", el("small", { class: "dim" }, ` ${its.length}`)),
         el("ul", { class: "tickets" }, its.slice(0, NEXT_MOST).map((r) => row(r, el("span", { class: "tag" }, r.order == null ? "–" : `#${r.order}`)))),
         its.length > NEXT_MOST && el("p", { class: "dim small" }, `and ${its.length - NEXT_MOST} after`));
