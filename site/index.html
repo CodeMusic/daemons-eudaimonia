@@ -278,6 +278,7 @@
 
 <div id="toast" role="status" hidden></div>
 
+<script src="wire.js"></script>
 <script>
 "use strict";
 const CDN = "https://cdn.emulatorjs.org/4.2.3/data/";
@@ -533,6 +534,7 @@ async function onStart() {
   setInterval(keep, 5000);
   setInterval(checkNewer, 120000);
   startInplay();                               // C-494
+  startWire();                                 // E-22
   if (save) { putSave(save); last = save; toast("Started from " + saveName); return; }
   keptSave = await store.get(game.base);
   if (!keptSave || blank(keptSave.bytes)) { putSave(new Uint8Array(SAVE_SIZE).fill(0xFF)); newGame(); return; }
@@ -919,6 +921,46 @@ function stopInplay(goodbye = true) {
   inplay = null;
 }
 addEventListener("pagehide", () => stopInplay(true));
+
+// ---- THE WIRE's host (E-22; DAEMONS docs/wire-spike.md 1) --------------------------------------------------------------
+// When the server has a hub to ask (info.wire), this page listens on the game's wire, as tools/wire_host.lua does in
+// mGBA: wire.js finds the game's memory in the emulator and keeps the handshake; a person the player talks to, with THE
+// WIRE turned on in the game, then says a line the hub's mind wrote -- asked through this page's server, which holds the
+// hub's key -- and with no line to be had says the one written for them. The ROM is read once, to find where this build
+// keeps the handshake: the cart that was handed over, else the emulator's own copy of the file, else the server's again.
+let wire = null;
+async function wireRom() {
+  if (handed?.bytes) return handed.bytes;
+  const emu = window.EJS_emulator, g = manager();
+  for (const name of [emu && emu.fileName, game.base + ".gba"]) {
+    try { const b = name && g.FS.readFile("/" + name); if (b && b.length >= 1 << 20) return b; } catch { /* not kept there */ }
+  }
+  const r = await fetch(`rom/${encodeURIComponent(info.release)}/${game.base}.gba?${encodeURIComponent(romStamp())}`);
+  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+}
+async function startWire() {
+  if (wire || !info || !info.wire || !game || !window.DaemonsWire) return;
+  wire = { host: null, timer: 0 };
+  try {
+    const rom = await wireRom(), where = rom && DaemonsWire.findWire(rom);
+    if (!where) { tell("wire", "no wire found in this ROM: people say their written lines"); return; }
+    const heap = () => { const m = window.EJS_emulator && window.EJS_emulator.Module; return (m && m.HEAPU8) || null; };
+    if (!heap()) { tell("wire", "the emulator's memory cannot be reached: people say their written lines"); return; }
+    const ask = async ({ speaker, mapGroup, mapNum }) => {
+      let name;
+      try { name = DaemonsWire.playerName(manager().getSaveFile()); } catch { /* a game never saved */ }
+      const r = await fetch("wire/line", { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(18000),
+                                            body: JSON.stringify({ mapGroup, mapNum, localId: speaker, name, edition: game.edition }) });
+      // the game gives up at 20 s. The wire busy with another game's line is the written line this once; any other
+      // refusal rests the heartbeat a minute
+      return r.ok ? r.json() : r.status === 429 ? { fail: true } : null;
+    };
+    let said = 0;                               // the first few in the server's log (tell keeps 30 a visit for what goes wrong)
+    const log = (text) => { console.debug("wire: " + text); if (said++ < 6) tell("wire", text); };
+    wire.host = DaemonsWire.wireHost({ heap, where, ask, log });
+    wire.timer = setInterval(wire.host.tick, 8);   // the game looks for the heartbeat every frame, and forgives 30 of them
+  } catch (e) { tell("wire", e); }
+}
 
 // ---- help: how to play, the companion, and where a daemon can go from here (the user, 2026-10-19) ----------------------
 for (const el of document.querySelectorAll(".help")) el.append($("help-text").content.cloneNode(true));

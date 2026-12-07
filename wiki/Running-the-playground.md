@@ -51,6 +51,21 @@ goodbye when the page is left.
 - **With no key, nothing is reported.** `--no-inplay` turns it off.
 - **When the hub asks a game to end, it only stops reporting.** The game goes on being played.
 
+## THE WIRE, in the page
+
+In the game, THE WIRE lets a person in a town answer in words of their own, when something outside the cartridge is
+listening. In the playground the page is what listens (E-22), as a script does in mGBA on a Mac. It finds the game's
+memory inside the emulator, keeps the game's handshake, and when the game asks for a line it asks the household's hub,
+whose mind writes the line and whose checker wraps it to the message box. The person then says it.
+
+- **Only with THE WIRE turned on in the game.** With it off the game never asks, and everyone says their written lines.
+- **Never a silence.** If the hub is away, slow, or its line is refused, the person says the line written for them.
+  After a line could not be had, the page stops listening for a minute, so nobody waits on a hub that is not there.
+- **The same hub and the same key as above**, added by the playground's server and never held by the page. With no key
+  there is no host. `--no-wire` turns it off.
+- **Not from away.** A game opened by the playground's public name has no host.
+- **One line at a time.** The hub's mind is one small machine.
+
 ## Its files
 
 `data/` is ignored by git and is this machine's alone: the saves the browser posts (`data/saves/`), the companions'

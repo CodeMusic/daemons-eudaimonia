@@ -258,6 +258,7 @@ companion needs daemons-companion beside DAEMONS (DAEMONS' `setup.sh` links it a
 | `./bindEudaimonia.sh --companion URL` | the COMPANION tab's site, instead of the playground's own export of it: `http://localhost:8081/` is the Expo dev server's (`./companion/bindCompanion.sh app`), to work on the companion and see it at once |
 | `./bindEudaimonia.sh --no-companion` | no companion of the playground's own: the tab shows the site on its own server |
 | `./bindEudaimonia.sh --companion-port 4731` | the first of the four companions' ports |
+| `./bindEudaimonia.sh --no-wire` | the page is no host for THE WIRE: people in the game say their written lines (with a hub's key the page listens, and a person can say a line the hub's mind wrote; the wiki's *Running the playground*) |
 | `./bindEudaimonia.sh always` | keep both running: a login agent starts them at login and again if they stop, their output in `data/playground.log` (it does not keep the Mac awake) |
 | `./bindEudaimonia.sh never` | stop doing that |
 | `DAEMONS_ROOT=/path/to/DAEMONS` | DAEMONS somewhere other than beside this repository |
