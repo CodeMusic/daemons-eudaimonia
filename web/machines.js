@@ -23,6 +23,8 @@ function card(m) {
     meter("CPU", Math.min(cpu, 1), 1, `load ${m.load[1]} of ${m.cores}`, m.busy.includes("CPU")),
     meter("MEMORY", m.memory.used, m.memory.total, `${gb(m.memory.used)} of ${gb(m.memory.total)}`, m.busy.includes("memory")),
     meter("DISK", m.disk.total - m.disk.free, m.disk.total, `${gb(m.disk.free)} free`, m.busy.includes("disk")),
+    m.reviews ? el("p", { class: "small" }, el("b", { class: "warn" }, `${m.reviews.count} pull request review${m.reviews.count > 1 ? "s" : ""} failing`),   // E-68
+      el("span", { class: "dim" }, [` since ${ago(m.reviews.since)}`, m.reviews.why && `: ${m.reviews.why}`].filter(Boolean).join(""))) : null,
     v.detail ? el("p", { class: "small" }, el("span", { class: "dim" }, "SESSIONS "),
       m.sessions.length ? m.sessions.map((s) => `${s.repo}${s.count > 1 ? ` ×${s.count}` : ""}`).join(", ") : "none") : null,
     v.detail && m.agents.length ? el("p", { class: "small dim" }, `AGENTS ${m.agents.join(", ")}`) : null);

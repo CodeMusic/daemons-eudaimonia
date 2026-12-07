@@ -12,6 +12,10 @@ import { cpus, freemem, hostname, loadavg, totalmem } from "node:os";
 import { statfsSync } from "node:fs";
 import { promisify } from "node:util";
 
+import { fileURLToPath } from "node:url";
+import { Tries, type Failing } from "./review_tries.ts";
+
+const TRIES = fileURLToPath(new URL("../data/sandbox/review_tries.json", import.meta.url));
 const run = promisify(execFile);
 export const STALE_MS = 3 * 60 * 1000;
 const REPO = /\/Projects\/([A-Za-z0-9._-]+)/;
@@ -20,6 +24,7 @@ export type Sample = {
   name: string; at: string; cores: number; load: [number, number, number];
   memory: { total: number; used: number }; disk: { total: number; free: number };
   sessions: { repo: string; count: number }[]; agents: string[];
+  /** E-68: the pull request reviews that fail here, if any */ reviews?: Failing | null;
 };
 export type Probe = { name: string; at: string; up: boolean; ms: number | null; models: number | null };
 export type MachineView = Sample & { role: string; stale: boolean; busy: string[] };
@@ -74,7 +79,7 @@ async function agents(x: Sh): Promise<string[]> {
   } catch { return []; }
 }
 
-export async function sample(o: { name?: string; x?: Sh; root?: string } = {}): Promise<Sample> {
+export async function sample(o: { name?: string; x?: Sh; root?: string; tries?: string } = {}): Promise<Sample> {
   const x = o.x ?? sh, fs = statfsSync(o.root ?? "/");
   const [used, sess, ag] = await Promise.all([usedMemory(x), sessions(x), agents(x)]);
   const l = loadavg();
@@ -82,7 +87,7 @@ export async function sample(o: { name?: string; x?: Sh; root?: string } = {}): 
     name: o.name ?? hostname().split(".")[0], at: new Date().toISOString(), cores: cpus().length,
     load: [l[0], l[1], l[2]].map((v) => Math.round(v * 100) / 100) as [number, number, number],
     memory: { total: totalmem(), used }, disk: { total: fs.blocks * fs.bsize, free: fs.bavail * fs.bsize },
-    sessions: sess, agents: ag,
+    sessions: sess, agents: ag, reviews: new Tries(o.tries ?? TRIES).failing(),
   };
 }
 
@@ -96,7 +101,9 @@ export function shaped(v: unknown): Sample | null {
   const sess = Array.isArray(s.sessions) ? s.sessions.filter((x) => x && typeof x.repo === "string" && num(x.count)).slice(0, 20)
     .map((x) => ({ repo: x.repo.replace(/[^A-Za-z0-9._-]/g, "").replace(/\.{2,}/g, "").slice(0, 40) || "elsewhere", count: x.count })) : [];
   const ag = Array.isArray(s.agents) ? s.agents.filter((a) => typeof a === "string" && /^[a-z0-9.-]{1,60}$/.test(a)).slice(0, 40) : [];
-  return { name: s.name, at: new Date().toISOString(), cores: s.cores, load: s.load, memory: s.memory, disk: s.disk, sessions: sess, agents: ag };
+  const rv = s.reviews, reviews = rv && num(rv.count) && rv.count > 0 && Number.isFinite(Date.parse(rv.since)) && typeof rv.why === "string"
+    ? { count: rv.count, since: rv.since, why: rv.why.slice(0, 200) } : null;
+  return { name: s.name, at: new Date().toISOString(), cores: s.cores, load: s.load, memory: s.memory, disk: s.disk, sessions: sess, agents: ag, reviews };
 }
 
 /** the machines' latest samples, and the Tiiny's last probe */

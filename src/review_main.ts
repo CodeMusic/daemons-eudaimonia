@@ -10,7 +10,8 @@
 // request's head: review_agent.ts asks the model -- the house's LiteLLM on roverbyteseer, a local model, its key read
 // over ssh and passed in by name -- and leaves its review. Out here again: the review posted on GitHub as a comment
 // review (gh pr review --comment), headed with the daemon's name and ending in a hidden marker THE CHANGES reads back
-// (changes.ts). --dry-run prints it instead. Each review is logged in data/sandbox/reviews.jsonl.
+// (changes.ts). --dry-run prints it instead. One that fails is tried again later and later (review_tries.ts, E-68), and
+// the pass exits 1. Each review is logged in data/sandbox/reviews.jsonl.
 import { execFile, spawn } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -19,6 +20,7 @@ import { promisify } from "node:util";
 import { REPOS_OF } from "./sandbox.ts";
 import { marker, MARKER, ticketsIn } from "./changes.ts";
 import { RedmineReader, redmineEnv } from "./redmine.ts";
+import { Tries } from "./review_tries.ts";   // E-68
 
 const run = promisify(execFile);
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "..");
@@ -86,7 +88,7 @@ async function reviewedAt(pr: Pr): Promise<boolean> {
   return all.some((r) => MARKER.exec(r.body ?? "")?.[2] === pr.headRefOid);
 }
 
-async function review(pr: Pr, o: { lane?: string; ticket?: string; dry: boolean; force: boolean; rm: RedmineReader | null }) {
+async function review(pr: Pr, o: { lane?: string; ticket?: string; dry: boolean; force: boolean; rm: RedmineReader | null; tries: Tries }) {
   const named = ticketsIn(`${pr.title} ${pr.headRefName}`);
   let ticket = o.ticket ?? named[0] ?? null, lane = o.lane ?? null, detail = null as Awaited<ReturnType<RedmineReader["ticket"]>>;
   for (const id of o.ticket ? [o.ticket] : named) {
@@ -95,6 +97,10 @@ async function review(pr: Pr, o: { lane?: string; ticket?: string; dry: boolean;
   }
   if (!lane || !ticket) return say(`${pr.repo}#${pr.number}: it names no ticket with a lane, so no daemon reviews it`);
   if (!o.force && await reviewedAt(pr)) return say(`${pr.repo}#${pr.number}: ${lane}'s daemon reviewed it at this head already`);
+
+  const key = `${pr.repo}#${pr.number}`, wait = o.force || o.dry ? null : o.tries.waits(key, pr.headRefOid);
+  if (wait) return say(`${key}: it failed before; tried again after ${wait.toISOString()}`);
+  const failed = (why: string) => { say(`${key}: ${why}`); process.exitCode = 1; if (!o.dry) o.tries.failed(key, pr.headRefOid, why); };
 
   const work = mkdtempSync(join(ROOT, "data", "sandbox", `review-`)), input = join(work, "input"), output = join(work, "output");
   mkdirSync(input); mkdirSync(output);
@@ -105,6 +111,8 @@ async function review(pr: Pr, o: { lane?: string; ticket?: string; dry: boolean;
       repo: pr.repo, number: pr.number, title: pr.title, body: pr.body ?? "", head: pr.headRefOid, base: pr.baseRefName, url: pr.url,
       lane, daemon, diff, ticket: detail ? { id: ticket, title: detail.title, description: detail.description } : null }));
     copyFileSync(join(ROOT, "src", "review_agent.ts"), join(input, "review_agent.ts"));
+    // its own package.json: Node looks up the folders for one, and any above the sandbox is refused it (E-68)
+    writeFileSync(join(input, "package.json"), '{"type":"module"}\n');
     // the files it changed, the only ones checked out in its sandbox (DAEMONS whole would be 3 GB)
     writeFileSync(join(work, "paths"), [...new Set([...diff.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1]))].join("\n") + "\n");
     say(`${pr.repo}#${pr.number}: ${daemon ?? `the ${lane} lane's daemon`} reads it (${ticket}, ${MODEL})`);
@@ -120,7 +128,7 @@ async function review(pr: Pr, o: { lane?: string; ticket?: string; dry: boolean;
     const file = join(output, "review.json");
     // only a plain file it wrote: a link it left (to a key, say) is never followed out here
     if (code !== 0 || !existsSync(file) || !lstatSync(file).isFile() || lstatSync(file).size > REVIEW_MOST)
-      return say(`${pr.repo}#${pr.number}: no review came out (${code})`);
+      return failed(code === 3 ? `the model did not answer (${MODEL})` : `no review came out (${code})`);
     const v = JSON.parse(readFileSync(file, "utf8")) as { verdict: string; summary: string; findings: Finding[]; model: string };
     const text = body({ daemon, lane, sha: pr.headRefOid, model: String(v.model ?? MODEL), verdict: String(v.verdict ?? "QUESTIONS"),
                         summary: String(v.summary ?? ""), findings: Array.isArray(v.findings) ? v.findings : [] });
@@ -129,35 +137,39 @@ async function review(pr: Pr, o: { lane?: string; ticket?: string; dry: boolean;
       const bf = join(work, "body.md");
       writeFileSync(bf, text);
       await gh(["pr", "review", String(pr.number), "--repo", `${OWNER}/${pr.repo}`, "--comment", "--body-file", bf]);
-      say(`${pr.repo}#${pr.number}: posted, ${v.verdict}`);
+      o.tries.done(key);
+      say(`${key}: posted, ${v.verdict}`);
     }
     appendFileSync(join(ROOT, "data", "sandbox", "reviews.jsonl"), JSON.stringify({ repo: pr.repo, pr: pr.number, sha: pr.headRefOid,
       lane, ticket, verdict: v.verdict, findings: v.findings?.length ?? 0, posted: !o.dry, at: new Date().toISOString() }) + "\n");
-  } finally { rmSync(work, { recursive: true, force: true }); }
+  } catch (e) { failed((e as Error).message.split("\n")[0]); }
+  finally { rmSync(work, { recursive: true, force: true }); }
 }
 
 async function main() {
   const argv = process.argv.slice(2);
   const opt = (n: string) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const dry = argv.includes("--dry-run"), force = argv.includes("--force"), rm = await reader();
+  const tries = new Tries(join(ROOT, "data", "sandbox", "review_tries.json"));
   mkdirSync(join(ROOT, "data", "sandbox"), { recursive: true });
   const repos = [...new Set(Object.values(REPOS_OF).flat())];
   if (opt("--repo") && opt("--pr")) {
     const repo = opt("--repo")!;
     if (!repos.includes(repo)) throw new Error(`${repo} is not one of the project's repositories`);
     const pr = { repo, ...JSON.parse(await gh(["pr", "view", opt("--pr")!, "--repo", `${OWNER}/${repo}`, "--json", FIELDS])) } as Pr;
-    return review(pr, { lane: opt("--lane"), ticket: opt("--ticket")?.toUpperCase(), dry, force, rm });
+    return review(pr, { lane: opt("--lane"), ticket: opt("--ticket")?.toUpperCase(), dry, force, rm, tries });
   }
   if (!argv.includes("--all")) {
     console.error("usage: review --all [--dry-run] | review --repo R --pr N [--lane L --ticket T-n] [--dry-run] [--force]");
     process.exit(64);
   }
   for (const repo of repos) {
-    let open: Pr[] = [];
-    try { open = (JSON.parse(await gh(["pr", "list", "--repo", `${OWNER}/${repo}`, "--state", "open", "--json", FIELDS])) as Pr[]).map((p) => ({ ...p, repo })); }
+    let open: Pr[] = [], listed = false;
+    try { open = (JSON.parse(await gh(["pr", "list", "--repo", `${OWNER}/${repo}`, "--state", "open", "--json", FIELDS])) as Pr[]).map((p) => ({ ...p, repo })); listed = true; }
     catch (e) { say(`${repo}: can't list its pull requests (${(e as Error).message.split("\n")[0]})`); }
+    if (listed) tries.open(repo, open.map((p) => p.number));
     for (const pr of open) {
-      try { await review(pr, { dry, force, rm }); } catch (e) { say(`${repo}#${pr.number}: ${(e as Error).message.split("\n")[0]}`); }
+      try { await review(pr, { dry, force, rm, tries }); } catch (e) { say(`${repo}#${pr.number}: ${(e as Error).message.split("\n")[0]}`); }
     }
   }
 }

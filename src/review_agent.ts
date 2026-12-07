@@ -49,7 +49,8 @@ const user = [
 const res = await fetch(`${url}/chat/completions`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.REVIEW_MODEL_KEY ?? ""}` },
-  body: JSON.stringify({ model, temperature: 0.2, max_tokens: 8000,
+  // this model or none (LiteLLM): a fallback would be a small model signing as a large one, or a paid one (E-68)
+  body: JSON.stringify({ model, temperature: 0.2, max_tokens: 8000, disable_fallbacks: true,
                          messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
   signal: AbortSignal.timeout(30 * 60_000),
 });

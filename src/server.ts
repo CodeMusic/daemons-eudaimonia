@@ -558,7 +558,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/machines" && method === "GET") {
       const v = o.machines?.view() ?? { machines: [], tiiny: null };
       const inside = !!who && !who.limited;
-      return json(res, { ...v, machines: v.machines.map((m) => (inside ? m : { ...m, sessions: [], agents: [] })), detail: inside });
+      return json(res, { ...v, machines: v.machines.map((m) => (inside ? m : { ...m, sessions: [], agents: [], reviews: m.reviews && { ...m.reviews, why: "" } })), detail: inside });
     }
     if (path === "/api/releases" && method === "GET") return json(res, { releases: o.releases?.list() ?? [] });
     const release = /^\/api\/release\/(v[0-9]+\.[0-9]+\.(?:[0-9]+|x))$/.exec(path);
