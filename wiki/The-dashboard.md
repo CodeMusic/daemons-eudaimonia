@@ -6,13 +6,14 @@ user, when a signed-in admin answers it. Every word of it is a DRAFT (E-1).
 
 ## What it shows
 
-- **Each project's progress**: DAEMONS, THE COMPANION and EUDAIMONIA, closed against open, and how many tickets are at
+- **Each project's progress**: DAEMONS, THE COMPANION, EUDAIMONIA and DAEMONS EMBODIED, closed against open, and how many tickets are at
   work.
-- **THE LANES**: one tile for each lane (game, story, audio, art, app, hub, esp32, pi-zero, playground, docs, ops), drawn
+- **THE LANES**: one tile for each lane (game, story, audio, art, app, hub, esp32, pi-zero, playground, body, docs, ops), drawn
   with **its daemon**.
-  - **At work**: while the lane has a ticket in progress, its daemon sits at a keyboard and types, and the tile names
-    the ticket.
-  - **Asleep**: when it has none, the daemon dozes, and the tile says how many tickets are waiting for it.
+  - **At work**: a session of the lane is working now (E-48), so its daemon types at a keyboard. The tile names its ticket.
+  - **Getting a coffee**: it finished its turn and waits, or has been quiet for a few minutes.
+  - **Away**: quiet for half an hour or more. The daemon looks out of the window.
+  - **Offline**: quiet for three hours or more, or never seen. The daemon sleeps.
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
 - **WAITING ON YOU**: every ticket that needs the user's decision, or is blocked on them, drawn with the player from the
   game: the grey monkey in the hat. On a phone this panel comes first.
