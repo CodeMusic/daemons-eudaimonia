@@ -39,6 +39,7 @@ import { px, type Db } from "./praxis.ts";
 import { give, pull } from "./replica.ts";
 import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
+import { CompanyLog } from "./company_log.ts";   // E-61
 import { Changes, reposBeside } from "./changes.ts";
 import { laneKeys, Minds } from "./mind.ts";
 import { Presences } from "./presence.ts";
@@ -145,6 +146,10 @@ const laneOf = rm ? laneKeys(rm.url) : null;
 // E-48: each lane's PRESENCE, from the heartbeats its sessions post -- kept beside the accounts, so a restart still knows
 // when each lane was last seen
 const presence = new Presences({ file: join(data, "presence.json") });
+// E-61: the company log, in a database of its own that no replica gives to or takes from (company_log.ts says why)
+const codb = new DatabaseSync(join(data, "company.sqlite"));
+codb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const companyLog = new CompanyLog(new px.Praxis(codb as unknown as Db, { actor: "eudaimonia" }));
 const exchange = async () => { await takeFromReplica(); await giveToReplica(); };
 void exchange();
 setInterval(() => void exchange(), 60_000);
@@ -193,7 +198,7 @@ const tiiny = model ? new Tiiny(model) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
 const server = makeServer({ accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, presence, changes,
+                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(","),

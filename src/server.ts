@@ -9,6 +9,9 @@
 //   GET  /api/accounts           (admin) every account        POST /api/accounts {name, kind, admin?, avatar?}
 //   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar, avatar?}
 //   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
+//   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
+//   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
+//   GET  /api/company/available  (the same) which lanes are on shift now
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -71,6 +74,7 @@ import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { company } from "./company.ts";   // E-59
+import type { CompanyLog } from "./company_log.ts";   // E-61
 import { type Egg, isEdition } from "./egg.ts";
 import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
@@ -115,6 +119,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
+                        /** E-61: the company log (null: none kept here) */
+                        companyLog?: CompanyLog | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
                         presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
@@ -264,6 +270,21 @@ export function makeServer(o: Options): Server {
       if (!lane || lane !== beatAt[1]) throw new Refused("Only the lane itself, with its own Redmine key, says where it is.", 403);
       const b = await read(req), beat = (BEATS as readonly string[]).includes(String(b.beat)) ? (b.beat as Beat) : "working";
       return json(res, { lane, presence: o.presence.beat(lane, String(b.session ?? ""), beat) });
+    }
+    // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
+    const logAt = path === "/api/company/log" || path === "/api/company/available";
+    // whether each lane is on, never why: a daemon's time off is its own
+    const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])) });
+    if (logAt && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : o.companyLog.view({ lane }));
+      if (method !== "POST" || path !== "/api/company/log") return notFound(res);
+      const b = await read(req);
+      o.companyLog.asLane(lane, b);
+      log(`${lane} wrote to the company log: ${String(b.do)}`);   // never the words
+      return json(res, { ok: true });
     }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
     if (path === "/api/machines" && method === "POST") {
@@ -556,6 +577,15 @@ export function makeServer(o: Options): Server {
       }
     }
 
+    if (logAt) {   // E-61: the user's side. An agent's account never rules, admin or not
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
+      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : o.companyLog.view("user"));
+      if (method !== "POST" || path !== "/api/company/log") return notFound(res);
+      o.companyLog.asUser(actorOf(me), body);
+      log(`${addr} ${me.name} ruled in the company log: ${String(body.do)}`);
+      return json(res, o.companyLog.view("user"));
+    }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
       return json(res, company(o.accounts));
