@@ -141,6 +141,23 @@ export class CompanyLog {
   rungs(l: string) {
     return this.ladders(l).flatMap((x) => x.map((rung) => ({ rung, state: this.rungItem(l, rung)?.state ?? "none", held: this.holds(l, rung), acting: ACTING.has(rung) })));
   }
+  /** E-64: a lane's rungs as the user's switches: what each may become now, or why it can't be granted yet; and what was said of it */
+  switches(l: string) {
+    const waits = (rung: string) => {
+      if (ACTING.has(rung) && !this.locked) return "waits for the locks on merging and publishing (T-781)";
+      const missing = this.below(l, rung).find((r) => !HELD.has(this.rungItem(l, r)?.state ?? "none"));
+      return missing ? `waits for ${missing}` : null;
+    };
+    const one = (rung: string, climbs: boolean) => {
+      const it = this.rungItem(l, rung), state = it?.state ?? "none", why = climbs ? waits(rung) : "no longer its role's";
+      return { rung, state, held: this.holds(l, rung), waits: why, can: (USER_MOVES[state] ?? []).filter((to) => to !== "granted" || !why),
+               notes: it ? this.p.notes(it.id).map((n) => ({ by: n.actor, text: n.text })) : [] };
+    };
+    const ladders = this.ladders(l).map((x) => x.map((r) => one(r, true))), on = new Set(this.ladders(l).flat());
+    // what a lost role left held is still the user's to take back
+    const left = this.items("RUNG", l).map((i) => str(i.fields.rung)).filter((r) => !on.has(r) && HELD.has(this.rungItem(l, r)!.state ?? ""));
+    return left.length ? [...ladders, left.map((r) => one(r, false))] : ladders;
+  }
   private rung(l: string, v: unknown): string {
     if (typeof v !== "string" || !this.ladderOf(l, v)) throw new Refused("That rung is not on this daemon's ladder.", 404);
     return v;

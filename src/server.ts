@@ -12,6 +12,7 @@
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
+//   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
@@ -94,7 +95,7 @@ import type { Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
-import type { Minds } from "./mind.ts";
+import { isLane, type Minds } from "./mind.ts";
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
@@ -675,6 +676,13 @@ export function makeServer(o: Options): Server {
       o.companyLog.asUser(actorOf(me), body);
       log(`${addr} ${me.name} ruled in the company log: ${String(body.do)}`);
       return json(res, o.companyLog.view("user"));
+    }
+    const ladderAt = /^\/api\/company\/ladders\/([a-z0-9-]+)$/.exec(path);   // E-64: a daemon's rungs, as the user's switches
+    if (ladderAt && method === "GET") {
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
+      if (!isLane(ladderAt[1])) return notFound(res);
+      return json(res, { ladders: o.companyLog.switches(ladderAt[1]) });
     }
     if (path === "/api/notices" && o.notices) {   // E-63: the user's, like the log's own
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

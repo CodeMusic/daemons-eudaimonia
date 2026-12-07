@@ -13,6 +13,7 @@ import { $, ago, api, day, el, plural } from "./ui.js";
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
 import { standingRows } from "./notices.js";   // E-63
+import { ladder } from "./ladders.js";   // E-64
 
 let board = null, releases = [], why = "";
 const REFRESH_MS = 60 * 1000;
@@ -498,7 +499,7 @@ async function openLane(name) {
   $("lane-body").replaceChildren(el("div", { class: "staff" },
     el("section", { class: "staff-side" }, el("h3", {}, "WHERE IT WORKS"),
       v.projects.length ? projects : el("p", { class: "dim" }, "No ticket has been given to it yet."),
-      el("h3", {}, "ITS ARETE"), arete),
+      el("h3", {}, "ITS ARETE"), arete, admin && me().kind === "person" ? ladder(name) : null),
     el("section", { class: "staff-main" },
       ...inMind(v.mind),
       ...section("AT WORK", v.working, "Nothing in progress: it is asleep."),

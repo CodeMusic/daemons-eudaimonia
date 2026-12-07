@@ -554,3 +554,4 @@ button.danger { border-color: #d9534f; color: #f0817d; }
 .notice-toast { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; }
 .pull-body.grow { flex: 1; } .notice-said { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto; }
 .pull-body .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; margin: 8px 0 2px; } .pull-body .actions textarea { width: 100%; }
+.ladders ol { padding: 0; } .rung.held { border-color: var(--ok); } .rung .actions input { width: 100%; }   /* E-64 */

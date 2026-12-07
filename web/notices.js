@@ -76,5 +76,6 @@ $("notices").addEventListener("close", async () => {
   await load();
 });
 document.addEventListener("me", load);
+document.addEventListener("ruled", load);   // E-64: on a daemon's page
 await load();
 setInterval(() => { if (document.visibilityState === "visible") load(); }, EVERY_MS);

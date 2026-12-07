@@ -95,3 +95,18 @@ test("over HTTP: an admin, signed in, and nobody else", async () => {
     assert.deepEqual((({ standing, fading }) => [standing.length, fading.length])(await after.json()), [1, 0]);
   } finally { server.close(); server.closeAllConnections(); }
 });
+
+test("E-64: a daemon's ladder as the user's switches: what can be done now, what waits and for what", () => {
+  const c = fresh(), sw = (l: string) => c.switches(l).flat().map((r) => [r.rung, r.state, r.can, r.waits]);
+  assert.deepEqual(sw("game"), [["open-tickets", "none", ["granted"], null],
+    ["merge-own", "none", [], "waits for the locks on merging and publishing (T-781)"], ["merge-engine", "none", [], "waits for the locks on merging and publishing (T-781)"]]);
+  c.requestRung("game", "open-tickets", "please");
+  assert.deepEqual(c.switches("game")[0][0].can, ["granted", "declined"]);
+  assert.deepEqual(c.switches("game")[0][0].notes, [{ by: "lane:game", text: "please" }]);
+  for (const r of c.switches("game").flat()) for (const to of r.can) { const d = fresh(); d.requestRung("game", "open-tickets", "x"); d.ruleRung(U, "game", r.rung, to); }
+  const open = new CompanyLog(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), { locked: true });
+  assert.equal(open.switches("game")[0][1].waits, "waits for open-tickets");
+  c.setRole(U, "game", "resolution-conductor"); c.ruleRung(U, "game", "groom-field", "granted"); c.setRole(U, "game", "engineer");
+  const left = c.switches("game").at(-1)![0];
+  assert.deepEqual([left.rung, left.held, left.can], ["groom-field", false, ["kept", "suspended", "taken-back"]]);
+});
