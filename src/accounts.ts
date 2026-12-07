@@ -24,6 +24,7 @@ export type Kind = "person" | "agent";
 type Hashed = { salt: string; hash: string; n: number };
 export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
+  host?: boolean;             // E-66: a HOST, who may start a session at /play and is a visitor everywhere else (server.ts)
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
@@ -61,7 +62,7 @@ export type Player = (typeof PLAYERS)[number];
 export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
 
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword),
+  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host,
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
@@ -164,7 +165,7 @@ export class Accounts {
   // ---- the admin's ---------------------------------------------------------------------------------------------------
 
   /** A new account: a person gets a one-time password, an agent its key; either is shown this once. */
-  async make(by: Account, name: string, kind: Kind, admin = false, avatar: number | null = null) {
+  async make(by: Account, name: string, kind: Kind, admin = false, avatar: number | null = null, host = false) {
     this.mustBeAdmin(by);
     name = String(name || "").trim().toLowerCase();
     if (!NAME.test(name)) throw new Refused("A name is 2 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit.");
@@ -172,6 +173,7 @@ export class Accounts {
     if (kind !== "person" && kind !== "agent") throw new Refused("An account is a person or an agent.");
     if (kind === "agent" && admin) throw new Refused("An agent is never an admin.");
     const a: Account = { id: randomUUID(), name, kind, admin: kind === "person" && !!admin, avatar, made: this.iso(), madeBy: by.id };
+    if (host && kind === "person" && !a.admin) a.host = true;   // from the first: never an ordinary account, even for a moment
     const secret = await this.renew(a);
     this.data.accounts.push(a);
     this.save();
@@ -207,6 +209,18 @@ export class Accounts {
     if (!admin && a.admin && this.data.accounts.filter((x) => x.admin && !x.disabled).length === 1)
       throw new Refused("There must always be an admin.");
     a.admin = admin;
+    if (admin) delete a.host;
+    this.save();
+    return shown(a);
+  }
+
+  /** E-66: a HOST is a person who may start a session at /play, and sees only what a visitor sees of the rest. */
+  setHost(by: Account, id: string, host: boolean) {
+    this.mustBeAdmin(by);
+    const a = this.mustGet(id);
+    if (a.kind !== "person") throw new Refused("An agent does not host.");
+    if (host && a.admin) throw new Refused("An admin may start a session already.");
+    if (host) a.host = true; else delete a.host;
     this.save();
     return shown(a);
   }

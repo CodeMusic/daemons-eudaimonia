@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- E-66, T-785: /play -- LevelUp++, Fine-Tuning and GamePlan, with anyone who has the code. Its own page: it loads none
+     of the dashboard's code. play.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PLAY</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/play.css">
+<script type="module" src="/play.js"></script>
+</head>
+<body class="play">
+<main id="main"><noscript>This page needs JavaScript.</noscript></main>
+<div id="show" hidden></div>
+<dialog id="edit"><form method="dialog" id="edit-form">
+  <label>What it says <textarea id="edit-text" rows="4" maxlength="500"></textarea></label>
+  <label id="edit-owner-label">Who will do it <input id="edit-owner" maxlength="40" autocomplete="off"></label>
+  <div class="actions"><button type="button" id="edit-drop">DELETE</button><button type="button" id="edit-cancel">CANCEL</button>
+    <button class="primary" value="save">SAVE</button></div>
+</form></dialog>
+<p id="toast" role="status" aria-live="polite"></p>
+</body>
+</html>

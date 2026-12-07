@@ -89,6 +89,7 @@ import type { Minds } from "./mind.ts";
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
+import type { Play } from "./play_server.ts";   // E-66
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
@@ -96,6 +97,7 @@ const BODY_MOST = 16 * 1024, FAILS_MOST = 8, FAILS_WINDOW_MS = 15 * 60 * 1000, T
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
+const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
@@ -134,7 +136,9 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** each lane's daemon kept in Redmine: the admin's choice here is written back there (lanedaemons.ts) */
                         laneDaemons?: { push(lane: string, id: number): Promise<boolean> } | null;
                         /** E-29: the lanes' daemons say what they are doing, through the hub (speak.ts; null: they cannot) */
-                        speaker?: Speaker | null };
+                        speaker?: Speaker | null;
+                        /** E-66, T-785: the sessions at /play (null: none here) */
+                        play?: Play | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -183,7 +187,7 @@ export function makeServer(o: Options): Server {
     // C-507: THE DOWNDRIFT STUDIO -- the hub's, served here to someone signed in, its calls to the hub relayed (downdrift.ts)
     const studioName = /^downdrift\./i.test(req.headers.host ?? "");
     if (path === "/downdrift" || path.startsWith("/downdrift/") || (studioName && path === "/")) {
-      const who = o.accounts.who(cookie(req, COOKIE), null), signedIn = !!who && !who.limited;
+      const who = o.accounts.who(cookie(req, COOKIE), null), signedIn = !!who && !who.limited && !who.account.host;   // E-66: never a HOST
       if (studioName && path === "/") {
         if (signedIn) { res.writeHead(302, { Location: "/downdrift/", ...HEADERS }).end(); return; }
         return file(res, join(o.web, "index.html"), "no-cache", page);   // the site's own sign-in; then on to the studio (app.js)
@@ -220,6 +224,7 @@ export function makeServer(o: Options): Server {
 
     if (method === "GET" || method === "HEAD") {
       if (path === "/" || path === "/index.html") return file(res, join(o.web, "index.html"), "no-cache", page);
+      if (path === "/play" || /^\/play\/[A-Za-z0-9]{1,12}$/.test(path)) return o.play ? file(res, join(o.web, "play.html"), "no-cache", page) : notFound(res);   // E-66
       const m = /^\/sprite\/(\d+)\.png$/.exec(path);
       if (m) {
         const p = o.avatars.sprite(Number(m[1]));
@@ -336,8 +341,10 @@ export function makeServer(o: Options): Server {
       if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
     }
-    const who: Who = o.accounts.who(cookie(req, COOKIE), bearer);
-    if (bearer && !who) throw new Refused("That key opens no account.", 401);
+    const signed: Who = o.accounts.who(cookie(req, COOKIE), bearer);
+    // E-66: a HOST is a visitor everywhere but /play and their own sign-in
+    const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
+    if (bearer && !signed) throw new Refused("That key opens no account.", 401);
     const body = method === "POST" ? await read(req) : {};
     const inside = !!who && !who.limited;   // E-12: a lane's working memory is shown to someone signed in only
     const mindOf = (lane: string) => (inside && o.minds ? o.minds.held(lane) : null);
@@ -346,6 +353,12 @@ export function makeServer(o: Options): Server {
 
     if (path === "/api/me" && method === "GET")
       return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count });
+
+    if (path === "/api/play" || path.startsWith("/api/play/")) {
+      if (!o.play) return notFound(res);
+      return o.play.route({ req, res, path, method, body, account: inside ? who!.account : null, client, secure: secure(req),
+                            cookie: (n) => cookie(req, n), json: (v, status) => json(res, v, status), headers: HEADERS });
+    }
 
     if (path === "/api/signin" && method === "POST") {
       if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
@@ -596,7 +609,7 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/accounts" && method === "POST") {
       const r = await o.accounts.make(me, String(body.name ?? ""), String(body.kind ?? "") as Kind, !!body.admin,
-                                       body.avatar == null ? null : avatar(body.avatar));
+                                       body.avatar == null ? null : avatar(body.avatar), body.host === true);
       log(`${addr} ${me.name} made ${r.account.kind} ${r.account.name}`);
       if (r.account.kind === "agent" && r.account.avatar != null) await toRedmine(r.account.name, r.account.avatar);
       return json(res, r, 201);
@@ -608,6 +621,7 @@ export function makeServer(o: Options): Server {
       if (action === "reset") r = await o.accounts.reset(me, id);
       else if (action === "disable" || action === "enable") r = { account: o.accounts.setDisabled(me, id, action === "disable") };
       else if (action === "admin" || action === "member") r = { account: o.accounts.setAdmin(me, id, action === "admin") };
+      else if (action === "host" || action === "unhost") r = { account: o.accounts.setHost(me, id, action === "host") };
       else if (action === "avatar") {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
         if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);

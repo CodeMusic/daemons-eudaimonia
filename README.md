@@ -132,6 +132,18 @@ lane its key is (`POST /api/mind/<lane>`, the key in `X-Redmine-Key`). It shows 
 tile on THE DASHBOARD, **to someone signed in only**: a handoff carries private material, so the space's reach is home
 and is never made public. It goes to the always-on replica with the spaces of your own.
 
+### PLAY: LevelUp++, Fine-Tuning and GamePlan (E-66, T-785)
+
+`/play` holds a retro or a GamePlan with anyone. An admin starts one, or a person an admin made a **HOST** in ACCOUNTS
+(a host may start sessions, and sees the rest of the site as a visitor does). It gives a link and a six-letter code;
+whoever has either joins with a name and no account, on a phone too.
+
+- **GamePlan**: everyone picks a card in secret, and the votes are read as a poker hand.
+- **LevelUp++**: start, keep and stop doing. **Fine-Tuning** adds the dials to turn. Or both at once.
+
+Ending it downloads everything to the host's computer, and any guest may download it too. Nothing stays: the session's one
+file (`~/.cache/daemons/play/`) goes as it ends, the rest half an hour later, and one left alone goes after a day.
+
 ### THE SANDBOX: where an agent works (E-15)
 
 An AI agent -- a lane's daemon employee -- works in a sandbox the user chose by multiple choice, 2026-11-23: **its own
