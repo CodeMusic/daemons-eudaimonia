@@ -17,7 +17,7 @@ class Refused extends Error { readonly status: number; constructor(m: string, st
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 const HEADERS = { "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60;
+const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60, TURNS_MOST = 2, COMMS_MOST = 60;
 
 export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; web: string; signIn: number; log?: (l: string) => void }): Server {
   return createServer(async (req, res) => {
@@ -53,6 +53,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       return json(res, { comms: o.store.list(me.id) });
     }
     if (path === "/api/comms") {
+      if (!me.admin && o.store.list(me.id).length >= COMMS_MOST) throw new Refused(`That is too many comms: ${COMMS_MOST} at most.`, 409);   // E-78
       const b = await body(req), roster = await o.eud.roster(cookie);
       const lanes = [...new Set(Array.isArray(b.members) ? b.members.map(String) : [])];
       const es = lanes.map((l) => roster.find((e) => e.lane === l) ?? (() => { throw new Refused(`No daemon holds the lane ${l.slice(0, 20)}.`); })());
@@ -77,8 +78,9 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     if (!text) throw new Refused("Say something.");
     if (text.length > TEXT_MOST) throw new Refused(`That is too long: ${TEXT_MOST} characters at most.`, 413);
     if (o.engine.thinking(comm.id) !== null) throw new Refused("Someone is still answering here.", 409);
+    if (!me.admin && o.store.list(me.id).filter((c) => o.engine.thinking(c.id) !== null).length >= TURNS_MOST) throw new Refused("Daemons are still answering you elsewhere. Wait for one to finish.", 409);   // E-78
     const message = o.store.add(comm.id, { kind: "person", id: me.id, name: me.name, species: null }, text);
-    void o.engine.turn(comm, text, cookie, me.admin === true && o.dmail?.email === true);
+    void o.engine.turn(comm, text, cookie, me.admin === true && o.dmail?.email === true, !me.admin);
     return json(res, { message }, 202);
   }
 
