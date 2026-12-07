@@ -153,6 +153,9 @@ test("tries at once are still counted, a waiting name's too, and many at once fr
   for (let i = 0; i < 12; i++) waiting.push((await call("POST", "/api/signin", { name: "cleo", password: PW }, { "X-Forwarded-For": "192.0.2.201" })).status);
   assert.deepEqual([waiting[0], waiting.at(-1)], [403, 429]);
   for (let i = 0; i < 12; i++) assert.equal((await call("POST", "/api/signin", { name: "admin", password: PW }, { "X-Forwarded-For": "192.0.2.202" })).status, 200);   // right ones are not
+  let last = 0;
+  for (let i = 0; i < 20; i++) last = (await call("POST", "/api/signin", { name: "admin", password: PW }, { "X-Forwarded-For": "192.0.2.202" })).status;
+  assert.equal(last, 429);   // but not without end
   const flood = Array.from({ length: 40 }, () => accounts.signIn("admin", "no no no no", false).catch((e) => e.status));
   const mine = accounts.signIn("admin", PW, true);
   assert.equal((await mine).account.name, "admin");
@@ -185,6 +188,12 @@ test("what was the house's alone stays an admin's", async () => {
     assert.equal((await as(who, "GET", "/downdrift/hub/api/drifts")).status, 401, who);
     for (const p of ["/api/spaces", "/api/space/HOME", "/api/types", "/api/tenancies"]) assert.equal((await as(who, "POST", p, {})).status, 403, `${who} ${p}`);
   }
+});
+
+test("an old password is not guessed without end", async () => {
+  let last = 0;
+  for (let i = 0; i < 31; i++) last = (await as("observer", "POST", "/api/password", { old: "no", new: "x" }, { "X-Forwarded-For": "192.0.2.203" })).status;
+  assert.equal(last, 429);
 });
 
 test("an observer's own password is theirs to change", async () => {

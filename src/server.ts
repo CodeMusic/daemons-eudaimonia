@@ -116,7 +116,7 @@ import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
-const BODY_MOST = 16 * 1024, FAILS_MOST = 8, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200;
+const BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
@@ -203,6 +203,15 @@ export function makeServer(o: Options): Server {
     return t;
   };
   const passed = (addr: string, t: number) => { const ts = fails.get(addr), i = ts?.indexOf(t) ?? -1; if (i >= 0) ts!.splice(i, 1); if (!ts?.length) fails.delete(addr); };
+  // E-78: every password checked for one address, right or wrong, since even a right one is work
+  const checks = new Map<string, number[]>();
+  const checking = (addr: string) => {
+    const t = now();
+    if (checks.size > 5000) for (const [a, ts] of checks) if (t - ts.at(-1)! >= FAILS_WINDOW_MS) checks.delete(a);
+    const recent = (checks.get(addr) ?? []).filter((x) => t - x < FAILS_WINDOW_MS);
+    if (recent.length >= CHECKS_MOST) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+    checks.set(addr, [...recent, t]);
+  };
   const throttled = (addr: string) => (fails.get(addr) ?? []).filter((x) => now() - x < FAILS_WINDOW_MS).length >= FAILS_MOST;
 
   const asks: { t: number; addr: string }[] = [];   // E-78: registrations asked in the last hour
@@ -483,6 +492,7 @@ export function makeServer(o: Options): Server {
 
     if (path === "/api/signin" && method === "POST") {
       if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+      checking(client);
       const at = failed(client);
       try {
         const r = await o.accounts.signIn(String(body.name ?? ""), String(body.password ?? ""), home(addr, req.headers));
@@ -662,6 +672,7 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/egg/open" && method === "POST") {
       if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+      checking(client);
       const at = failed(client);
       try {
         const t = await o.accounts.eggPass(String(body.password ?? ""));
@@ -690,6 +701,7 @@ export function makeServer(o: Options): Server {
     const me = who.account;
 
     if (path === "/api/password" && method === "POST") {
+      checking(client);
       const r = await o.accounts.changePassword(me, String(body.old ?? ""), String(body.new ?? ""));
       log(`${addr} ${me.name} changed their password`);
       setCookie(res, r.session, false, secure(req));

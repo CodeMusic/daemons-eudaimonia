@@ -40,7 +40,7 @@ function draw() {
       t && el("article", { class: `machine${t.up ? "" : " busy"}` }, el("h4", {}, "THE TIINY", el("small", { class: "dim" }, " the models")),
         el("p", { class: "small" }, t.up ? `answers in ${t.ms} ms${t.models != null ? ` · ${t.models} models` : ""}` : "does not answer"),
         el("p", { class: "dim small" }, `asked ${ago(t.at)}; an appliance: it reports nothing more`))),
-    v.detail ? null : el("p", { class: "dim small" }, "Signed in, each machine's sessions and agents too."));
+    v.detail ? null : el("p", { class: "dim small" }, "To an admin, each machine's sessions and agents too."));
 }
 
 async function load() {
