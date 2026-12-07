@@ -12,7 +12,7 @@
 import { $, ago, api, day, el, plural } from "./ui.js";
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
-import { standingRows } from "./notices.js";   // E-63
+import { standingRows, writing } from "./notices.js";   // E-63
 import { ladder } from "./ladders.js";   // E-64
 
 let board = null, releases = [], why = "";
@@ -303,10 +303,9 @@ const passes = (t, f) => f === "all" || (f === "decision" ? /needs decision|awai
   : t.id.startsWith(f + "-"));
 
 function drawWaiting() {
-  // E-63: a ruling being written is not drawn over
-  const typed = $("waiting").querySelector(".rulings textarea");
-  if (typed && (typed.value.trim() || typed === document.activeElement)) return;
-  const rulings = standingRows();
+  // E-63: a ruling being written is kept as it is, while there are rulings to make
+  const rulings = standingRows(), old = $("waiting").querySelector(".rulings"), kept = rulings.length && old && writing(old) ? old : null;
+  const at = kept?.contains(document.activeElement) ? document.activeElement : null;
   const all = board.waiting, w = all.filter((t) => passes(t, waitingFilter)), said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
   $("waiting").replaceChildren(...[
     el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
@@ -318,7 +317,7 @@ function drawWaiting() {
           el("button", { class: "chip", "aria-pressed": String(waitingFilter === f), onclick: () => { waitingFilter = f; drawWaiting(); } },
             `${label} ${n}`))),
     // E-63: what the company waits on the user to rule on
-    rulings.length ? el("div", { class: "merges rulings" }, el("h4", {}, "TO RULE ON"), el("ul", { class: "pulls" }, rulings)) : null,
+    kept ?? (rulings.length ? el("div", { class: "merges rulings" }, el("h4", {}, "TO RULE ON"), el("ul", { class: "pulls" }, rulings)) : null),
     // E-58: a woken lane's pull requests, reviewed and waiting to be merged
     merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
       p.daemon != null ? sprite(p.daemon, 32, "sprite small") : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),
@@ -327,6 +326,7 @@ function drawWaiting() {
           el("button", { class: "link tid", onclick: () => openTicket(p.ticket) }, p.ticket))))))) : null,
     w.length ? el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))
       : all.length && el("p", { class: "dim small" }, "None of these wait on you.")].filter(Boolean));
+  at?.focus();
 }
 
 function drawReleases() {

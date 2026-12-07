@@ -17,7 +17,7 @@ const COMMITS_EACH = 12, COMMITS_MOST = 30, COMMITS_MS = 2 * 60 * 1000, PULLS_MS
 
 export type Repo = { name: string; dir: string; title: string };
 export type Change = { repo: string; title: string; sha: string; subject: string; at: string; tickets: string[]; url: string };
-export type Pull = { repo: string; title: string; number: number; subject: string; at: string; author: string; draft: boolean;
+export type Pull = { repo: string; title: string; number: number; subject: string; at: string; author: string; draft: boolean; head: string;
                      url: string; tickets: string[]; reviewer: string | null;
                      /** E-58: a woken lane's, by its branch lane/<lane>/<ticket> in our own repository (never a fork's) */
                      woken: { lane: string; ticket: string } | null;
@@ -106,7 +106,7 @@ export class Changes {
           const tickets = ticketsIn(`${p.title} ${p.head?.ref ?? ""}`);
           const woken = p.head?.repo?.full_name === `${OWNER}/${r.name}` ? WOKEN.exec(p.head.ref ?? "") : null;
           v.push({ woken: woken && { lane: woken[1], ticket: woken[2] }, repo: r.name, title: r.title, number: p.number, subject: p.title, at: p.updated_at, author: p.user?.login ?? "",
-                   draft: !!p.draft, url: p.html_url, tickets, reviewer: await this.laneOf(tickets),
+                   draft: !!p.draft, head: p.head?.sha ?? "", url: p.html_url, tickets, reviewer: await this.laneOf(tickets),
                    review: await this.reviewOf(r.name, p.number, p.head?.sha ?? "") });
         }
       } catch (e) { why = `GitHub can't be reached (${(e as Error).message})`; }

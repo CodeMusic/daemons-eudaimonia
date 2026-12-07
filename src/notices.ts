@@ -63,6 +63,10 @@ export class Notices {
     const out: NoticesView = { standing: [], fading: [] };
     for (const e of this.log.view("user").entries) {
       const s = standing(e);
+      if (s && e.kind === "RUNG") {   // only what the log would take now (E-64)
+        const can = this.log.switches(s.lane).flat().find((r) => r.rung === e.fields.rung)?.can ?? [];
+        s.rulings = s.rulings.filter((r) => can.includes(String(r.send.to)));
+      }
       // asked again after it was declined is a new notice: its id counts the steps it has been through
       if (s) out.standing.push({ ...s, id: `${e.id}:${e.history.length}`, standing: true, at: e.history.at(-1)?.at ?? e.at });
       const f = fading(e);

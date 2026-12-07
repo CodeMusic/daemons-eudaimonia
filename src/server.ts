@@ -76,6 +76,7 @@
 // sign anyone in, out or anywhere else.
 import { askHub, relayed, STUDIO_CSP, STUDIO_FILES, throughRelay, type Hub } from "./downdrift.ts";   // C-507
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { type Account, type Accounts, isPlayer, type Kind, Refused, shown } from "./accounts.ts";
@@ -843,7 +844,8 @@ function read(req: IncomingMessage): Promise<Record<string, unknown>> {
     let size = 0;
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > BODY_MOST) { reject(new Refused("Too much.", 413)); req.destroy(); return; }
+      // the rest is let go by, so that the answer can be read; a flood is cut off
+      if (size > BODY_MOST) { chunks.length = 0; reject(new Refused("Too much.", 413)); if (size > 64 * BODY_MOST) req.destroy(); return; }
       chunks.push(c);
     });
     req.on("end", () => {
@@ -873,7 +875,7 @@ function file(res: ServerResponse, p: string, cache: string, extra: Record<strin
 function stream(res: ServerResponse, p: string, type: string, cache: string, extra: Record<string, string> = {}) {
   res.writeHead(200, { "Content-Type": type, "Content-Length": statSync(p).size, "Cache-Control": cache, ...HEADERS, ...extra });
   if (res.req.method === "HEAD") return res.end();
-  createReadStream(p).on("error", () => res.destroy()).pipe(res);
+  pipeline(createReadStream(p), res, () => {});   // shuts the file too when whoever asked hangs up
 }
 
 /** A file, or the part of it asked for: Safari plays no sound it cannot ask for in parts (E-27). */
@@ -885,7 +887,7 @@ function ranged(req: IncomingMessage, res: ServerResponse, p: string, type: stri
   res.writeHead(206, { "Content-Type": type, "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${size}`,
                        "Accept-Ranges": "bytes", "Cache-Control": cache, ...HEADERS });
   if (req.method === "HEAD") return res.end();
-  createReadStream(p, { start, end }).on("error", () => res.destroy()).pipe(res);
+  pipeline(createReadStream(p, { start, end }), res, () => {});
 }
 
 function notFound(res: ServerResponse) {

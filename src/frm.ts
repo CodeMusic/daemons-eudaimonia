@@ -27,7 +27,7 @@ const ASSETS: [RegExp, string][] = [
 const TEXT_MOST = 2000, ITEMS_MOST = 40;
 
 export type Found = { kind: Kind; path: string; type: string; page: boolean };
-export type Feedback = { feature: string; wants: "change" | "note"; text: string };
+export type Feedback = { feature: string; wants: "change" | "note"; text: string; id?: string };
 export type Said = { feature: string; ok: boolean; ticket?: string; error?: string };
 /** a feature's presentation, as DAEMONS' tools/demoaudio.py leaves it */
 export type Feature = { name: string; feature?: string; lane: string; lead: string; with?: { daemon: string; lane: string }[]; tickets: string[];
@@ -37,7 +37,7 @@ export type Run = (args: string[]) => Promise<string>;
 
 export function ticketsPy(root: string): Run {
   return (args) => new Promise((done, no) => execFile("python3", ["tools/tickets.py", ...args], { cwd: root, timeout: 90_000 },
-    (e, out, err) => (e ? no(new Error((err || e.message).trim().split("\n").at(-1))) : done(out))));
+    (e, out, err) => (e ? no(new Error(e.killed ? "it took too long, and may be written all the same: look before sending it again" : (err || e.message).trim().split("\n").at(-1))) : done(out))));
 }
 
 const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9']{4,}/g) ?? []);
@@ -74,6 +74,8 @@ const oneLine = (s: string) => s.replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, "
 export class Frm {
   private root: string; private file: string | null; private run: Run; private day: () => string;
   private busy = false;
+  /** what was written, by the id its page gave it: sent again, it is answered and not written twice */
+  private written = new Map<string, Said>();
   constructor(o: { root: string; file?: string | null; run?: Run; day?: () => string }) {
     this.root = o.root; this.file = o.file ?? null; this.run = o.run ?? ticketsPy(o.root);
     this.day = o.day ?? (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
@@ -145,13 +147,16 @@ export class Frm {
       if (!d) throw new Refused("No such feature in that demo.", 404);
       if (!text || (wants !== "change" && wants !== "note")) throw new Refused("Say something about a feature first.");
       if (text.length > TEXT_MOST) throw new Refused("That is too long.");
-      return { feature, text, wants, d };
+      const id = typeof i?.id === "string" && i.id.length <= 64 ? i.id : "";
+      return { feature, text, wants, d, id };
     });
     if (this.busy) throw new Refused("The last feedback is still being written. Try again in a minute.", 409);
     this.busy = true;
     try {
       const out: Said[] = [];
-      for (const { feature, text, wants, d } of all) {
+      for (const { feature, text, wants, d, id } of all) {
+        const had = id ? this.written.get(id) : undefined;
+        if (had) { out.push(had); continue; }
         const from = `the user, ${this.day()}, on the ${c} demo`, lane = (LANES as readonly string[]).includes(d.lane) ? d.lane : "playground";
         try {
           if (wants === "note") {
@@ -162,6 +167,10 @@ export class Frm {
               `--title=${c} demo, ${oneLine(String(d.name)).slice(0, 80)}: ${text.length > 90 ? text.slice(0, 90).replace(/\s+\S*$/, "") + "..." : text}`,
               `--body=${text}`, `--where=${d.tickets.join(", ")}`, `--from=${from}`, "--relate", ...d.tickets]);
             out.push({ feature, ok: true, ticket: /^([TCEB]-\d+): opened/m.exec(made)?.[1] });
+          }
+          if (id) {
+            this.written.set(id, out.at(-1)!);
+            if (this.written.size > 500) this.written.delete(this.written.keys().next().value!);
           }
         } catch (e) { out.push({ feature, ok: false, error: `It could not be written: ${(e as Error).message}` }); }
       }

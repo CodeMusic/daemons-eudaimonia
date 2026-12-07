@@ -68,6 +68,14 @@ test("a change becomes a ticket for the feature's lane, related to its tickets; 
   assert.deepEqual(ran[1], ["note", "C-510", "--lane=playground", "--text=**Feedback** (*the user, 2026-12-07, on the R1C1F demo*): lovely"]);
 });
 
+test("sent again with the same id, it is answered and not written twice", async () => {
+  let ran = 0;
+  const f = new Frm({ root: daemons(), run: async () => { ran++; return "T-900: opened"; } }), item = { feature: "T-604", wants: "change", text: "a", id: "one" };
+  assert.deepEqual(await f.submit("R1C1F", [item]), await f.submit("R1C1F", [item]));
+  await f.submit("R1C1F", [{ ...item, id: "two" }]);
+  assert.equal(ran, 2);
+});
+
 test("one that fails is said and the rest are written; nonsense writes nothing", async () => {
   let ran = 0;
   const f = new Frm({ root: daemons(), run: async (a) => { ran++; if (a.includes("--project=daemons")) throw new Error("Redmine is unreachable"); return "C-900: opened"; } });

@@ -69,8 +69,9 @@ function askAbout(f) {
   const form = el("form", {}, el("div", { class: "row" }, box, send), el("div", { class: "mute" }, mute, note));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const question = box.value.trim(), mine = ++turn;
+    const question = box.value.trim();
     if (!question || send.disabled) return;
+    const mine = ++turn;
     if (loud && !speaking && !primed) { primed = true; player.muted = true; player.src = "/silence.wav"; player.play().catch(() => {}); }   // while the click counts
     bubble("you", "/art/player/instinct.png", question);
     box.value = "";
@@ -139,11 +140,14 @@ if (me?.account?.admin && !me.limited) {
     go.disabled = true;
     said.textContent = "Writing it down...";
     try {
-      const { said: done } = await api("POST", "/api/frm/feedback", { cycle, items: full.map((r) => ({ feature: r.feature, wants: r.way.value, text: r.text.value })) });
-      for (const d of done) {
-        const r = full.find((x) => x.feature === d.feature);
+      const done = [];
+      for (const r of full) {   // one at a time, each known by its words: sent again, it is not written twice
+        const words = `${r.way.value} ${r.text.value}`;
+        if (r.sent?.words !== words) r.sent = { words, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}` };
+        const [d] = (await api("POST", "/api/frm/feedback", { cycle, items: [{ id: r.sent.id, feature: r.feature, wants: r.way.value, text: r.text.value }] })).said;
+        done.push(d);
         r.said.textContent = d.ok ? (d.ticket ? `${d.ticket} is open.` : "It is on its ticket.") : d.error;
-        if (d.ok) { r.text.value = ""; r.tick.checked = false; r.box.hidden = true; }   // what failed stays, to send again
+        if (d.ok) { r.sent = null; r.text.value = ""; r.tick.checked = false; r.box.hidden = true; }   // what failed stays, to send again
       }
       said.textContent = done.every((d) => d.ok) ? "Thank you. It is all written down." : "Some of it could not be written: it is still here.";
     } catch (e) { said.textContent = e.message; }

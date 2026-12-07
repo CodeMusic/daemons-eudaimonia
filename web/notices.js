@@ -5,7 +5,7 @@ import { $, ago, api, el } from "./ui.js";
 import { whoami } from "./app.js";
 
 const TOAST_MS = 8000, EVERY_MS = 60_000, SEEN = "eudaimonia-notices-seen";
-let v = null;
+let v = null, shown = [];   // shown: the fading ones the open list has drawn
 const all = () => (v ? [...v.standing, ...v.fading] : []);
 const face = (n) => (n.daemon != null ? el("img", { class: "sprite small", src: `/sprite/${n.daemon}.png`, width: 32, height: 32, alt: "" })
   : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"));
@@ -28,7 +28,7 @@ function row(n) {
   const send = async (r, why) => {
     box.replaceChildren(el("small", { class: "dim" }, "Sending…"));
     error.hidden = true;
-    try { await api("POST", "/api/company/log", { ...r.send, ...(why ? { why } : {}) }); await load(); }
+    try { await api("POST", "/api/company/log", { ...r.send, ...(why ? { why } : {}) }); li.remove(); await load(); }
     catch (e) { error.textContent = e.message; error.hidden = false; if (why) ask(r, why); else buttons(); }
   };
   const ask = (r, words = "") => {
@@ -40,14 +40,15 @@ function row(n) {
   };
   function buttons() { box.replaceChildren(...n.rulings.map((r) => el("button", { onclick: () => (r.words === "no" ? send(r) : ask(r)) }, r.label))); }
   buttons();
-  return el("li", { class: "pull" }, face(n), el("span", { class: "pull-body grow" },
+  const li = el("li", { class: "pull" }, face(n), el("span", { class: "pull-body grow" },
     el("span", {}, el("b", {}, who(n)), ` ${n.title}`), el("small", { class: "dim" }, ago(n.at)),
     n.said && el("p", { class: "small notice-said" }, n.said), n.rulings.length ? box : null, error));
+  return li;
 }
 /** what the user owes a ruling, for WAITING ON YOU */
 export const standingRows = () => (v?.standing ?? []).map(row);
 /** a ruling being written in words is never drawn over */
-const writing = () => [...document.querySelectorAll("#notices textarea, .rulings textarea")].some((t) => t.value.trim() || t === document.activeElement);
+export const writing = (under) => [...under.querySelectorAll("textarea")].some((t) => t.value.trim() || t === document.activeElement);
 
 function draw() {
   const bell = $("bell"), n = all().length;
@@ -55,7 +56,9 @@ function draw() {
   bell.classList.toggle("standing", !!v?.standing.length);
   $("bell-count").textContent = n || "";
   bell.setAttribute("aria-label", n ? `NOTICES, ${n}` : "NOTICES");
-  if (!$("notices").open) return;
+  if (!v && $("notices").open) { $("notices-body").replaceChildren(); $("notices").close(); }   // signed out
+  if (!$("notices").open || writing($("notices"))) return;
+  shown = v?.fading.map((n) => n.id) ?? [];
   const part = (title, list) => list.length ? [el("h3", {}, title), el("ul", { class: "pulls" }, list.map(row))] : [];
   $("notices-body").replaceChildren(...(n ? [...part("TO RULE ON", v.standing), ...part("LATELY", v.fading)] : [el("p", { class: "dim" }, "Nothing new.")]));
 }
@@ -65,14 +68,15 @@ async function load() {
   const me = whoami();
   try { v = me?.admin && me.kind === "person" && !me.mustChange ? await api("GET", "/api/notices") : null; } catch { v = null; }
   if (v) toast();
-  if (writing()) return;
   draw();
   document.dispatchEvent(new CustomEvent("notices"));
 }
 $("bell").addEventListener("click", open);
 $("notices").addEventListener("close", async () => {
-  const ids = (v?.fading ?? []).map((n) => n.id);
-  if (ids.length) await api("POST", "/api/notices", { read: ids }).catch(() => {});
+  const ids = shown;
+  shown = [];
+  $("notices-body").replaceChildren();
+  if (v && ids.length) await api("POST", "/api/notices", { read: ids }).catch(() => {});
   await load();
 });
 document.addEventListener("me", load);

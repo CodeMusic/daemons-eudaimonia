@@ -67,7 +67,7 @@ test("over HTTP: seen signed in, turned by an admin", async () => {
 const ASK = "**Requesting Feedback From: @lane-hub @lane-docs**\nCode review, please: DAEMONS@abc1234.\n\nChoices:\n- Approve\n- Changes needed";
 const notes = (...n: [string, string][]): TalkNote[] => n.map(([actor, text], i) => ({ at: `2026-12-07T10:0${i}:00Z`, actor: `lane:${actor}`, text }));
 const said = (...n: [string, string][]) => talk([{ id: "T-1", title: "t", status: "Code Review", redmine: 1, closed: false, notes: notes(...n) }]);
-const pull = (o: Partial<Pull> = {}) => ({ repo: "DAEMONS", number: 1, draft: false, woken: { lane: "game", ticket: "T-1" }, ...o }) as Pull;
+const pull = (o: Partial<Pull> = {}) => ({ repo: "DAEMONS", number: 1, draft: false, head: "abc1234" + "0".repeat(33), woken: { lane: "game", ticket: "T-1" }, ...o }) as Pull;
 
 test("to merge: every lane asked said Approve, in the newest review", () => {
   const both = said(["game", ASK], ["hub", "**Approve**"], ["docs", "**Approve** -- nice"]);
@@ -77,6 +77,7 @@ test("to merge: every lane asked said Approve, in the newest review", () => {
   assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "**Approve**"], ["docs", "**Changes needed** -- no"])), []);
   assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "**Approve**"], ["docs", "**Approve**"], ["game", ASK])), [], "asked again");
   assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "I would approve"], ["docs", "**Approve**"])), [], "not a verdict");
+  assert.deepEqual(toMerge([pull({ head: "def5678" + "0".repeat(33) })], both), [], "pushed to since");
   assert.equal(verdicts("T-2", both), null);
 });
 
