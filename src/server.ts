@@ -279,7 +279,7 @@ export function makeServer(o: Options): Server {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no lane's.", 403);
-      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : o.companyLog.view({ lane }));
+      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : { you: lane, ...o.companyLog.view({ lane }) });
       if (method !== "POST" || path !== "/api/company/log") return notFound(res);
       const b = await read(req);
       o.companyLog.asLane(lane, b);
