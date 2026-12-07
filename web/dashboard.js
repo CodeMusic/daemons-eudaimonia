@@ -12,6 +12,7 @@
 import { $, ago, api, day, el, plural } from "./ui.js";
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
+import { standingRows } from "./notices.js";   // E-63
 
 let board = null, releases = [], why = "";
 const REFRESH_MS = 60 * 1000;
@@ -259,6 +260,7 @@ document.addEventListener("me", loadPlayer);
 
 // ---- E-58: STOP, and the pull requests to merge --------------------------------------------------------------------
 let merges = [], stop = null;
+document.addEventListener("notices", () => { if (board) drawWaiting(); });   // E-63
 document.addEventListener("changes", (e) => { merges = e.detail.merges ?? []; if (board) drawWaiting(); });
 
 async function loadStop() {
@@ -300,16 +302,22 @@ const passes = (t, f) => f === "all" || (f === "decision" ? /needs decision|awai
   : t.id.startsWith(f + "-"));
 
 function drawWaiting() {
+  // E-63: a ruling being written is not drawn over
+  const typed = $("waiting").querySelector(".rulings textarea");
+  if (typed && (typed.value.trim() || typed === document.activeElement)) return;
+  const rulings = standingRows();
   const all = board.waiting, w = all.filter((t) => passes(t, waitingFilter)), said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
   $("waiting").replaceChildren(...[
     el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
       alt: "", class: "sprite", title: `${player.player}${said ? `, ${said}` : ""}` }),
-      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : merges.length ? "No ticket waits on you." : "Nothing waits on you.")),
+      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : merges.length || rulings.length ? "No ticket waits on you." : "Nothing waits on you.")),
     all.length > 1 && el("div", { class: "filters", role: "group", "aria-label": "Show" },
       [...KINDS, ...PREFIXES].map(([f, label]) => [f, label, all.filter((t) => passes(t, f)).length])
         .filter(([f, , n]) => f === "all" || n).map(([f, label, n]) =>
           el("button", { class: "chip", "aria-pressed": String(waitingFilter === f), onclick: () => { waitingFilter = f; drawWaiting(); } },
             `${label} ${n}`))),
+    // E-63: what the company waits on the user to rule on
+    rulings.length ? el("div", { class: "merges rulings" }, el("h4", {}, "TO RULE ON"), el("ul", { class: "pulls" }, rulings)) : null,
     // E-58: a woken lane's pull requests, reviewed and waiting to be merged
     merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
       p.daemon != null ? sprite(p.daemon, 32, "sprite small") : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),

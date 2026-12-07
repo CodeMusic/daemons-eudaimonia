@@ -18,6 +18,7 @@
 <script type="module" src="/settings.js"></script>
 <script type="module" src="/machines.js"></script>
 <script type="module" src="/company.js"></script>
+<script type="module" src="/notices.js"></script>
 </head>
 <body>
 <header class="top">
@@ -26,6 +27,7 @@
     <p class="sub">PRAXIS and ARETE, held together</p>
   </div>
   <div id="who">
+    <button id="bell" class="icon bell" aria-label="NOTICES" title="NOTICES" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z"/></svg><span id="bell-count"></span></button>
     <button id="settings-open" class="icon" aria-label="SETTINGS" title="SETTINGS">⚙</button>
     <button id="signin-open" class="primary" hidden>SIGN IN</button>
     <div id="me" hidden>
@@ -263,6 +265,12 @@
     <p class="dim">What anyone may read. What is not ticked needs a sign-in. This one is kept on the site, for everyone.</p>
     <div class="choices" id="settings-frm"></div>
   </section>
+</dialog>
+
+<div id="notice-toasts" role="status" aria-live="polite"></div>
+<dialog id="notices" class="wide" aria-labelledby="notices-title">
+  <div class="dialog-head"><h2 id="notices-title">NOTICES</h2><button data-close aria-label="Close">✕</button></div>
+  <div id="notices-body"></div>
 </dialog>
 
 <dialog id="company" class="wide" aria-labelledby="company-title">

@@ -11,6 +11,7 @@
 //   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
+//   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
 //   GET  /api/company/available  (the same) which lanes are on shift now
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
@@ -82,6 +83,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { company } from "./company.ts";   // E-59
 import type { CompanyLog } from "./company_log.ts";   // E-61
+import type { Notices } from "./notices.ts";   // E-63
 import { type Egg, isEdition } from "./egg.ts";
 import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
@@ -135,6 +137,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
+                        /** E-63: what the log has to tell the user */ notices?: Notices | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
                         presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
@@ -672,6 +675,14 @@ export function makeServer(o: Options): Server {
       o.companyLog.asUser(actorOf(me), body);
       log(`${addr} ${me.name} ruled in the company log: ${String(body.do)}`);
       return json(res, o.companyLog.view("user"));
+    }
+    if (path === "/api/notices" && o.notices) {   // E-63: the user's, like the log's own
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (method === "POST") o.notices.markRead(me.id, body.read);
+      else if (method !== "GET") return notFound(res);
+      const v = o.notices.view(me.id), agents = o.accounts.agents();
+      const named = <N extends { lane: string }>(n: N) => { const daemon = agents.get(n.lane) ?? null; return { ...n, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null }; };
+      return json(res, { standing: v.standing.map(named), fading: v.fading.map(named) });
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
