@@ -74,4 +74,5 @@ $("tab-hr").addEventListener("click", () => { turn(true); history.replaceState(n
 $("tab-dashboard").addEventListener("click", () => { turn(false); history.replaceState(null, "", location.pathname); });
 addEventListener("hashchange", () => { if (location.hash === "#hr") turn(true); });
 document.addEventListener("me", () => { if (here()) load(); });
+document.addEventListener("fields", () => { if (here()) load(); });   // E-59
 if (location.hash === "#hr") turn(true);

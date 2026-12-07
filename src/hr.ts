@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
-import { FIELDS } from "./company.ts";
+import { Fields } from "./company.ts";
 import type { CompanyLog, Entry } from "./company_log.ts";
 
 export const SALARIED = ["engineer", "resolution-conductor", "cadence-conductor", "navigator"] as const;
@@ -59,8 +59,8 @@ function told(e: Entry): Feed[] {
 }
 
 export class Hr {
-  private readonly o: { log: CompanyLog; settings: HrSettings; releases: () => { name: string; date: string | null; sealed: boolean }[] };
-  constructor(o: { log: CompanyLog; settings: HrSettings; releases: () => { name: string; date: string | null; sealed: boolean }[] }) { this.o = o; }
+  private readonly o: { log: CompanyLog; settings: HrSettings; fields?: Fields; releases: () => { name: string; date: string | null; sealed: boolean }[] };
+  constructor(o: { log: CompanyLog; settings: HrSettings; fields?: Fields; releases: () => { name: string; date: string | null; sealed: boolean }[] }) { this.o = o; }
   get settings() { return this.o.settings; }
 
   view(admin: boolean) {
@@ -77,7 +77,7 @@ export class Hr {
         staters: of(d.lane, "PAY").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0),
       },
     }));
-    const fields = FIELDS.map((f) => ({ ...f, conductor: people.find((p) => p.field === f.id && p.role === "resolution-conductor")?.lane ?? null }));
+    const fields = (this.o.fields ?? new Fields()).view().map((f) => ({ ...f, conductor: people.find((p) => p.field === f.id && p.role === "resolution-conductor")?.lane ?? null }));
     const released = this.o.releases().filter((r) => r.date && !r.sealed).map((r): Feed => ({ at: r.date!, lane: null, what: `${r.name} was released` }));
     const feed = [...v.entries.flatMap(told), ...released].sort((a, b) => b.at.localeCompare(a.at)).slice(0, FEED_MOST);
     return { people, fields, feed, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };

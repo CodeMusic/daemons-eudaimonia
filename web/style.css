@@ -349,7 +349,7 @@ dialog.space.full { width: 100vw; padding: 20px max(16px, calc(50vw - 600px)); }
 .tab.on { border-color: var(--accent); color: var(--accent); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .toolbar input[type=search], .toolbar select, .controls select, .controls input, .make-ticket select, .make-ticket input, .make-ticket textarea,
-.edit-words input, .edit-words textarea, .note-form textarea {
+.edit-words input, .edit-words textarea, .field-form input, .field-form textarea, .note-form textarea {
   padding: 7px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; }
 .toolbar input[type=search] { width: 200px; max-width: 100%; }
 .toolbar label.check { margin: 0; font-size: 13px; }
@@ -377,7 +377,7 @@ dialog.space.full { width: 100vw; padding: 20px max(16px, calc(50vw - 600px)); }
 .controls label { margin: 0; font-size: 13px; }
 .edit-words { display: grid; gap: 8px; margin: 8px 0; }
 .edit-words input { font-size: 16px; font-weight: 600; }
-.edit-words textarea, .note-form textarea { width: 100%; resize: vertical; }
+.edit-words textarea, .field-form input, .field-form textarea, .note-form textarea { display: block; width: 100%; margin-bottom: 6px; resize: vertical; }
 .note-form { margin: 6px 0 12px; }
 .note-form .actions { margin-top: 8px; }
 .links { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }

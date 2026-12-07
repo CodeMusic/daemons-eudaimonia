@@ -12,6 +12,7 @@
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
+//   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now
@@ -84,7 +85,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company } from "./company.ts";   // E-59
+import { company, type Fields } from "./company.ts";   // E-59
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
@@ -127,6 +128,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         gamePlayer?: GamePlayer | null;
                         /** E-26: the machines' latest samples, and the key another machine reports with (machines.ts) */
                         machines?: Machines | null; machinesKey?: string | null;
+                        fields?: Fields;   // E-59
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
                          *  Redmine until then -- the releases, the companion's art folder */
@@ -709,7 +711,13 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, company(o.accounts));
+      return json(res, company(o.accounts, o.fields));
+    }
+    if (path === "/api/company" && method === "POST" && o.fields) {   // E-59: a Field renamed
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const fields = o.fields.set(body);
+      log(`${addr} ${me.name} renamed ${String(body.field)}`);
+      return json(res, { fields });
     }
     if (path === "/api/accounts" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
