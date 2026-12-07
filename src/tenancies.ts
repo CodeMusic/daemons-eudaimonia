@@ -12,9 +12,9 @@ import { MIRRORED_PREFIXES } from "./spaces.ts";
 export const SHELF_PREFIX = "TYPE";
 const TITLE_MOST = 120;
 
-export type TypeView = { name: string; starter: boolean; form: Form };
+export type TypeView = { name: string; starter: boolean; form: Form; maker: string | null };
 export type LevelView = {
-  id: string; prefix: string; title: string; type: string; level: number; levelName: string; mode: string; components: string[];
+  id: string; prefix: string; title: string; type: string; level: number; levelName: string; mode: string; maker: string; components: string[];
   own: { words?: unknown; mode?: string } | null;
   kinds: { name: string; title: string; prefix: string | null; states: { name: string; title: string; phase: string }[] }[];
   levels: string[]; items: number; children: LevelView[];
@@ -41,9 +41,15 @@ export class Tenancies {
 
   /** every type: the ones kept here, then each starter not yet kept under its name */
   types(): TypeView[] {
-    const kept = px.types(this.px, this.shelf()).map((form) => ({ name: form.tenancy!.type, starter: false, form }));
+    const kept = px.types(this.px, this.shelf()).map((form) => ({ name: form.tenancy!.type, starter: false, form, maker: this.typeMaker(form.tenancy!.type) }));
     const names = new Set(kept.map((t) => t.name));
-    return [...kept, ...px.STARTER_TYPES.filter((f) => !names.has(f.tenancy!.type)).map((form) => ({ name: form.tenancy!.type, starter: true, form }))];
+    return [...kept, ...px.STARTER_TYPES.filter((f) => !names.has(f.tenancy!.type)).map((form) => ({ name: form.tenancy!.type, starter: true, form, maker: null }))];
+  }
+  /** E-80: who first kept the type of this name, or null: nobody has */
+  private typeMaker(name: string): string | null {
+    return this.px.items(this.shelf(), { kind: "type" }).find((it) => {
+      try { return String(JSON.parse(String(it.fields.form)).tenancy.type).trim() === name.trim(); } catch { return false; }
+    })?.maker ?? null;
   }
 
   /** every state any type or tenancy uses, to pick a new type's states from */
@@ -53,15 +59,19 @@ export class Tenancies {
   }
 
   /** a type kept (made, or rewritten under its name) */
-  saveType(actor: string, form: unknown): TypeView {
+  saveType(actor: string, form: unknown, any = false): TypeView {
     if (typeof form !== "object" || form === null) throw new Refused("Send {form}: the type, as a form.");
     const f = form as Form;
     const problems = px.checkType(f);
     if (problems.length) throw new Refused(`The type: ${problems.join("; ")}.`);
     if (f.tenancy!.type.trim().length > TITLE_MOST) throw new Refused(`A type's name is at most ${TITLE_MOST} characters.`);
+    // E-80: a type is its maker's to rewrite, and a starter, everyone's, the house's
+    const name = f.tenancy!.type.trim(), maker = this.typeMaker(name);
+    if (!any && (maker ? maker !== actor : px.STARTER_TYPES.some((x) => x.tenancy!.type === name)))
+      throw new Refused(`${name} isn't yours to change. Give yours another name.`, 403);
     plainly(() => px.saveType(this.px, this.shelf(actor), f, { actor }));
     this.changed();
-    return { name: f.tenancy!.type, starter: false, form: f };
+    return { name: f.tenancy!.type, starter: false, form: f, maker: maker ?? actor };
   }
 
   /** every space of every tenancy */
@@ -77,7 +87,7 @@ export class Tenancies {
     const view = (s: Space & { form: Form }, level: number): LevelView => {
       const t = s.form.tenancy!;
       return {
-        id: s.id, prefix: s.prefix, title: s.title, type: t.type, level, levelName: t.levels[level] ?? "", mode: t.mode,
+        id: s.id, prefix: s.prefix, title: s.title, type: t.type, level, levelName: t.levels[level] ?? "", mode: t.mode, maker: s.maker,
         components: t.components, own: t.own ?? null, levels: t.levels,
         kinds: Object.entries(s.form.kinds).map(([name, k]) => ({ name, title: k.title, prefix: k.prefix ?? null,
           states: k.states.map((x) => ({ name: x.name, title: x.title ?? x.name, phase: x.phase })) })),
@@ -109,9 +119,10 @@ export class Tenancies {
     return title;
   }
 
-  private mine(id: string) {
+  private mine(id: string, actor: string, any: boolean) {
     const s = this.px.space(id);
     if (!s || s.archived || !s.form?.tenancy) throw new Refused("No such tenancy here.", 404);
+    if (!any && s.maker !== actor) throw new Refused(`${s.title} isn't yours: only its maker or an admin changes it.`, 403);
     return s;
   }
 
@@ -126,8 +137,8 @@ export class Tenancies {
   }
 
   /** a level under a space of a tenancy */
-  addLevel(actor: string, parent: string, body: { title?: unknown; prefix?: unknown }): LevelView {
-    this.mine(parent);
+  addLevel(actor: string, parent: string, body: { title?: unknown; prefix?: unknown }, any = false): LevelView {
+    this.mine(parent, actor, any);
     const title = this.title(body.title);
     const id = plainly(() => px.makeLevel(this.px, parent, { title, prefix: this.prefix(body.prefix, title), actor }));
     this.changed();
@@ -135,8 +146,8 @@ export class Tenancies {
   }
 
   /** a level's own words and run mode, carried down to every level under it */
-  reword(actor: string, space: string, body: { words?: unknown; mode?: unknown }): LevelView {
-    this.mine(space);
+  reword(actor: string, space: string, body: { words?: unknown; mode?: unknown }, any = false): LevelView {
+    this.mine(space, actor, any);
     const own: Record<string, unknown> = {};
     if (body.words !== undefined && body.words !== null) own.words = body.words;
     if (body.mode !== undefined && body.mode !== null && body.mode !== "") own.mode = body.mode;

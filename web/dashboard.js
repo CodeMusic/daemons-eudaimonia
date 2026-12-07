@@ -260,9 +260,9 @@ document.addEventListener("player-changed", loadPlayer);
 document.addEventListener("me", loadPlayer);
 
 // ---- E-58: STOP, and the pull requests to merge --------------------------------------------------------------------
-let merges = [], stop = null;
+let merged = [], stop = null;
 document.addEventListener("notices", () => { if (board) drawWaiting(); });   // E-63
-document.addEventListener("changes", (e) => { merges = e.detail.merges ?? []; if (board) drawWaiting(); });
+document.addEventListener("changes", (e) => { merged = e.detail.merges ?? []; if (board) drawWaiting(); });
 
 async function loadStop() {
   try { stop = me() && !me().mustChange ? await api("GET", "/api/stop") : null; } catch { stop = null; }
@@ -297,6 +297,9 @@ function laneStop(name) {
 
 /** E-30: what WAITING ON YOU shows -- all, a decision asked, blocked on you, or one project's */
 let waitingFilter = "all";
+/** E-80: the site's own tickets that need a decision from whoever is signed in; Redmine's wait on the admins */
+let decisions = [];
+const notMine = () => !!me() && !me().admin;
 const KINDS = [["all", "ALL"], ["decision", "TO DECIDE"], ["blocked", "BLOCKED ON YOU"]];
 const PREFIXES = [["T", "THE GAME"], ["C", "THE COMPANION"], ["E", "EUDAIMONIA"], ["B", "BODIES"]];
 const passes = (t, f) => f === "all" || (f === "decision" ? /needs decision|awaiting feedback/i.test(t.status) : f === "blocked" ? /blocked/i.test(t.status)
@@ -306,7 +309,7 @@ function drawWaiting() {
   // E-63: a ruling being written is kept as it is, while there are rulings to make
   const rulings = standingRows(), old = $("waiting").querySelector(".rulings"), kept = rulings.length && old && writing(old) ? old : null;
   const at = kept?.contains(document.activeElement) ? document.activeElement : null;
-  const all = board.waiting, w = all.filter((t) => passes(t, waitingFilter)), said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
+  const all = [...(notMine() ? [] : board?.waiting ?? []), ...decisions], merges = notMine() ? [] : merged, w = all.filter((t) => passes(t, waitingFilter)), said = { game: "as chosen in the game", account: "as you chose it", default: "" }[player.from] ?? "";
   $("waiting").replaceChildren(...[
     el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
       alt: "", class: "sprite", title: `${player.player}${said ? `, ${said}` : ""}` }),
@@ -687,9 +690,30 @@ function drawItem(it, canEdit, t) {
     f.addEventListener("submit", (e) => { e.preventDefault(); f.querySelector("button").disabled = true; change({ action: "note", text: f.elements.text.value }, err); });
     return f;
   })();
+  // E-80: a decision waits on whoever made the ticket; and it is theirs, or an admin's, to delete
+  const decide = canEdit && it.state === "needs-decision" && (() => {
+    const f = el("form", { class: "answer" }, el("h3", {}, "YOUR ANSWER"), el("label", {}, "It needs a decision. In your own words",
+      el("textarea", { name: "text", rows: 4, maxlength: 4000 })), el("div", { class: "actions" }, el("button", { class: "primary" }, "ANSWER")));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const b = f.querySelector("button");
+      b.disabled = true;
+      await change({ action: "answer", text: f.elements.text.value }, err);
+      b.disabled = false;
+    });
+    return f;
+  })();
+  const gone = canEdit && el("p", {}, el("button", { class: "link", onclick: async () => {
+    if (!confirm(`Delete ${it.id}? It leaves every list.`)) return;
+    try {
+      await api("POST", `/api/item/${encodeURIComponent(it.id)}`, { action: "delete" });
+      $("ticket").close();
+      document.dispatchEvent(new CustomEvent("spaces-changed"));
+    } catch (e) { err.textContent = e.message; }
+  } }, "DELETE IT"));
   const notes = [...it.notes].reverse();
   $("ticket-body").replaceChildren(...[
-    title, meta, controls, edit, words, err,
+    title, meta, controls, edit, words, err, decide,
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
     t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,
@@ -699,7 +723,7 @@ function drawItem(it, canEdit, t) {
     ...notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text)))),
     it.history.length && el("details", { class: "changes" }, el("summary", {}, `ITS HISTORY (${it.history.length})`),
       el("ol", {}, [...it.history].reverse().map((h) => el("li", {}, el("small", { class: "dim" }, `${day(h.at)} · ${h.by} `), h.what)))),
-    it.mirrored && el("p", { class: "dim small" }, "Mirrored from Redmine: it changes there until the cut-over (E-11).",
+    gone, it.mirrored && el("p", { class: "dim small" }, "Mirrored from Redmine: it changes there until the cut-over (E-11).",
       it.redmine ? [" ", el("a", { href: `http://roverbyteseer:3333/issues/${it.redmine}`, target: "_blank", rel: "noopener" }, "Open it in Redmine ↗")] : null)]
     .filter(Boolean));
 }
@@ -741,7 +765,17 @@ async function load() {
   draw();
   drawTalking();
   void loadStop();
+  void loadDecisions();
 }
+
+/** E-80: the decisions that wait on whoever is signed in */
+async function loadDecisions() {
+  let now = [];
+  if (me() && !me().mustChange) try { now = (await api("GET", "/api/waiting")).waiting; } catch { /* a host, or nobody */ }
+  decisions = now;
+  if (board) drawWaiting();
+}
+document.addEventListener("spaces-changed", loadDecisions);
 
 function fromHash() {
   if (location.hash === "#talk" || location.hash === "#talk=all") { talkAll = location.hash === "#talk=all"; openTalk(); return; }
@@ -758,5 +792,5 @@ fromHash();
 addEventListener("hashchange", fromHash);
 setInterval(() => { if (document.visibilityState === "visible") load().catch(() => {}); }, REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && board && Date.now() - new Date(board.at) > REFRESH_MS) load(); });
-document.addEventListener("me", () => { void loadStop(); draw(); if ($("ticket").open && shown) openTicket(shown); });   // signed in: the answer appears
+document.addEventListener("me", () => { decisions = []; void loadDecisions(); void loadStop(); draw(); if ($("ticket").open && shown) openTicket(shown); });   // signed in: the answer appears
 document.addEventListener("open-ticket", (e) => openTicket(e.detail));   // from THE SPACES (spaces.js)

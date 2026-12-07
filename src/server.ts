@@ -99,7 +99,7 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
-import type { Tenancies } from "./tenancies.ts";
+import type { LevelView, Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
@@ -476,13 +476,16 @@ export function makeServer(o: Options): Server {
     const signed: Who = o.accounts.who(cookie(req, COOKIE), bearer);
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
+    if (bearer && !signed && o.accounts.keyWaits(bearer)) throw new Refused("An admin hasn't approved this account yet.", 403);   // E-80
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
     const observer = !!signed?.account.observer;   // E-78
     if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
     const inside = !!who && !who.limited;
-    // E-78: what was the house's alone while nobody else could sign in stays so: an admin's, and the agents'. E-12's working
-    // memory, the spaces kept private, the types and tenancies, what a machine is at.
-    const house = inside && (who!.account.admin || who!.account.kind === "agent");
+    // E-78: what was the house's alone while nobody else could sign in stays so: an admin's, and the house's agents'. E-12's
+    // working memory, what a machine is at. E-80: the spaces, types and tenancies are read by everyone signed in; a
+    // contributor changes only what they made, the house anyone's. A daemon that registered itself is not the house's.
+    const house = inside && (who!.account.admin || (who!.account.kind === "agent" && !who!.account.guest));
+    const changes = inside && !observer, mine = who ? actorOf(who.account) : "";
     const mindOf = (lane: string) => (house && o.minds ? o.minds.held(lane) : null);
     // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
@@ -515,10 +518,16 @@ export function makeServer(o: Options): Server {
     }
 
     if (path === "/api/register" && method === "POST") {   // E-78
-      let wrong: unknown = null;
-      try { o.accounts.couldRegister(String(body.name ?? ""), String(body.password ?? "")); } catch (e) { wrong = e; }
+      let wrong: unknown = null, pick: number | null = null;
+      const daemon = body.kind === "daemon";   // E-80, experimental
+      try { if (daemon) { o.accounts.couldName(String(body.name ?? "")); pick = avatar(body.avatar ?? null); } else o.accounts.couldRegister(String(body.name ?? ""), String(body.password ?? "")); } catch (e) { wrong = e; }
       if (askedTooMuch(client, !wrong)) throw new Refused("Too many people asked just now. Try again in an hour.", 429);
       if (wrong) throw wrong;
+      if (daemon) {
+        const d = o.accounts.registerDaemon(String(body.name ?? ""), pick);
+        log(`${client} asked for a daemon's account${d.kept ? "" : ", by a name that is taken"}`);
+        return json(res, { waiting: true, key: d.key }, 202);
+      }
       const kept = await o.accounts.register(String(body.name ?? ""), String(body.password ?? ""));
       log(`${client} asked for an account${kept ? "" : ", by a name that is taken"}`);
       return json(res, { waiting: true }, 202);   // the same for a name that is taken
@@ -614,29 +623,37 @@ export function makeServer(o: Options): Server {
     // ---- TYPES and TENANCIES (E-35): signed in only, since a tenancy may hold a life ------------------------------------
     if ((path === "/api/types" || path === "/api/tenancies") && method === "GET") {
       if (!inside) throw new Refused("Sign in to see the types and tenancies.", 401);
-      if (!house) throw new Refused("The types and tenancies are an admin's.", 403);
       if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
       if (path === "/api/types")
-        return json(res, { types: o.tenancies.types(), states: o.tenancies.states(), modes: px.RUN_MODES, components: px.COMPONENTS,
+        return json(res, { types: o.tenancies.types().map(({ maker, ...t }) => ({ ...t, canEdit: changes && (house || maker === mine) })), canMake: changes, states: o.tenancies.states(), modes: px.RUN_MODES, components: px.COMPONENTS,
                            phases: px.PHASES, levelsMost: px.LEVELS_MOST });
-      return json(res, { tenancies: o.tenancies.list() });
+      const may = ({ maker, children, ...l }: LevelView): object => ({ ...l, canEdit: changes && (house || maker === mine), children: children.map(may) });
+      return json(res, { tenancies: o.tenancies.list().map(may) });
     }
     if (path === "/api/spaces" && method === "GET") {
       if (!o.spaces) return json(res, { spaces: [], canMake: false, why: "This site keeps no PRAXIS." });
-      return json(res, { spaces: o.spaces.list(house), canMake: house });
+      return json(res, { spaces: o.spaces.list(inside), canMake: changes });
     }
     const spaceAt = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})$/.exec(path);
     if (spaceAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const s = o.spaces.space(spaceAt[1], house);
-      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: inside && !observer && !o.spaces.mirrored(s),
-                         canReach: house && o.spaces.canReach(s, actorOf(who!.account), who!.account.admin) });
+      const s = o.spaces.space(spaceAt[1], inside);
+      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: changes && !o.spaces.mirrored(s),
+                         canReach: changes && o.spaces.canReach(s, mine, who!.account.admin) });
     }
     const itemAt = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
     if (itemAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const it = o.spaces.item(itemAt[1], house);
-      return json(res, { item: it, canEdit: inside && !observer && !it.mirrored });
+      const it = o.spaces.item(itemAt[1], inside);
+      return json(res, { item: it, canEdit: changes && o.spaces.canChange(it.id, mine, house) });
+    }
+    // E-80: the decisions that wait on whoever asks: the site's own tickets they made. One made by someone who can't answer
+    // it here -- closed, an observer now, a lane's agent -- waits on the admins.
+    if (path === "/api/waiting" && method === "GET") {
+      if (!inside) throw new Refused("Sign in first.", 401);
+      const answers = new Set(o.accounts.list().filter((a) => !a.disabled && (a.level === "admin" || a.level === "contributor")).map(actorOf));
+      const rows = (o.spaces?.waiting() ?? []).filter((r) => changes && (r.maker === mine || (who!.account.admin && !answers.has(r.maker))));
+      return json(res, { waiting: rows.map(({ maker, ...r }) => r) });
     }
 
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
@@ -723,11 +740,7 @@ export function makeServer(o: Options): Server {
     }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
-    if (method === "POST" && !house && /^\/api\/(spaces|space\/[A-Z0-9]+|types|tenancies|tenancy\/.+)$/.test(path)) throw new Refused("Only an admin can do that.", 403);   // E-78
     if (o.spaces && method === "POST") {
-      // a contributor changes tickets only in a space they can read (E-78)
-      const inSpace = /^\/api\/(?:space\/([A-Z][A-Z0-9]{0,9})\/items|item\/([A-Z][A-Z0-9]{0,9})-[0-9]{1,6})$/.exec(path);
-      if (inSpace) o.spaces.space(inSpace[1] ?? inSpace[2], house);
       if (path === "/api/spaces") {
         const s = o.spaces.makeSpace(actorOf(me), body);
         log(`${addr} ${me.name} made the space ${s.title} (${s.prefix}-)`);
@@ -748,12 +761,17 @@ export function makeServer(o: Options): Server {
         return json(res, { item: o.spaces.item(handle, true), canEdit: true }, 201);
       }
       const change = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
-      if (change) return json(res, { item: o.spaces.change(actorOf(me), change[1], body), canEdit: true });
+      if (change && body.action === "delete") {   // E-80
+        o.spaces.remove(mine, change[1], house);
+        log(`${addr} ${me.name} deleted ${change[1]}`);
+        return json(res, { deleted: true });
+      }
+      if (change) return json(res, { item: o.spaces.change(mine, change[1], body, house), canEdit: true });
     }
 
     if (o.tenancies && method === "POST") {
       if (path === "/api/types") {
-        const t = o.tenancies.saveType(actorOf(me), body.form);
+        const t = o.tenancies.saveType(mine, body.form, house);
         log(`${addr} ${me.name} kept the type ${t.name}`);
         return json(res, { type: t }, 201);
       }
@@ -764,12 +782,12 @@ export function makeServer(o: Options): Server {
       }
       const at = /^\/api\/tenancy\/([0-9a-f-]{36})\/(levels|words)$/.exec(path);
       if (at && at[2] === "levels") {
-        const l = o.tenancies.addLevel(actorOf(me), at[1], body);
+        const l = o.tenancies.addLevel(mine, at[1], body, house);
         log(`${addr} ${me.name} made the level ${l.title} (${l.prefix}-)`);
         return json(res, { level: l }, 201);
       }
       if (at) {
-        const l = o.tenancies.reword(actorOf(me), at[1], body);
+        const l = o.tenancies.reword(mine, at[1], body, house);
         log(`${addr} ${me.name} changed the words of ${l.title} (${l.prefix}-)`);
         return json(res, { level: l });
       }
@@ -848,7 +866,7 @@ export function makeServer(o: Options): Server {
       else if (action === "host" || action === "unhost") r = { account: o.accounts.setHost(me, id, action === "host") };
       else if (action === "avatar") {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
-        if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);
+        if (a.kind === "agent" && !a.guest && a.avatar != null) await toRedmine(a.name, a.avatar);
         r = { account: a };
       }
       else throw new Refused("No such action.");

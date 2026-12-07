@@ -29,6 +29,7 @@ type Hashed = { salt: string; hash: string; n: number };
 export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
   host?: boolean;             // E-66: a HOST, who may start a session at /play and is a visitor everywhere else (server.ts)
+  guest?: boolean;            // E-80: a daemon that registered itself: never a lane, never the house's
   observer?: boolean;         // E-78: an OBSERVER, who looks and changes nothing (server.ts)
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
@@ -42,7 +43,7 @@ type Data = { accounts: Account[]; sessions: Session[];
               egg?: Hashed & { changed: string; by: string | null; seeded?: string; folded?: boolean };
               passes?: { hash: string; until: string }[];
               waiting?: Waiting[] };
-type Waiting = { id: string; name: string; password: Hashed; at: string };   // E-78: registered, not yet an account
+type Waiting = { id: string; name: string; password?: Hashed; key?: Account["key"]; avatar?: number | null; at: string };   // E-78: registered, not yet an account
 
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000, LIMITED_MS = 15 * 60 * 1000, EGG_PASS_MS = 30 * 24 * 60 * 60 * 1000;
 export const EGG_LEAST = 6;
@@ -51,7 +52,7 @@ export const PASSWORD_LEAST = 10;
 /** E-78: a person's level. HOST (E-66) is the admin's to give to someone who has an account. */
 export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APPROVED_AS = ["admin", "contributor", "observer"] as const;
 export type Level = (typeof LEVELS)[number];
-export const levelOf = (a: Account): Level | null => (a.kind !== "person" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
+export const levelOf = (a: Account): Level | null => (a.kind !== "person" && !a.guest ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
 const WORK_MOST = 8, SESSIONS_MOST = 20;
 export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
 // names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
@@ -78,7 +79,7 @@ export type Player = (typeof PLAYERS)[number];
 export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
 
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
+  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a), guest: !!a.guest,
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
@@ -110,7 +111,7 @@ export class Accounts {
   list() { return this.data.accounts.map(shown); }
   /** THE DASHBOARD's lanes (E-1): each agent account that is open, by its name, with its daemon. Nothing else of it. */
   agents(): Map<string, number | null> {
-    return new Map(this.data.accounts.filter((a) => a.kind === "agent" && !a.disabled).map((a) => [a.name, a.avatar]));
+    return new Map(this.data.accounts.filter((a) => a.kind === "agent" && !a.guest && !a.disabled).map((a) => [a.name, a.avatar]));
   }
   get(id: string) { return this.data.accounts.find((a) => a.id === id) ?? null; }
   byName(name: string) { return this.data.accounts.find((a) => a.name === name.trim().toLowerCase()) ?? null; }
@@ -123,7 +124,7 @@ export class Accounts {
     const a = this.byName(String(name || ""));
     // the same work whether or not the name exists, so the time taken does not tell
     const w = a ? null : this.waitingBy(String(name || ""));
-    const ok = a?.password ? await this.check(password, a.password) : w ? await this.check(password, w.password) : (await this.hash(String(password || "")), false);
+    const ok = a?.password ? await this.check(password, a.password) : w?.password ? await this.check(password, w.password) : (await this.hash(String(password || "")), false);
     if (w && ok) throw new Refused("An admin hasn't approved this account yet.", 403);   // said only to whoever registered it
     if (!a || !ok || a.kind !== "person" || a.disabled) throw new Refused("That name and password don't match.", 401);
     if (a.firstPassword && !home)
@@ -161,6 +162,27 @@ export class Accounts {
     (this.data.waiting = (this.data.waiting ?? []).filter((w) => live.has(w.id))).push({ id: randomUUID(), name, password: hashed, at: this.iso() });
     this.save();
     return true;
+  }
+
+  /** E-80, experimental: a daemon asks for an account. Its key is shown this once and opens nothing until an admin approves
+   *  it; a name that is taken is given a key like any other, which never will. */
+  registerDaemon(name: string, avatar: number | null): { key: string; kept: boolean } {
+    name = this.named(name);
+    if (this.waiting().length >= WAITING_MOST) throw new Refused("Too many people are waiting for an answer. Try again another day.", 429);
+    const key = token("eud_");
+    if (kept(name) || this.byName(name) || this.waitingBy(name)) return { key, kept: false };
+    const live = new Set(this.waiting().map((w) => w.id));
+    (this.data.waiting = (this.data.waiting ?? []).filter((w) => live.has(w.id)))
+      .push({ id: randomUUID(), name, key: { hash: sha(key), shown: key.slice(0, 8) }, avatar, at: this.iso() });
+    this.save();
+    return { key, kept: true };
+  }
+  /** throws when it could never be an account's name */
+  couldName(name: string) { this.named(name); }
+  /** is this a registered daemon's key, not yet approved? */
+  keyWaits(key: string) {
+    const h = sha(key), w = (this.data.waiting ?? []).find((x) => x.key?.hash === h);
+    return !!w && this.waiting().some((x) => x.id === w.id);
   }
 
   signOut(cookie: string | null) {
@@ -220,15 +242,17 @@ export class Accounts {
   /** E-78: who waits for an account. A request nobody answers is let go after thirty days. */
   waiting() {
     const since = new Date(this.now() - WAITING_MS).toISOString();
-    return (this.data.waiting ?? []).filter((w) => w.at > since).map(({ id, name, at }) => ({ id, name, at }));
+    return (this.data.waiting ?? []).filter((w) => w.at > since).map(({ id, name, at, key, avatar }) => ({ id, name, at, kind: (key ? "agent" : "person") as Kind, avatar: avatar ?? null }));
   }
   /** An admin's yes, with the level they picked: there is no other. */
   approve(by: Account, id: string, level: unknown) {
     this.mustBeAdmin(by);
     if (!(APPROVED_AS as readonly unknown[]).includes(level)) throw new Refused("Pick a level: admin, contributor or observer.");
     const w = this.mustWait(id);
+    if (w.key && level === "admin") throw new Refused("A daemon is a contributor or an observer.");
     if (this.byName(w.name)) throw new Refused(`There is already an account called ${w.name}.`, 409);
-    const a: Account = { id: randomUUID(), name: w.name, kind: "person", admin: level === "admin", avatar: null, password: w.password, made: this.iso(), madeBy: by.id };
+    const a: Account = { id: randomUUID(), name: w.name, kind: w.key ? "agent" : "person", admin: level === "admin", avatar: w.avatar ?? null,
+                         ...(w.key ? { guest: true, key: w.key } : { password: w.password }), made: this.iso(), madeBy: by.id };
     if (level === "observer") a.observer = true;
     this.data.accounts.push(a);
     this.data.waiting = this.data.waiting!.filter((x) => x.id !== id);
@@ -245,7 +269,8 @@ export class Accounts {
   setLevel(by: Account, id: string, level: unknown) {
     this.mustBeAdmin(by);
     const a = this.mustGet(id);
-    if (a.kind !== "person") throw new Refused("An agent has no level.");
+    if (a.kind !== "person" && !a.guest) throw new Refused("An agent has no level.");
+    if (a.guest && level !== "contributor" && level !== "observer") throw new Refused("A daemon is a contributor or an observer.");
     if (!(LEVELS as readonly unknown[]).includes(level)) throw new Refused("A level is admin, contributor, observer or host.");
     if (a.id === by.id) throw new Refused("You can't change your own level.");
     a.admin = level === "admin";
@@ -305,7 +330,7 @@ export class Accounts {
    *  is made and not kept anywhere -- the admin makes a NEW KEY in ACCOUNTS when the lane needs one. */
   async laneDaemon(lane: string, species: number): Promise<"made" | "changed" | "same"> {
     const a = this.byName(lane);
-    if (a && a.kind !== "agent") throw new Refused(`${lane} is a person's account, not a lane's.`, 409);
+    if (a && (a.kind !== "agent" || a.guest)) throw new Refused(`${lane} is a person's account, not a lane's.`, 409);
     if (a) {
       if (a.avatar === species) return "same";
       a.avatar = species; this.save(); return "changed";

@@ -176,8 +176,8 @@ function asking(w) {
     await drawAccounts();
   };
   const yes = el("button", { class: "primary", disabled: true, onclick: () => (pick.value !== "admin" || confirm(`Make ${w.name} an admin? An admin can do everything you can.`)) && answer({ do: "approve", level: pick.value }) }, "APPROVE");
-  const pick = levels({ "aria-label": `${w.name}'s level`, onchange: () => { yes.disabled = !pick.value; } }, null, LEVELS.slice(0, 3));
-  return el("li", { class: "row" }, el("div", { class: "grow" }, el("b", {}, w.name.toUpperCase()), el("small", {}, `asked ${when(w.at)}`)), pick, yes,
+  const pick = levels({ "aria-label": `${w.name}'s level`, onchange: () => { yes.disabled = !pick.value; } }, null, LEVELS.slice(w.kind === "agent" ? 1 : 0, 3));
+  return el("li", { class: "row" }, w.kind === "agent" && sprite(w.avatar), el("div", { class: "grow" }, el("b", {}, w.name.toUpperCase()), w.kind === "agent" && el("span", { class: "tag warn" }, "A DAEMON"), el("small", {}, `asked ${when(w.at)}`)), pick, yes,
     el("button", { onclick: () => confirm(`Refuse ${w.name}?`) && answer({ do: "refuse" }) }, "REFUSE"));
 }
 
@@ -200,11 +200,11 @@ async function drawAccounts() {
       el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, line)),
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
       el("button", { onclick: act("reset") }, a.kind === "agent" ? "NEW KEY" : "NEW PASSWORD"),
-      a.kind === "person" && a.id !== me.id && levels({ "aria-label": `${a.name}'s level`, onchange: async (ev) => {
+      (a.kind === "person" || a.guest) && a.id !== me.id && levels({ "aria-label": `${a.name}'s level`, onchange: async (ev) => {
         const level = ev.target.value;
         if (level !== "admin" || confirm(`Make ${a.name} an admin? An admin can do everything you can.`)) await act("level", { level })();
         await drawAccounts();   // as it now stands, whether or not it changed
-      } }, a.level),
+      } }, a.level, a.guest ? LEVELS.slice(1, 3) : LEVELS),
       a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"));
   };
   $("asking-section").hidden = !waiting?.length;

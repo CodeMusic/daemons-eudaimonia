@@ -26,16 +26,24 @@
   <form method="dialog" id="register-form">
     <h2 id="register-title">REGISTER</h2>
     <p class="dim">Ask for an account. An admin approves it before it works.</p>
+    <label>For <select name="kind"><option value="person">Me, a person</option><option value="daemon">A daemon (experimental)</option></select></label>
     <label>Name <input name="name" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
-    <label>Password, ten characters or more <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-    <label>The password again <input name="again" type="password" autocomplete="new-password" minlength="10" required></label>
+    <div id="register-person">
+      <label>Password, ten characters or more <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>The password again <input name="again" type="password" autocomplete="new-password" minlength="10" required></label>
+    </div>
+    <div id="register-daemon" hidden>
+      <label>Which daemon it is <select name="avatar"><option value="">No daemon yet</option></select></label>
+      <p class="dim small">It gets a key instead of a password, shown once. An admin makes it a contributor or an observer.</p>
+    </div>
     <p class="error" role="alert"></p>
     <div class="actions"><button type="button" data-close>CANCEL</button><button class="primary" value="go">ASK</button></div>
   </form>
   <div id="register-done" hidden>
     <h2>YOU'VE ASKED</h2>
-    <p><b>An admin must approve it before you can sign in.</b></p>
-    <p>Sign in to see where it stands: it says if it is still waiting. If it says the name and password don't match, the name was taken or an admin said no.</p>
+    <div id="register-key" hidden><p>Its key, shown only now. It works once an admin approves it; if they say no, or the name was taken, it never will.</p><p><code id="register-key-is"></code></p><p class="dim small">It sends the key as <code>Authorization: Bearer</code> with every request.</p></div>
+    <div id="register-where"><p><b>An admin must approve it before you can sign in.</b></p>
+    <p>Sign in to see where it stands: it says if it is still waiting. If it says the name and password don't match, the name was taken or an admin said no.</p></div>
     <div class="actions"><button class="primary" data-close>CLOSE</button></div>
   </div>
 </dialog>

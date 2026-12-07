@@ -51,6 +51,9 @@ export const actorOf = (account: { kind: string; name: string }) => `${account.k
 
 const text = (v: unknown) => (v == null ? "" : String(v));
 
+/** E-80: the state in which a ticket waits on whoever made it */
+const WAITS = "needs-decision";
+
 export class Spaces {
   readonly px: Praxis;
   /** called after every change made here: the change goes to the always-on replica */
@@ -211,12 +214,41 @@ export class Spaces {
     return this.px.item(id)!.handle;
   }
 
-  /** a change to a ticket of the site's own: a field set, a state moved into, or a note written */
-  change(by: string, handle: string, o: Record<string, unknown>) {
+  /** E-80: may this account change the ticket? The one who made it, or with `any` -- an admin, the house's agents -- anyone's */
+  canChange(handle: string, by: string, any: boolean) {
+    const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
+    const s = m && this.px.spaces().find((x) => x.prefix === m[1] && x.form?.name === FORM_NAME && !x.archived);
+    if (!s || this.mirrored(s)) return false;
+    return any || this.px.numbered(s.id, Number(m![2]))?.maker === by;
+  }
+
+  /** E-80: the site's own tickets that need a decision, each with who made it */
+  waiting(): (Row & { maker: string })[] {
+    return this.list(true).filter((v) => !v.mirrored).flatMap((v) => {
+      const s = this.px.space(v.id)!;
+      return this.rows(s).filter((r) => r.state === WAITS).map((r) => ({ ...r, maker: this.px.numbered(s.id, Number(r.id.split("-")[1]))!.maker }));
+    });
+  }
+
+  /** E-80: a ticket of the site's own deleted: out of every list, its history kept */
+  remove(by: string, handle: string, any: boolean) {
+    const { it } = this.mine(by, handle, any);
+    this.px.archive(it.id, true, { actor: by });
+    this.changed();
+  }
+
+  private mine(by: string, handle: string, any: boolean) {
     const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
     if (!m) throw new Refused(`No ticket ${handle} here.`, 404);
     const s = this.own(m[1]), it = this.px.numbered(s.id, Number(m[2]));
     if (!it || it.archived) throw new Refused(`No ticket ${handle} here.`, 404);
+    if (!any && it.maker !== by) throw new Refused(`${handle} is ${actorName(it.maker)}'s: only they or an admin change it.`, 403);
+    return { s, it };
+  }
+
+  /** a change to a ticket of the site's own: a field set, a state moved into, a note written, or a decision made */
+  change(by: string, handle: string, o: Record<string, unknown>, any = false) {
+    const { s, it } = this.mine(by, handle, any);
     const action = text(o.action);
     if (action === "set") {
       const f = text(o.field);
@@ -231,6 +263,12 @@ export class Spaces {
       if (!t) throw new Refused("A note needs words.");
       if (t.length > TEXT_MOST) throw new Refused("That note is too long.");
       this.px.note(it.id, t, { actor: by });
+    } else if (action === "answer") {   // E-80: the decision, and back to work
+      const t = text(o.text).trim();
+      if (it.state !== WAITS) throw new Refused(`${handle} waits on nobody now.`, 409);
+      if (!t) throw new Refused("Write your answer.");
+      if (t.length > TEXT_MOST) throw new Refused("That answer is too long.");
+      this.px.transaction(() => { this.px.note(it.id, t, { actor: by }); this.px.state(it.id, "in-progress", { actor: by }); });
     } else throw new Refused("No such change.");
     this.changed();
     return this.item(handle, true);
