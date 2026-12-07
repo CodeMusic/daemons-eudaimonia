@@ -3,6 +3,7 @@
 // hidden from them (a card, an entry, a heart not yet shown) is never in it. Nothing is counted by a person's name.
 import { randomInt, randomUUID } from "node:crypto";
 import { Refused } from "./accounts.ts";
+import type { Team, Ticket } from "./linear.ts";
 import { type Theme, theme } from "./play_theme.ts";
 
 export const KINDS = ["gameplan", "levelup", "finetuning", "both"] as const;
@@ -56,9 +57,12 @@ export function offered(votes: readonly string[], deck: readonly string[]): stri
 
 // ---- what a room holds --------------------------------------------------------------------------------------------------
 export type Person = { id: string; name: string; pass: string };
-type Item = { id: string; title: string; number: string | null; hand: Hand | null };
+export type Item = { id: string; title: string; number: string | null; hand: Hand | null;
+                     /** a Linear ticket (play_linear.ts), and how saving its number went */
+                     ticket?: Ticket; saved?: { state: "saving" | "saved" | "failed" | "ask"; why?: string; of?: string; estimate?: string }; saving?: Promise<void> };
 type Plan = { deck: string[]; items: Item[]; at: string | null; votes: Record<string, string>; shown: boolean; hand: Hand | null;
-              showings: number; again: boolean; streak: number; auto: boolean; hands: Hand[]; rest: number | null };
+              showings: number; again: boolean; streak: number; auto: boolean; hands: Hand[]; rest: number | null;
+              teams?: Record<string, Team & { cycle: string | null }> };
 export const COLUMNS = ["start", "keep", "stop", "dial"] as const;
 export type Column = (typeof COLUMNS)[number];
 const PLAIN: Record<Column, string> = { start: "start doing", keep: "keep doing", stop: "stop doing", dial: "turn a dial" };
@@ -70,7 +74,8 @@ type Retro = { theme: Theme; columns: Column[]; phase: Phase; until: number | nu
                loves: Record<string, string[]>; actions: Action[] };
 export type Kept = { code: string; kind: Kind; title: string; owner: string; host: string; runner: string | null; people: Person[];
                      /** everyone who was ever here, so an entry keeps its writer's name after they go */
-                     known: Record<string, string>; made: number; touched: number; ended: number | null; plan: Plan | null; retro: Retro | null };
+                     known: Record<string, string>; made: number; touched: number; ended: number | null; plan: Plan | null; retro: Retro | null;
+                     sent?: { id: string; ticket: Ticket | null; file: boolean; sending: boolean; actions: Record<string, { id: string; ticket: Ticket | null }> } };
 export type Act = Record<string, unknown>;
 
 const words = (v: unknown, most: number = MOST.text) => Array.from(String(v ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim()).slice(0, most).join("");
@@ -174,6 +179,14 @@ export class Room {
     p.at = at; p.votes = {}; p.shown = false; p.hand = null; p.again = again;
   }
 
+  addItems(list: { title: string; ticket?: Ticket }[]) {
+    const p = this.kept.plan!;
+    if (!list.length) return;
+    if (p.items.length + list.length > MOST.items) throw new Refused(`At most ${MOST.items} items.`);
+    for (const x of list) p.items.push({ id: randomUUID(), title: words(x.title), number: null, hand: null, ...(x.ticket ? { ticket: x.ticket } : {}) });
+    if (!p.at) this.round(p, p.items.find((i) => i.number === null)!.id);
+  }
+
   private planAct(p: Plan, me: string, a: Act, id: string, runs: () => void, online: ReadonlySet<string>, now: number) {
     const item = p.items.find((i) => i.id === id);
     switch (a.do) {
@@ -181,10 +194,7 @@ export class Room {
         runs();
         const titles = String(a.text ?? "").slice(0, 16_000).split("\n").map((l) => words(l)).filter(Boolean);
         if (!titles.length) throw new Refused("Type what to vote on.");
-        if (p.items.length + titles.length > MOST.items) throw new Refused(`At most ${MOST.items} items.`);
-        for (const title of titles) p.items.push({ id: randomUUID(), title, number: null, hand: null });
-        if (!p.at) this.round(p, p.items.find((i) => i.number === null)!.id);
-        return;
+        return this.addItems(titles.map((title) => ({ title })));
       }
       case "drop":
         runs();
@@ -316,9 +326,11 @@ export class Room {
       people: k.people.map((x) => ({ id: x.id, name: x.name, here: online.has(x.id), host: x.id === k.host, runner: x.id === k.runner,
                                      voted: p ? !!p.votes[x.id] : undefined, card: p?.shown ? p.votes[x.id] ?? null : undefined })),
       plan: p && {
-        deck: p.deck, extra: [UNSURE, COFFEE], items: p.items, at: p.at, mine: p.votes[me] ?? null, shown: p.shown, auto: p.auto, rest: p.rest,
+        deck: p.deck, extra: [UNSURE, COFFEE], items: p.items.map(({ id, title, number, hand, ticket, saved }) => ({ id, title, number, hand, key: ticket?.key ?? null, url: ticket?.url || null,
+                                                                          team: ticket?.team ?? null, saved: ticket && this.runs(me) ? saved ?? null : null })), at: p.at, mine: p.votes[me] ?? null, shown: p.shown, auto: p.auto, rest: p.rest,
         showings: p.showings, hand: p.hand, offered: p.shown ? offered(Object.values(p.votes), p.deck) : null,
         coffees: p.shown ? Object.values(p.votes).filter((v) => v === COFFEE).length : 0,
+        teams: me === k.host ? Object.values(p.teams ?? {}) : [],
         edges: p.shown && p.hand === "longshot" ? this.edges(p) : null,
       },
       retro: r && {
@@ -337,6 +349,17 @@ export class Room {
   private edges(p: Plan) {
     const at = Object.entries(p.votes).filter(([, c]) => p.deck.includes(c)).sort((a, b) => p.deck.indexOf(a[1]) - p.deck.indexOf(b[1]));
     return at.length < 2 ? null : [at[0][1], at[at.length - 1][1]];
+  }
+
+  /** A retro in short: what is to be done, and what was most loved in each column. No name that was hidden is in it. */
+  summary(): string {
+    const r = this.kept.retro!, n = this.hearts(r), v: string[] = [];
+    if (r.actions.length) v.push("## Action items", "", ...r.actions.map((x) => `- ${md(x.text)}${x.owner ? `, ${md(x.owner)}` : ""}`), "");
+    for (const c of r.columns) {
+      const top = this.ranked(r).filter((e) => e.column === c && !e.under).slice(0, 3);
+      if (top.length) v.push(`## ${r.theme[c]} (${PLAIN[c]})`, "", ...top.map((e) => `- ${md(e.text)}${n.get(e.id) ? ` (${n.get(e.id)} ❤)` : ""}`), "");
+    }
+    return v.join("\n").trim();
   }
 
   /** The whole of it as Markdown, with only what `me` may see. */

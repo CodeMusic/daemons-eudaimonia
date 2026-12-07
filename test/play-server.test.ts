@@ -9,6 +9,7 @@ import type { Server } from "node:http";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { ENDED_MS, IDLE_MS, Play } from "../src/play_server.ts";
+import { Linear } from "../src/linear.ts";
 import { makeServer } from "../src/server.ts";
 
 let server: Server, base = "", play: Play, dir = "", clock = Date.now(), admin = "", host = "";
@@ -20,7 +21,8 @@ before(async () => {
   writeFileSync(join(root, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
   const accounts = new Accounts(join(root, "accounts.json"), 1 << 10);
   await accounts.open();
-  play = new Play({ dir, now: () => clock, log: (l) => logs.push(l) });
+  const linear = new Linear({ file: join(root, "linear.json"), client: "c", back: "https://x.test/play/linear", fetch: (async () => { throw new Error("no network"); }) as any });
+  play = new Play({ dir, linear, now: () => clock, log: (l) => logs.push(l) });
   server = makeServer({ accounts, avatars: new Avatars(join(root, "cards.json"), root), web: join(import.meta.dirname, "..", "web"),
                         log: (l) => logs.push(l), play });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -147,4 +149,27 @@ test("ten wrong codes and it waits; right ones are never counted; another site's
   assert.equal((await call("GET", "/api/play/AAAAAN")).status, 429);
   const r = await fetch(base + at + "/join", { method: "POST", body: "{}", headers: { Origin: "https://example.test", "Content-Type": "application/json" } });
   assert.equal(r.status, 403);
+});
+
+test("Linear is the host's alone", async () => {
+  clock += 16 * 60_000;
+  const { at, pass } = await make(), ana = await joined(at, "Ana");
+  assert.equal((await call("GET", "/api/play/linear")).status, 401);
+  for (const c of [ana, pass]) assert.equal((await call("POST", at + "/linear", { do: "add", keys: ["ABC-1"] }, c)).status, 403);   // a room's pass is not a sign-in
+  for (const p of ["teams", "find", "connect"]) assert.equal((await call("POST", "/api/play/linear/" + p, {}, ana)).status, 401);
+  assert.deepEqual((await call("GET", "/api/play/linear", undefined, admin)).body, { set: true, who: null, remembered: {} });
+});
+
+test("what a host sends about Linear is never trusted", async () => {
+  const { at, pass, code } = await make(), both = `${admin}; ${pass}`, lin = (b: unknown) => call("POST", at + "/linear", b, both);
+  const p = (play as any).rooms.get(code).kept.plan;
+  p.teams = { t1: { id: "t1", key: "A", name: "A", sizes: [1], cycles: [], next: null, cycle: null } };
+  p.items = [{ id: "i1", title: "x", number: "1", hand: null, ticket: { id: "A-1", key: "A-1", title: "x", url: "", team: "t1" } }];
+  for (const team of ["__proto__", "constructor", {}, null]) assert.equal((await lin({ do: "cycle", team })).status, 404);
+  assert.equal(({} as any).cycle, undefined);
+  for (const estimate of [{ toString: null }, [], "x", -1, null]) assert.equal((await lin({ do: "save", id: "i1", estimate })).status, 400);
+  assert.equal((await lin({ do: "save", id: "i1" })).status, 200);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(p.items[0].saved.state, "failed");   // Linear is not connected: said, and the site still stands
+  assert.equal((await call("GET", at)).status, 200);
 });

@@ -107,3 +107,9 @@ button.pcard:hover:not(:disabled) { border-color: var(--accent); }
 @keyframes burst { from { transform: rotate(var(--a)) translateX(0); opacity: 0; } 8% { opacity: 1; } to { transform: rotate(var(--a)) translateX(min(22vw, 190px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .steam { animation: none; } }
 .play .sub { display: block; }
+.check.wide { display: flex; margin: 8px 0; }
+.items small.bad { color: var(--bad); max-width: 45%; }
+.summary { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border-radius: 8px; padding: 12px; font: inherit; font-size: 14px; }
+.play details { margin-top: 12px; }
+.play summary { cursor: pointer; letter-spacing: .06em; }
+.play a { color: var(--accent); }
