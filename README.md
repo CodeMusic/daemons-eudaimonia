@@ -45,6 +45,11 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   files THE METRONOME and a woken lane read (`~/.daemons/STOP`, `STOP-<lane>`), so it is offered only where THE METRONOME
   runs. A session at work finishes its step and ends (`src/stop.ts`).
 
+- **THE TESTS** (E-54, for anyone). Each suite's latest result: GitHub Actions' on each repository's main branch, and what
+  this machine's own suites leave in `~/.daemons/tests/` (DAEMONS' ROM smoke test) (`src/tests.ts`).
+- **NOTICES** (E-63), the bell, for a signed-in admin: read off the company log. One that wants a ruling is in WAITING ON
+  YOU too (`src/notices.ts`). **TRUSTED TO** (E-64), on a lane's page: its daemon's rungs and the user's switches
+  (`src/company_log.ts`, `web/ladders.js`).
 - **THE DEMOS** (E-27, at `/frm/`, for anyone). Each cycle's demo and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
