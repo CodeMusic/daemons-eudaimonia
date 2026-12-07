@@ -110,6 +110,8 @@ test("so many an hour from one address, so many waiting, and nothing waits for e
   assert.equal(last, 429);
   assert.equal((await call("POST", "/api/register", { name: "x", password: "short" }, { "X-Forwarded-For": "198.51.100.10" })).status, 400);
   for (let i = 0; i < 60; i++) last = (await call("POST", "/api/register", { name: "x", password: "short" }, { "X-Forwarded-For": `198.51.100.${20 + i}` })).status;
+  assert.equal(last, 400);   // junk shuts nobody else out
+  for (let i = 0; i < 40; i++) last = (await call("POST", "/api/register", { name: "admin", password: "long enough!!" }, { "X-Forwarded-For": `192.0.2.${i}` })).status;
   assert.equal(last, 429);   // from everywhere
   const a = new Accounts(null, 1 << 8, () => t);
   for (let i = 0; i < WAITING_MOST; i++) await a.register(`p${i}x`, PW);
@@ -140,6 +142,49 @@ test("an observer changes nothing; everyone but an admin is kept from what is an
   assert.equal(accounts.byName("an-contributor")!.admin, false);
   assert.equal((await as("contributor", "POST", "/api/avatar", { avatar: null })).status, 200);
   assert.equal((await as("observer", "GET", "/api/me")).body.account.level, "observer");
+});
+
+test("tries at once are still counted, a waiting name's too, and many at once from everywhere leave room for home", async () => {
+  const tries = (name: string, password: string, from: string) => Promise.all(Array.from({ length: 30 }, () => call("POST", "/api/signin", { name, password }, { "X-Forwarded-For": from }).then((r) => r.status)));
+  const wrong = await tries("admin", "not it at all", "192.0.2.200");
+  assert.ok(wrong.filter((s) => s === 401).length <= 8);
+  await accounts.register("cleo", PW);
+  const waiting: number[] = [];
+  for (let i = 0; i < 12; i++) waiting.push((await call("POST", "/api/signin", { name: "cleo", password: PW }, { "X-Forwarded-For": "192.0.2.201" })).status);
+  assert.deepEqual([waiting[0], waiting.at(-1)], [403, 429]);
+  for (let i = 0; i < 12; i++) assert.equal((await call("POST", "/api/signin", { name: "admin", password: PW }, { "X-Forwarded-For": "192.0.2.202" })).status, 200);   // right ones are not
+  const flood = Array.from({ length: 40 }, () => accounts.signIn("admin", "no no no no", false).catch((e) => e.status));
+  const mine = accounts.signIn("admin", PW, true);
+  assert.equal((await mine).account.name, "admin");
+  const statuses = await Promise.all(flood);
+  assert.ok(statuses.includes(503) && statuses.includes(401));
+  cookies.admin = (await accounts.signIn("admin", PW, false)).session;
+});
+
+test("an account closed while its request is still arriving does nothing", async () => {
+  const bad = await accounts.make(admin(), "mallory", "person", true), id = bad.account.id;
+  const first = await accounts.signIn("mallory", bad.secret, false);
+  const c = (await accounts.changePassword(accounts.get(id)!, bad.secret, PW)).session;
+  assert.ok(first);
+  const data = JSON.stringify({ name: "backdoor", kind: "person", level: "admin" });
+  const status = await new Promise<number>((resolve, reject) => {
+    const q = request({ host: "127.0.0.1", port, method: "POST", path: "/api/accounts", headers: { Host: NAME, Origin: `https://${NAME}`, "X-Forwarded-For": "203.0.113.9", "Content-Type": "application/json",
+      "Content-Length": String(data.length), Cookie: `eudaimonia=${encodeURIComponent(c)}` } }, (res) => { res.resume(); resolve(res.statusCode!); });
+    q.on("error", reject);
+    q.write(data.slice(0, 10));
+    setTimeout(() => { accounts.setDisabled(admin(), id, true); q.end(data.slice(10)); }, 60);
+  });
+  assert.equal(status, 401);
+  assert.equal(accounts.byName("backdoor"), null);
+});
+
+test("what was the house's alone stays an admin's", async () => {
+  for (const who of ["contributor", "observer"]) {
+    assert.equal((await as(who, "GET", "/api/types")).status, 403, who);
+    assert.equal((await as(who, "GET", "/api/tenancies")).status, 403, who);
+    assert.equal((await as(who, "GET", "/downdrift/hub/api/drifts")).status, 401, who);
+    for (const p of ["/api/spaces", "/api/space/HOME", "/api/types", "/api/tenancies"]) assert.equal((await as(who, "POST", p, {})).status, 403, `${who} ${p}`);
+  }
 });
 
 test("an observer's own password is theirs to change", async () => {

@@ -194,19 +194,24 @@ export function makeServer(o: Options): Server {
   const publicPlayer = o.publicPlayer ? new URL(o.publicPlayer).origin : null;
   const page = { "Content-Security-Policy": HEADERS["Content-Security-Policy"] + `; frame-src http://*:${port} https://*:${port}${publicPlayer ? " " + publicPlayer : ""}` };
 
+  // a try is counted before it is checked, so many at once are still so many; one that proves right is taken off again
   const failed = (addr: string) => {
+    if (fails.size > 5000) for (const [a, ts] of fails) if (!ts.some((x) => now() - x < FAILS_WINDOW_MS)) fails.delete(a);
     const t = now(), recent = (fails.get(addr) ?? []).filter((x) => t - x < FAILS_WINDOW_MS);
     recent.push(t);
     fails.set(addr, recent);
+    return t;
   };
+  const passed = (addr: string, t: number) => { const ts = fails.get(addr), i = ts?.indexOf(t) ?? -1; if (i >= 0) ts!.splice(i, 1); if (!ts?.length) fails.delete(addr); };
   const throttled = (addr: string) => (fails.get(addr) ?? []).filter((x) => now() - x < FAILS_WINDOW_MS).length >= FAILS_MOST;
 
   const asks: { t: number; addr: string }[] = [];   // E-78: registrations asked in the last hour
-  const askedTooMuch = (addr: string) => {
+  const badAsks: typeof asks = [];   // those that could never be kept: they count against whoever sent them, not against everyone
+  const askedTooMuch = (addr: string, good: boolean) => {
     const t = now();
-    while (asks.length && t - asks[0].t >= ASKS_WINDOW_MS) asks.shift();
-    if (asks.length >= ASKS_ALL || asks.filter((a) => a.addr === addr).length >= ASKS_MOST) return true;
-    asks.push({ t, addr });
+    for (const list of [asks, badAsks]) while (list.length && (t - list[0].t >= ASKS_WINDOW_MS || list.length > 5000)) list.shift();
+    if ((good && asks.length >= ASKS_ALL) || [...asks, ...badAsks].filter((a) => a.addr === addr).length >= ASKS_MOST) return true;
+    (good ? asks : badAsks).push({ t, addr });
     return false;
   };
 
@@ -234,7 +239,7 @@ export function makeServer(o: Options): Server {
     // C-507: THE DOWNDRIFT STUDIO -- the hub's, served here to someone signed in, its calls to the hub relayed (downdrift.ts)
     const studioName = /^downdrift\./i.test(req.headers.host ?? "");
     if (path === "/downdrift" || path.startsWith("/downdrift/") || (studioName && path === "/")) {
-      const who = o.accounts.who(cookie(req, COOKIE), null), signedIn = !!who && !who.limited && !who.account.host;   // E-66: never a HOST
+      const who = o.accounts.who(cookie(req, COOKIE), null), signedIn = !!who && !who.limited && (who.account.admin);   // E-78: the household's, so an admin's
       if (studioName && path === "/") {
         if (signedIn) { res.writeHead(302, { Location: "/downdrift/", ...HEADERS }).end(); return; }
         return file(res, join(o.web, "index.html"), "no-cache", page);   // the site's own sign-in; then on to the studio (app.js)
@@ -250,8 +255,8 @@ export function makeServer(o: Options): Server {
         let body: string | undefined;
         if (method === "POST") {   // from the studio's own page, as JSON -- as every browser POST here is
           if (!req.headers.origin || !sameSite(req.headers.origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
-          if (who!.account.observer) throw new Refused("An observer looks, and changes nothing.", 403);   // E-78
           body = JSON.stringify(await read(req));
+          if (!o.accounts.who(cookie(req, COOKIE), null)?.account.admin) throw new Refused("Sign in to EUDAIMONIA first.", 401);   // closed meanwhile
           log(`${who!.account.name} asks the hub ${hubPath === "/api/reverie/render" ? "for a render" : "to save or choose a drift"} through THE DOWNDRIFT STUDIO`);
         }
         const r = await askHub(o.hub, method, hubPath, body);
@@ -450,15 +455,19 @@ export function makeServer(o: Options): Server {
       if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
     }
+    // read before it is asked who sent it: a level taken away, or an account closed, meanwhile counts (E-78)
+    const body = method === "POST" ? await read(req) : {};
     const signed: Who = o.accounts.who(cookie(req, COOKIE), bearer);
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
     const observer = !!signed?.account.observer;   // E-78
     if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
-    const body = method === "POST" ? await read(req) : {};
-    const inside = !!who && !who.limited;   // E-12: a lane's working memory is shown to someone signed in only
-    const mindOf = (lane: string) => (inside && o.minds ? o.minds.held(lane) : null);
+    const inside = !!who && !who.limited;
+    // E-78: what was the house's alone while nobody else could sign in stays so: an admin's, and the agents'. E-12's working
+    // memory, the spaces kept private, the types and tenancies, what a machine is at.
+    const house = inside && (who!.account.admin || who!.account.kind === "agent");
+    const mindOf = (lane: string) => (house && o.minds ? o.minds.held(lane) : null);
     // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
@@ -474,20 +483,25 @@ export function makeServer(o: Options): Server {
 
     if (path === "/api/signin" && method === "POST") {
       if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+      const at = failed(client);
       try {
         const r = await o.accounts.signIn(String(body.name ?? ""), String(body.password ?? ""), home(addr, req.headers));
+        passed(client, at);
         log(`${addr} signed in as ${r.account.name}${r.account.mustChange ? " (its password to be changed)" : ""}`);
         setCookie(res, r.session, r.account.mustChange, secure(req));
         return json(res, { account: r.account, limited: r.account.mustChange });
       } catch (e) {
-        if (e instanceof Refused && e.status === 401) failed(client);
+        if (e instanceof Refused && e.status === 503) passed(client, at);
         if (e instanceof Refused) log(`${addr} sign-in refused for ${JSON.stringify(String(body.name ?? "").slice(0, 32))}: ${e.message}`);
         throw e;
       }
     }
 
     if (path === "/api/register" && method === "POST") {   // E-78
-      if (askedTooMuch(client)) throw new Refused("Too many people asked just now. Try again in an hour.", 429);
+      let wrong: unknown = null;
+      try { o.accounts.couldRegister(String(body.name ?? ""), String(body.password ?? "")); } catch (e) { wrong = e; }
+      if (askedTooMuch(client, !wrong)) throw new Refused("Too many people asked just now. Try again in an hour.", 429);
+      if (wrong) throw wrong;
       const kept = await o.accounts.register(String(body.name ?? ""), String(body.password ?? ""));
       log(`${client} asked for an account${kept ? "" : ", by a name that is taken"}`);
       return json(res, { waiting: true }, 202);   // the same for a name that is taken
@@ -532,7 +546,7 @@ export function makeServer(o: Options): Server {
       if (!o.speaker) throw new Refused("The daemons can't speak here: this site has no tickets to tell them.", 503);
       const lane = String(body.lane ?? ""), depth = String(body.depth ?? "home") as Depth;
       if (!(LANES as readonly string[]).includes(lane) || !DEPTHS.includes(depth)) throw new Refused("speak {lane, depth: home | modal | full}", 400);
-      return json(res, await o.speaker.speak(lane, depth, { inside, client }));
+      return json(res, await o.speaker.speak(lane, depth, { inside: house, client }));
     }
     // E-28: ask a daemon about a feature it presents -- anyone who can read the demo
     if (path === "/api/frm/ask" && method === "POST") {
@@ -580,10 +594,10 @@ export function makeServer(o: Options): Server {
                                  daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, mind: mindOf(l.lane), presence: presenceOf(l.lane) } });
     }
     // ---- THE SPACES (E-10): read by anyone, a space of the site's own only when signed in or public -----------------
-    const signedIn = !!who && !who.limited;
     // ---- TYPES and TENANCIES (E-35): signed in only, since a tenancy may hold a life ------------------------------------
     if ((path === "/api/types" || path === "/api/tenancies") && method === "GET") {
-      if (!signedIn) throw new Refused("Sign in to see the types and tenancies.", 401);
+      if (!inside) throw new Refused("Sign in to see the types and tenancies.", 401);
+      if (!house) throw new Refused("The types and tenancies are an admin's.", 403);
       if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
       if (path === "/api/types")
         return json(res, { types: o.tenancies.types(), states: o.tenancies.states(), modes: px.RUN_MODES, components: px.COMPONENTS,
@@ -592,20 +606,20 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/spaces" && method === "GET") {
       if (!o.spaces) return json(res, { spaces: [], canMake: false, why: "This site keeps no PRAXIS." });
-      return json(res, { spaces: o.spaces.list(signedIn), canMake: signedIn && !observer });
+      return json(res, { spaces: o.spaces.list(house), canMake: house });
     }
     const spaceAt = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})$/.exec(path);
     if (spaceAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const s = o.spaces.space(spaceAt[1], signedIn);
-      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: signedIn && !observer && !o.spaces.mirrored(s),
-                         canReach: signedIn && !observer && o.spaces.canReach(s, actorOf(who!.account), who!.account.admin) });
+      const s = o.spaces.space(spaceAt[1], house);
+      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: inside && !observer && !o.spaces.mirrored(s),
+                         canReach: house && o.spaces.canReach(s, actorOf(who!.account), who!.account.admin) });
     }
     const itemAt = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
     if (itemAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const it = o.spaces.item(itemAt[1], signedIn);
-      return json(res, { item: it, canEdit: signedIn && !observer && !it.mirrored });
+      const it = o.spaces.item(itemAt[1], house);
+      return json(res, { item: it, canEdit: inside && !observer && !it.mirrored });
     }
 
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
@@ -629,7 +643,7 @@ export function makeServer(o: Options): Server {
     // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
     if (path === "/api/machines" && method === "GET") {
       const v = o.machines?.view() ?? { machines: [], tiiny: null };
-      const inside = !!who && !who.limited;
+      const inside = house;
       return json(res, { ...v, machines: v.machines.map((m) => (inside ? m : { ...m, sessions: [], agents: [], reviews: m.reviews && { ...m.reviews, why: "" } })), detail: inside });
     }
     if (path === "/api/releases" && method === "GET") return json(res, { releases: o.releases?.list() ?? [] });
@@ -648,13 +662,15 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/egg/open" && method === "POST") {
       if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+      const at = failed(client);
       try {
         const t = await o.accounts.eggPass(String(body.password ?? ""));
+        passed(client, at);
         log(`${addr} opened THE EASTER EGG`);
         res.setHeader("Set-Cookie", `${EGG_COOKIE}=${encodeURIComponent(t)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 24 * 60 * 60}${secure(req)}`);
         return json(res, { pass: true });
       } catch (e) {
-        if (e instanceof Refused && e.status === 401) failed(client);
+        if (e instanceof Refused && (e.status === 403 || e.status === 503)) passed(client, at);   // shut, or busy: not a wrong answer
         throw e;
       }
     }
@@ -688,7 +704,11 @@ export function makeServer(o: Options): Server {
     }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
+    if (method === "POST" && !house && /^\/api\/(spaces|space\/[A-Z0-9]+|types|tenancies|tenancy\/.+)$/.test(path)) throw new Refused("Only an admin can do that.", 403);   // E-78
     if (o.spaces && method === "POST") {
+      // a contributor changes tickets only in a space they can read (E-78)
+      const inSpace = /^\/api\/(?:space\/([A-Z][A-Z0-9]{0,9})\/items|item\/([A-Z][A-Z0-9]{0,9})-[0-9]{1,6})$/.exec(path);
+      if (inSpace) o.spaces.space(inSpace[1] ?? inSpace[2], house);
       if (path === "/api/spaces") {
         const s = o.spaces.makeSpace(actorOf(me), body);
         log(`${addr} ${me.name} made the space ${s.title} (${s.prefix}-)`);

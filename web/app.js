@@ -190,7 +190,7 @@ function asking(w) {
     try { await api("POST", `/api/accounts/waiting/${w.id}`, b); await refresh(); } catch (e) { alert(e.message); }
     await drawAccounts();
   };
-  const yes = el("button", { class: "primary", disabled: true, onclick: () => answer({ do: "approve", level: pick.value }) }, "APPROVE");
+  const yes = el("button", { class: "primary", disabled: true, onclick: () => (pick.value !== "admin" || confirm(`Make ${w.name} an admin? An admin can do everything you can.`)) && answer({ do: "approve", level: pick.value }) }, "APPROVE");
   const pick = levels({ "aria-label": `${w.name}'s level`, onchange: () => { yes.disabled = !pick.value; } }, null, LEVELS.slice(0, 3));
   return el("li", { class: "row" }, el("div", { class: "grow" }, el("b", {}, w.name.toUpperCase()), el("small", {}, `asked ${when(w.at)}`)), pick, yes,
     el("button", { onclick: () => confirm(`Refuse ${w.name}?`) && answer({ do: "refuse" }) }, "REFUSE"));
@@ -223,7 +223,11 @@ async function drawAccounts() {
       a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"));
   };
   $("asking-section").hidden = !waiting?.length;
-  $("asking").replaceChildren(...(waiting ?? []).map(asking));
+  $("asking").replaceChildren(...(waiting ?? []).map(asking), ...((waiting?.length ?? 0) > 2 ? [el("li", {}, el("button", { onclick: async () => {
+    if (!confirm(`Refuse all ${waiting.length}?`)) return;
+    for (const w of waiting) await api("POST", `/api/accounts/waiting/${w.id}`, { do: "refuse" }).catch(() => {});
+    await refresh(); await drawAccounts();
+  } }, "REFUSE ALL"))] : []));
   $("people").replaceChildren(...accounts.filter((a) => a.kind === "person").map(row));
   const agents = accounts.filter((a) => a.kind === "agent");
   $("agents").replaceChildren(...(agents.length ? agents.map(row) : [el("li", { class: "dim" }, "None yet.")]));

@@ -52,6 +52,7 @@ export const PASSWORD_LEAST = 10;
 export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APPROVED_AS = ["admin", "contributor", "observer"] as const;
 export type Level = (typeof LEVELS)[number];
 export const levelOf = (a: Account): Level | null => (a.kind !== "person" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
+const WORK_MOST = 8, SESSIONS_MOST = 20;
 export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
 // names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
 const OURS = new Set(["admin", "user", "you", "rover", "eudaimonia", "fields", "navigator", "claude", "system"]);
@@ -116,6 +117,9 @@ export class Accounts {
 
   /** A person's sign-in. `home` is whether the request came from home with no proxy between (reach.ts). */
   async signIn(name: string, password: string, home: boolean) {
+    return this.working(home, () => this.signInNow(name, password, home));
+  }
+  private async signInNow(name: string, password: string, home: boolean) {
     const a = this.byName(String(name || ""));
     // the same work whether or not the name exists, so the time taken does not tell
     const w = a ? null : this.waitingBy(String(name || ""));
@@ -145,11 +149,13 @@ export class Accounts {
   }
 
   /** E-78: someone asks for an account. True when it is kept to wait; a name that is taken is not, and nobody is told. */
+  /** throws when it could never be an account's name and password */
+  couldRegister(name: string, password: string) { this.strong(password, this.named(name)); }
   async register(name: string, password: string): Promise<boolean> {
+    this.couldRegister(name, password);
     name = this.named(name);
-    this.strong(password, name);
     if (this.waiting().length >= WAITING_MOST) throw new Refused("Too many people are waiting for an answer. Try again another day.", 429);
-    const hashed = await this.hash(password);   // the same work whether or not the name is taken
+    const hashed = await this.working(false, () => this.hash(password));   // the same work whether or not the name is taken
     if (kept(name) || this.byName(name) || this.waitingBy(name) || this.waiting().length >= WAITING_MOST) return false;
     const live = new Set(this.waiting().map((w) => w.id));
     (this.data.waiting = (this.data.waiting ?? []).filter((w) => live.has(w.id))).push({ id: randomUUID(), name, password: hashed, at: this.iso() });
@@ -345,7 +351,7 @@ export class Accounts {
   /** The egg's door: the password opens it, and gives this browser a pass (a cookie) to play the release's own ROM. */
   async eggPass(password: string) {
     if (!this.data.egg) throw new Refused("It is shut: no password is set yet.", 403);
-    if (!(await this.eggOpens(password))) throw new Refused("That isn't it.", 401);
+    if (!(await this.working(false, () => this.eggOpens(password)))) throw new Refused("That isn't it.", 401);
     const t = token(), now = this.iso();
     this.data.passes = (this.data.passes ?? []).filter((p) => p.until > now);
     this.data.passes.push({ hash: sha(t), until: new Date(this.now() + EGG_PASS_MS).toISOString() });
@@ -356,6 +362,15 @@ export class Accounts {
     if (!t) return false;
     const h = sha(t), now = this.iso();
     return (this.data.passes ?? []).some((p) => p.hash === h && p.until > now);
+  }
+
+  /** E-78: a password checked for someone not signed in costs this machine real work, so only so many are at once; from
+   *  home there is always room for more, so nobody away can keep the house out. */
+  private busy = 0;
+  private async working<T>(home: boolean, fn: () => Promise<T>): Promise<T> {
+    if (!home && this.busy >= WORK_MOST) throw new Refused("The site is busy. Try again in a moment.", 503);
+    if (!home) this.busy++;
+    try { return await fn(); } finally { if (!home) this.busy--; }
   }
 
   // ---- inside ---------------------------------------------------------------------------------------------------------
@@ -382,7 +397,8 @@ export class Accounts {
   }
 
   private session(a: Account, limited: boolean) {
-    const t = token();
+    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id), old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    if (old.size) this.data.sessions = this.data.sessions.filter((s) => !old.has(s));   // the oldest go
     this.data.sessions.push({ hash: sha(t), account: a.id, limited,
                               until: new Date(this.now() + (limited ? LIMITED_MS : SESSION_MS)).toISOString() });
     this.seen(a, true);
@@ -401,7 +417,7 @@ export class Accounts {
     if (this.data.sessions.length !== before) this.save();
   }
 
-  private mustBeAdmin(a: Account) { if (!a.admin || a.kind !== "person") throw new Refused("Only an admin can do that.", 403); }
+  private mustBeAdmin(a: Account) { if (!a.admin || a.kind !== "person" || a.disabled) throw new Refused("Only an admin can do that.", 403); }
   private named(v: unknown) {
     const name = String(v || "").trim().toLowerCase();
     if (!NAME.test(name)) throw new Refused("A name is 2 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit.");
