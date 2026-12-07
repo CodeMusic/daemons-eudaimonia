@@ -19,7 +19,7 @@ export type Kind = (typeof KINDS)[number];
 /** held: someone is to deal with it; queued: waiting for the cap; inbox: it reached the user */
 export type Status = "held" | "queued" | "inbox" | "answered" | "folded" | "mailed";   // mailed: only people were written to
 /** an email to go, or that went. unknown: it may have gone, so it is never sent again by itself */
-export type Outgoing = { letter: number; to: string[]; subject: string; body: string; msgid: string; refs: string[] };
+export type Outgoing = { letter: number; to: string[]; subject: string; body: string; msgid: string; refs: string[]; auto: boolean };
 export type Incoming = { msgid: string; refs: string[]; from: string; subject: string; text: string };
 export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; kind: Kind; subject: string;
                        body: string; tickets: string[]; at: string; status: Status; reached: string | null; read: boolean;
@@ -214,7 +214,13 @@ export class Letters {
     const body = words(b.body, "A letter", BODY_MOST);
     if (b.re !== undefined) {
       const l = this.one(b.re);
-      if (this.thread(l.thread)) return this.emailAgain(l, body);
+      if (this.thread(l.thread)) {
+        if (b.people === true) return this.emailAgain(l, body);
+        // to its daemon alone, unless the user says to email the people
+        if (!l.from || l.from.includes("@")) throw new Refused("Say that it is to be emailed.", 409);
+        const to = l.from;
+        return this.tx(() => { if (l.status === "inbox") this.seen(l.id); return this.write({ thread: l.thread, from: null, role: null, to, kind: "reply", subject: l.subject, body, status: "held" }); });
+      }
       if (l.status !== "inbox" || !l.from) throw new Refused("Answer a letter from your inbox.", 409);
       const to = l.from;
       return this.tx(() => { this.seen(l.id); return this.write({ thread: l.thread, from: null, role: null, to, kind: "reply", subject: l.subject, body, status: "held" }); });
@@ -228,7 +234,14 @@ export class Letters {
     const r = this.db.prepare("SELECT lane, people, ended FROM dmail_threads WHERE thread = ?").get(t) as Record<string, any> | undefined;
     return r ? { lane: r.lane, people: JSON.parse(r.people), ended: !!r.ended } : null;
   }
+  private emailOn = true;
+  /** real email on or off. Off: nothing can be made to wait for it, and what was waiting is let go, never sent when it comes back on */
+  switchEmail(on: boolean) {
+    this.emailOn = on;
+    if (!on) this.db.exec("UPDATE dmail_out SET status = 'failed', why = 'email was switched off' WHERE status = 'queued'");
+  }
   private going(letter: number, people: string[]) {
+    if (!this.emailOn) throw new Refused("Real email is switched off.", 409);   // inside a transaction: no letter is left behind
     this.db.prepare("INSERT INTO dmail_out (letter, people, msgid, status) VALUES (?, ?, ?, 'queued')")
       .run(letter, JSON.stringify(people), `<dmail.${letter}.${randomBytes(12).toString("hex")}@dmail.local>`);
   }
@@ -266,6 +279,7 @@ export class Letters {
   private mailBack(l: Letter, d: Daemon, text: string, all: boolean): number {
     const th = this.opened(l.thread);
     if (th.lane !== d.lane) throw new Refused("The user has not put you on that correspondence.", 403);
+    if (l.from === null && !l.email) throw new Refused("The user wrote that to you alone: answer only them.", 403);
     const person = l.from !== null && th.people.includes(l.from) ? l.from : null;
     if (!all && !person) throw new Refused("That person is not on the letter.", 403);
     return this.tx(() => {
@@ -295,7 +309,7 @@ export class Letters {
       const refs = (this.db.prepare(`SELECT msgid FROM (SELECT o.msgid, o.letter FROM dmail_out o JOIN dmail_letters x ON x.id = o.letter WHERE x.thread = ?1 AND o.status = 'sent'
         UNION SELECT i.msgid, i.letter FROM dmail_in i JOIN dmail_letters x ON x.id = i.letter WHERE x.thread = ?1) ORDER BY letter DESC LIMIT 20`).all(l.thread) as { msgid: string }[]).map((x) => x.msgid).reverse();
       const body = l.from === null ? l.body : `${l.body}\n\n-- \nWritten by the ${l.from} daemon, an AI.`;   // DRAFT
-      return { letter: r.letter, to: JSON.parse(r.people), subject: l.id === l.thread ? l.subject : `Re: ${l.subject}`, body, msgid: r.msgid, refs };
+      return { letter: r.letter, to: JSON.parse(r.people), subject: l.id === l.thread ? l.subject : `Re: ${l.subject}`, body, msgid: r.msgid, refs, auto: l.from !== null };
     });
   }
   wentOut(letter: number, status: "sent" | "failed" | "unknown", why = "") { this.db.prepare("UPDATE dmail_out SET status = ?, why = ? WHERE letter = ? AND status = 'sending'").run(status, why.slice(0, 200), letter); }

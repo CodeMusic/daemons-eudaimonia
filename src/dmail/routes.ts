@@ -25,7 +25,7 @@ export class DMail {
   private readonly lane: LaneOf;
   /** whether real email is switched on (T-793); the user's to switch */
   private readonly email: boolean;
-  constructor(letters: Letters, lane: LaneOf, email = false) { this.letters = letters; this.lane = lane; this.email = email; }
+  constructor(letters: Letters, lane: LaneOf, email = false) { this.letters = letters; this.lane = lane; this.email = email; letters.switchEmail(email); }
 
   async asLane(key: string, method: string, body: () => Promise<Record<string, unknown>>): Promise<unknown> {
     const org = await this.lane(key);

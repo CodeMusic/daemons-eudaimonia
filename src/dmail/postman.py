@@ -30,6 +30,8 @@ def message(job, address):
     m = EmailMessage(policy=email.policy.SMTP.clone(max_line_length=998))
     m["From"], m["To"] = formataddr(("RoverByte", address)), ", ".join(job["to"])
     m["Subject"], m["Date"], m["Message-ID"] = job["subject"], formatdate(localtime=True), job["msgid"]
+    if job["auto"]:                     # a daemon wrote it: another machine must not answer (RFC 3834)
+        m["Auto-Submitted"] = "auto-replied"
     if job["refs"]:
         m["In-Reply-To"], m["References"] = job["refs"][-1], " ".join(job["refs"])
     m.set_content(job["body"])
@@ -80,14 +82,20 @@ def look_in(job, box, mail, own, imap=None):
         for uid in sorted(u for u in mail.Inbox._uids(c, last + 1) if u > last)[:50]:
             last = uid
             row = mail.Inbox._part(c, uid, "(RFC822.SIZE BODY.PEEK[HEADER])")
-            head = mail.parse(row[1]) if row else None
-            if head is None or not set(ids(head)) & set(job["ids"]):
-                continue
-            size = re.search(rb"RFC822\.SIZE (\d+)", row[0])
-            if mail.writer(head, box, own) not in job["people"] or (size and int(size.group(1)) > mail.MAX_LETTER):
+            try:                        # a letter that cannot be read is passed over: it must not hold up those after it
+                head = mail.parse(row[1]) if row else None
+                if head is None or not set(ids(head)) & set(job["ids"]):
+                    continue
+                size = re.search(rb"RFC822\.SIZE (\d+)", row[0])
+                if mail.writer(head, box, own) not in job["people"] or (size and int(size.group(1)) > mail.MAX_LETTER):
+                    continue
+            except Exception:
                 continue
             row = mail.Inbox._part(c, uid, "(BODY.PEEK[])")
-            got = mail.letter(row[1], box, own) if row else None
+            try:
+                got = mail.letter(row[1], box, own) if row else None
+            except Exception:
+                continue
             if got and got.message_id and got.sender in job["people"]:
                 out.append({"msgid": got.message_id, "refs": ids(head), "from": got.sender, "subject": got.subject, "text": got.text
                             + (f"\n\n({got.unopened + len(got.images)} attachment(s), not opened)" if got.unopened or got.images else "")})

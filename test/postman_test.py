@@ -10,7 +10,7 @@ pm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pm)
 mail = pm.hermes()
 BOX = mail.Box("rover@gmail.com", "made-up", "gmail")
-JOB = {"to": ["ann@example.com"], "subject": "Hé", "body": "hello", "msgid": "<dmail.1.ab@dmail.local>", "refs": ["<1@x>"]}
+JOB = {"to": ["ann@example.com"], "subject": "Hé", "body": "hello", "msgid": "<dmail.1.ab@dmail.local>", "refs": ["<1@x>"], "auto": True}
 
 
 class Smtp:
@@ -28,7 +28,7 @@ class Smtp:
 
 assert pm.send(JOB, [BOX], Smtp)["status"] == "sent"
 raw = Smtp.got.as_bytes()
-assert b"To: ann@example.com" in raw and b"Message-ID: <dmail.1.ab@dmail.local>" in raw and b"In-Reply-To: <1@x>" in raw
+assert b"To: ann@example.com" in raw and b"Message-ID: <dmail.1.ab@dmail.local>" in raw and b"In-Reply-To: <1@x>" in raw and b"Auto-Submitted: auto-replied" in raw
 Smtp.fail = "login"; assert pm.send(JOB, [BOX], Smtp)["status"] == "failed"
 Smtp.fail = "send"; assert pm.send(JOB, [BOX], Smtp)["status"] == "unknown"
 assert pm.send(JOB, [])["status"] == "failed"
@@ -62,6 +62,10 @@ first = pm.look(job, [BOX], mail, Imap)
 assert first["letters"] == [] and first["marks"]["rover@gmail.com"]["last"] == 1, first     # old mail is left alone
 Imap.letters.update({2: letter(n=2), 3: letter(dmarc="fail", n=3), 4: letter(sender="eve@example.com", n=4),
                      5: letter(ref="<other@x>", n=5)})
+real, mail.writer = mail.writer, lambda *a: 1 / 0
+bad = pm.look({**job, "marks": first["marks"]}, [BOX], mail, Imap)
+assert bad["letters"] == [] and bad["marks"]["rover@gmail.com"]["last"] == 5, bad      # none of them holds up the box
+mail.writer = real
 got = pm.look({**job, "marks": first["marks"]}, [BOX], mail, Imap)
 assert [x["msgid"] for x in got["letters"]] == ["<2@x>"] and got["letters"][0]["text"] == "an answer", got
 assert Imap.opened == [2], Imap.opened

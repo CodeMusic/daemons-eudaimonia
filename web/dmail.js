@@ -42,14 +42,16 @@ async function open(l) {
   $("title").textContent = l.subject; $("waiting").hidden = true;
   const all = [...mail.inbox, ...mail.company, ...mail.sent, ...mail.email].filter((x, i, a) => x.thread === l.thread && a.findIndex((y) => y.id === x.id) === i).sort((a, b) => a.id - b.id);
   const text = el("textarea", { rows: 5, maxlength: 8000, "aria-label": "Your answer" });
-  const send = el("button", { class: "primary", onclick: async () => {
+  const sender = (label, more) => { const send = el("button", { class: "primary", onclick: async () => {
     send.disabled = true;
-    try { await act({ do: "send", re: l.id, body: text.value }); list("sent"); } catch (e) { send.disabled = false; fail(e); }   // the words stay
-  } }, "Reply");
-  const th = mail.threads.find((t) => t.thread === l.thread), may = th ? mail.emailOn && !th.ended : l.status === "inbox";
+    try { await act({ do: "send", re: l.id, body: text.value, ...more }); list(more.people ? "email" : "sent"); } catch (e) { send.disabled = false; fail(e); }   // the words stay
+  } }, label); return send; };
+  const th = mail.threads.find((t) => t.thread === l.thread), fromDaemon = l.from && !l.from.includes("@");
+  const ways = !th ? (l.status === "inbox" ? [sender("Reply", {})] : [])
+    : [...(fromDaemon ? [sender(`Reply to ${nameOf(l.from)} only`, {})] : []), ...(mail.emailOn && !th.ended ? [sender(`Email ${th.people.join(", ")}`, { people: true })] : [])];
   const end = th && !th.ended && el("button", { onclick: async () => { try { await act({ do: "end", thread: l.thread }); list(box); } catch (e) { fail(e); } } }, "End this correspondence");
-  const note = th && el("p", { class: "dim" }, th.ended ? "Ended." : `A reply is emailed to ${th.people.join(", ")}.${th.lane ? ` ${nameOf(th.lane)} may answer them.` : ""}`);
-  $("log").replaceChildren(el("div", {}, el("button", { onclick: () => list(box) }, `‹ ${BOXES[box]}`)), ...all.map(letter), ...(note ? [note] : []), ...(may ? [el("div", { class: "answer" }, text, send)] : []), ...(end ? [end] : []));
+  const note = th && el("p", { class: "dim" }, th.ended ? "Ended." : `With ${th.people.join(", ")}, by email.${th.lane ? ` ${nameOf(th.lane)} may answer them.` : ""}`);
+  $("log").replaceChildren(el("div", {}, el("button", { onclick: () => list(box) }, `‹ ${BOXES[box]}`)), ...all.map(letter), ...(note ? [note] : []), ...(ways.length ? [el("div", { class: "answer" }, text, ways)] : []), ...(end ? [end] : []));
   $("log").scrollTop = 0;
   if (l.status === "inbox" && !l.read) act({ do: "read", id: l.id }).catch(fail);
 }
@@ -65,7 +67,6 @@ $("back").addEventListener("click", () => $("app").classList.remove("open"));
 $("new").addEventListener("click", () => {
   $("people-row").hidden = $("people-note").hidden = !mail.emailOn;
   $("to").replaceChildren(...(mail.emailOn ? [el("option", { value: "" }, "No daemon")] : []), ...roster.map((e) => el("option", { value: e.lane }, `${e.name} · ${e.lane}`)));
-  if (mail.emailOn && roster[0]) $("to").value = roster[0].lane;
   $("people").value = $("subject").value = $("body").value = $("make-error").textContent = ""; $("make").showModal();
 });
 $("cancel").addEventListener("click", () => $("make").close());

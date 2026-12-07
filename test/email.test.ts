@@ -69,13 +69,13 @@ test("an answer counts only from a person on the letter, to a letter that went, 
   assert.equal(m.cameIn(a), true);
   assert.equal(m.cameIn(a), false);
   assert.equal(m.user().inbox[0].from, ANN);
-  m.fromUser([], { re: m.user().inbox[0].id, body: "back" }); await p.go();
+  m.fromUser([], { re: m.user().inbox[0].id, body: "back", people: true }); await p.go();
   assert.deepEqual(p.sent[1].to, [ANN]);
-  m.fromUser([], { re: id, body: "one more" });
+  m.fromUser([], { re: id, body: "one more", people: true });
   m.end(id); await p.go();
   assert.equal(p.sent.length, 2, "ended before it went");
   assert.equal(m.cameIn({ ...a, msgid: "<2@x>" }), false);
-  assert.throws(() => m.fromUser([], { re: id, body: "x" }), /ended/);
+  assert.throws(() => m.fromUser([], { re: id, body: "x", people: true }), /ended/);
 });
 
 test("an email that may have gone is never sent again by itself", async () => {
@@ -84,6 +84,28 @@ test("an email that may have gone is never sent again by itself", async () => {
   await round(m, go); await round(m, go);
   assert.equal(n, 1);
   assert.equal(m.user().email[0].email!.status, "unknown");
+});
+
+test("off holds: nothing waits to go out when email comes back on", async () => {
+  const m = new Letters(":memory:"), p = post(m), id = m.email(LANES, mail()); await p.go();
+  m.email(LANES, mail());                                        // waiting when it is switched off
+  m.switchEmail(false);
+  const first = m.mailbox(ORG, "game").waiting.find((x) => x.id === id)!, before = m.user().email.length;
+  assert.throws(() => m.fromUser([], { re: id, body: "x", people: true }), /switched off/);
+  assert.throws(() => m.reply(ORG, "game", id, "x", true), /switched off/);
+  assert.equal(m.user().email.length, before, "and no letter is left behind");
+  m.reply(ORG, "game", first.id, "to you alone");                // a word to the user is not email
+  m.switchEmail(true); await p.go();
+  assert.equal(p.sent.length, 1);
+});
+
+test("the user answers a daemon privately in an email thread, and it cannot email that on", async () => {
+  const m = new Letters(":memory:"), p = post(m), id = m.email(LANES, mail()); await p.go();
+  const r = m.reply(ORG, "game", id, "what shall I say?"), q = m.fromUser([], { re: r, body: "between us" });
+  await p.go();
+  assert.equal(p.sent.length, 1, "not emailed");
+  assert.throws(() => m.reply(ORG, "game", q, "x", true), /you alone/);
+  assert.throws(() => m.fromUser([], { re: id, body: "x" }), /emailed/);
 });
 
 const HERMES = join(homedir(), ".hermes/plugins/daemons_levels/mail.py");
