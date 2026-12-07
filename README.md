@@ -134,6 +134,9 @@ and editing), then **the cut-over** (E-11: `tools/tickets.py` talks to PRAXIS, a
   its id (T-581), each journal's words a note with its own time and author, each relation a link. Closing a ticket
   pays its lane the kind's ARETE once, in PRAXIS's ledger (DRAFT numbers: a Job 5, a Bug 3). It only reads Redmine and
   asks only for what changed since the last run.
+- **Changing the always-on replica takes a key** (E-53), one for each site, in `~/.eudaimonia-replica.env`: on the site's
+  machine `PRAXIS_KEY=...`, and on the replica's the same secret as `PRAXIS_KEY_<SITE>=...`. With none it takes no
+  changes. Reading it still needs only the network.
 - **This site keeps a replica of its own** (`data/eudaimonia/praxis.sqlite`) and takes what it lacks from the always-on
   one every minute (`src/replica.ts`; `$PRAXIS_REPLICA`, default `http://roverbyteseer:4742`, `off` for none). Away from
   home, the dashboard shows the tickets as they stood at the last pull, marked stale after five minutes. Until the first

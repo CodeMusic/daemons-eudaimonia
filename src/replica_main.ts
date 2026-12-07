@@ -13,6 +13,7 @@
 //   POST /px/missing    { have, limit? }: the events the asker lacks
 //   POST /px/mirror     run the mirror now (after an answer, so the dashboard sees it at once), and say what it did
 //   POST /px/receive    { events }: a site's changes to its own spaces (E-10) -- never to a mirrored one
+// The last two ask a site's own key (E-53; replica.ts).
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
@@ -21,7 +22,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { px, type Db } from "./praxis.ts";
 import { MIRROR, Mirror, redmineGet, type Ran } from "./mirror.ts";
-import { haveOf, missingFor, receiveFrom } from "./replica.ts";
+import { haveOf, missingFor, readReplicaEnv, receiveFrom, replicaEnvFile, whoseKey } from "./replica.ts";
 import { allowed } from "./reach.ts";
 import { redmineEnv } from "./redmine.ts";
 
@@ -77,6 +78,11 @@ const server = createServer(async (req, res) => {
   try {
     if (!allowed(req.socket.remoteAddress)) return json(res, 403, { error: "This replica answers its own network only." });
     const path = (req.url ?? "/").split("?")[0], method = req.method ?? "GET";
+    let site: string | null = null;
+    if (path === "/px/mirror" || path === "/px/receive") {   // E-53: before a byte of it is read
+      site = whoseKey(req.headers.authorization, readReplicaEnv().taken);
+      if (!site) { res.setHeader("Connection", "close"); return json(res, 401, { error: "A site's key is needed." }); }
+    }
     let body: unknown = null;
     if (method === "POST") {
       let raw = "";
@@ -88,7 +94,7 @@ const server = createServer(async (req, res) => {
     if (path === "/px/mirror" && method === "POST") return json(res, 200, await runOnce());
     if (path === "/px/receive" && method === "POST") {
       const r = receiveFrom(praxis, body, new Set([...mirror.spaces().values()].map((s) => s.id)));
-      if (r.applied) say(`took ${r.applied} events from ${req.socket.remoteAddress}${r.rejected ? `, refused ${r.rejected}` : ""}`);
+      if (r.applied) say(`took ${r.applied} events from ${site}, ${req.socket.remoteAddress}${r.rejected ? `, refused ${r.rejected}` : ""}`);
       return json(res, 200, r);
     }
     if (path === "/px/status" && method === "GET")
@@ -106,6 +112,8 @@ server.on("error", (e: NodeJS.ErrnoException) => {
 server.listen(port, "::", () => {
   say(`replica ${praxis.replica}, its database in ${data}; mirroring ${rm.url} every ${every / 1000} s, as the playground lane`);
   say(`answering this machine, private addresses and the tailnet on port ${port}`);
+  const sites = [...readReplicaEnv().taken.keys()];
+  say(sites.length ? `taking changes from ${sites.join(", ")}` : `taking no changes: no site's key in ${replicaEnvFile()}`);
   void runOnce();
   setInterval(() => void runOnce(), every);
 });

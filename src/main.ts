@@ -41,7 +41,7 @@ import { Releases } from "./releases.ts";
 import { makeServer } from "./server.ts";
 import { LaneDaemons, laneKeysFrom } from "./lanedaemons.ts";
 import { px, type Db } from "./praxis.ts";
-import { give, pull } from "./replica.ts";
+import { give, pull, keyHeader, readReplicaEnv } from "./replica.ts";
 import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
@@ -128,7 +128,7 @@ const takeFromReplica = async () => {
 // false when either could not (E-52), and the page says so
 const refresh = async () => {
   if (REPLICA === "off") return true;
-  const mirrored = await fetch(REPLICA + "/px/mirror", { method: "POST", signal: AbortSignal.timeout(15_000) })
+  const mirrored = await fetch(REPLICA + "/px/mirror", { method: "POST", headers: keyHeader(readReplicaEnv().mine), signal: AbortSignal.timeout(15_000) })
     .then(async (r) => r.ok && !((await r.json()) as { error?: string | null }).error).catch(() => false);
   return await takeFromReplica() && mirrored;
 };
@@ -143,7 +143,7 @@ const giveToReplica = async () => {
   const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
                ...tenancies.ids()];                                                              // E-35: the types and tenancies
   try {
-    const r = await give(local, REPLICA, own);
+    const r = await give(local, REPLICA, own, { key: readReplicaEnv().mine });
     if (r.sent) say(`PRAXIS: gave ${r.sent} events of the site's own spaces to ${REPLICA}`);
     giveSaid = "";
   } catch (e) {

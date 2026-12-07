@@ -4,6 +4,10 @@
 // then missing): this file only carries it over HTTP. The mirrored spaces have one writer, the mirror, so the laptop
 // only takes theirs; E-10: a space made on the site is the site's own, and the laptop gives its changes back, so the
 // always-on replica holds them too. It refuses anything in a mirrored space, or a new space under Redmine's prefixes.
+import { timingSafeEqual, createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { px, type Have, type Peer, type Praxis, type PxEvent, type Reach, type Received } from "./praxis.ts";
 import { MIRRORED } from "./redmine.ts";
 
@@ -37,13 +41,42 @@ export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Re
   return { ...r, rejected: r.rejected + events.length - kept.length };
 }
 
+// E-53: what changes the always-on replica (/px/receive, /px/mirror) asks a key, one for each site that writes to it, in
+// ~/.eudaimonia-replica.env (or $EUDAIMONIA_REPLICA_ENV; 0600, never in a repository). Reading is the network's, as it was.
+//   PRAXIS_KEY=<the key this machine's site sends>
+//   PRAXIS_KEY_<SITE>=<a key the replica on this machine takes>, one line for each site; none, and it takes no changes
+export const replicaEnvFile = () => process.env.EUDAIMONIA_REPLICA_ENV || join(homedir(), ".eudaimonia-replica.env");
+export function replicaEnv(text: string): { mine: string | null; taken: Map<string, string> } {
+  let mine: string | null = null;
+  const taken = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const m = /^\s*(?:export\s+)?PRAXIS_KEY(?:_([A-Z0-9_]+))?\s*=\s*(.*?)\s*$/.exec(line);
+    const v = m?.[2].replace(/^(["'])(.*)\1$/, "$2");
+    if (!m || !v || v.length < 20) continue;   // a key is a long random secret, or it is nothing
+    if (m[1]) taken.set(m[1], v); else mine = v;
+  }
+  return { mine, taken };
+}
+/** read again each time it is asked, so a site is let in, or put out, with no restart */
+export const readReplicaEnv = () => { const f = replicaEnvFile(); return replicaEnv(existsSync(f) ? readFileSync(f, "utf8") : ""); };
+/** the site whose key a request carries (Authorization: Bearer ...), or null */
+export function whoseKey(authorization: string | undefined, taken: Map<string, string>): string | null {
+  const key = /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
+  if (!key) return null;
+  const hash = (s: string) => createHash("sha256").update(s).digest();
+  let who: string | null = null;
+  for (const [site, k] of taken) if (timingSafeEqual(hash(k), hash(key))) who = site;
+  return who;
+}
+export const keyHeader = (key?: string | null): Record<string, string> => (key ? { Authorization: `Bearer ${key}` } : {});
+
 /** another replica, over HTTP, as one side of an exchange */
-export function remote(url: string, o: { fetch?: typeof fetch; timeout?: number } = {}): Peer {
+export function remote(url: string, o: { fetch?: typeof fetch; timeout?: number; key?: string | null } = {}): Peer {
   const base = url.replace(/\/+$/, ""), f = o.fetch ?? fetch, timeout = o.timeout ?? 30_000;
   const call = async <T>(path: string, body?: unknown): Promise<T> => {
     const r = await f(base + path, body === undefined
       ? { method: "GET", signal: AbortSignal.timeout(timeout) }
-      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
+      : { method: "POST", headers: { "Content-Type": "application/json", ...keyHeader(o.key) }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
     if (!r.ok) throw new Error(`${base} answered ${r.status} to ${path}`);
     return (await r.json()) as T;
   };
@@ -60,7 +93,7 @@ export async function pull(local: Praxis, url: string, o: { fetch?: typeof fetch
 }
 
 /** E-10: what the replica at `url` lacks of these spaces of the site's own, given to it */
-export async function give(local: Praxis, url: string, spaces: string[], o: { fetch?: typeof fetch } = {}) {
+export async function give(local: Praxis, url: string, spaces: string[], o: { fetch?: typeof fetch; key?: string | null } = {}) {
   if (!spaces.length) return { sent: 0, ahead: 0 };
   return px.push(px.local(local), remote(url, o), { batch: 500, reaches: SENT, blobs: false, spaces });
 }
