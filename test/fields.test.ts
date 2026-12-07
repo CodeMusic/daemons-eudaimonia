@@ -174,7 +174,7 @@ test("E-78: a host is a visitor; an observer reads and changes nothing", async (
   t.after(() => { s.closeAllConnections(); s.close(); });
   await new Promise((r) => s.once("listening", r));
   const at = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
-  const go = (level: string, path: string, body?: unknown) => fetch(at + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { cookie: `eudaimonia=${level}`, origin: at, "content-type": "application/json" } });
+  const go = (level: string, path: string, body?: unknown) => fetch(at + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, headers: { cookie: `eudaimonia=${level}`, origin: at, "content-type": "application/json" } });
   assert.equal((await go("host", "/api/comms")).status, 401);
   assert.deepEqual(await (await go("observer", "/api/comms")).json(), { comms: [] });   // not even its own first one is made
   const c = store.make({ owner: "observer", name: "old", kind: "direct", members: ["game"], entangled: false });
