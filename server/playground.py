@@ -2,8 +2,7 @@
 """The DAEMONS playground's server: the game in a browser, the companion beside it, what's new in each release.
 
     ./bindEudaimonia.sh                       the usual way (this, on port 4740)
-    python3 server/playground.py              the latest ROM RELEASE in ../DAEMONS
-    python3 server/playground.py --build      DAEMONS' engineGba build instead (what ./bindDaemons.sh last made)
+    python3 server/playground.py              the latest release's patches, from ../DAEMONS' ROM RELEASE
     python3 server/playground.py --port 8000
     python3 server/playground.py --companion http://localhost:8081/   the COMPANION tab's site (default: its own export)
     python3 server/playground.py --no-companion       the tab on its site's own server, not the playground's companion
@@ -46,19 +45,22 @@ handshake, and when the game asks -- only with THE WIRE turned on in it -- posts
 that moment) and carries the ask to the same hub with the same key (its POST /api/wire/line, C-569: one mind and one
 checker for every host); the line comes back wrapped and encoded, and the page writes it into the game. One ask at a
 time. With no hub, with --no-wire, or asked by the public name, there is no host and people say their written lines.
-THE ROMS ARE NOT IN THIS REPOSITORY, AND NEVER LEAVE THIS MACHINE'S NETWORK. They are read from DAEMONS' ROM RELEASE/
-(beside this repository: ../DAEMONS, or $DAEMONS_ROOT) at the moment they are asked for -- the newest release each time,
-so a release made while this runs is the next one played -- and this server answers only this machine, the private
-ranges a LAN uses and the tailnet (100.64.0.0/10, fd7a:115c:a1e0::/48). Anything else is refused before a byte is read.
+
+THIS SENDS NO GAME (E-46). The player gives the page their own cart's file; the page makes it into DAEMONS with the
+release's BPS patch (GET /patch/<release>/<file>, published with every release anyway), or plays a DAEMONS file they already
+have (how a DEBUG build is played), and keeps it in their browser alone. The patches are read from DAEMONS' ROM RELEASE/
+(beside this repository: ../DAEMONS, or $DAEMONS_ROOT) at the moment they are asked for -- the newest release each time.
+THE EASTER EGG is the one exception (the user, 2026-12-06): EUDAIMONIA's own, behind its password, handed to this page.
+This server still answers only this machine, the private ranges a LAN uses and the tailnet (100.64.0.0/10,
+fd7a:115c:a1e0::/48), and the house's proxy for its public name. Anything else is refused before a byte is read.
 """
-import argparse, hashlib, http.client, http.server, ipaddress, json, os, re, shutil, signal, socket, subprocess, sys
+import argparse, hashlib, http.client, http.server, ipaddress, json, os, re, shutil, signal, socket, struct, subprocess, sys
 import threading, time, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))   # through DAEMONS/eudaimonia's symlink to the repo
 DAEMONS = os.environ.get("DAEMONS_ROOT") or os.path.join(os.path.dirname(ROOT), "DAEMONS")
 SITE = os.path.join(ROOT, "site")
 RELEASES = os.path.join(DAEMONS, "ROM RELEASE")
-NAMES = {"content": "daemonsContent", "context": "daemonsContext"}
 TAILNET = [ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48")]
 DATA = os.path.join(ROOT, "data")               # gitignored: the browser's saves, and the playground's own companions
 COMPANION = os.environ.get("COMPANION_ROOT") or os.path.join(DAEMONS, "companion")
@@ -227,19 +229,24 @@ def releases(base):
     return sorted(found, key=lambda r: version_key(r[0]), reverse=True)
 
 
-def find_roms(build, base=RELEASES):
-    """{content, context, content_debug, context_debug: path} and what to call where they came from."""
-    if build:
-        eng = os.path.join(DAEMONS, "engineGba")
-        roms = {k: os.path.join(eng, n + ".gba") for k, n in NAMES.items()}
-        roms.update({k + "_debug": os.path.join(eng, n + "_debug.gba") for k, n in NAMES.items()})
-        return {k: p for k, p in roms.items() if os.path.isfile(p)}, "build"
+def find_patches(base=RELEASES):
+    """The newest release with a patch for each edition: (its patches' folder, its name, [each patch: its edition, file,
+    what it fits, and the CRC32s of the cart it takes and the game it makes -- a BPS's last twelve bytes]). Or none."""
     for label, path in releases(base):
-        if all(os.path.isfile(os.path.join(path, n + ".gba")) for n in NAMES.values()):
-            roms = {k: os.path.join(path, n + ".gba") for k, n in NAMES.items()}
-            roms.update({k + "_debug": os.path.join(path, "DEBUG", n + "_debug.gba") for k, n in NAMES.items()})
-            return {k: p for k, p in roms.items() if os.path.isfile(p)}, label
-    return {}, None
+        d, found = os.path.join(path, "PATCHES"), []
+        for file in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            m = re.match(r"^DAEMONS[. ](CONTENT|CONTEXT)[. ]for[. ]([A-Za-z]+)[. ](.+)\.bps$", file)
+            p = os.path.join(d, file)
+            if not m or not os.path.isfile(p) or os.path.getsize(p) < 16:
+                continue
+            with open(p, "rb") as f:
+                f.seek(-12, os.SEEK_END)
+                source, target, _ = struct.unpack("<3I", f.read(12))
+            found.append({"edition": m[1].lower(), "file": file, "fits": m[2] + " " + re.sub(r"^Rev\.", "Rev ", m[3]),
+                          "source": f"{source:08X}", "target": f"{target:08X}"})
+        if {f["edition"] for f in found} == {"content", "context"}:
+            return d, label, found
+    return None, None, []
 
 
 def notes(base=RELEASES, most=12):
@@ -569,7 +576,7 @@ NOT_THROUGH = {"/api/pair", "/api/pair/code", "/api/pair/phones", "/api/pair/for
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    build, base, companion, companions, site = False, RELEASES, None, None, None
+    base, companion, companions, site = RELEASES, None, None, None
     hub, device = None, "THE PLAYGROUND"                                    # C-494: where the game in play is reported
     wire = None                                                             # E-22: the hub THE WIRE's lines come from
     status = None
@@ -595,6 +602,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         # the companion's site, exported: its page at /companion-site/, and what it names from the root (SITE_ROOTS)
         p = urllib.parse.urlsplit(path).path
+        if p == "/bps.js":                               # E-46: the patcher, the same file THE EASTER EGG's page runs
+            return os.path.join(ROOT, "web", "bps.js")
         strip = len(SITE_PREFIX) if p == SITE_PREFIX or p.startswith(SITE_PREFIX + "/") else 0 if p.startswith(SITE_ROOTS) else None
         if strip is None:
             return super().translate_path(path)
@@ -830,11 +839,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         path = urllib.parse.urlparse(self.path).path
         if path == "/info.json":
-            roms, label = find_roms(self.build, self.base)
+            _, label, patches = find_patches(self.base)
             why = self.companions.why_not() if self.companions else "--no-companion"
             if self.site:
                 self.site.ensure()                      # made again if the companion's HEAD has moved since
-            return self.json({"release": label, "editions": sorted(roms), "companion": self.companion,
+            return self.json({"release": label, "patches": patches, "companion": self.companion,
                               "companions": why is None, "companionsWhy": why,
                               "companionSite": self.site and self.site.url(),
                               "companionSiteWhy": self.site.why() if self.site else "--companion",
@@ -857,33 +866,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(data)
             return
         if path == "/notes.json":
-            return self.json([] if self.build else notes(self.base), head)
-        # /rom/<release>/<file>.gba: the release in the path, so a browser's cache never plays an older one; the file name
-        # the ROM's own, which the emulator names the save after -- the same save across releases, as in mGBA
-        m = re.match(r"^/rom/[^/]+/(daemonsCont(?:ent|ext))(_debug)?\.gba$", path)
+            return self.json(notes(self.base), head)
+        # E-46: /patch/<release>/<file>.bps, only a file the newest release lists: the one way the game leaves here
+        m = re.match(r"^/patch/([^/]+)/([^/]+\.bps)$", path)
         if m:
-            key = {v: k for k, v in NAMES.items()}[m[1]] + (m[2] or "")
-            rom = find_roms(self.build, self.base)[0].get(key)
-            if not rom:
-                return self.send_error(404, "no such ROM in this release")
+            folder, label, patches = find_patches(self.base)
+            file = urllib.parse.unquote(m[2])
+            if urllib.parse.unquote(m[1]) != label or file not in [p["file"] for p in patches]:
+                return self.send_error(404, "no such patch in this release")
+            with open(os.path.join(folder, file), "rb") as f:
+                data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(os.path.getsize(rom)))
+            self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             if not head:
-                with open(rom, "rb") as f:
-                    while chunk := f.read(1 << 20):
-                        self.wfile.write(chunk)
+                self.wfile.write(data)
             return
-        if path.startswith("/rom/"):
-            return self.send_error(404)
         return super().do_GET() if not head else super().do_HEAD()
 
 
 def main():
     ap = argparse.ArgumentParser(description="The DAEMONS playground: the game in a browser, the companion beside it")
     ap.add_argument("--port", type=int, default=4740)
-    ap.add_argument("--build", action="store_true", help="DAEMONS' engineGba build, not the latest ROM RELEASE")
+    ap.add_argument("--build", action="store_true", help=argparse.SUPPRESS)   # gone with E-46: choose the file in the page
     ap.add_argument("--companion", help="the COMPANION tab's site (default: the playground's own export of it, made "
                                         "from DAEMONS/companion/app; the page's own host, port 8081, when there is none)")
     ap.add_argument("--releases", default=RELEASES, help="where the releases are (default: ../DAEMONS/ROM RELEASE)")
@@ -894,20 +900,20 @@ def main():
     ap.add_argument("--companion-port", type=int, default=4731,
                     help="the first of the four companions' ports (CONTENT, CONTEXT, then their DEBUG builds; default 4731)")
     a = ap.parse_args()
-    roms, label = find_roms(a.build, a.releases)
-    if not roms:
-        where = "DAEMONS/engineGba (make -C engineGba firered ...)" if a.build else a.releases + " (DAEMONS tools/romrelease.py)"
-        sys.exit(f"playground: no ROMs found in {where}")
+    _, label, patches = find_patches(a.releases)
+    if a.build:
+        print("playground: --build does nothing now (E-46): choose the .gba you built, in the page")
     companions = Companions(a.companion_port, not a.no_companion)
     site = CompanionSite(not a.companion)
-    Handler.build, Handler.base, Handler.companion, Handler.companions = a.build, a.releases, a.companion, companions
+    Handler.base, Handler.companion, Handler.companions = a.releases, a.companion, companions
     Handler.site = site
     Handler.hub = None if a.no_inplay else hub_env()                       # C-494
     Handler.wire = None if a.no_wire else hub_env()                        # E-22
     Handler.device = f"THE PLAYGROUND on {socket.gethostname().split('.')[0]}"
     sys.stdout.reconfigure(line_buffering=True)
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
-    print(f"playground: {label} -- {', '.join(sorted(roms))}")
+    print(f"playground: {label}'s patches -- {', '.join(p['fits'] for p in patches)}" if label
+          else f"playground: no release's patches in {a.releases} (DAEMONS tools/romrelease.py): only a DAEMONS file plays")
     print(f"playground: http://localhost:{a.port}/")
     name = tailnet_name()
     if name:

@@ -2,7 +2,8 @@
 <!-- The DAEMONS playground (DAEMONS T-428, the user 2026-10-19: "This would make it easy to demo all the parts of a
      game just by going to a url"): the edition, DEBUG or not, a save to start from or a new game; the game played here,
      its save kept and downloaded; the companion and each release's notes in tabs beside it. Served by
-     server/playground.py, which reads the ROMs from DAEMONS' ROM RELEASE and keeps them on this machine's network. The
+     server/playground.py, which sends no game (E-46): the player's own cart file is made into DAEMONS here by the
+     release's patch (cart.js), or is a DAEMONS file already, and is kept in this browser alone. The
      emulator is EmulatorJS's mGBA core, loaded from EmulatorJS's own CDN: nothing of it is kept in this repository.
      It is also THE EASTER EGG's player (companion C-437): EUDAIMONIA's page frames it with #from=<its origin> and hands
      it one cart -- the player's own, patched there, or the release's -- and the game is played here as any other. -->
@@ -141,7 +142,13 @@
 
   <label class="row"><input type="checkbox" id="debug">
     <span class="grow"><b>DEBUG build</b>
-      <small>Its own save. A new debug game starts as a normal one; DEBUG → GAME EVENTS hands out the kit.</small></span></label>
+      <small>Its own save, and a DEBUG file of your own. A new debug game starts as a normal one; DEBUG → GAME EVENTS hands out the kit.</small></span></label>
+
+  <div class="row" id="cart">
+    <span class="grow"><b>Your cart</b> <small>Your own game file, made into DAEMONS here. Nothing of it is sent.</small>
+      <label class="file">Choose a .gba<input type="file" id="cartfile" accept=".gba"></label>
+      <p id="cartinfo"><small>No cart chosen.</small></p></span>
+  </div>
 
   <div class="row">
     <span class="grow"><b>Start from a save</b> <small>Optional. Without one, a new game.</small>
@@ -286,6 +293,7 @@ const NAMES = { content: "daemonsContent", context: "daemonsContext" };
 const SAVE_SIZE = 131072;                      // FireRed's flash: 128 KB, erased to 0xFF
 const $ = (id) => document.getElementById(id);
 let info = null, save = null, saveName = "", game = null, started = false;
+let cart = null;     // E-46: the player's own, ready to play: { build, bytes }
 let handed = null;   // THE EASTER EGG's cart, handed over by EUDAIMONIA's page: { from, edition, bytes, release, own }
 
 // ---- the chooser ----------------------------------------------------------------------------------------------------
@@ -297,6 +305,7 @@ function remember(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } c
 function chosen() {
   return { edition: document.querySelector("input[name=edition]:checked").value, debug: $("debug").checked };
 }
+const wanted = () => { const c = chosen(); return c.edition + (c.debug ? "_debug" : ""); };
 function shade() { document.body.classList.toggle("context", chosen().edition === "context"); }
 function available() {
   if (handed) {
@@ -304,9 +313,51 @@ function available() {
     $("play").textContent = !handed.bytes ? "WAITING FOR YOUR CART…" : save ? "CONTINUE FROM SAVE" : "NEW GAME";
     return;
   }
-  const { edition, debug } = chosen(), ok = info && info.editions.includes(edition + (debug ? "_debug" : ""));
+  const ok = cart && cart.build === wanted();
   $("play").disabled = !ok;
-  $("play").textContent = !info ? "…" : !ok ? "NOT IN THIS RELEASE" : save ? "CONTINUE FROM SAVE" : "NEW GAME";
+  $("play").textContent = !ok ? "CHOOSE YOUR CART" : save ? "CONTINUE FROM SAVE" : "NEW GAME";
+}
+
+// ---- the player's own cart (E-46) --------------------------------------------------------------------------------------
+// Made ready as it is chosen, not as PLAY is pressed, so the press is still the gesture the sound waits for. Kept in this
+// browser as it was chosen, so each release's patch makes it again. Every word here is a DRAFT.
+let cartTurn = 0;
+async function readyCart(file) {
+  const turn = ++cartTurn, build = wanted(), late = () => turn !== cartTurn;
+  cart = null;
+  available();
+  if (handed) return;
+  const say = (text, warn) => { if (!late()) { $("cartinfo").className = warn ? "warn" : ""; $("cartinfo").replaceChildren(text); } };
+  try {
+    const [c, b] = await Promise.all([import("./cart.js"), import("./bps.js")]);
+    const held = file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : await c.keptCart(build);
+    if (late()) return;
+    if (!held) return say(build.endsWith("_debug") ? "No DEBUG file chosen." : "No cart chosen.");
+    if (!info) return say("The server isn't answering.", true);
+    const patches = (info.patches || []).filter((p) => p.edition === c.EDITION(build));
+    const fit = c.cartFit(held.bytes, build, patches, b.crc32Hex);
+    if (fit.no) return say(fit.no, true);
+    let bytes = held.bytes;
+    if (fit.patch) {
+      say(`Your ${fit.patch.fits}. Making it into DAEMONS…`);
+      const r = await fetch(`patch/${encodeURIComponent(info.release)}/${encodeURIComponent(fit.patch.file)}`);
+      if (!r.ok) throw new Error("the patch didn't arrive: try again");
+      const patch = new Uint8Array(await r.arrayBuffer());
+      if (late()) return;
+      bytes = b.applyBps(held.bytes, patch);
+    }
+    const kept = file ? await c.keepCart(build, held) : true;
+    if (late()) return;
+    cart = { build, bytes };
+    say(`Ready: ${fit.patch ? `your ${fit.patch.fits}, made into DAEMONS ${info.release}` : held.name}.` +
+        (kept ? " Kept in this browser. " : " This browser won't keep it. "));
+    if (kept) {
+      const forget = Object.assign(document.createElement("button"), { className: "link", textContent: "forget" });
+      forget.onclick = async () => { await c.forgetCart(build); $("cartfile").value = ""; readyCart(); };
+      $("cartinfo").append(forget);
+    }
+  } catch (e) { say(`It couldn't be made ready: ${e.message}`, true); }
+  available();
 }
 
 // ---- THE EASTER EGG's cart (companion C-437) --------------------------------------------------------------------------
@@ -332,6 +383,7 @@ function awaitCart(from) {
   handed = { from };
   $("debug").checked = false;
   $("debug").closest("label").hidden = true;
+  $("cart").hidden = true;
   document.querySelectorAll("input[name=edition]").forEach((i) => (i.disabled = true));
   $("change").textContent = "Back to your carts";
   addEventListener("message", async (e) => {
@@ -363,16 +415,18 @@ async function boot() {
   try {
     info = await (await fetch("info.json", { cache: "no-store" })).json();
     if (!handed?.bytes) $("release").textContent = handed ? "waiting for your cart from EUDAIMONIA…"
-      : info.release === "build" ? "engineGba's own build" : info.release;
+      : info.release || "no release here yet";
   } catch {
     $("release").textContent = "the server isn't answering";
   }
   available();
+  readyCart();
   loadNotes();
 }
 
-document.querySelectorAll("input[name=edition]").forEach((i) => i.addEventListener("change", () => { shade(); available(); }));
-$("debug").addEventListener("change", available);
+document.querySelectorAll("input[name=edition]").forEach((i) => i.addEventListener("change", () => { shade(); $("cartfile").value = ""; readyCart(); }));
+$("debug").addEventListener("change", () => { $("cartfile").value = ""; readyCart(); });
+$("cartfile").addEventListener("change", (e) => { if (e.target.files[0]) readyCart(e.target.files[0]); });
 $("savefile").addEventListener("change", async (e) => {
   const f = e.target.files[0];
   if (!f) return;
@@ -390,15 +444,10 @@ $("savefile").addEventListener("change", async (e) => {
   available();
 });
 
-// ---- EmulatorJS's own copy of the ROM (DAEMONS-EUDAIMONIA E-5) -------------------------------------------------------
-// EmulatorJS keeps a ROM it has played in IndexedDB (EmulatorJS-roms) under the last part of its URL, and plays that copy
-// again whenever the server's Content-Length matches. Every DAEMONS ROM is 16,777,216 bytes, so a browser went on
-// playing the first release it ever played here, whatever the page said (found 2026-11-20: v11.409's ROM under
-// v11.411.1's name). So the URL ends in the release -- rom/v11.411.1/daemonsContent.gba?v11.411.1 -- which EmulatorJS's
-// key keeps and its file name and save drop, and every other copy of this build is forgotten before it looks. engineGba's
-// own build has no release to name, so it is fetched afresh each time.
-const romStamp = () => (info.release === "build" ? "build-" + Date.now() : info.release);
-function forgetOtherRoms(base, keep) {
+// ---- EmulatorJS's own copy of the ROM ---------------------------------------------------------------------------------
+// EmulatorJS keeps a ROM it fetched in IndexedDB (EmulatorJS-roms). The playground sent the game until E-46, so a browser
+// that played here before may hold a copy: forgotten as a game starts. A cart goes in as a file, which it never keeps.
+function forgetOldRoms(base) {
   return new Promise((done) => {
     let open;
     try { open = indexedDB.open("EmulatorJS-roms", 1); } catch { return done(); }
@@ -409,7 +458,7 @@ function forgetOtherRoms(base, keep) {
       try {
         const tx = db.transaction("rom", "readwrite"), rom = tx.objectStore("rom"), all = rom.getAllKeys();
         all.onsuccess = () => {
-          const gone = all.result.filter((k) => typeof k === "string" && k !== keep && (k === base + ".gba" || k.startsWith(base + ".gba?")));
+          const gone = all.result.filter((k) => typeof k === "string" && (k === base + ".gba" || k.startsWith(base + ".gba?")));
           for (const k of gone) rom.delete(k);
           const list = rom.get("?EJS_KEYS!");   // EmulatorJS's own list of what it keeps
           list.onsuccess = () => { if (gone.length && Array.isArray(list.result)) rom.put(list.result.filter((k) => !gone.includes(k)), "?EJS_KEYS!"); };
@@ -427,14 +476,12 @@ $("play").addEventListener("click", async () => {
   $("choose").hidden = true;
   $("screen").hidden = false;
   what(save ? "from " + saveName : "new game");
-  const stamp = romStamp(), rom = `rom/${encodeURIComponent(info.release)}/${game.base}.gba?${encodeURIComponent(stamp)}`;
-  if (!handed?.bytes) await forgetOtherRoms(game.base, `${game.base}.gba?${encodeURIComponent(stamp)}`);
+  await forgetOldRoms(game.base);
   Object.assign(window, {
     EJS_player: "#game",
     EJS_core: "gba",
-    // a cart from THE EASTER EGG goes in as a file of the ROM's own name: EmulatorJS names the save after it, and never
-    // keeps it in its ROM cache; a release's ROM is kept there under its name and its release (forgetOtherRoms, above)
-    EJS_gameUrl: handed?.bytes ? new File([handed.bytes], game.base + ".gba") : rom,
+    // the cart goes in as a file of the ROM's own name, which EmulatorJS names the save after
+    EJS_gameUrl: new File([handed?.bytes || cart.bytes], game.base + ".gba"),
     EJS_gameName: game.base,
     EJS_pathtodata: CDN,
     EJS_startOnLoaded: true,                   // the PLAY press is the gesture the browser's sound waits for
@@ -546,7 +593,7 @@ async function onStart() {
 }
 function what(from) {
   $("what").textContent = [game.edition.toUpperCase(), game.debug ? "DEBUG" : null,
-                           handed ? (handed.release || null) : info.release === "build" ? "engineGba build" : info.release,
+                           handed ? (handed.release || null) : /_debug$/.test(game.build) ? null : info.release,
                            handed ? (handed.own ? "your own cart" : "your cart's backup") : null, from].filter(Boolean).join(" · ");
 }
 $("kept-continue").onclick = () => {
@@ -926,23 +973,14 @@ addEventListener("pagehide", () => stopInplay(true));
 // When the server has a hub to ask (info.wire), this page listens on the game's wire, as tools/wire_host.lua does in
 // mGBA: wire.js finds the game's memory in the emulator and keeps the handshake; a person the player talks to, with THE
 // WIRE turned on in the game, then says a line the hub's mind wrote -- asked through this page's server, which holds the
-// hub's key -- and with no line to be had says the one written for them. The ROM is read once, to find where this build
-// keeps the handshake: the cart that was handed over, else the emulator's own copy of the file, else the server's again.
+// hub's key -- and with no line to be had says the one written for them. The cart is read once, to find where this build
+// keeps the handshake.
 let wire = null;
-async function wireRom() {
-  if (handed?.bytes) return handed.bytes;
-  const emu = window.EJS_emulator, g = manager();
-  for (const name of [emu && emu.fileName, game.base + ".gba"]) {
-    try { const b = name && g.FS.readFile("/" + name); if (b && b.length >= 1 << 20) return b; } catch { /* not kept there */ }
-  }
-  const r = await fetch(`rom/${encodeURIComponent(info.release)}/${game.base}.gba?${encodeURIComponent(romStamp())}`);
-  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
-}
 async function startWire() {
   if (wire || !info || !info.wire || !game || !window.DaemonsWire) return;
   wire = { host: null, timer: 0 };
   try {
-    const rom = await wireRom(), where = rom && DaemonsWire.findWire(rom);
+    const rom = handed?.bytes || cart?.bytes, where = rom && DaemonsWire.findWire(rom);
     if (!where) { tell("wire", "no wire found in this ROM: people say their written lines"); return; }
     const heap = () => { const m = window.EJS_emulator && window.EJS_emulator.Module; return (m && m.HEAPU8) || null; };
     if (!heap()) { tell("wire", "the emulator's memory cannot be reached: people say their written lines"); return; }
