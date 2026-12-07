@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
-import { chosen, cleaned, Engine, facts, named, where } from "../src/engine.ts";
+import { chosen, cleaned, Engine, facts, named, where, whole } from "../src/engine.ts";
 import { type Engineer, Eudaimonia, type Records } from "../src/eudaimonia.ts";
 import { hubSay, type Say } from "../src/hub.ts";
 import { makeServer } from "../src/server.ts";
@@ -37,6 +37,7 @@ test("@ picks by daemon or lane, @all everyone, an email nobody", () => {
   assert.deepEqual((named("ask @bootrom and @pi-zero.", TEAM) as Engineer[]).map((e) => e.lane), ["game", "pi-zero"]);
   assert.deepEqual(named("me@game.com", TEAM), []);
   assert.deepEqual(chosen("Art, game", TEAM).map((e) => e.lane), ["art", "game"]);
+  assert.equal(chosen("ROVERSEER", TEAM)[0].lane, "pi-zero");
 });
 
 test("a 1:1 answers, citing only tickets it was told of", async () => {
@@ -116,4 +117,9 @@ test("over HTTP: sign-in, owners, other sites, Fields apart", async (t) => {
   assert.equal((await eud.records("game", "ann")).mind[0], "held");
   assert.equal((await fetch(base + "/")).status, 200);
   assert.equal((await fetch(base + "/..%2fpackage.json")).status, 404);
+});
+
+test("a reply cut short ends on a whole sentence", () => {
+  assert.equal(whole("One thing here. Then anoth"), "One thing here.");
+  assert.equal(whole("All of it."), "All of it.");
 });
