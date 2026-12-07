@@ -25,6 +25,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, comm TEXT NOT NULL REFERENCES comms(id),
         sender TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'fields', cites TEXT NOT NULL DEFAULT '[]');
       CREATE TABLE IF NOT EXISTS drafts (message INTEGER PRIMARY KEY REFERENCES messages(id), emails TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS summaries (comm TEXT PRIMARY KEY REFERENCES comms(id), upto INTEGER NOT NULL, text TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS by_comm ON messages (comm, id);`);
   }
   close() { this.db.close(); }
@@ -82,6 +83,19 @@ export class Store {
     const n = this.db.prepare("UPDATE drafts SET status = ?, subject = COALESCE(?, subject), body = COALESCE(?, body) WHERE message = ? AND status = ?")
       .run(now, words?.subject ?? null, words?.body ?? null, message, was).changes;
     return Number(n) === 1;
+  }
+
+  /** what a comm's older talk came to, up to a message */
+  summary(comm: string): { upto: number; text: string } {
+    return (this.db.prepare("SELECT upto, text FROM summaries WHERE comm = ?").get(comm) as { upto: number; text: string } | undefined) ?? { upto: 0, text: "" };
+  }
+  summarise(comm: string, upto: number, text: string) {
+    this.db.prepare("INSERT INTO summaries VALUES (?, ?, ?) ON CONFLICT (comm) DO UPDATE SET upto = excluded.upto, text = excluded.text").run(comm, upto, text);
+  }
+  /** the oldest `most` of a comm's messages after an id, leaving out its newest `keep` */
+  older(comm: string, after: number, keep: number, most: number): Message[] {
+    return this.db.prepare(`SELECT * FROM messages WHERE comm = ?1 AND id > ?2 AND mode = 'fields' AND id NOT IN
+      (SELECT id FROM messages WHERE comm = ?1 AND mode = 'fields' ORDER BY id DESC LIMIT ?3) ORDER BY id LIMIT ?4`).all(comm, after, keep, most).map((r) => this.message(r));
   }
 
   /** the newest `most` of a comm's messages after an id, oldest first */

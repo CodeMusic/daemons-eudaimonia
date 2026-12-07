@@ -3,6 +3,7 @@
 export type Account = { id: string; name: string; kind: string; admin: boolean };
 export type Ticket = { id: string; title: string; status: string };
 export type Engineer = { lane: string; species: number; name: string; field: string; presence: { state: string; seen: string | null } | null;
+                         /** from THE COMPANY's log; only an admin may read it */ role?: string; navigator?: string;
                          working: Ticket[]; open: number };
 export type Records = { working: Ticket[]; next: Ticket[]; waiting: Ticket[]; done: Ticket[];
                         history: { ticket: string; title: string; text: string }[]; mind: string[] };
@@ -34,12 +35,13 @@ export class Eudaimonia {
   /** every lane with a daemon, in its Field. Only an admin may read the Fields; anyone else sees one group. */
   async roster(cookie: string): Promise<Engineer[]> {
     const fieldOf = new Map<string, string>();
-    const [{ board, why }, company] = await Promise.all([this.get("/api/board", cookie),
-      this.raw("/api/company", cookie).then((r) => (r.ok ? r.json() : null)) as Promise<any>]);
+    const ours = (path: string): Promise<any> => this.raw(path, cookie).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [{ board, why }, company, log] = await Promise.all([this.get("/api/board", cookie), ours("/api/company"), ours("/api/company/log")]);
     if (!board) throw new Unreachable(why ?? "EUDAIMONIA has no tickets to read.");
     for (const f of company?.fields ?? []) for (const l of f.lanes) fieldOf.set(l, f.name);
     return board.lanes.filter((l: any) => l.daemon != null).map((l: any): Engineer => ({ lane: l.lane, species: l.daemon,
-      name: l.daemonName ?? l.lane, field: fieldOf.get(l.lane) ?? "Engineering", presence: l.presence ?? null, working: l.working ?? [], open: l.open ?? 0 }));
+      name: l.daemonName ?? l.lane, field: fieldOf.get(l.lane) ?? "Engineering", presence: l.presence ?? null,
+      role: log?.daemons?.find((d: any) => d.lane === l.lane)?.role, navigator: company?.navigator?.holder?.name, working: l.working ?? [], open: l.open ?? 0 }));
   }
 
   async records(lane: string, cookie: string): Promise<Records> {
