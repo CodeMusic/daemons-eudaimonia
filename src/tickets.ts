@@ -13,7 +13,7 @@ import type { Corpus } from "./tiiny.ts";
 /** what the server reads the tickets through: Redmine's reader, or this one. `forget` is awaited after an answer, so
  *  the board the page loads next already shows it. `talk` (E-31) only PRAXIS reads: the questions between lanes are
  *  in every ticket's notes, which Redmine's reader does not hold. */
-export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { forget(id: string): void | Promise<void>;
+export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { /** false: what was read last is still what is shown */ forget(id: string): void | boolean | Promise<void | boolean>;
   talk?(): Promise<Talk[]>;
   /** T-661: a project's tickets as THE TIINY reads them to answer a question (only PRAXIS holds the notes) */
   corpus?(project: string): Promise<Corpus | null> };
@@ -34,11 +34,11 @@ export class PraxisTickets implements Tickets {
   private readonly px: Praxis;
   private readonly now: () => number;
   private readonly pulled: () => number | null;
-  private readonly refresh: () => void | Promise<void>;
+  private readonly refresh: () => void | boolean | Promise<void | boolean>;
 
   /** `pulled`: when this replica last took from the one that mirrors Redmine (null: it is that one, or there is none);
    *  `refresh`: ask for what changed now, rather than at the next minute (after an answer) */
-  constructor(p: Praxis, o: { now?: () => number; pulled?: () => number | null; refresh?: () => void | Promise<void> } = {}) {
+  constructor(p: Praxis, o: { now?: () => number; pulled?: () => number | null; refresh?: () => void | boolean | Promise<void | boolean> } = {}) {
     this.px = p; this.now = o.now ?? (() => Date.now()); this.pulled = o.pulled ?? (() => null); this.refresh = o.refresh ?? (() => {});
   }
 
@@ -122,7 +122,7 @@ export class PraxisTickets implements Tickets {
 
   /** the mirror is the only writer, so there is nothing to forget: an answer arrives with a pull, which this asks for
    *  at once and waits on (a second or two: the always-on replica mirrors, this one takes it) */
-  async forget(_id: string) { this.talked = null; await this.refresh(); }
+  async forget(_id: string) { this.talked = null; return await this.refresh(); }
 
   /** E-31: every question one lane's agent put to another in a ticket, and its answer (talk.ts); every ticket's notes
    *  are read, so the list is kept for half a minute */
@@ -195,6 +195,6 @@ export function eitherTickets(praxis: PraxisTickets | null, redmine: Tickets | n
     lane: (name) => pick().lane(name),
     talk: async () => (praxis.ready() ? praxis.talk() : []),
     corpus: async (project) => (praxis.ready() ? praxis.corpus(project) : null),
-    forget: async (id) => { redmine?.forget(id); await praxis.forget(id); },
+    forget: async (id) => { redmine?.forget(id); return await praxis.forget(id); },
   };
 }

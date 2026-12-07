@@ -484,6 +484,7 @@ function question(t) {
     t.choices.length ? el("ol", { class: "question-choices" }, t.choices.map((c) => el("li", {}, inline(c)))) : null);
 }
 
+const KEPT = "Your answer is kept here. Redmine can't be reached just now, so it is tried again every minute until it is on the ticket.";   // E-52, DRAFT
 /** A waiting ticket's answer: its choices as buttons, OTHER, the user's own words, and whether it still waits on them. */
 function answerForm(t) {
   const who = me();
@@ -492,6 +493,7 @@ function answerForm(t) {
     el("p", { class: "dim" }, "It waits on you. Sign in to answer it here. ",
        el("button", { class: "link", onclick: () => $("signin-open").click() }, "Sign in")));
   if (!who.admin || who.mustChange) return null;
+  if (t.kept) return el("p", { class: "answered" }, KEPT);   // E-52
   let chosen = null;
   const choices = el("div", { class: "choices", role: "group", "aria-label": "Its choices" }, t.choices.map((c) =>
     el("button", { type: "button", class: "choice-btn", "aria-pressed": "false", "data-c": c, onclick: () => {
@@ -520,9 +522,11 @@ function answerForm(t) {
     b.disabled = true;
     try {
       const r = await api("POST", `/api/ticket/${encodeURIComponent(t.id)}/answer`, { text: form.text.value, choice: chosen, keep: form.keep.checked });
-      form.replaceWith(el("p", { class: "answered" }, form.keep.checked ? "Your note is on it. It still waits on you."
-        : `Answered. It is back with its lane, ${r.status}.`));
+      if (r.kept) { form.replaceWith(el("p", { class: "answered" }, KEPT)); return; }
+      form.replaceWith(el("p", { class: "answered" }, (form.keep.checked ? "Your note is on it. It still waits on you."
+        : `Answered. It is back with its lane, ${r.status}.`) + (r.behind ? " The board can't show it yet: it will when it next reads the tickets." : "")));
       await load();
+      if (r.behind) return;   // what it would show again is from before the answer
       setTimeout(() => { if ($("ticket").open && shown === t.id) openTicket(t.id); }, 1200);
     } catch (e) { err.textContent = e.message; b.disabled = false; }
   });

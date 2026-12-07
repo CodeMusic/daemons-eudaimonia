@@ -2,7 +2,7 @@
 // ticket of ours that waits on the user -- against a made-up Redmine; then over HTTP, only for a signed-in admin.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
@@ -121,6 +121,46 @@ test("the answering key: the user's own once added, the sessions' until then", (
   assert.equal(answersEnv("REDMINE_URL=http://rm\nREDMINE_KEY_GAME=g\n"), null);
 });
 
+test("E-52: an answer Redmine is away for is kept, over a restart, and given once when it is back", async () => {
+  const { f, calls } = fakeRedmine({ inProgress: true }), file = join(mkdtempSync(join(tmpdir(), "eudaimonia-kept-")), "in", "answers.json");
+  let away = true, now = NOW, lost = false;
+  const notes: string[] = [];
+  const fetch = (async (input: string, init?: RequestInit) => {
+    if (away) throw new TypeError("fetch failed");
+    const one = /\/issues\/\d+\.json\?include=journals$/.test(String(input));
+    if (one) return new Response(JSON.stringify({ issue: { journals: notes.map((n) => ({ notes: n })) } }));
+    const r = await f(input, init);
+    if (init?.method === "PUT") {
+      notes.push(JSON.parse(String(init.body)).issue.notes);
+      if (lost) { lost = false; throw new TypeError("the reply was lost"); }
+    }
+    return r;
+  }) as unknown as typeof globalThis.fetch;
+  const make = () => new Answers("http://redmine.test", "k", { fetch, now: () => now, file });
+  let a = make();
+  assert.deepEqual(await a.answer("T-465", { text: "", choice: "One way", keep: false }), { ticket: "T-465", status: "kept", kept: true });
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  a = make();
+  assert.ok(a.waiting("T-465") && !a.waiting("T-500"));
+  assert.equal(await a.retry(), 0);
+  away = false; now += 3 * 24 * 3600 * 1000;
+  assert.equal(await a.retry(), 1);
+  assert.deepEqual(notes, ["**The user's answer** (*the user, 2026-11-21, on THE DASHBOARD*): **One way**"]);   // the day they said it
+  assert.equal(a.waiting("T-465") || make().waiting("T-465"), false);
+  // taken, but the reply was lost: not written twice
+  notes.length = 0; lost = true;
+  assert.equal((await a.answer("T-465", { text: "again", choice: null, keep: true })).kept, true);
+  assert.equal(await a.retry(), 1);
+  assert.equal(notes.length, 1);
+  // one it no longer waits for is let go; a refusal that is not Redmine being away is told, never kept
+  writeFileSync(file, JSON.stringify([{ id: "T-502", text: "late", choice: null, keep: false, at: NOW }]));
+  a = make();
+  assert.equal(await a.retry(), 0);
+  assert.equal(a.waiting("T-502"), false);
+  await assert.rejects(a.answer("T-502", { text: "x", choice: null, keep: false }), /not waiting on you/);
+  assert.ok(calls.length);
+});
+
 // ---- over HTTP ---------------------------------------------------------------------------------------------------------
 
 let server: Server, base = "";
@@ -131,7 +171,7 @@ let notes: Detail["notes"] = [];
 let status = "Needs decision", forgot = 0;
 const reader = { ticket: async (id: string) => (id === "T-465" ? detail(status) : null), forget: () => { forgot++; } } as unknown as RedmineReader;
 const writer = { answer: async (id: string, a: { text: string; choice: string | null; keep: boolean }) => {
-  answered.push({ id, ...a }); return { ticket: id, status: a.keep ? status : "Ready" }; } } as unknown as Answers;
+  answered.push({ id, ...a }); return { ticket: id, status: a.keep ? status : "Ready" }; }, waiting: () => false } as unknown as Answers;
 
 before(async () => {
   const accounts = new Accounts(null, 1 << 10);

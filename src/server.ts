@@ -440,7 +440,7 @@ export function makeServer(o: Options): Server {
       if (!t) throw new Refused(`No ticket ${ticket[1]} here.`, 404);
       const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null) && newestAsks([...t.notes].reverse()) !== "lanes";   // E-47: not a question only between lanes
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
-                                   answerable: !!o.answers } });
+                                   answerable: !!o.answers, kept: !!o.answers?.waiting(t.id) } });   // E-52
     }
     const lane = /^\/api\/lane\/([a-z0-9-]{1,20})$/.exec(path);
     if (lane && method === "GET") {
@@ -648,8 +648,14 @@ export function makeServer(o: Options): Server {
       if (asked && newestAsks([...asked.notes].reverse()) === "lanes") throw new Refused(`${answer[1]} waits on a lane, not on you.`, 409);
       const r = await o.answers.answer(answer[1], { text: String(body.text ?? ""), keep: body.keep === true,
                                                      choice: body.choice == null ? null : String(body.choice) });
-      await o.redmine?.forget(answer[1]);   // E-9: PRAXIS takes the answer before the page loads the board again
-      log(`${addr} ${me.name} answered ${r.ticket}${body.keep === true ? ", which still waits on the user" : `: back to ${r.status}`}`);
+      if (r.kept) {   // E-52: Redmine is away; it is tried again every minute (main.ts)
+        log(`${addr} ${me.name} answered ${r.ticket}: kept until Redmine takes it`);
+        return json(res, r);
+      }
+      // E-9: PRAXIS takes the answer before the page loads the board again; E-52: or the page says the board is behind
+      const behind = (await o.redmine?.forget(answer[1])) === false;
+      log(`${addr} ${me.name} answered ${r.ticket}${body.keep === true ? ", which still waits on the user" : `: back to ${r.status}`}${behind ? "; the board could not be brought up to it" : ""}`);
+      if (behind) return json(res, { ...r, behind });
       return json(res, r);
     }
 

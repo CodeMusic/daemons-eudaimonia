@@ -9,6 +9,12 @@
 //
 // A ticket gives its choices the way `tools/tickets.py ask` writes them (DAEMONS): a line "Choices:" and a list under
 // it, in the ticket's newest note that has one, or else its description.
+//
+// E-52: an answer is never lost. One that Redmine cannot be reached to take is kept in a file of this site's own (only
+// its owner may read it) and tried again every minute until Redmine takes it, or no longer wants it: the ticket is gone,
+// or stopped waiting on the user.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 import { LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
 
@@ -78,6 +84,10 @@ type Issue = { id: number; project: { id: number }; status: { id: number; name: 
                custom_fields?: { name: string; value: string | null }[] };
 
 export type Answer = { text: string; choice: string | null; keep: boolean };
+/** an answer Redmine has not taken yet */
+export type Kept = Answer & { id: string; at: number };
+/** what became of an answer: on the ticket, or kept to be tried again */
+export type Answered = { ticket: string; status: string; kept?: true };
 
 export class Answers {
   private readonly url: string;
@@ -85,45 +95,99 @@ export class Answers {
   private readonly as: string | null;
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
+  private readonly file: string | null;
+  private readonly log: (line: string) => void;
+  private queue: Kept[] = [];
+  private trying: Promise<number> | null = null;
 
-  /** `as`: a Redmine login to write as (Redmine's X-Redmine-Switch-User), when the key is an admin's; else the key's own. */
-  constructor(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch; now?: () => number } = {}) {
+  /** `file`: where an answer Redmine can't be reached to take is kept (E-52); without one it is refused instead.
+   *  `as`: a Redmine login to write as (Redmine's X-Redmine-Switch-User), when the key is an admin's; else the key's own. */
+  constructor(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch; now?: () => number; file?: string | null; log?: (line: string) => void } = {}) {
     this.url = url.replace(/\/+$/, ""); this.key = key; this.as = o.as ?? null;
     this.fetch = o.fetch ?? fetch; this.now = o.now ?? (() => Date.now());
+    this.file = o.file ?? null; this.log = o.log ?? (() => {});
+    if (this.file && existsSync(this.file)) this.queue = JSON.parse(readFileSync(this.file, "utf8")) as Kept[];
+  }
+
+  /** is an answer to it kept here, for Redmine to take? */
+  waiting(id: string) { return this.queue.some((k) => k.id === id); }
+
+  private keep(queue: Kept[]) {
+    const tmp = this.file! + ".tmp";
+    mkdirSync(dirname(this.file!), { recursive: true });
+    writeFileSync(tmp, JSON.stringify(queue, null, 1) + "\n", { mode: 0o600 });
+    renameSync(tmp, this.file!);
+    this.queue = queue;   // only once it is on the disk: an answer called kept is
+  }
+
+  /** Try each kept answer again, oldest first. How many Redmine took. */
+  retry(): Promise<number> {
+    return this.trying ??= (async () => {
+      let took = 0;
+      for (const k of [...this.queue]) {
+        try {
+          const r = await this.send(k.id, k, k.at, true);
+          took++;
+          this.log(`${k.id}: the answer kept since ${new Date(k.at).toISOString()} is on it: ${r.status}`);
+        } catch (e) {
+          if (!(e instanceof Refused)) throw e;
+          if (e.status !== 404 && e.status !== 409) break;   // Redmine is still away, or this site's key is refused: they all wait
+          this.log(`${k.id}: the answer kept since ${new Date(k.at).toISOString()} is let go: ${e.message}`);
+        }
+        this.keep(this.queue.filter((x) => x !== k));
+      }
+      return took;
+    })().finally(() => { this.trying = null; });
   }
 
   /** The note an answer becomes, in the project's own way of quoting the user. */
-  note(a: Answer, day = this.today()) {
+  note(a: Answer, day = this.day(this.now())) {
     const head = `**The user's answer** (*the user, ${day}, on THE DASHBOARD*)`;
     const body = [a.choice ? `**${a.choice}**` : "", a.text.trim()].filter(Boolean).join(a.text.includes("\n") ? "\n\n" : " -- ");
     return `${head}: ${body}${a.keep ? "\n\n*It still waits on the user.*" : ""}`;
   }
 
   /** Answer one ticket: a note, and back to Ready unless `keep`. Refused unless it is ours and waiting on the user. */
-  async answer(id: string, a: Answer): Promise<{ ticket: string; status: string }> {
+  async answer(id: string, a: Answer): Promise<Answered> {
     const text = String(a.text ?? ""), choice = a.choice == null ? null : String(a.choice).trim() || null;
     if (!TICKET_ID.test(id)) throw new Refused("No such ticket.", 404);
     if (!text.trim() && !choice) throw new Refused("Choose, or write your answer.");
     if (text.length > TEXT_MOST || (choice?.length ?? 0) > CHOICE_MOST) throw new Refused("That is too long for a note.");
+    const at = this.now(), said: Answer = { text, choice, keep: !!a.keep };
+    try { return await this.send(id, said, at, false); } catch (e) {
+      if (!this.file || !(e instanceof Refused) || e.status !== 503) throw e;
+      this.keep([...this.queue.filter((k) => k.id !== id), { id, ...said, at }]);   // a second answer is in the first one's place
+      this.log(`${id}: Redmine can't be reached, so the answer is kept and tried again every minute`);
+      return { ticket: id, status: "kept", kept: true };
+    }
+  }
+
+  /** `again`: it may have been taken the first time, its reply lost: never the same note twice */
+  private async send(id: string, a: Answer, at: number, again: boolean): Promise<Answered> {
     const ids = new Set<number>();
     for (const p of PROJECTS) ids.add((await this.call<{ project: { id: number } }>("GET", `/projects/${p.ident}.json`)).project.id);
     const found = (await this.call<{ issues: Issue[] }>("GET", `/issues.json?status_id=*&cf_1=${encodeURIComponent(id)}&limit=5`))
       .issues.find((i) => ids.has(i.project.id) && i.custom_fields?.find((f) => f.name === "Ticket")?.value === id);
     if (!found) throw new Refused(`No ticket ${id} here.`, 404);
+    const notes = this.note(a, this.day(at));
+    if (again) {
+      const was = (await this.call<{ issue: { journals?: { notes?: string | null }[] } }>("GET", `/issues/${found.id}.json?include=journals`)).issue;
+      if (was.journals?.some((j) => (j.notes ?? "").replace(/\r/g, "").trim() === notes.trim())) return { ticket: id, status: found.status.name };
+    }
     const blocked = found.custom_fields?.find((f) => f.name === "Blocked on")?.value ?? null;
     if (!waitsOnUser(found.status.name, blocked)) throw new Refused(`${id} is not waiting on you: it is ${found.status.name}.`, 409);
     const statuses = (await this.call<{ issue_statuses: { id: number; name: string }[] }>("GET", "/issue_statuses.json")).issue_statuses;
     // E-30 (the user, 2026-11-25): "the answer becomes a comment and the ticket returns to In Progress" -- its lane at it
     const back = statuses.find((s) => /^in progress$/i.test(s.name)) ?? statuses.find((s) => s.name === "Ready");
     if (!back) throw new Refused("Redmine has no In progress status.", 502);
-    const issue: Record<string, unknown> = { notes: this.note({ text, choice, keep: !!a.keep }) };
+    const issue: Record<string, unknown> = { notes };
     if (!a.keep) issue.status_id = back.id;
     await this.call("PUT", `/issues/${found.id}.json`, { issue });
     return { ticket: id, status: a.keep ? found.status.name : back.name };
   }
 
-  private today() {
-    const d = new Date(this.now());
+  private day(at: number) {
+    const d = new Date(at);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
@@ -138,7 +202,7 @@ export class Answers {
     } catch {
       throw new Refused("The tickets can't be reached just now.", 503);
     }
-    if (!r.ok) throw new Refused(`The tickets answered ${r.status}.`, 502);
+    if (!r.ok) throw new Refused(`The tickets answered ${r.status}.`, r.status >= 500 ? 503 : 502);   // 503: away, and may come back
     const raw = await r.text();
     return (raw.trim() ? JSON.parse(raw) : {}) as T;
   }

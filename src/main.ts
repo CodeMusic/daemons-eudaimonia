@@ -87,7 +87,7 @@ const redmine = rm ? new RedmineReader(rm.url, rm.key) : null;
 say(redmine ? `THE DASHBOARD reads the tickets from PRAXIS once its replica holds them, and from ${rm!.url} until then (read-only, as the playground lane)`
             : `THE DASHBOARD has no tickets: no REDMINE_URL and REDMINE_KEY_PLAYGROUND in ${envFile}`);
 const aw = existsSync(envFile) ? answersEnv(readFileSync(envFile, "utf8")) : null;
-const answers = aw ? new Answers(aw.url, aw.key, { as: aw.as }) : null;
+const answers = aw ? new Answers(aw.url, aw.key, { as: aw.as, file: join(data, "answers.json"), log: say }) : null;
 say(!answers ? `nobody can answer from THE DASHBOARD: neither REDMINE_KEY_USER nor REDMINE_API_KEY in ${envFile}`
     : aw!.whose === "user" ? `an admin answers what waits on the user in the user's own Redmine account (REDMINE_KEY_USER)`
     : `an admin answers what waits on the user as Claude sessions, the note naming the user, until REDMINE_KEY_USER is added`);
@@ -102,24 +102,30 @@ const pxdb = new DatabaseSync(join(data, "praxis.sqlite"));
 pxdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const local = new px.Praxis(pxdb as unknown as Db, { actor: "eudaimonia" });
 const takeFromReplica = async () => {
-  if (REPLICA === "off") return;
+  if (REPLICA === "off") return true;
   try {
     const r = await pull(local, REPLICA);
     pulledAt = Date.now();
     if (r.sent || pullSaid) say(`PRAXIS: took ${r.sent} events from ${REPLICA}`);
     pullSaid = "";
+    return true;
   } catch (e) {
     const why = (e as Error).message;
     if (why !== pullSaid) say(`PRAXIS: ${REPLICA} can't be reached (${why}); the dashboard shows the last pull${local.spaces().length ? "" : ", and Redmine until there is one"}`);
     pullSaid = why;
+    return false;
   }
 };
-// after an answer: the always-on replica mirrors at once and this one takes it, before the page loads the board again
+// after an answer: the always-on replica mirrors at once and this one takes it, before the page loads the board again;
+// false when either could not (E-52), and the page says so
 const refresh = async () => {
-  if (REPLICA === "off") return;
-  await fetch(REPLICA + "/px/mirror", { method: "POST", signal: AbortSignal.timeout(15_000) }).catch(() => {});
-  await takeFromReplica();
+  if (REPLICA === "off") return true;
+  const mirrored = await fetch(REPLICA + "/px/mirror", { method: "POST", signal: AbortSignal.timeout(15_000) })
+    .then(async (r) => r.ok && !((await r.json()) as { error?: string | null }).error).catch(() => false);
+  return await takeFromReplica() && mirrored;
 };
+// E-52: an answer Redmine was away for goes to it as soon as it is back
+setInterval(() => void answers?.retry().then((took) => took ? refresh() : null).catch((e) => say(`the kept answers: ${(e as Error).message}`)), 60_000).unref();
 const praxisTickets = new PraxisTickets(local, { pulled: () => (REPLICA === "off" ? null : pulledAt ?? 0), refresh });
 const tickets = eitherTickets(praxisTickets, redmine);
 // E-10: the spaces of the site's own go to the always-on replica: a second after a change, and every minute after a pull
