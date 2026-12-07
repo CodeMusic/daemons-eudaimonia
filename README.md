@@ -50,6 +50,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **NOTICES** (E-63), the bell, for a signed-in admin: read off the company log. One that wants a ruling is in WAITING ON
   YOU too (`src/notices.ts`). **TRUSTED TO** (E-64), on a lane's page: its daemon's rungs and the user's switches
   (`src/company_log.ts`, `web/ladders.js`).
+- **HR** (E-65, at `/#hr`): the company of daemons -- PEOPLE, FIELDS and FEED for anyone, and an admin's SETTINGS
+  (`src/hr.ts`, `web/hr.js`).
 - **THE DEMOS** (E-27, at `/frm/`, for anyone). Each cycle's demo and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
