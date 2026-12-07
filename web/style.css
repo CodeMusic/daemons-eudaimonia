@@ -574,5 +574,5 @@ a.chip:hover { border-color: var(--dim); }
 
 /* E-67: the front door */
 .front main { max-width: 420px; padding-top: 12vh; text-align: center; }
-.front form { text-align: left; margin: 24px 0; }
+.front main > form { text-align: left; margin: 24px 0; }
 .front a { color: var(--accent); }

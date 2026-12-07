@@ -218,7 +218,7 @@ say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${mod
 
 // E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
 const PLAY_DIR = process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play");
-const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
+const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,eudaimonia.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
 // E-66: a host's Linear. Whoever runs this site makes an application in Linear's settings (README) and gives its client id here
 const LINEAR_BACK = process.env.EUDAIMONIA_LINEAR_BACK || `https://${PUBLIC_HOSTS[0]}/play/linear`;
 const linear = process.env.EUDAIMONIA_LINEAR_CLIENT && (PUBLIC_HOSTS[0] || process.env.EUDAIMONIA_LINEAR_BACK)

@@ -78,7 +78,7 @@ function drawSpace() {
   $("space-title").textContent = `${s.title} · ${s.prefix}-`;
   $("space-line").textContent = [s.mirrored ? "Mirrored from Redmine: read here, changed there until the cut-over"
     : `${s.reach === "public" ? "Public: anyone who reaches the site reads it" : "Private: only an admin reads it"}, made by ${s.by} ${day(s.made)}`, `${s.open} open`, `${s.closed} closed`].join(" · ");
-  $("space-full").href = `/#space=${s.prefix}&view=${current.view}`;
+  $("space-full").href = `/dashboard#space=${s.prefix}&view=${current.view}`;
   // E-13: the space wears its town's palette -- picked by itself, or chosen in SETTINGS
   const town = townOf(s);
   wear($("space"), town);

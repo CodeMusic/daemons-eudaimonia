@@ -3,6 +3,8 @@ import { $, api } from "./ui.js";
 
 // a link from before THE DASHBOARD had a page of its own: /#ticket=T-1
 if (location.hash) location.replace("/dashboard" + location.hash);
+// a link from another site arrives without the session's cookie (it is SameSite=Strict), so ask again from here
+else api("GET", "/api/me").then((r) => { if (r.account) location.replace("/dashboard"); }).catch(() => {});
 
 const say = (form, e) => { form.querySelector(".error").textContent = e ? e.message || String(e) : ""; };
 const onSubmit = (form, fn) => form.addEventListener("submit", async (ev) => {

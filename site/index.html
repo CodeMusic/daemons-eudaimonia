@@ -393,7 +393,7 @@ async function readyCart(file) {
 // save kept, downloaded and given to the companion as always. Asked to KEEP, it keeps the save and says KEPT; its
 // Change game becomes Back to your carts, which asks EUDAIMONIA to CLOSE it. A reload is the playground again.
 const cartHost = () => (window.parent !== window ? window.parent : window.opener);
-const PUBLIC_PAGES = { "play.daemons.codemusic.ca": "https://dashboard.daemons.codemusic.ca" };
+const PUBLIC_PAGES = { "play.daemons.codemusic.ca": ["https://eudaimonia.daemons.codemusic.ca", "https://dashboard.daemons.codemusic.ca"] };
 function handedFrom() {
   const m = /^#from=(.+)$/.exec(location.hash);
   if (!m || !cartHost()) return null;
@@ -401,7 +401,7 @@ function handedFrom() {
     const u = new URL(decodeURIComponent(m[1]));
     if (u.hostname === location.hostname && u.protocol === location.protocol) return u.origin;
     // E-20: from away the player has a public name of its own, and only the dashboard's public name may hand it a cart
-    return PUBLIC_PAGES[location.hostname] === u.origin ? u.origin : null;
+    return PUBLIC_PAGES[location.hostname]?.includes(u.origin) ? u.origin : null;
   } catch { return null; }
 }
 function awaitCart(from) {
