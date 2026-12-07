@@ -6,8 +6,11 @@
 //   GET  /api/me                 who is signed in, or no one  GET  /api/avatars       the daemons, grouped by type
 //   POST /api/signin  {name, password}                        POST /api/signout
 //   POST /api/password {old, new}                             POST /api/avatar  {avatar}
-//   GET  /api/accounts           (admin) every account        POST /api/accounts {name, kind, admin?, avatar?}
-//   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar, avatar?}
+//   GET  /api/accounts           (admin) every account        POST /api/accounts {name, kind, admin?, avatar?, level?}
+//   POST /api/register {name, password}   E-78: someone asks for an account, and waits
+//   POST /api/accounts/waiting/<id> {do: approve, level} | {do: refuse}   (admin) E-78
+//   /fields/...                  E-78: FIELDS and D-MAIL, to the signed in, relayed from Fields' own server (fields.ts)
+//   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar | level, avatar?, level?}
 //   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
@@ -80,7 +83,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
-import { type Account, type Accounts, isPlayer, type Kind, Refused, shown } from "./accounts.ts";
+import { askFields, fieldsCall, fieldsPage } from "./fields.ts";   // E-78
+import { type Account, type Accounts, isPlayer, levelOf, type Kind, Refused, shown } from "./accounts.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -117,6 +121,9 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
+// E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
+const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
+const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
@@ -164,6 +171,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         play?: Play | null;
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
+                        /** E-78: Fields' own server, on this machine (null: none here) */
+                        fields?: string | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
@@ -191,6 +200,15 @@ export function makeServer(o: Options): Server {
     fails.set(addr, recent);
   };
   const throttled = (addr: string) => (fails.get(addr) ?? []).filter((x) => now() - x < FAILS_WINDOW_MS).length >= FAILS_MOST;
+
+  const asks: { t: number; addr: string }[] = [];   // E-78: registrations asked in the last hour
+  const askedTooMuch = (addr: string) => {
+    const t = now();
+    while (asks.length && t - asks[0].t >= ASKS_WINDOW_MS) asks.shift();
+    if (asks.length >= ASKS_ALL || asks.filter((a) => a.addr === addr).length >= ASKS_MOST) return true;
+    asks.push({ t, addr });
+    return false;
+  };
 
   return createServer(async (req, res) => {
     const addr = req.socket.remoteAddress ?? "";
@@ -232,6 +250,7 @@ export function makeServer(o: Options): Server {
         let body: string | undefined;
         if (method === "POST") {   // from the studio's own page, as JSON -- as every browser POST here is
           if (!req.headers.origin || !sameSite(req.headers.origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
+          if (who!.account.observer) throw new Refused("An observer looks, and changes nothing.", 403);   // E-78
           body = JSON.stringify(await read(req));
           log(`${who!.account.name} asks the hub ${hubPath === "/api/reverie/render" ? "for a render" : "to save or choose a drift"} through THE DOWNDRIFT STUDIO`);
         }
@@ -249,6 +268,34 @@ export function makeServer(o: Options): Server {
         return;
       }
       return notFound(res);
+    }
+
+    // E-78: FIELDS and D-MAIL, for a person signed in. Fields' server is asked with their sign-in and nothing else of the
+    // request's, so a lane's key is no way in here; it decides for itself too, and only what fields.ts lists is asked for.
+    if (path === "/fields" || path.startsWith("/fields/")) {
+      const w = o.accounts.who(cookie(req, COOKIE), null), level = w && !w.limited ? levelOf(w.account) : null;
+      const inside = level !== null && level !== "host", api = path.startsWith("/fields/api/");
+      if (!inside) {
+        if (api) throw new Refused("Sign in first.", 401);
+        res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return;
+      }
+      if (path === "/fields") { res.writeHead(302, { Location: "/fields/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
+      const to = api ? fieldsCall(method, path, url.searchParams) : method === "GET" || method === "HEAD" ? fieldsPage(path) : null;
+      if (!to) return notFound(res);
+      let body: string | undefined;
+      if (method === "POST") {
+        const origin = req.headers.origin;
+        if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
+        if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
+        if (level === "observer") throw new Refused("An observer looks, and changes nothing.", 403);
+        body = JSON.stringify(await read(req));
+      }
+      if (to.startsWith("/api/dmail") && level !== "admin") throw new Refused("D-Mail is the project lead's.", 403);
+      if (!o.fields) throw new Refused("This site has no Fields.", 503);
+      const r = await askFields(o.fields, method, to, `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE)!)}`, body);
+      if (!r) throw new Refused("Fields isn't answering. Try again in a minute.", 502);
+      res.writeHead(r.status, { "Content-Type": r.type, "Cache-Control": api ? "no-store" : "private, no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : r.data);
+      return;
     }
 
     // E-27: the FRM's pages (frm.ts) -- for anyone, unless an admin keeps a kind of page to the signed in
@@ -407,6 +454,8 @@ export function makeServer(o: Options): Server {
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
+    const observer = !!signed?.account.observer;   // E-78
+    if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
     const body = method === "POST" ? await read(req) : {};
     const inside = !!who && !who.limited;   // E-12: a lane's working memory is shown to someone signed in only
     const mindOf = (lane: string) => (inside && o.minds ? o.minds.held(lane) : null);
@@ -414,7 +463,8 @@ export function makeServer(o: Options): Server {
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
     if (path === "/api/me" && method === "GET")
-      return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count });
+      return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count,
+                         fields: !!o.fields, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}) });
 
     if (path === "/api/play" || path.startsWith("/api/play/")) {
       if (!o.play) return notFound(res);
@@ -434,6 +484,13 @@ export function makeServer(o: Options): Server {
         if (e instanceof Refused) log(`${addr} sign-in refused for ${JSON.stringify(String(body.name ?? "").slice(0, 32))}: ${e.message}`);
         throw e;
       }
+    }
+
+    if (path === "/api/register" && method === "POST") {   // E-78
+      if (askedTooMuch(client)) throw new Refused("Too many people asked just now. Try again in an hour.", 429);
+      const kept = await o.accounts.register(String(body.name ?? ""), String(body.password ?? ""));
+      log(`${client} asked for an account${kept ? "" : ", by a name that is taken"}`);
+      return json(res, { waiting: true }, 202);   // the same for a name that is taken
     }
 
     if (path === "/api/signout" && method === "POST") {
@@ -535,20 +592,20 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/spaces" && method === "GET") {
       if (!o.spaces) return json(res, { spaces: [], canMake: false, why: "This site keeps no PRAXIS." });
-      return json(res, { spaces: o.spaces.list(signedIn), canMake: signedIn });
+      return json(res, { spaces: o.spaces.list(signedIn), canMake: signedIn && !observer });
     }
     const spaceAt = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})$/.exec(path);
     if (spaceAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
       const s = o.spaces.space(spaceAt[1], signedIn);
-      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: signedIn && !o.spaces.mirrored(s),
-                         canReach: signedIn && o.spaces.canReach(s, actorOf(who!.account), who!.account.admin) });
+      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: signedIn && !observer && !o.spaces.mirrored(s),
+                         canReach: signedIn && !observer && o.spaces.canReach(s, actorOf(who!.account), who!.account.admin) });
     }
     const itemAt = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
     if (itemAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
       const it = o.spaces.item(itemAt[1], signedIn);
-      return json(res, { item: it, canEdit: signedIn && !it.mirrored });
+      return json(res, { item: it, canEdit: signedIn && !observer && !it.mirrored });
     }
 
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
@@ -619,7 +676,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/password" && method === "POST") {
       const r = await o.accounts.changePassword(me, String(body.old ?? ""), String(body.new ?? ""));
       log(`${addr} ${me.name} changed their password`);
-      setCookie(res, r.session, false);
+      setCookie(res, r.session, false, secure(req));
       return json(res, { account: r.account, limited: false });
     }
     if (who.limited) throw new Refused("Change the password first.", 403);
@@ -721,14 +778,23 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/accounts" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, { accounts: o.accounts.list() });
+      return json(res, { accounts: o.accounts.list(), waiting: o.accounts.waiting() });
     }
     if (path === "/api/accounts" && method === "POST") {
-      const r = await o.accounts.make(me, String(body.name ?? ""), String(body.kind ?? "") as Kind, !!body.admin,
-                                       body.avatar == null ? null : avatar(body.avatar), body.host === true);
+      const level = body.kind === "person" ? body.level : undefined;   // E-78
+      const r = await o.accounts.make(me, String(body.name ?? ""), String(body.kind ?? "") as Kind, !!body.admin || level === "admin",
+                                       body.avatar == null ? null : avatar(body.avatar), body.host === true || level === "host", level === "observer");
       log(`${addr} ${me.name} made ${r.account.kind} ${r.account.name}`);
       if (r.account.kind === "agent" && r.account.avatar != null) await toRedmine(r.account.name, r.account.avatar);
       return json(res, r, 201);
+    }
+    const waits = /^\/api\/accounts\/waiting\/([0-9a-f-]{36})$/.exec(path);   // E-78: an admin's yes, with a level, or no
+    if (waits && method === "POST") {
+      if (body.do === "refuse") { log(`${addr} ${me.name} refused ${o.accounts.refuse(me, waits[1])} an account`); return json(res, { ok: true }); }
+      if (body.do !== "approve") throw new Refused("Approve it or refuse it.");
+      const a = o.accounts.approve(me, waits[1], body.level);
+      log(`${addr} ${me.name} approved ${a.name}, ${a.level}`);
+      return json(res, { account: a });
     }
     const one = /^\/api\/accounts\/([0-9a-f-]{36})$/.exec(path);
     if (one && method === "POST") {
@@ -737,6 +803,7 @@ export function makeServer(o: Options): Server {
       if (action === "reset") r = await o.accounts.reset(me, id);
       else if (action === "disable" || action === "enable") r = { account: o.accounts.setDisabled(me, id, action === "disable") };
       else if (action === "admin" || action === "member") r = { account: o.accounts.setAdmin(me, id, action === "admin") };
+      else if (action === "level") r = { account: o.accounts.setLevel(me, id, body.level) };   // E-78
       else if (action === "host" || action === "unhost") r = { account: o.accounts.setHost(me, id, action === "host") };
       else if (action === "avatar") {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));

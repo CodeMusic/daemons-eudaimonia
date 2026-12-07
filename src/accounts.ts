@@ -6,6 +6,9 @@
 //     the first sign-in); an AGENT -- a lane, a model at work -- never has a password: it carries a key, shown once.
 //     The two are kept apart, as the companion keeps its mind and its machine apart (C-387): a person is never given a
 //     key, an agent never a password, and the admin's lists show them as two.
+//   * Anyone may REGISTER (E-78, the user 2026-12-07): a name and their own password, kept apart from the accounts and good
+//     for nothing until an admin approves it and picks its LEVEL -- admin, contributor (an ordinary person) or observer,
+//     who changes nothing (server.ts) -- or refuses it. A name that is taken is answered as any other is.
 //   * Every account picks a daemon as its avatar (avatars.ts): its sprite is the account's picture, and later its lane's
 //     group on the dashboard (C-411).
 //   * The admin sets THE EASTER EGG's password (C-437), kept here hashed like every other; its door gives a browser a
@@ -19,12 +22,14 @@
 import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { LANES } from "./redmine.ts";
 
 export type Kind = "person" | "agent";
 type Hashed = { salt: string; hash: string; n: number };
 export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
   host?: boolean;             // E-66: a HOST, who may start a session at /play and is a visitor everywhere else (server.ts)
+  observer?: boolean;         // E-78: an OBSERVER, who looks and changes nothing (server.ts)
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
@@ -35,12 +40,22 @@ export type Account = {
 type Session = { hash: string; account: string; until: string; limited: boolean };
 type Data = { accounts: Account[]; sessions: Session[];
               egg?: Hashed & { changed: string; by: string | null; seeded?: string; folded?: boolean };
-              passes?: { hash: string; until: string }[] };
+              passes?: { hash: string; until: string }[];
+              waiting?: Waiting[] };
+type Waiting = { id: string; name: string; password: Hashed; at: string };   // E-78: registered, not yet an account
 
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000, LIMITED_MS = 15 * 60 * 1000, EGG_PASS_MS = 30 * 24 * 60 * 60 * 1000;
 export const EGG_LEAST = 6;
 export const NAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 export const PASSWORD_LEAST = 10;
+/** E-78: a person's level. HOST (E-66) is the admin's to give to someone who has an account. */
+export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APPROVED_AS = ["admin", "contributor", "observer"] as const;
+export type Level = (typeof LEVELS)[number];
+export const levelOf = (a: Account): Level | null => (a.kind !== "person" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
+export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
+// names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
+const OURS = new Set(["admin", "user", "you", "rover", "eudaimonia", "fields", "navigator", "claude", "system"]);
+const kept = (name: string) => OURS.has(name) || (LANES as readonly string[]).includes(name);   // asked late: redmine.ts imports this file
 
 export class Refused extends Error {
   readonly status: number;
@@ -62,7 +77,7 @@ export type Player = (typeof PLAYERS)[number];
 export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
 
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host,
+  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
@@ -103,7 +118,9 @@ export class Accounts {
   async signIn(name: string, password: string, home: boolean) {
     const a = this.byName(String(name || ""));
     // the same work whether or not the name exists, so the time taken does not tell
-    const ok = a?.password ? await this.check(password, a.password) : (await this.hash(String(password || "")), false);
+    const w = a ? null : this.waitingBy(String(name || ""));
+    const ok = a?.password ? await this.check(password, a.password) : w ? await this.check(password, w.password) : (await this.hash(String(password || "")), false);
+    if (w && ok) throw new Refused("An admin hasn't approved this account yet.", 403);   // said only to whoever registered it
     if (!a || !ok || a.kind !== "person" || a.disabled) throw new Refused("That name and password don't match.", 401);
     if (a.firstPassword && !home)
       throw new Refused("The first password works only from home or the tailnet, until it is changed.", 403);
@@ -125,6 +142,19 @@ export class Accounts {
     if (!s || !a || a.disabled) return null;
     this.seen(a);
     return { account: a, limited: s.limited, session: h };
+  }
+
+  /** E-78: someone asks for an account. True when it is kept to wait; a name that is taken is not, and nobody is told. */
+  async register(name: string, password: string): Promise<boolean> {
+    name = this.named(name);
+    this.strong(password, name);
+    if (this.waiting().length >= WAITING_MOST) throw new Refused("Too many people are waiting for an answer. Try again another day.", 429);
+    const hashed = await this.hash(password);   // the same work whether or not the name is taken
+    if (kept(name) || this.byName(name) || this.waitingBy(name) || this.waiting().length >= WAITING_MOST) return false;
+    const live = new Set(this.waiting().map((w) => w.id));
+    (this.data.waiting = (this.data.waiting ?? []).filter((w) => live.has(w.id))).push({ id: randomUUID(), name, password: hashed, at: this.iso() });
+    this.save();
+    return true;
   }
 
   signOut(cookie: string | null) {
@@ -165,19 +195,58 @@ export class Accounts {
   // ---- the admin's ---------------------------------------------------------------------------------------------------
 
   /** A new account: a person gets a one-time password, an agent its key; either is shown this once. */
-  async make(by: Account, name: string, kind: Kind, admin = false, avatar: number | null = null, host = false) {
+  async make(by: Account, name: string, kind: Kind, admin = false, avatar: number | null = null, host = false, observer = false) {
     this.mustBeAdmin(by);
-    name = String(name || "").trim().toLowerCase();
-    if (!NAME.test(name)) throw new Refused("A name is 2 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit.");
+    name = this.named(name);
     if (this.byName(name)) throw new Refused(`There is already an account called ${name}.`, 409);
     if (kind !== "person" && kind !== "agent") throw new Refused("An account is a person or an agent.");
     if (kind === "agent" && admin) throw new Refused("An agent is never an admin.");
     const a: Account = { id: randomUUID(), name, kind, admin: kind === "person" && !!admin, avatar, made: this.iso(), madeBy: by.id };
     if (host && kind === "person" && !a.admin) a.host = true;   // from the first: never an ordinary account, even for a moment
+    else if (observer && kind === "person" && !a.admin) a.observer = true;
     const secret = await this.renew(a);
     this.data.accounts.push(a);
     this.save();
     return { account: shown(a), secret };
+  }
+
+  /** E-78: who waits for an account. A request nobody answers is let go after thirty days. */
+  waiting() {
+    const since = new Date(this.now() - WAITING_MS).toISOString();
+    return (this.data.waiting ?? []).filter((w) => w.at > since).map(({ id, name, at }) => ({ id, name, at }));
+  }
+  /** An admin's yes, with the level they picked: there is no other. */
+  approve(by: Account, id: string, level: unknown) {
+    this.mustBeAdmin(by);
+    if (!(APPROVED_AS as readonly unknown[]).includes(level)) throw new Refused("Pick a level: admin, contributor or observer.");
+    const w = this.mustWait(id);
+    if (this.byName(w.name)) throw new Refused(`There is already an account called ${w.name}.`, 409);
+    const a: Account = { id: randomUUID(), name: w.name, kind: "person", admin: level === "admin", avatar: null, password: w.password, made: this.iso(), madeBy: by.id };
+    if (level === "observer") a.observer = true;
+    this.data.accounts.push(a);
+    this.data.waiting = this.data.waiting!.filter((x) => x.id !== id);
+    this.save();
+    return shown(a);
+  }
+  refuse(by: Account, id: string) {
+    this.mustBeAdmin(by);
+    const w = this.mustWait(id);
+    this.data.waiting = this.data.waiting!.filter((x) => x.id !== id);
+    this.save();
+    return w.name;
+  }
+  setLevel(by: Account, id: string, level: unknown) {
+    this.mustBeAdmin(by);
+    const a = this.mustGet(id);
+    if (a.kind !== "person") throw new Refused("An agent has no level.");
+    if (!(LEVELS as readonly unknown[]).includes(level)) throw new Refused("A level is admin, contributor, observer or host.");
+    if (a.id === by.id) throw new Refused("You can't change your own level.");
+    a.admin = level === "admin";
+    delete a.host; delete a.observer;
+    if (level === "host") a.host = true;
+    if (level === "observer") a.observer = true;
+    this.save();
+    return shown(a);
   }
 
   /** A new one-time password for a person, or a new key for an agent; the old one stops working. */
@@ -209,7 +278,7 @@ export class Accounts {
     if (!admin && a.admin && this.data.accounts.filter((x) => x.admin && !x.disabled).length === 1)
       throw new Refused("There must always be an admin.");
     a.admin = admin;
-    if (admin) delete a.host;
+    if (admin) { delete a.host; delete a.observer; }
     this.save();
     return shown(a);
   }
@@ -220,7 +289,7 @@ export class Accounts {
     const a = this.mustGet(id);
     if (a.kind !== "person") throw new Refused("An agent does not host.");
     if (host && a.admin) throw new Refused("An admin may start a session already.");
-    if (host) a.host = true; else delete a.host;
+    if (host) { a.host = true; delete a.observer; } else delete a.host;
     this.save();
     return shown(a);
   }
@@ -333,6 +402,20 @@ export class Accounts {
   }
 
   private mustBeAdmin(a: Account) { if (!a.admin || a.kind !== "person") throw new Refused("Only an admin can do that.", 403); }
+  private named(v: unknown) {
+    const name = String(v || "").trim().toLowerCase();
+    if (!NAME.test(name)) throw new Refused("A name is 2 to 32 letters, digits, dots, dashes or underscores, starting with a letter or digit.");
+    return name;
+  }
+  private waitingBy(name: string) {
+    const w = this.waiting().find((x) => x.name === name.trim().toLowerCase());
+    return w ? this.data.waiting!.find((x) => x.id === w.id)! : null;
+  }
+  private mustWait(id: string) {
+    const w = this.waiting().some((x) => x.id === id) && this.data.waiting!.find((x) => x.id === id);
+    if (!w) throw new Refused("Nobody is waiting by that name now.", 404);
+    return w;
+  }
   private mustGet(id: string) { const a = this.get(id); if (!a) throw new Refused("No such account.", 404); return a; }
   private iso() { return new Date(this.now()).toISOString(); }
 

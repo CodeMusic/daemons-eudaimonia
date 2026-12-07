@@ -25,7 +25,11 @@ async function busy(form, fn) {
 async function refresh() {
   const r = await api("GET", "/api/me");
   me = r.account; limited = r.limited;
-  $("signin-open").hidden = !!me;
+  $("signin-open").hidden = $("register-open").hidden = !!me;
+  const inside = me && !limited && me.level !== "host";   // E-78
+  $("tab-fields").hidden = !(inside && r.fields && me.kind === "person"); $("tab-dmail").hidden = !(inside && r.fields && me.admin);
+  $("admin-item").textContent = r.waiting ? `ACCOUNTS (${r.waiting} WAITING)` : "ACCOUNTS";
+  $("me-open").classList.toggle("asked", !!r.waiting);
   $("me").hidden = !me;
   if (me) {
     const img = $("me-avatar");
@@ -49,6 +53,21 @@ $("signin-form").addEventListener("submit", (ev) => {
     // C-507: signed in at THE DOWNDRIFT STUDIO's own name -- on to the studio (unless the password must change first)
     if (/^downdrift\./i.test(location.hostname) && !(await api("GET", "/api/me")).limited) { location.href = "/downdrift/"; return; }
     await refresh();
+  });
+});
+
+// E-78: REGISTER -- ask for an account, and wait for an admin
+$("register-open").addEventListener("click", () => {
+  const f = $("register-form");
+  f.reset(); error(f, null); f.hidden = false; $("register-done").hidden = true; $("register").showModal();
+});
+$("register-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  busy(f, async () => {
+    if (f.password.value !== f.again.value) throw new Error("The two passwords are not the same.");
+    await api("POST", "/api/register", { name: f.name.value, password: f.password.value });
+    f.reset(); f.hidden = true; $("register-done").hidden = false;
   });
 });
 
@@ -122,7 +141,7 @@ async function openAccount() {
   await loadGroups();
   const line = () => {
     const name = daemonName(me.avatar);
-    $("account-line").textContent = `${me.name.toUpperCase()} · ${me.kind === "agent" ? "AN AGENT" : "A PERSON"}${me.admin ? " · AN ADMIN" : ""}`
+    $("account-line").textContent = `${me.name.toUpperCase()} · ${me.kind === "agent" ? "AN AGENT" : "A PERSON"}${me.admin ? " · AN ADMIN" : me.level ? ` · ${me.level.toUpperCase()}` : ""}`
       + (name ? ` · ${name}` : " · no daemon yet");
   };
   line();
@@ -161,8 +180,24 @@ async function openAdmin() {
   $("admin").showModal();
 }
 
+const LEVELS = [["admin", "ADMIN"], ["contributor", "CONTRIBUTOR"], ["observer", "OBSERVER"], ["host", "HOST: /play only"]];
+const levels = (props, now, from = LEVELS) => el("select", props, now == null && el("option", { value: "", selected: true, disabled: true }, "Pick a level…"),
+  from.map(([value, name]) => el("option", { value, selected: value === now }, name)));
+
+/** E-78: someone who registered: approved with a level picked, or refused */
+function asking(w) {
+  const answer = async (b) => {
+    try { await api("POST", `/api/accounts/waiting/${w.id}`, b); await refresh(); } catch (e) { alert(e.message); }
+    await drawAccounts();
+  };
+  const yes = el("button", { class: "primary", disabled: true, onclick: () => answer({ do: "approve", level: pick.value }) }, "APPROVE");
+  const pick = levels({ "aria-label": `${w.name}'s level`, onchange: () => { yes.disabled = !pick.value; } }, null, LEVELS.slice(0, 3));
+  return el("li", { class: "row" }, el("div", { class: "grow" }, el("b", {}, w.name.toUpperCase()), el("small", {}, `asked ${when(w.at)}`)), pick, yes,
+    el("button", { onclick: () => confirm(`Refuse ${w.name}?`) && answer({ do: "refuse" }) }, "REFUSE"));
+}
+
 async function drawAccounts() {
-  const { accounts } = await api("GET", "/api/accounts");
+  const { accounts, waiting } = await api("GET", "/api/accounts");
   const row = (a) => {
     const act = (action, extra) => async () => {
       try {
@@ -172,7 +207,7 @@ async function drawAccounts() {
         if (a.id === me.id) await refresh();
       } catch (e) { alert(e.message); }
     };
-    const tags = [a.admin && el("span", { class: "tag" }, "ADMIN"), a.mustChange && el("span", { class: "tag warn" }, "PASSWORD TO CHANGE"),
+    const tags = [a.admin && el("span", { class: "tag" }, "ADMIN"), a.level === "observer" && el("span", { class: "tag" }, "OBSERVER"), a.level === "contributor" && el("span", { class: "tag" }, "CONTRIBUTOR"), a.mustChange && el("span", { class: "tag warn" }, "PASSWORD TO CHANGE"),
                   a.host && el("span", { class: "tag" }, "HOST"), a.disabled && el("span", { class: "tag off" }, "CLOSED"), a.id === me.id && el("span", { class: "tag" }, "YOU")];
     const line = [daemonName(a.avatar) ?? "no daemon", a.kind === "agent" && a.key ? `key ${a.key}…` : null, `seen ${when(a.seen)}`]
       .filter(Boolean).join(" · ");
@@ -180,10 +215,15 @@ async function drawAccounts() {
       el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, line)),
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
       el("button", { onclick: act("reset") }, a.kind === "agent" ? "NEW KEY" : "NEW PASSWORD"),
-      a.kind === "person" && a.id !== me.id && el("button", { onclick: act(a.admin ? "member" : "admin") }, a.admin ? "NOT ADMIN" : "MAKE ADMIN"),
-      a.kind === "person" && !a.admin && el("button", { onclick: act(a.host ? "unhost" : "host"), title: "A HOST may start a session at /play, and sees the rest as a visitor does" }, a.host ? "NOT HOST" : "HOST ONLY"),
+      a.kind === "person" && a.id !== me.id && levels({ "aria-label": `${a.name}'s level`, onchange: async (ev) => {
+        const level = ev.target.value;
+        if (level !== "admin" || confirm(`Make ${a.name} an admin? An admin can do everything you can.`)) await act("level", { level })();
+        await drawAccounts();   // as it now stands, whether or not it changed
+      } }, a.level),
       a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"));
   };
+  $("asking-section").hidden = !waiting?.length;
+  $("asking").replaceChildren(...(waiting ?? []).map(asking));
   $("people").replaceChildren(...accounts.filter((a) => a.kind === "person").map(row));
   const agents = accounts.filter((a) => a.kind === "agent");
   $("agents").replaceChildren(...(agents.length ? agents.map(row) : [el("li", { class: "dim" }, "None yet.")]));
@@ -201,14 +241,15 @@ function openPick(a) {
 }
 
 const makeForm = $("make-form");
-makeForm.addEventListener("change", () => { $("make-admin").hidden = $("make-host").hidden = makeForm.kind.value !== "person"; });
+makeForm.level.replaceWith(levels({ name: "level", required: true }, null));
+const kindOf = () => { $("make-level").hidden = makeForm.level.disabled = makeForm.kind.value !== "person"; };
+makeForm.addEventListener("change", kindOf);
 makeForm.addEventListener("submit", (ev) => {
   ev.preventDefault();
   busy(makeForm, async () => {
     const kind = makeForm.kind.value;
-    const r = await api("POST", "/api/accounts", { name: makeForm.name.value, kind, admin: kind === "person" && makeForm.admin.checked,
-                                                   host: kind === "person" && makeForm.host.checked });
-    makeForm.reset(); $("make-admin").hidden = $("make-host").hidden = false;
+    const r = await api("POST", "/api/accounts", { name: makeForm.name.value, kind, ...(kind === "person" ? { level: makeForm.level.value } : {}) });
+    makeForm.reset(); kindOf();
     showSecret(r.account, r.secret);
     await drawAccounts();
   });
