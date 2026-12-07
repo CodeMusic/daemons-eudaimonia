@@ -45,7 +45,7 @@ function drawPanel() {
 function showSpace(hash) {
   const d = $("space");
   d.classList.toggle("full", location.hash === hash);
-  $("space-full").href = "/" + hash;
+  $("space-full").href = "/dashboard" + hash;
   if (!d.open) d.showModal();
 }
 $("space").addEventListener("close", () => {

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- EUDAIMONIA's front page (C-439): THE DASHBOARD (E-1) with SIGN IN beside it, and the accounts (C-436) in modals,
+<!-- /dashboard (E-67; the front door is front.html): THE DASHBOARD (E-1) with SIGN IN beside it, and the accounts (C-436) in modals,
      so nothing leaves the page. THE EASTER EGG (C-437, E-7) is the dim egg in THE RELEASES' corner.
      Served by src/server.ts; app.js, dashboard.js and egg.js draw it. Every word DRAFT. -->
 <html lang="en">
@@ -30,7 +30,6 @@
   <div id="who">
     <button id="bell" class="icon bell" aria-label="NOTICES" title="NOTICES" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z"/></svg><span id="bell-count"></span></button>
     <button id="settings-open" class="icon" aria-label="SETTINGS" title="SETTINGS">⚙</button>
-    <button id="register-open" hidden>REGISTER</button>
     <button id="signin-open" class="primary" hidden>SIGN IN</button>
     <div id="me" hidden>
       <button id="me-open" class="me" aria-haspopup="menu"><img id="me-avatar" alt=""><span id="me-name"></span></button>
@@ -87,23 +86,6 @@
     <p class="error" role="alert"></p>
     <div class="actions"><button type="button" data-close>CANCEL</button><button class="primary" value="go">SIGN IN</button></div>
   </form>
-</dialog>
-
-<dialog id="register" aria-labelledby="register-title">
-  <form method="dialog" id="register-form">
-    <h2 id="register-title">REGISTER</h2>
-    <p class="dim">Ask for an account. An admin approves it before it works.</p>
-    <label>Name <input name="name" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
-    <label>Password, ten characters or more <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-    <label>The password again <input name="again" type="password" autocomplete="new-password" minlength="10" required></label>
-    <p class="error" role="alert"></p>
-    <div class="actions"><button type="button" data-close>CANCEL</button><button class="primary" value="go">ASK</button></div>
-  </form>
-  <div id="register-done" hidden>
-    <h2>YOU'VE ASKED</h2>
-    <p>Sign in to see where it stands: it says if it is still waiting. If it says the name and password don't match, the name was taken or an admin said no.</p>
-    <div class="actions"><button class="primary" data-close>CLOSE</button></div>
-  </div>
 </dialog>
 
 <dialog id="change" aria-labelledby="change-title">

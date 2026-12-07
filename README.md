@@ -292,7 +292,7 @@ DAEMONS sits beside this repository (`~/Projects/DAEMONS` and `~/Projects/daemon
 ./bindEudaimonia.sh
 ```
 
-Then open `http://localhost:4740/` for the playground and `http://localhost:4741/` for EUDAIMONIA, or the tailnet
+Then open `http://localhost:4740/` for the playground and `http://localhost:4741/` for EUDAIMONIA (its dashboard is `/dashboard`), or the tailnet
 addresses they print, to reach them from a phone. If EUDAIMONIA stops, it starts again by itself ten seconds later;
 if the playground stops, both do. Nothing else needs to be
 running: the COMPANION tab's site is the playground's own too (see [The companion's site](#the-companions-site)). The

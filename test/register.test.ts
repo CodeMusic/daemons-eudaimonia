@@ -10,7 +10,7 @@ import { Accounts, Refused, WAITING_MOST, WAITING_MS } from "../src/accounts.ts"
 import { Avatars } from "../src/avatars.ts";
 import { makeServer } from "../src/server.ts";
 
-const NAME = "dashboard.example.test", PW = "a good long secret";
+const NAME = "dashboard.example.test", FRONT = "eudaimonia.example.test", PW = "a good long secret";
 let t = Date.parse("2026-12-07T12:00:00Z");
 let site: Server, fields: Server, port = 0, accounts: Accounts;
 const cookies: Record<string, string> = {}, seen: { method: string; url: string; headers: IncomingHttpHeaders; body: string }[] = [];
@@ -54,7 +54,7 @@ before(async () => {
   });
   await new Promise<void>((r) => fields.listen(0, "127.0.0.1", r));
   site = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: join(import.meta.dirname, "..", "web"), log: () => {}, now: () => t,
-                      publicHosts: [NAME], fieldsUrl: `http://127.0.0.1:${(fields.address() as AddressInfo).port}` });
+                      publicHosts: [NAME, FRONT], fieldsUrl: `http://127.0.0.1:${(fields.address() as AddressInfo).port}` });
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
   port = (site.address() as AddressInfo).port;
 });
@@ -272,4 +272,12 @@ test("an account is made with a level that is one, and one name is made once", a
   assert.equal((await make({ name: "both-said", admin: true, level: "observer" })).body.account.level, "observer");
   const two = await Promise.all([make({ name: "twice", level: "observer" }), make({ name: "twice", level: "observer" })]);
   assert.deepEqual(two.map((r) => r.status).sort(), [201, 409]);
+});
+
+test("E-67: the front page is for someone not signed in; a session, or the dashboard's own name, goes to /dashboard", async () => {
+  const at = { Host: FRONT, Origin: `https://${FRONT}` };
+  const front = await call("GET", "/", undefined, at);
+  assert.equal(front.status, 200);
+  assert.match(String(front.body), /front\.js/);
+  for (const r of [await as("observer", "GET", "/", undefined, at), await call("GET", "/")]) assert.deepEqual([r.status, r.headers.location], [302, "/dashboard"]);
 });

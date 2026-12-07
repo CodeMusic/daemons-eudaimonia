@@ -571,3 +571,8 @@ a.chip:hover { border-color: var(--dim); }
 .me.asked { border-color: var(--accent); }
 #signin-open, #register-open { white-space: nowrap; }
 @media (max-width: 480px) { #signin-open, #register-open { font-size: 13px; padding: 6px 9px; letter-spacing: .02em; } .top { gap: 8px; } .top h1 { font-size: 20px; letter-spacing: .06em; } }
+
+/* E-67: the front door */
+.front main { max-width: 420px; padding-top: 12vh; text-align: center; }
+.front form { text-align: left; margin: 24px 0; }
+.front a { color: var(--accent); }

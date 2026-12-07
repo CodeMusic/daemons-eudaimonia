@@ -364,7 +364,7 @@ function drawTalking() {
 /** the modal's view changes in place: in a FULL VIEW tab the address follows it, so a reload opens the same view */
 function showTalk(hash) {
   const d = $("talk");
-  if (d.open && d.classList.contains("full")) history.replaceState(null, "", "/" + hash);
+  if (d.open && d.classList.contains("full")) history.replaceState(null, "", "/dashboard" + hash);
   show("talk", hash);
 }
 
@@ -433,7 +433,7 @@ $("talk-back").addEventListener("click", () => openTalk());
 function show(id, hash) {
   const d = $(id);
   d.classList.toggle("full", location.hash === hash);
-  $(`${id}-full`).href = "/" + hash;
+  $(`${id}-full`).href = "/dashboard" + hash;
   if (!d.open) d.showModal();
 }
 for (const id of ["lane", "ticket", "release", "talk"])
