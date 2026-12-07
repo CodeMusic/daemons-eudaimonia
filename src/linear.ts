@@ -29,6 +29,9 @@ export function sizes(type: string, extended: boolean, zero: boolean): number[] 
 const ISSUE = "id identifier title url team { id }";
 const ticket = (i: any): Ticket => ({ id: i.id, key: i.identifier, title: String(i.title).slice(0, 300), url: /^https:\/\/linear\.app\//.test(i.url) ? i.url : "", team: i.team.id });
 
+/** Linear has no such thing: said two ways, "Entity not found: Issue" and, to people, "Could not find referenced Issue." */
+class Missing extends Refused {}
+
 export class Linear {
   private readonly o: LinearOptions;
   private readonly key: Buffer;
@@ -121,6 +124,7 @@ export class Linear {
       p = this.token({ grant_type: "refresh_token", refresh_token: k.refresh }).then((n) => {
         const next = { ...n, refresh: n.refresh ?? k.refresh };
         if (this.kept[account]) { this.kept[account].box = this.seal(account, next); this.save(); }
+        else void this.post("/oauth/revoke", { token: next.refresh! }).catch(() => {});   // disconnected meanwhile
         return next;
       }).finally(() => this.renewing.delete(account));
       this.renewing.set(account, p);
@@ -139,6 +143,7 @@ export class Linear {
     if (r.status === 401) throw new Refused("Linear no longer knows this site. Connect again.", 409);
     if (v?.errors?.length || !v?.data) {
       const e = v?.errors?.[0], words = String(e?.extensions?.userPresentableMessage ?? e?.message ?? "Something went wrong.").slice(0, 200);
+      if (/^(entity not found|could not find referenced)/i.test(String(e?.message ?? "")) || /^could not find referenced/i.test(words)) throw new Missing("Linear has no such thing.", 404);
       throw new Refused(`Linear said: ${words}`, r.status === 429 ? 502 : 422);
     }
     return v.data;
@@ -161,7 +166,7 @@ export class Linear {
   /** A ticket by its number, or null. */
   async ticket(account: string, id: string): Promise<Ticket | null> {
     try { const i = (await this.as(account, `query($id: String!) { issue(id: $id) { ${ISSUE} } }`, { id })).issue; return i ? ticket(i) : null; }
-    catch (e) { if (e instanceof Refused && e.status === 422 && /not found/i.test(e.message)) return null; throw e; }
+    catch (e) { if (e instanceof Missing) return null; throw e; }
   }
   /** By number (ABC-123, or 123 with a team), or by words. */
   async find(account: string, words: string, team: { id: string; key: string } | null): Promise<Ticket[]> {

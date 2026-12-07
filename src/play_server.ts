@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { type Account, Refused } from "./accounts.ts";
 import type { Linear } from "./linear.ts";
 import { addTickets, linearRoute, retroTicket, saveNumber, sendRetro } from "./play_linear.ts";
-import { CODE, isKind, type Kept, NAMES, type Person, Room } from "./play.ts";
+import { CODE, isKind, type Item, type Kept, NAMES, type Person, Room } from "./play.ts";
 
 export const IDLE_MS = 24 * 60 * 60_000, ENDED_MS = 30 * 60_000, ROOMS_MOST = 20, WRONG_MOST = 10, WRONG_MS = 15 * 60_000;
 const COOKIE = "eudaimonia-play", STREAMS_MOST = 4, POLLED_MS = 15_000, GRACE_MS = 4_000, BEAT_MS = 20_000;
@@ -117,13 +117,16 @@ export class Play {
     throw new Refused("No session has that code. It may be over.", 404);
   }
 
+  private number(r: Room, item: Item, estimate?: string) {
+    saveNumber(this.o.linear ?? null, r, item, () => this.changed(r), estimate).catch((e) => this.o.log?.(`play: a number was not saved (${(e as Error).name})`));
+  }
   private async linear(q: Asked, r: Room) {
     const l = this.o.linear, p = r.kept.plan, b = q.body;
     if (!l) throw new Refused("Linear is not set up on this site.", 409);
     switch (b.do) {
       case "add": await addTickets(l, r, b.keys); break;
       case "cycle": {
-        const team = p?.teams?.[String(b.team)];
+        const team = p?.teams && typeof b.team === "string" && Object.hasOwn(p.teams, b.team) ? p.teams[b.team] : null;
         if (!team || (b.cycle && !team.cycles.some((c) => c.id === b.cycle))) throw new Refused("No such cycle.", 404);
         team.cycle = b.cycle ? String(b.cycle) : null;
         break;
@@ -131,7 +134,8 @@ export class Play {
       case "save": {
         const item = p?.items.find((i) => i.id === b.id);
         if (!item?.ticket) throw new Refused("No such ticket.", 404);
-        void saveNumber(l, r, item, () => this.changed(r), b.estimate);
+        if (b.estimate !== undefined && (typeof b.estimate !== "string" || !/^\d{1,4}$/.test(b.estimate))) throw new Refused("Type a whole number.");
+        this.number(r, item, b.estimate);
         break;
       }
       case "plan": return retroTicket(r, b);
@@ -181,7 +185,7 @@ export class Play {
       const on = k.plan?.at;
       r.act(me.id, body, this.online(k.code), t);
       const item = body.do === "accept" ? k.plan?.items.find((i) => i.id === on) : null;
-      if (item?.ticket) void saveNumber(this.o.linear ?? null, r, item, () => this.changed(r));
+      if (item?.ticket) this.number(r, item);
       this.changed(r);
       return json({ ok: true });
     }

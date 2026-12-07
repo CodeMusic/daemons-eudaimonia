@@ -59,7 +59,7 @@ export function offered(votes: readonly string[], deck: readonly string[]): stri
 export type Person = { id: string; name: string; pass: string };
 export type Item = { id: string; title: string; number: string | null; hand: Hand | null;
                      /** a Linear ticket (play_linear.ts), and how saving its number went */
-                     ticket?: Ticket; saved?: { state: "saving" | "saved" | "failed" | "ask"; why?: string }; saving?: Promise<void> };
+                     ticket?: Ticket; saved?: { state: "saving" | "saved" | "failed" | "ask"; why?: string; of?: string; estimate?: string }; saving?: Promise<void> };
 type Plan = { deck: string[]; items: Item[]; at: string | null; votes: Record<string, string>; shown: boolean; hand: Hand | null;
               showings: number; again: boolean; streak: number; auto: boolean; hands: Hand[]; rest: number | null;
               teams?: Record<string, Team & { cycle: string | null }> };

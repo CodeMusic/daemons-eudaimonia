@@ -46,10 +46,11 @@ export async function addTickets(l: Linear, r: Room, keys: unknown): Promise<voi
 }
 
 /** An accepted number, saved as the ticket's estimate with its cycle. What could not be is said on the item, and waits. */
-export async function saveNumber(l: Linear | null, r: Room, item: Item, told: () => void, estimate?: unknown): Promise<void> {
+export async function saveNumber(l: Linear | null, r: Room, item: Item, told: () => void, estimate?: string): Promise<void> {
   const p = r.kept.plan;
   if (!p || !item.ticket || item.number === null) return;
-  const team = p.teams?.[item.ticket.team], number = estimate === undefined ? item.number : String(estimate), mark = {} as NonNullable<Item["saved"]>;
+  const team = p.teams?.[item.ticket.team], chosen = estimate ?? (item.saved?.of === item.number ? item.saved.estimate : undefined),
+        number = chosen ?? item.number, mark: NonNullable<Item["saved"]> = { state: "saving", of: item.number, estimate: chosen };   // a number chosen for this one is kept for RETRY
   const say = (state: NonNullable<Item["saved"]>["state"], why?: string) => { if (item.saved === mark) { mark.state = state; mark.why = why; told(); } };
   item.saved = mark;   // a later number takes this one's place: what comes of this one is then not said
   const was = item.saving ?? Promise.resolve();

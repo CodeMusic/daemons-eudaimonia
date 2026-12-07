@@ -28,7 +28,7 @@ function standIn() {
     if (q.includes("attachmentCreate")) return reply({ data: { attachmentCreate: { success: true } } });
     if (q.includes("issue(id")) {
       const known = /^abc-\d+$/i.test(v.id) || s.made.some((m) => m.id === v.id);
-      return known ? reply({ data: { issue: issue(v.id) } }) : reply({ errors: [{ message: "Entity not found: Issue" }] });
+      return known ? reply({ data: { issue: issue(v.id) } }) : reply({ errors: [{ message: "Entity not found: Issue", extensions: { userPresentableMessage: "Could not find referenced Issue." } }] });
     }
     if (q.includes("searchIssues")) return reply({ data: { searchIssues: { nodes: [issue("abc-7")] } } });
     if (q.includes("team(id")) return reply({ data: { team: { id: "team1", key: "ABC", name: "Core", issueEstimationType: s.estimation, issueEstimationExtended: false, issueEstimationAllowZero: false,
@@ -97,10 +97,17 @@ test("GamePlan: an accepted number is saved with the team's next cycle; one it d
   assert.deepEqual(s.updates[0], { id: "ABC-1", input: { estimate: 5, cycleId: "next" } });
   for (const n of ["½", "20"]) assert.equal((await accept(n)).state, "ask");
   assert.equal(s.updates.length, 1);
-  await saveNumber(l, r, p.items[0], () => {}, 8);
+  await saveNumber(l, r, p.items[0], () => {}, "8");
   assert.equal(s.updates[1].input.estimate, 8);
   s.fail = (q) => q.includes("issueUpdate") ? "You need the write scope" : null;
-  assert.deepEqual(await accept("3"), { state: "failed", why: "Linear said: You need the write scope" });
+  const bad = await accept("3");
+  assert.deepEqual([bad.state, bad.why], ["failed", "Linear said: You need the write scope"]);
+  await accept("20");
+  await saveNumber(l, r, p.items[0], () => {}, "8");
+  assert.equal(p.items[0].saved!.state, "failed");
+  s.fail = () => null;
+  await saveNumber(l, r, p.items[0], () => {});   // RETRY: with the number that was chosen
+  assert.equal(s.updates.at(-1).input.estimate, 8);
   assert.ok(!JSON.stringify(r.kept).includes("saving\":"));   // a promise is never in the room's file
 });
 

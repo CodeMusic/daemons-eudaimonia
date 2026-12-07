@@ -304,15 +304,17 @@ function person(v, x) {
     menu && el("button", { class: "tiny", "data-key": "rm" + x.id, "aria-label": `Remove ${x.name}`, onclick: () => sure(`Remove ${x.name}?`) && act("remove", { id: x.id }) }, "✕"));
 }
 async function drawEnd(v) {
-  if (parts?.ended) return;
-  parts = { ended: true };
+  const numbers = () => v.plan && fill(parts.items, v.plan.items, () => v.plan.items.map((i) => el("li", {}, el("span", {}, i.title), linearSaved(i), el("b", {}, i.number ?? "–"))));
+  if (parts?.ended) return void numbers();
+  parts = { ended: true, items: el("ul", { class: "items" }) };
+  numbers();
   $("show").hidden = true;
   $("edit").close();
   const p = v.plan, r = v.retro, hands = p ? p.items.filter((i) => i.hand) : [];
   main.replaceChildren(...[head(v.name, v.title), el("section", { class: "panel" }, el("h2", {}, "THAT'S IT"),
     el("p", {}, v.host ? "It is downloading to this computer." : "Thank you for playing."), el("button", { class: "primary", onclick: download }, "DOWNLOAD"),
     el("p", { class: "dim" }, "Everything is erased here in half an hour.")),
-    p && el("section", { class: "panel" }, el("h2", {}, "THE NUMBERS"), el("ul", { class: "items" }, p.items.map((i) => el("li", {}, el("span", {}, i.title), el("b", {}, i.number ?? "–")))),
+    p && el("section", { class: "panel" }, el("h2", {}, "THE NUMBERS"), parts.items,
       hands.length > 0 && [el("h3", {}, "THE HANDS OF THE DAY"), el("ul", {}, hands.map((i) => el("li", {}, `${HANDS[i.hand]}: ${i.title}`)))]),
     r && el("section", { class: "panel" }, el("h2", {}, "ACTION ITEMS"), r.actions.length ? el("ul", {}, r.actions.map((a) => el("li", {}, a.text, a.owner && `, ${a.owner}`))) : el("p", { class: "dim" }, "None.")),
     el("button", { class: "quiet", onclick: () => { stop(); door(); } }, "BACK TO PLAY")].filter(Boolean));
