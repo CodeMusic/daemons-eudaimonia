@@ -12,6 +12,9 @@
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
 //   GET  /api/company/available  (the same) which lanes are on shift now
+//   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
+//   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
+//   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -90,6 +93,7 @@ import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import type { Play } from "./play_server.ts";   // E-66
+import type { Frm } from "./frm.ts";   // E-27
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
@@ -138,7 +142,9 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-29: the lanes' daemons say what they are doing, through the hub (speak.ts; null: they cannot) */
                         speaker?: Speaker | null;
                         /** E-66, T-785: the sessions at /play (null: none here) */
-                        play?: Play | null };
+                        play?: Play | null;
+                        /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
+                        frm?: Frm | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -220,6 +226,25 @@ export function makeServer(o: Options): Server {
         return;
       }
       return notFound(res);
+    }
+
+    // E-27: the FRM's pages (frm.ts) -- for anyone, unless an admin keeps a kind of page to the signed in
+    if (o.frm && (method === "GET" || method === "HEAD") && (path === "/frm" || path.startsWith("/frm/"))) {
+      if (path === "/frm" || path === "/frm/") { res.writeHead(302, { Location: "/frm/FRM/index.html", ...HEADERS }).end(); return; }
+      const f = o.frm.find(path.slice("/frm/".length));
+      if (!f) return notFound(res);
+      const open = o.frm.public()[f.kind], cache = open && !f.page ? "public, max-age=3600" : "private, no-cache";
+      if (!open) {
+        const w = o.accounts.who(cookie(req, COOKIE), null);
+        if (!w || w.limited || w.account.host) {
+          if (f.page) { res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
+          return notFound(res);
+        }
+      }
+      if (!f.page) return ranged(req, res, f.path, f.type, cache);
+      const { body: html, csp } = o.frm.html(f);
+      res.writeHead(200, { "Content-Type": f.type, "Cache-Control": cache, ...HEADERS, "Content-Security-Policy": csp }).end(method === "HEAD" ? undefined : html);
+      return;
     }
 
     if (method === "GET" || method === "HEAD") {
@@ -659,6 +684,22 @@ export function makeServer(o: Options): Server {
       return json(res, r);
     }
 
+    // E-27: what of the FRM's pages is public, and a demo's feedback -- an admin's
+    if (o.frm && (path === "/api/frm" || path === "/api/frm/feedback")) {
+      if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+      if (path === "/api/frm" && method === "GET") return json(res, { public: o.frm.public() });
+      if (path === "/api/frm" && method === "POST") {
+        const v = o.frm.setPublic(body.kind, body.public);
+        log(`${addr} ${me.name} made the FRM's ${String(body.kind)} pages ${body.public ? "public" : "for the signed in only"}`);
+        return json(res, { public: v });
+      }
+      if (path === "/api/frm/feedback" && method === "POST") {
+        const said = await o.frm.submit(body.cycle, body.items);
+        log(`${addr} ${me.name} gave the ${String(body.cycle)} demo feedback: ${said.map((s) => s.ok ? s.ticket ?? `a note on ${s.feature}` : `${s.feature} failed`).join(", ")}`);
+        return json(res, { said });
+      }
+    }
+
     if (path === "/api/egg") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
       if (method === "GET") return json(res, o.accounts.egg());
@@ -739,6 +780,18 @@ function stream(res: ServerResponse, p: string, type: string, cache: string, ext
   res.writeHead(200, { "Content-Type": type, "Content-Length": statSync(p).size, "Cache-Control": cache, ...HEADERS, ...extra });
   if (res.req.method === "HEAD") return res.end();
   createReadStream(p).on("error", () => res.destroy()).pipe(res);
+}
+
+/** A file, or the part of it asked for: Safari plays no sound it cannot ask for in parts (E-27). */
+function ranged(req: IncomingMessage, res: ServerResponse, p: string, type: string, cache: string) {
+  const size = statSync(p).size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  if (!m || (!m[1] && !m[2])) return stream(res, p, type, cache, { "Accept-Ranges": "bytes" });
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start > end || start >= size) { res.writeHead(416, { "Content-Range": `bytes */${size}`, ...HEADERS }).end(); return; }
+  res.writeHead(206, { "Content-Type": type, "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${size}`,
+                       "Accept-Ranges": "bytes", "Cache-Control": cache, ...HEADERS });
+  if (req.method === "HEAD") return res.end();
+  createReadStream(p, { start, end }).on("error", () => res.destroy()).pipe(res);
 }
 
 function notFound(res: ServerResponse) {

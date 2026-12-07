@@ -4,6 +4,7 @@
 //     for the three mirrored projects, then the words of its title, then its prefix), or chosen here instead.
 //   THE EASTER EGG (E-14): its made cart played in the page, or downloaded to play in your own emulator.
 import { $, api, el } from "./ui.js";
+import { whoami } from "./app.js";
 
 const KEY = "eudaimonia-settings";
 let towns = [];
@@ -102,8 +103,25 @@ function drawEgg() {
     choice("download", "DOWNLOAD IT", "As a .gba file, to play in your own emulator on your own computer."));
 }
 
+/** E-27: which of the FRM's pages are public -- an admin's, and kept on the site rather than in this browser */
+async function drawFrm() {
+  const box = $("settings-frm"), all = $("settings-frm-section");
+  all.hidden = true;
+  if (!whoami()?.admin) return;
+  let open;
+  try { open = (await api("GET", "/api/frm")).public; } catch { return; }
+  const said = el("p", { class: "error", role: "alert" });
+  box.replaceChildren(...[["index", "THE LIST OF CYCLES"], ["demo", "THE DEMOS"], ["retro", "THE RETROS"]].map(([kind, title]) =>
+    el("label", { class: "check" }, el("input", { type: "checkbox", checked: open[kind], onchange: async (e) => {
+      said.textContent = "";
+      try { await api("POST", "/api/frm", { kind, public: e.target.checked }); } catch (x) { e.target.checked = !e.target.checked; said.textContent = x.message; }
+    } }), ` ${title}`)), said);
+  all.hidden = false;
+}
+
 export async function openSettings(section) {
   drawEgg();
+  void drawFrm();
   $("settings").showModal();
   await drawTowns();
   if (section) $(`settings-${section}`)?.closest("section")?.scrollIntoView({ block: "start" });

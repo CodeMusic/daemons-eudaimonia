@@ -37,6 +37,12 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   hour at a time), each pull request with the lane whose ticket it names as the daemon to review it. The reviews
   themselves begin once the agents work in their sandbox (E-15) (`src/changes.ts`, `web/changes.js`).
 
+- **THE DEMOS** (E-27, at `/frm/`, for anyone). Each cycle's demo and retro, made by DAEMONS' `tools/demopage.py` and
+  `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
+  and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
+  ticket for that feature's lane, related to the feature's own, and praise or a thought is a note on it. SETTINGS gives an
+  admin THE DEMOS, where each kind of page is public or needs a sign-in (`src/frm.ts`, `web/frm.js`).
+
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but
   choose a new one.
