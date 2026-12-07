@@ -13,11 +13,11 @@ export function daemonsBuild(bytes) {
   return TITLE[String.fromCharCode(...bytes.subarray(0xa0, 0xac)).replace(/\0+$/, "")] ?? null;
 }
 
-/** What a file is to the build that is wanted: { ready: true } it is that build; { patch } this makes it; { no: why }. */
+/** What a file is to the build that is wanted: { ready, release } it is that build, and the release's own or not; { patch } this makes it; { no: why }. */
 export function cartFit(bytes, build, patches, crc32Hex) {
   if (!bytes || bytes.length < 1 << 20 || bytes.length > 32 << 20) return { no: "That isn't a Game Boy Advance game." };
   const is = daemonsBuild(bytes);
-  if (is === build) return { ready: true };
+  if (is === build) { const crc = crc32Hex(bytes); return { ready: true, release: patches.some((p) => p.target === crc) }; }
   if (is) return { no: `That is DAEMONS ${called(is)}, and this is ${called(build)}.` };
   if (build.endsWith("_debug"))
     return { no: `A DEBUG game can't be made from a cart. Choose the ${called(build)} file itself, if you have one.` };

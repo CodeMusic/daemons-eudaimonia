@@ -39,8 +39,8 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 ## What is not here
 
 **No ROM, and nothing of Nintendo's.** DAEMONS is built on pret's disassembly of a Nintendo game, so its ROMs are never
-distributed. The playground reads them from a DAEMONS checkout on the machine that serves it, and answers only that
-machine, a private network and the tailnet. It is for demos and beta tests among the people on your own network, never
+distributed. The playground sends none: it makes your own cart file into DAEMONS in your browser
+([Editions and builds](Editions-and-builds)). It answers only its own machine, a private network and the tailnet. It is for demos and beta tests among the people on your own network, never
 a public site. To play DAEMONS on your own hardware, DAEMONS publishes **patches** for your own cartridge's game:
 [Releases](https://github.com/CodeMusic/DAEMONS/wiki/Releases) on the DAEMONS wiki.
 

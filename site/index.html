@@ -48,8 +48,8 @@
   .row .grow { flex: 1; min-width: 0; }
   .file { display: inline-block; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; margin-top: 8px; }
   .file input { display: none; }
-  #saveinfo { margin: 6px 0 0; word-break: break-word; }
-  #saveinfo.warn { color: #e9c46a; }
+  #saveinfo, #cartinfo { margin: 6px 0 0; word-break: break-word; }
+  #saveinfo.warn, #cartinfo.warn { color: #e9c46a; }
   .link { background: none; border: 0; padding: 0; color: var(--dim); text-decoration: underline; }
   #play { width: 100%; margin-top: 12px; padding: 14px; font-size: 18px; font-weight: 700; letter-spacing: .12em;
           background: var(--accent); color: #111; border: 0; border-radius: 12px; }
@@ -146,7 +146,7 @@
 
   <div class="row" id="cart">
     <span class="grow"><b>Your cart</b> <small>Your own game file, made into DAEMONS here. Nothing of it is sent.</small>
-      <label class="file">Choose a .gba<input type="file" id="cartfile" accept=".gba"></label>
+      <label class="file">Choose a .gba<input type="file" id="cartfile"></label>
       <p id="cartinfo"><small>No cart chosen.</small></p></span>
   </div>
 
@@ -234,6 +234,8 @@
   <p>A whole game built on FireRed and LeafGreen. The creatures are daemons, and the towns, the types and the people
     are new. It explains very little on purpose: talk to everyone, read the signs, and see what the INDEX says.</p>
   <ul>
+    <li><b>Your cart.</b> Choose your own game file on the start page: FireRed for CONTENT, LeafGreen for CONTEXT. It is
+      made into DAEMONS in this browser and kept here for next time. Nothing of it is sent anywhere.</li>
     <li><b>Two editions.</b> CONTENT and CONTEXT share one world and one type chart. Which daemons you meet, and what
       the INDEX says about them, differ. Each keeps its own save, and so does each DEBUG build.</li>
     <li><b>Keys.</b> Arrows move. <kbd>X</kbd> is A (talk, choose), <kbd>Z</kbd> is B (back, and run once you have the
@@ -322,40 +324,64 @@ function available() {
 // Made ready as it is chosen, not as PLAY is pressed, so the press is still the gesture the sound waits for. Kept in this
 // browser as it was chosen, so each release's patch makes it again. Every word here is a DRAFT.
 let cartTurn = 0;
+async function getInfo() {
+  const got = await (await fetch("info.json", { cache: "no-store" })).json();
+  info = got;
+  if (!handed) $("release").textContent = info.release || "no release here yet";
+}
 async function readyCart(file) {
   const turn = ++cartTurn, build = wanted(), late = () => turn !== cartTurn;
   cart = null;
   available();
   if (handed) return;
-  const say = (text, warn) => { if (!late()) { $("cartinfo").className = warn ? "warn" : ""; $("cartinfo").replaceChildren(text); } };
+  let c = null, kept = null;
+  const say = (text, warn) => {
+    if (late()) return;
+    $("cartinfo").className = warn ? "warn" : "";
+    $("cartinfo").replaceChildren(text);
+    if (!kept) return;
+    // whatever is said of it, a file this browser keeps can be taken out again, and one chosen badly leaves it there
+    const link = (word, go) => $("cartinfo").append(" ", Object.assign(document.createElement("button"), { className: "link", textContent: word, onclick: go }));
+    if (warn && file) link("use the one kept here", () => readyCart());
+    link("forget", async () => { cart = null; cartTurn++; available(); await c.forgetCart(build); readyCart(); });
+  };
   try {
-    const [c, b] = await Promise.all([import("./cart.js"), import("./bps.js")]);
-    const held = file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : await c.keptCart(build);
+    const b = await import("./bps.js");
+    c = await import("./cart.js");
+    kept = await c.keptCart(build);
+    const held = file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : kept;
     if (late()) return;
     if (!held) return say(build.endsWith("_debug") ? "No DEBUG file chosen." : "No cart chosen.");
-    if (!info) return say("The server isn't answering.", true);
-    const patches = (info.patches || []).filter((p) => p.edition === c.EDITION(build));
-    const fit = c.cartFit(held.bytes, build, patches, b.crc32Hex);
+    const fitting = () => c.cartFit(held.bytes, build, info.patches.filter((p) => p.edition === c.EDITION(build)), b.crc32Hex);
+    if (!info) await getInfo();
+    let fit = fitting();
     if (fit.no) return say(fit.no, true);
     let bytes = held.bytes;
     if (fit.patch) {
       say(`Your ${fit.patch.fits}. Making it into DAEMONS…`);
-      const r = await fetch(`patch/${encodeURIComponent(info.release)}/${encodeURIComponent(fit.patch.file)}`);
-      if (!r.ok) throw new Error("the patch didn't arrive: try again");
+      const get = () => fetch(`patch/${encodeURIComponent(info.release)}/${encodeURIComponent(fit.patch.file)}`);
+      let r = await get();
+      if (r.status === 404) {   // a newer release came while the page was open: its patch, then
+        await getInfo();
+        fit = fitting();
+        if (!fit.patch) return say(fit.no, true);
+        r = await get();
+      }
+      if (!r.ok) throw new Error("the patch didn't arrive. Try again.");
       const patch = new Uint8Array(await r.arrayBuffer());
       if (late()) return;
       bytes = b.applyBps(held.bytes, patch);
     }
-    const kept = file ? await c.keepCart(build, held) : true;
     if (late()) return;
-    cart = { build, bytes };
-    say(`Ready: ${fit.patch ? `your ${fit.patch.fits}, made into DAEMONS ${info.release}` : held.name}.` +
-        (kept ? " Kept in this browser. " : " This browser won't keep it. "));
-    if (kept) {
-      const forget = Object.assign(document.createElement("button"), { className: "link", textContent: "forget" });
-      forget.onclick = async () => { await c.forgetCart(build); $("cartfile").value = ""; readyCart(); };
-      $("cartinfo").append(forget);
-    }
+    const put = !file || await c.keepCart(build, held);
+    if (late()) return;
+    if (file && put) kept = held;
+    // a DAEMONS file of the player's own is this release's only if it is the same, byte for byte: else it names none
+    const release = fit.patch || fit.release ? info.release : null;
+    cart = { build, bytes, release };
+    file = null;
+    say((fit.patch ? `Ready: your ${fit.patch.fits}, made into DAEMONS ${release}.` : `Ready: ${held.name}${release ? `, ${release}` : build.endsWith("_debug") ? ", as it is" : ", as it is: not the newest release"}.`) +
+        (put ? " Kept in this browser." : " This browser won't keep it."));
   } catch (e) { say(`It couldn't be made ready: ${e.message}`, true); }
   available();
 }
@@ -413,9 +439,8 @@ async function boot() {
   if (!handed) $("debug").checked = !!r.debug;
   shade();
   try {
-    info = await (await fetch("info.json", { cache: "no-store" })).json();
-    if (!handed?.bytes) $("release").textContent = handed ? "waiting for your cart from EUDAIMONIA…"
-      : info.release || "no release here yet";
+    await getInfo();
+    if (handed && !handed.bytes) $("release").textContent = "waiting for your cart from EUDAIMONIA…";
   } catch {
     $("release").textContent = "the server isn't answering";
   }
@@ -424,9 +449,9 @@ async function boot() {
   loadNotes();
 }
 
-document.querySelectorAll("input[name=edition]").forEach((i) => i.addEventListener("change", () => { shade(); $("cartfile").value = ""; readyCart(); }));
-$("debug").addEventListener("change", () => { $("cartfile").value = ""; readyCart(); });
-$("cartfile").addEventListener("change", (e) => { if (e.target.files[0]) readyCart(e.target.files[0]); });
+document.querySelectorAll("input[name=edition]").forEach((i) => i.addEventListener("change", () => { shade(); readyCart(); }));
+$("debug").addEventListener("change", () => readyCart());
+$("cartfile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) readyCart(f); });
 $("savefile").addEventListener("change", async (e) => {
   const f = e.target.files[0];
   if (!f) return;
@@ -472,7 +497,8 @@ function forgetOldRoms(base) {
 $("play").addEventListener("click", async () => {
   const { edition, debug } = chosen();
   if (!handed) remember({ edition, debug });
-  game = { edition, debug, build: edition + (debug ? "_debug" : ""), base: NAMES[edition] + (debug ? "_debug" : "") };
+  game = { edition, debug, build: edition + (debug ? "_debug" : ""), base: NAMES[edition] + (debug ? "_debug" : ""),
+           bytes: handed?.bytes || cart.bytes, release: handed ? handed.release || null : cart.release };
   $("choose").hidden = true;
   $("screen").hidden = false;
   what(save ? "from " + saveName : "new game");
@@ -481,7 +507,7 @@ $("play").addEventListener("click", async () => {
     EJS_player: "#game",
     EJS_core: "gba",
     // the cart goes in as a file of the ROM's own name, which EmulatorJS names the save after
-    EJS_gameUrl: new File([handed?.bytes || cart.bytes], game.base + ".gba"),
+    EJS_gameUrl: new File([game.bytes], game.base + ".gba"),
     EJS_gameName: game.base,
     EJS_pathtodata: CDN,
     EJS_startOnLoaded: true,                   // the PLAY press is the gesture the browser's sound waits for
@@ -543,9 +569,9 @@ async function keep() {
   if (blank(b)) return;
   if (!same(b, last)) {
     last = b.slice();
-    await store.put(game.base, { bytes: last, at: Date.now(), release: info.release });
+    await store.put(game.base, { bytes: last, at: Date.now(), release: game.release });
   }
-  if (info.companions && !same(b, posted)) await post(b);
+  if (info?.companions && !same(b, posted)) await post(b);
 }
 function putSave(bytes) {
   const g = manager(), p = g.getSaveFilePath();
@@ -593,7 +619,7 @@ async function onStart() {
 }
 function what(from) {
   $("what").textContent = [game.edition.toUpperCase(), game.debug ? "DEBUG" : null,
-                           handed ? (handed.release || null) : /_debug$/.test(game.build) ? null : info.release,
+                           game.release,
                            handed ? (handed.own ? "your own cart" : "your cart's backup") : null, from].filter(Boolean).join(" · ");
 }
 $("kept-continue").onclick = () => {
@@ -980,7 +1006,7 @@ async function startWire() {
   if (wire || !info || !info.wire || !game || !window.DaemonsWire) return;
   wire = { host: null, timer: 0 };
   try {
-    const rom = handed?.bytes || cart?.bytes, where = rom && DaemonsWire.findWire(rom);
+    const rom = game.bytes, where = rom && DaemonsWire.findWire(rom);
     if (!where) { tell("wire", "no wire found in this ROM: people say their written lines"); return; }
     const heap = () => { const m = window.EJS_emulator && window.EJS_emulator.Module; return (m && m.HEAPU8) || null; };
     if (!heap()) { tell("wire", "the emulator's memory cannot be reached: people say their written lines"); return; }

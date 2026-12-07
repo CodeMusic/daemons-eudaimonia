@@ -17,7 +17,7 @@ v11.315. How they are made, and the patches published with each:
 
 On the start page and in its own tab:
 
-- **how to play** -- the keys, the buttons on a phone, saving and downloading;
+- **how to play** -- choosing your cart, the keys, the buttons on a phone, saving and downloading;
 - **the companion** -- SEND, SYNC, care, CALL HOME;
 - **where else a daemon can live** -- the companion's app on an iPhone or an iPad, and the LilyGO and M5Stack boards
   ([the companion's wiki](https://github.com/CodeMusic/daemons-companion/wiki)).

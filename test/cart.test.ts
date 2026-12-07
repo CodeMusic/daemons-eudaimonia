@@ -16,7 +16,9 @@ test("a DAEMONS file is known by its header, and only plays as itself", () => {
   assert.equal(daemonsBuild(gba("CONTEXT DBG")), "context_debug");
   assert.equal(daemonsBuild(gba("POKEMON FIRE")), null);
   assert.equal(daemonsBuild(new Uint8Array(8)), null);
-  assert.deepEqual(cartFit(gba("CONTENT DBG"), "content_debug", [], crc32Hex), { ready: true });
+  assert.deepEqual(cartFit(gba("CONTENT DBG"), "content_debug", [], crc32Hex), { ready: true, release: false });
+  const own = gba("CONTENT"), patch = { edition: "content", file: "x.bps", fits: "FireRed 1.0", source: "0", target: crc32Hex(own) };
+  assert.deepEqual(cartFit(own, "content", [patch], crc32Hex), { ready: true, release: true });
   assert.match(cartFit(gba("CONTENT DBG"), "content", [], crc32Hex).no!, /CONTENT DEBUG, and this is CONTENT/);
 });
 
@@ -39,7 +41,7 @@ test("the playground gives out the newest release's patches, and no ROM", async 
   for (const f of ["DAEMONS CONTENT for FireRed Rev 1.bps", "DAEMONS.CONTEXT.for.LeafGreen.1.0.bps"]) {
     writeFileSync(join(rel, "PATCHES", f), bps); writeFileSync(join(older, "PATCHES", f), bps);
   }
-  const port: number = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
+  const port: number = await new Promise((ok) => { const s = createServer().listen(0, "0.0.0.0", () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
   const child = spawn("python3", ["server/playground.py", "--port", String(port), "--releases", root, "--companion", "http://localhost:1/",
                                   "--no-companion", "--no-inplay", "--no-wire"], { stdio: "ignore" });
   try {
