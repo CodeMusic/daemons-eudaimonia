@@ -199,9 +199,12 @@ const tiiny = model ? new Tiiny(model) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
 // E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
+const PLAY_DIR = process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play");
 const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
 const play = new Play({ link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[0]}/play/` : null,
-                        dir: process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play"), log: say });
+                        dir: PLAY_DIR, log: say });
+if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion", PLAY_DIR], { stdio: "ignore" }); }   // Time Machine leaves it out
+  catch { say("play: Time Machine could not be told to leave its folder out"); }
 
 const server = makeServer({ play, accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, presence, changes,
