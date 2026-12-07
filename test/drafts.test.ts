@@ -81,6 +81,12 @@ test("not an admin, or email off: no draft", async (t) => {
   assert.match(on.hows.at(-1)!, /ask for that person's email address/);
   assert.ok(on.hows.every((h) => h.length <= 2000));
 });
+test("the mailbox failing after it is queued never reopens the draft", async (t) => {
+  const s = await site(t, true), { at } = await s.tell("ann", `email ${ANN}`);
+  s.letters.user = () => { throw new Error("x"); };
+  assert.equal((await s.call("ann", at, SEND)).status, 200);
+  assert.equal((await s.call("ann", at, SEND)).status, 409);
+});
 test("an answer is an answer", async (t) => {
   const s = await site(t, true, "Right, I won't."), { m } = await s.tell("ann", `don't email ${ANN}`);
   assert.equal(m.draft, undefined); assert.equal(m.text, "Right, I won't.");

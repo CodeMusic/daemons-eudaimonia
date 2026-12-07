@@ -93,7 +93,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       const words = { subject: String(b.subject ?? "").trim(), body: String(b.body ?? "").trim() };
       const lanes = b.include === true ? (await o.eud.roster(cookie)).map((e) => e.lane) : [];   // read before it is claimed
       if (!o.store.turnDraft(m.id, "open", "sent", words)) throw new Refused("That draft is closed.", 409);
-      try { await o.dmail.asUser(me, "POST", async () => ({ do: "email", emails, to: b.include === true ? m.from.id : "", ...words }), async () => lanes); }
+      try { o.dmail.letters.email(lanes, { emails, to: b.include === true ? m.from.id : "", ...words }); }
       catch (e) { o.store.turnDraft(m.id, "sent", "open", { subject: d.subject, body: d.body }); throw e; }   // refused, so nothing was queued
     } else throw new Refused("Send it or drop it.");
     return o.store.one(comm.id, m.id)!.draft;
