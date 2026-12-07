@@ -172,7 +172,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
-                        fields?: string | null;
+                        fieldsUrl?: string | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
@@ -296,8 +296,8 @@ export function makeServer(o: Options): Server {
         body = JSON.stringify(await read(req));
       }
       if (to.startsWith("/api/dmail") && level !== "admin") throw new Refused("D-Mail is the project lead's.", 403);
-      if (!o.fields) throw new Refused("This site has no Fields.", 503);
-      const r = await askFields(o.fields, method, to, `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE)!)}`, body);
+      if (!o.fieldsUrl) throw new Refused("This site has no Fields.", 503);
+      const r = await askFields(o.fieldsUrl, method, to, `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE)!)}`, body);
       if (!r) throw new Refused("Fields isn't answering. Try again in a minute.", 502);
       res.writeHead(r.status, { "Content-Type": r.type, "Cache-Control": api ? "no-store" : "private, no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : r.data);
       return;
@@ -473,7 +473,7 @@ export function makeServer(o: Options): Server {
 
     if (path === "/api/me" && method === "GET")
       return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count,
-                         fields: !!o.fields, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}) });
+                         fields: !!o.fieldsUrl, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}) });
 
     if (path === "/api/play" || path.startsWith("/api/play/")) {
       if (!o.play) return notFound(res);

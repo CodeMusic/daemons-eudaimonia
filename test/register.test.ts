@@ -54,7 +54,7 @@ before(async () => {
   });
   await new Promise<void>((r) => fields.listen(0, "127.0.0.1", r));
   site = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: join(import.meta.dirname, "..", "web"), log: () => {}, now: () => t,
-                      publicHosts: [NAME], fields: `http://127.0.0.1:${(fields.address() as AddressInfo).port}` });
+                      publicHosts: [NAME], fieldsUrl: `http://127.0.0.1:${(fields.address() as AddressInfo).port}` });
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
   port = (site.address() as AddressInfo).port;
 });
@@ -129,7 +129,7 @@ test("another site's page cannot register anyone", async () => {
 test("an observer changes nothing; everyone but an admin is kept from what is an admin's", async () => {
   const id = accounts.byName("an-contributor")!.id, uuid = "00000000-0000-0000-0000-000000000000";
   const changes = ["/api/avatar", "/api/player", "/api/spaces", "/api/space/T", "/api/space/T/items", "/api/item/T-1", "/api/types", "/api/tenancies", `/api/tenancy/${uuid}/levels`,
-    `/api/tenancy/${uuid}/words`, "/api/company/log", "/api/hr", "/api/notices", "/api/accounts", `/api/accounts/${id}`, `/api/accounts/waiting/${uuid}`, "/api/ticket/T-1/answer",
+    `/api/tenancy/${uuid}/words`, "/api/company/log", "/api/hr", "/api/company", "/api/notices", "/api/accounts", `/api/accounts/${id}`, `/api/accounts/waiting/${uuid}`, "/api/ticket/T-1/answer",
     "/api/metronome", "/api/stop", "/api/frm", "/api/frm/feedback", "/api/egg", "/api/play"];
   for (const p of changes) {
     const r = await as("observer", "POST", p, { action: "admin" });
