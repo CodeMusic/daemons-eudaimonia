@@ -134,7 +134,7 @@
   // { fail: true } when the mind's line was refused (the hub is there; the written line this once), and to anything
   // else, or rejects, when no line can be had (then the heartbeat rests). tick() is called many times a second.
   function wireHost({ heap, where, ask, log = () => {}, now = () => Date.now() }) {
-    const h = { base: null, quietUntil: 0, asked: null, said: 0, failed: 0, looked: 0, lookAt: 0, stopped: false };
+    const h = { base: null, quietUntil: 0, asked: null, said: 0, failed: 0, looked: 0, lookAt: 0, seen: null, stopped: false };
     const at = (addr) => h.base + (addr - EWRAM);
     const put32 = (m, o, v) => { m[o] = v & 0xFF; m[o + 1] = (v >>> 8) & 0xFF; m[o + 2] = (v >>> 16) & 0xFF; m[o + 3] = v >>> 24; };
 
@@ -144,7 +144,11 @@
       h.looked++;
       h.lookAt = t + Math.min(500 * 2 ** Math.min(h.looked - 1, 5), 15000);
       const found = findEwram(m);
-      if (found.length === 1) { h.base = found[0]; log(`the game's memory found, after ${h.looked} look${h.looked === 1 ? "" : "s"}`); }
+      // twice running, in the same place (E-69): a save state being freed can look like the game's memory for a moment
+      const one = found.length === 1 ? found[0] : null, again = one !== null && one === h.seen;
+      h.seen = one;
+      if (one !== null && !again) h.lookAt = t + 250;
+      if (again) { h.base = one; h.seen = null; log(`the game's memory found, after ${h.looked} look${h.looked === 1 ? "" : "s"}`); }
     }
     function still(m) {                         // the heap's first block is still where it was found
       const o = h.base;
@@ -187,7 +191,7 @@
       if (h.stopped) return;
       const m = heap();
       if (!m) return;
-      if (h.base !== null && !still(m)) { h.base = null; h.asked = null; h.lookAt = 0; h.looked = 0; }
+      if (h.base !== null && !still(m)) { h.base = null; h.asked = null; h.lookAt = 0; h.looked = 0; h.seen = null; }
       if (h.base === null) { locate(m); if (h.base === null) return; }
       const w = at(where.wire), quiet = now() < h.quietUntil;
       if (!quiet) put32(m, w, MAGIC);

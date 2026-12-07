@@ -89,16 +89,17 @@ def hub_env():
     return None
 
 
-def to_hub(hub, path, body, kind):
+def to_hub(hub, path, body, kind, timeout=15):
     """C-494: one call to the hub with this machine's key: (status, the bytes it answered)."""
     u = urllib.parse.urlsplit(hub[0] + path)
-    c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=15)
+    c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=timeout)
     c.request("POST", u.path, body=body, headers={"Authorization": "Bearer " + hub[1], "Content-Type": kind})
     r = c.getresponse()
     return r.status, r.read()
 
 
 WIRE_MOST = 2048                                # E-22: an ask is a few numbers and a name
+WIRE_WAIT = 17                                  # E-69: the page waits 18 s for a line, and the game 20
 WIRE_BUSY = threading.Lock()                    # one line at a time: the hub's mind is one small machine
 
 
@@ -144,7 +145,7 @@ def wire_ask(b, maps):
     """E-22: the page's ask made into the hub's (POST /api/wire/line), or a sentence saying what is wrong with it."""
     try:
         group, num, local = int(b.get("mapGroup")), int(b.get("mapNum")), int(b.get("localId"))
-    except (TypeError, ValueError, AttributeError):
+    except (TypeError, ValueError, AttributeError, OverflowError):   # OverflowError: JSON's Infinity
         return "an ask is mapGroup, mapNum and localId, as the game holds them"
     if not 0 <= local <= 255:
         return "localId is the person's local id, 0 to 255"
@@ -690,7 +691,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not WIRE_BUSY.acquire(blocking=False):
             return self.json({"error": "the wire is carrying another line"}, status=429)
         try:
-            status, data = to_hub(self.wire, "/api/wire/line", json.dumps(ask).encode(), "application/json")
+            status, data = to_hub(self.wire, "/api/wire/line", json.dumps(ask).encode(), "application/json", WIRE_WAIT)
         except OSError as e:
             return self.json({"error": f"the hub did not answer: {e}"}, status=502)
         finally:

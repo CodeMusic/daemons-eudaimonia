@@ -122,6 +122,7 @@ function played(answer: (a: Record<string, number>) => unknown) {
     giveUp: () => { heap[o(WIRE) + 4] = W.IDLE; },
     line: () => { const b = []; for (let i = o(STR4); heap[i] !== 0xff; i++) b.push(heap[i]); return b; },
   };
+  host.tick(); clock += 1000;                          // E-69: the first of the two looks that must agree
   return { host, game, heap, asks, said, tick: () => host.tick(), later: (ms: number) => { clock += ms; }, settle: () => new Promise((r) => setTimeout(r, 0)) };
 }
 
@@ -217,4 +218,16 @@ test("the server names the map as the hub wants it, and refuses an ask that is n
   assert.deepEqual(out[1], { map: "Route1", localId: 0, edition: "CONTENT" }, "no town's name, and a name that is not one left out");
   assert.deepEqual(out[2], { map: "Somewhere", localId: 5, edition: "CONTENT" }, "a map with no map.json");
   for (const refused of out.slice(3)) assert.equal(typeof refused, "string");
+});
+
+test("E-69: the game's memory is taken only when two looks running agree where it is", () => {
+  const a = heapWith(0x20000), b = heapWith(0x30000);
+  let heap = a.heap, clock = 1000;
+  const host = W.wireHost({ heap: () => heap, where: { wire: WIRE, maybe: [STR4, TALKED] }, now: () => clock, ask: () => ({ fail: true }) });
+  host.tick();
+  assert.equal(host.base, null, "once is not enough");
+  heap = b.heap; clock += 1000; host.tick();
+  assert.equal(host.base, null, "somewhere else");
+  clock += 1000; host.tick();
+  assert.equal(host.base, 0x30000);
 });
