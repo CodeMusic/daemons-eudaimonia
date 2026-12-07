@@ -23,7 +23,7 @@
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
-//   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone
+//   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
@@ -112,6 +112,7 @@ import { toMerge } from "./merges.ts";   // E-58
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
+import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
@@ -171,6 +172,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         play?: Play | null;
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
+                        /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
+                        code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
                         fieldsUrl?: string | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
@@ -571,7 +574,7 @@ export function makeServer(o: Options): Server {
       const tickets = o.redmine ? (await Promise.all(f.tickets.map((t) => o.redmine!.ticket(t).catch(() => null)))).filter((t) => t !== null) : [];
       const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
         .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
-      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: askAbout(f, tickets),
+      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: async () => askAbout(f, tickets, await o.code?.read(`${f.name}. ${f.feature ?? ""}`, tickets, ask, history.slice(-2).map((h) => h.said)) ?? ""),   // E-81
                                          ask, history, voice: body.voice === true, client });
       return json(res, { ...r, daemon: by.daemon, sprite: d.id });   // the question is never logged
     }
