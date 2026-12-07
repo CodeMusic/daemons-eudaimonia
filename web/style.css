@@ -52,7 +52,7 @@ label input:not([type=radio]):not([type=checkbox]) { display: block; width: 100%
 label.check, .kinds label { display: inline-flex; align-items: center; gap: 8px; margin-right: 16px; color: var(--text); }
 .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .error { color: var(--bad); min-height: 1.2em; margin: 10px 0 0; font-size: 14px; }
-code#secret-value { display: block; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+code#secret-value, code#register-key-is { display: block; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
                     font: 15px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; user-select: all; }
 .make { border-top: 1px solid var(--line); margin-top: 20px; }
 
