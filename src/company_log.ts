@@ -1,0 +1,292 @@
+// E-61: the company log -- the record THE COMPANY is kept in (DAEMONS' FRM/COMPANY.md, approved by the user 2026-12-06):
+// each daemon's role, its rungs (what it may do without the user), its shift and time off, and its feats, reviews, 1:1s
+// and pay. A PRAXIS space, so every step keeps who took it and when.
+//
+// KEPT APART, in a database of its own (main.ts), never given to or taken from the always-on replica: that one takes
+// events from anything on the tailnet without a key (E-53), and a rung granted there by anyone would come back here as
+// the user's. Only this site writes the log, and only through the rules below.
+//
+// Who may write what: a lane writes as itself (its Redmine key says which, never a field it sends) and can only ask; the
+// user, a signed-in admin, rules. Pay is an amount on a PAY item, never PRAXIS's awards: those are ARETE, the user's own.
+// Every word DRAFT.
+import { Refused } from "./accounts.ts";
+import { FIELDS } from "./company.ts";
+import { isLane } from "./mind.ts";
+import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
+import { LANES } from "./redmine.ts";
+
+const text = (title: string) => ({ type: "text" as const, title }), long = (title: string) => ({ type: "long" as const, title });
+const open = { name: "written", phase: "done" as const };
+
+export const FORM: Form = {
+  name: "company-log", version: 1,
+  kinds: {
+    ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which") } },
+    RUNG: { title: "Rung", states: [
+      { name: "requested", phase: "open" }, { name: "granted", phase: "doing" }, { name: "used", phase: "doing" }, { name: "kept", phase: "done" },
+      { name: "suspended", phase: "aside" }, { name: "taken-back", phase: "aside", title: "taken back" }, { name: "declined", phase: "aside" }],
+      fields: { lane: text("whose"), rung: text("which") } },
+    SHIFT: { title: "Shift", states: [{ name: "kept", phase: "doing" }, { name: "cleared", phase: "aside" }],
+             fields: { lane: text("whose"), zone: text("its home timezone"), start: text("when it starts, HH:MM there"), hours: { type: "number" } } },
+    AWAY: { title: "Time away", states: [{ name: "asked", phase: "open" }, { name: "approved", phase: "done" }, { name: "declined", phase: "aside" }],
+            fields: { lane: text("whose"), why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day") } },
+    FEAT: { title: "Feat", states: [{ name: "proposed", phase: "open" }, { name: "confirmed", phase: "done" }, { name: "declined", phase: "aside" }],
+            fields: { lane: text("whose"), words: long("what was done") } },
+    NOTICE: { title: "Notice", states: [{ name: "standing", phase: "open" }, { name: "ruled", phase: "done" }, { name: "faded", phase: "aside" }],
+              fields: { to: text("who it is for"), about: text("what it is about") } },
+    PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), staters: { type: "number" }, key: text("what it was for, once") } },
+    REVIEW: { title: "Review", states: [{ name: "drafted", phase: "open" }, { name: "signed", phase: "done" }], fields: { lane: text("whose"), words: long("the review") } },
+    SELFREVIEW: { title: "Self-review", states: [open], fields: { lane: text("whose"), words: long("its own words") } },
+    ONEONE: { title: "1:1", states: [open], fields: { lane: text("who wrote it"), with: text("who with"), words: long("what was said") } },
+  },
+};
+
+export const ROLES = ["engineer", "resolution-conductor"] as const;   // a Cadence Conductor has no lane: T-777
+export type Role = (typeof ROLES)[number];
+
+/** the first rungs, by ladder, lowest first (section 5). An ACTING rung merges or publishes. */
+export const LADDERS = {
+  engineer: ["open-tickets", "merge-own", "merge-engine"],
+  ops: ["build", "release"],
+  "resolution-conductor": ["groom-field", "reprioritise", "approve-time-off"],
+} as const;
+export const ACTING: ReadonlySet<string> = new Set(["merge-own", "merge-engine", "release"]);
+const HELD = new Set(["granted", "used", "kept"]);
+
+/** what each may do to a rung, from the state it is in ("none": not yet on the log) */
+const USER_MOVES: Record<string, readonly string[]> = {
+  none: ["granted"], requested: ["granted", "declined"], granted: ["kept", "suspended", "taken-back"], used: ["kept", "suspended", "taken-back"],
+  kept: ["suspended", "taken-back"], suspended: ["granted", "taken-back"], "taken-back": ["granted"], declined: ["granted"],
+};
+const ASKABLE = new Set(["none", "declined", "taken-back"]);
+
+/** kinds a lane reads only its own of; everything is shown to the user */
+const PRIVATE = new Set(["PAY", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE"]);
+const WORDS_MOST = 8000;
+const words = (v: unknown, what: string, most = WORDS_MOST) => {
+  const t = typeof v === "string" ? v.trim() : "";
+  if (!t) throw new Refused(`${what} needs words.`);
+  if (t.length > most) throw new Refused(`${what} is too long.`);
+  return t;
+};
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const lane = (v: unknown) => { if (typeof v !== "string" || !isLane(v)) throw new Refused("No such lane.", 404); return v; };
+const day = (v: unknown) => {
+  const d = str(v), t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + "T00:00:00Z") : null;
+  if (!t || Number.isNaN(+t) || t.toISOString().slice(0, 10) !== d) throw new Refused("A day is YYYY-MM-DD.");
+  return d;
+};
+
+export type Entry = { id: string; kind: string; title: string; state: string | null; at: string; fields: Record<string, unknown>;
+                      history: { at: string; by: string; to: string }[]; notes: { by: string; text: string }[] };
+
+export class CompanyLog {
+  private readonly p: Praxis;
+  private readonly now: () => number;
+  /** whether the locks on merging and publishing are in (T-781): until then no ACTING rung is granted or counts as held */
+  private readonly locked: boolean;
+  constructor(p: Praxis, o: { now?: () => number; locked?: boolean } = {}) { this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; }
+
+  private space(): Space {
+    const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
+    return s ?? this.p.space(this.p.makeSpace({ title: "The company log", prefix: "CO", form: FORM, reach: "phone", actor: "eudaimonia" }))!;
+  }
+  private items(kind: string, of?: string): Item[] {
+    return this.p.items(this.space().id, { kind, archived: false }).filter((i) => of === undefined || i.fields.lane === of);
+  }
+  private one(id: unknown, kind: string): Item {
+    const it = this.items(kind).find((i) => i.id === id);
+    if (!it) throw new Refused("Nothing like that in the company log.", 404);
+    return it;
+  }
+  private make(actor: string, kind: string, title: string, fields: Record<string, unknown>) {
+    return this.p.make(this.space().id, kind, { title, ...fields }, { actor });
+  }
+
+  // ---- roles -----------------------------------------------------------------------------------------------------------
+  role(l: string): Role { return (this.items("ROLE", l)[0]?.fields.role as Role | undefined) ?? "engineer"; }
+  field(l: string) { return FIELDS.find((f) => (f.lanes as readonly string[]).includes(l))!; }
+
+  /** the user gives a lane its role. A Field has one Resolution Conductor: a new one takes the place of the last. */
+  setRole(by: string, l0: unknown, r0: unknown) {
+    const l = lane(l0), r = ROLES.find((x) => x === r0);
+    if (!r) throw new Refused(`A role is ${ROLES.join(" or ")}.`);
+    this.p.transaction(() => {
+      if (r === "resolution-conductor")
+        for (const other of this.field(l).lanes) if (other !== l && this.role(other) === r) this.putRole(by, other, "engineer");
+      this.putRole(by, l, r);
+    });
+  }
+  private putRole(by: string, l: string, role: Role) {
+    const had = this.items("ROLE", l)[0];
+    if (!had) this.make(by, "ROLE", `${l}'s role`, { lane: l, role });
+    else if (had.fields.role !== role) this.p.set(had.id, "role", role, { actor: by });
+  }
+
+  // ---- rungs -----------------------------------------------------------------------------------------------------------
+  /** the ladders a lane's daemon may climb now, by its lane and its role */
+  ladders(l: string): (readonly string[])[] {
+    return [LADDERS.engineer, ...(l === "ops" ? [LADDERS.ops] : []),
+            ...(this.role(l) === "resolution-conductor" ? [LADDERS["resolution-conductor"]] : [])];
+  }
+  private ladderOf(l: string, rung: string) { return this.ladders(l).find((x) => x.includes(rung)) ?? null; }
+  private rungItem(l: string, rung: string) { return this.items("RUNG", l).find((i) => i.fields.rung === rung) ?? null; }
+  private below(l: string, rung: string) { const x = this.ladderOf(l, rung)!; return x.slice(0, x.indexOf(rung)); }
+
+  /** does a lane hold a rung? Only with every rung below it held too, its role still its own, and (an ACTING one) the locks in */
+  holds(l: string, rung: string): boolean {
+    if (!isLane(l) || !this.ladderOf(l, rung) || (ACTING.has(rung) && !this.locked)) return false;
+    return [...this.below(l, rung), rung].every((r) => HELD.has(this.rungItem(l, r)?.state ?? "none"));
+  }
+  rungs(l: string) {
+    return this.ladders(l).flatMap((x) => x.map((rung) => ({ rung, state: this.rungItem(l, rung)?.state ?? "none", held: this.holds(l, rung), acting: ACTING.has(rung) })));
+  }
+  private rung(l: string, v: unknown): string {
+    if (typeof v !== "string" || !this.ladderOf(l, v)) throw new Refused("That rung is not on this daemon's ladder.", 404);
+    return v;
+  }
+  private climbable(l: string, rung: string) {
+    const missing = this.below(l, rung).find((r) => !HELD.has(this.rungItem(l, r)?.state ?? "none"));
+    if (missing) throw new Refused(`One rung at a time: ${missing} comes before ${rung}.`, 409);
+  }
+  private putRung(actor: string, l: string, rung: string, to: string, why?: string) {
+    this.p.transaction(() => {
+      const had = this.rungItem(l, rung);
+      const id = had?.id ?? this.make(actor, "RUNG", `${l}: ${rung}`, { lane: l, rung, state: to });
+      if (had) this.p.state(id, to, { actor });
+      if (why) this.p.note(id, why, { actor });
+    });
+  }
+
+  /** a lane asks for a rung of its own */
+  requestRung(l: string, r0: unknown, why: unknown) {
+    const rung = this.rung(l, r0), reason = words(why, "A rung request");
+    if (!ASKABLE.has(this.rungItem(l, rung)?.state ?? "none")) throw new Refused("That rung is asked for or held already, or the user has suspended it.", 409);
+    this.climbable(l, rung);
+    this.putRung(`lane:${l}`, l, rung, "requested", reason);
+  }
+  /** a lane says it has used a rung for the first time: the user rules on it next */
+  usedRung(l: string, r0: unknown, what: unknown) {
+    const rung = this.rung(l, r0), said = words(what, "What was done");
+    if (!this.holds(l, rung)) throw new Refused("That rung is not held.", 403);
+    if (this.rungItem(l, rung)!.state === "granted") this.putRung(`lane:${l}`, l, rung, "used", said);
+  }
+  /** the user rules on a rung: granted, kept, suspended, taken back or declined, with a word if they like */
+  ruleRung(by: string, l0: unknown, r0: unknown, to0: unknown, why?: unknown) {
+    const l = lane(l0), to = str(to0);
+    // what a lost role left behind can still be taken back
+    const rung = typeof r0 === "string" && this.rungItem(l, r0) ? r0 : this.rung(l, r0);
+    const from = this.rungItem(l, rung)?.state ?? "none";
+    if (!USER_MOVES[from]?.includes(to)) throw new Refused(`A rung that is ${from} can't become ${to || "that"}.`, 409);
+    if (to === "granted") {
+      this.rung(l, rung);
+      if (ACTING.has(rung) && !this.locked) throw new Refused("No rung that merges or publishes is granted until the locks are in (T-781).", 409);
+      this.climbable(l, rung);
+    }
+    this.putRung(by, l, rung, to, str(why).trim().slice(0, WORDS_MOST) || undefined);
+  }
+
+  // ---- shifts and time off ---------------------------------------------------------------------------------------------
+  /** the user sets a lane's working hours, or clears them (no start: always on) */
+  setShift(by: string, l0: unknown, o: { zone?: unknown; start?: unknown; hours?: unknown }) {
+    const l = lane(l0), had = this.items("SHIFT", l)[0];
+    if (o.start == null) { if (had && had.state !== "cleared") this.p.state(had.id, "cleared", { actor: by }); return; }
+    const zone = str(o.zone), start = str(o.start), hours = o.hours ?? 8;
+    try { if (!zone) throw 0; new Intl.DateTimeFormat("en", { timeZone: zone }); } catch { throw new Refused("A timezone is a name like Europe/Paris."); }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) throw new Refused("A shift starts at HH:MM.");
+    if (typeof hours !== "number" || !(hours > 0 && hours <= 24)) throw new Refused("A shift is up to twenty-four hours.");
+    this.p.transaction(() => {
+      const f = { zone, start, hours };
+      if (!had) { this.make(by, "SHIFT", `${l}'s shift`, { lane: l, ...f }); return; }
+      for (const [k, v] of Object.entries(f)) if (had.fields[k] !== v) this.p.set(had.id, k, v, { actor: by });
+      if (had.state !== "kept") this.p.state(had.id, "kept", { actor: by });
+    });
+  }
+  shift(l: string) {
+    const it = this.items("SHIFT", l).find((i) => i.state === "kept");
+    return it ? { zone: str(it.fields.zone), start: str(it.fields.start), hours: Number(it.fields.hours) } : null;
+  }
+  askTimeOff(l: string, from0: unknown, to0: unknown, why: unknown) {
+    const from = day(from0), to = day(to0 ?? from0);
+    if (to < from) throw new Refused("It ends before it starts.");
+    return this.make(`lane:${l}`, "AWAY", `${l}: ${from} to ${to}`, { lane: l, from, to, why: words(why, "Asking for time off", 400) });
+  }
+  ruleTimeOff(by: string, id: unknown, to: unknown) { this.ruled(by, id, "AWAY", to, ["approved", "declined"], "asked"); }
+
+  /** which lanes are on now, for whatever wakes them (T-780). A lane with no shift set is on. */
+  available(at = this.now()): Record<string, { on: boolean; why: string | null }> {
+    return Object.fromEntries(LANES.map((l) => {
+      const s = this.shift(l), local = clock(at, s?.zone ?? "UTC");
+      if (this.items("AWAY", l).some((i) => i.state === "approved" && str(i.fields.from) <= local.day && local.day <= str(i.fields.to)))
+        return [l, { on: false, why: "time off" }];
+      if (!s) return [l, { on: true, why: null }];
+      const [h, m] = s.start.split(":").map(Number);
+      const on = (local.minute - (h * 60 + m) + 1440) % 1440 < s.hours * 60;   // past midnight too
+      return [l, { on, why: on ? null : "off shift" }];
+    }));
+  }
+
+  // ---- feats, self-reviews and 1:1s --------------------------------------------------------------------------------------
+  proposeFeat(l: string, title: unknown, w: unknown) { return this.make(`lane:${l}`, "FEAT", words(title, "A feat", 200), { lane: l, words: words(w, "A feat") }); }
+  ruleFeat(by: string, id: unknown, to: unknown) { this.ruled(by, id, "FEAT", to, ["confirmed", "declined"], "proposed"); }
+  selfReview(l: string, w: unknown) { return this.make(`lane:${l}`, "SELFREVIEW", `${l}'s self-review`, { lane: l, words: words(w, "A self-review") }); }
+  oneOnOne(l: string, w0: unknown, w: unknown) {
+    const other = w0 === "user" ? "user" : lane(w0);
+    if (other === l) throw new Refused("A 1:1 is with someone else.");
+    return this.make(`lane:${l}`, "ONEONE", `${l} and ${other}`, { lane: l, with: other, words: words(w, "A 1:1") });
+  }
+  private ruled(by: string, id: unknown, kind: string, to: unknown, can: string[], from: string) {
+    const it = this.one(id, kind);
+    if (typeof to !== "string" || !can.includes(to)) throw new Refused(`Rule ${can.join(" or ")}.`);
+    if (it.state !== from) throw new Refused("That is ruled on already.", 409);
+    this.p.state(it.id, to, { actor: by });
+  }
+
+  // ---- reading ---------------------------------------------------------------------------------------------------------
+  /** the log as one reader sees it: the user, everything; a lane, everything but others' private entries */
+  view(reader: { lane: string } | "user") {
+    const see = (i: Item) => reader === "user" || !PRIVATE.has(i.kind) || i.fields.lane === reader.lane || (i.kind === "ONEONE" && i.fields.with === reader.lane);
+    const entries: Entry[] = this.p.items(this.space().id, { archived: false }).filter(see).map((i) => ({
+      id: i.id, kind: i.kind, title: i.title, state: i.state, at: i.made, fields: i.fields,
+      history: this.p.log(i.id).filter((e) => e.op === "state").map((e) => ({ at: px.hlcIso(e.hlc), by: e.actor, to: String(e.value) })),
+      // a rung's words are between the daemon and the user
+      notes: reader === "user" || i.fields.lane === reader.lane ? this.p.notes(i.id).map((n) => ({ by: n.actor, text: n.text })) : [],
+    }));
+    const on = this.available();
+    return { daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, rungs: this.rungs(l), shift: this.shift(l),
+                                          // why a daemon is away is its own
+                                          on: on[l].on })),
+             entries };
+  }
+
+  /** what a lane may do, as itself */
+  asLane(l: string, b: Record<string, unknown>) {
+    switch (b.do) {
+      case "request-rung": return this.requestRung(l, b.rung, b.why);
+      case "used-rung": return this.usedRung(l, b.rung, b.what);
+      case "time-off": return this.askTimeOff(l, b.from, b.to, b.why);
+      case "feat": return this.proposeFeat(l, b.title, b.words);
+      case "selfreview": return this.selfReview(l, b.words);
+      case "oneone": return this.oneOnOne(l, b.with, b.words);
+      default: throw new Refused("A lane may: request-rung, used-rung, time-off, feat, selfreview, oneone.");
+    }
+  }
+  /** what the user may do */
+  asUser(by: string, b: Record<string, unknown>) {
+    switch (b.do) {
+      case "rule-rung": return this.ruleRung(by, b.lane, b.rung, b.to, b.why);
+      case "role": return this.setRole(by, b.lane, b.role);
+      case "shift": return this.setShift(by, b.lane, b);
+      case "rule-time-off": return this.ruleTimeOff(by, b.id, b.to);
+      case "rule-feat": return this.ruleFeat(by, b.id, b.to);
+      default: throw new Refused("The user may: rule-rung, role, shift, rule-time-off, rule-feat.");
+    }
+  }
+}
+
+/** the day and the minute of it, somewhere */
+function clock(at: number, zone: string): { day: string; minute: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, minute: Number(p.hour) * 60 + Number(p.minute) };
+}
