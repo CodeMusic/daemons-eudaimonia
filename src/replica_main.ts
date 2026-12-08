@@ -14,7 +14,7 @@
 //   POST /px/mirror     run the mirror now (after an answer, so the dashboard sees it at once), and say what it did
 //   POST /px/receive    { events }: a site's changes to its own spaces (E-10) -- never to a mirrored one
 // The last two ask a site's own key (E-53; replica.ts).
-import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -43,7 +43,11 @@ mkdirSync(data, { recursive: true });
 const db = new DatabaseSync(join(data, "praxis.sqlite"));
 db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const praxis = new px.Praxis(db as unknown as Db, { actor: MIRROR });
-const mirror = new Mirror(praxis, redmineGet(rm.url, rm.key), { log: say });
+// E-41: the tickets' change history is private, so it is a database apart, and nothing below that answers a request is given it
+const pastFile = join(data, "history.sqlite"), pastDb = new DatabaseSync(pastFile);
+chmodSync(pastFile, 0o600);   // before WAL: its files take this one's mode
+pastDb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const mirror = new Mirror(praxis, redmineGet(rm.url, rm.key), { log: say, past: new px.Praxis(pastDb as unknown as Db, { actor: MIRROR }) });
 
 type Last = { at: string; ok: boolean; ran?: Ran; error?: string; ms: number };
 let last: Last | null = null;
@@ -123,4 +127,4 @@ server.listen(port, "::", () => {
   setInterval(() => void runOnce(), every);
 });
 for (const sig of ["SIGINT", "SIGTERM"] as const)
-  process.on(sig, () => { server.close(); server.closeAllConnections(); db.close(); process.exit(0); });
+  process.on(sig, () => { server.close(); server.closeAllConnections(); db.close(); pastDb.close(); process.exit(0); });

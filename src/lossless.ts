@@ -6,7 +6,7 @@
 import { type Item, type Praxis } from "./praxis.ts";
 import { PROJECTS } from "./redmine.ts";
 import { fieldName, FORM_NAME, kindName, stateName } from "./work.ts";
-import { actorOf, historyOf, PAST, SHELF, shelved, WHOLE, type Get } from "./mirror.ts";
+import { actorOf, historyOf, PAST, SHELF, shelved, shelvesOf, WHOLE, type Get } from "./mirror.ts";
 
 type Any = Record<string, any>;
 /** one sort of thing: how many Redmine holds, and which are not in PRAXIS, or not the same there */
@@ -43,7 +43,7 @@ async function pages<T>(get: Get, path: string, key: string): Promise<T[]> {
 
 /** Everything compared. Pull PRAXIS first and ask Redmine after: `asOf` is when the pull began, and a ticket changed since is
  *  only said to have moved. */
-export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an admin has looked: there are none */ noPrivateNotes?: boolean } = {}): Promise<Report> {
+export async function compare(px: Praxis, get: Get, asOf: string, o: { /** where the change history is */ past?: Praxis; /** an admin has looked: there are none */ noPrivateNotes?: boolean } = {}): Promise<Report> {
   const sorts: Record<string, Sort> = {}, extra: Record<string, string[]> = {}, moved: string[] = [], unseen: string[] = [];
   const see = (sort: string, ok: boolean, where: string) => {
     const s = (sorts[sort] ??= { held: 0, missing: [] });
@@ -67,8 +67,8 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
   }
 
   const shelf = new Map<string, Item[]>();
-  for (const s of px.spaces()) if ((s.prefix === SHELF || s.prefix === PAST) && s.form?.name === s.prefix)
-    for (const x of px.items(s.id, { archived: false })) { const k = `${x.kind} ${x.fields.redmine}`; shelf.set(k, [...(shelf.get(k) ?? []), x]); }
+  for (const [p, name] of [[px, SHELF], [o.past, PAST]] as const) for (const s of p ? shelvesOf(p, name) : [])
+    for (const x of p!.items(s.id, { archived: false })) { const k = `${x.kind} ${x.fields.redmine}`; shelf.set(k, [...(shelf.get(k) ?? []), x]); }
   const kept = (kind: string, id: number) => shelf.get(`${kind} ${id}`) ?? [];
 
   const listed = new Map<number, string>();

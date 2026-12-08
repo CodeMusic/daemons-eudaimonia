@@ -5,7 +5,6 @@ import { DatabaseSync } from "node:sqlite";
 import { px, type Db } from "../src/praxis.ts";
 import { compare, words } from "../src/lossless.ts";
 import { Mirror, MIRROR, type Get } from "../src/mirror.ts";
-import { missingFor } from "../src/replica.ts";
 
 type Any = Record<string, any>;
 const IDS: Record<string, number> = { daemons: 2, companion: 3, eudaimonia: 4, embodied: 5 };
@@ -111,18 +110,20 @@ test("what could not be looked at is never called kept", async () => {
 test("a cycle, a ticket's place in it and its first day, and a ticket whose id is not a plain number, are all kept", async () => {
   const cycles = [{ id: 1, name: "R1C1F", due_date: "2026-12-06" }], a = ticket(1, "T-1", { fixed_version: { id: 1, name: "R1C1F" }, start_date: "2026-11-01" });
   const odd = ticket(2, "T-2a", { journals: [note(1, "Words.", { details: [{ property: "attr", name: "status_id", old_value: "1", new_value: "a secret" }] })] });
-  const p = await mirrored([a, odd], cycles), r = await compare(p, redmine([a, odd], cycles), LATER);
+  const p = await mirrored([a, odd], cycles), past = new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: MIRROR });
+  assert.deepEqual(short(await compare(p, redmine([a, odd], cycles), LATER, { past })), ["history: status_id"]);   // not kept yet, and it says so
+  await new Mirror(p, redmine([a, odd], cycles), { past }).run({ whole: true });
+  const r = await compare(p, redmine([a, odd], cycles), LATER, { past });
   assert.deepEqual(short(r), []);
-  assert.deepEqual(short(await compare(p, redmine([a, { ...odd, journals: [{ ...odd.journals[0], details: [{ property: "attr", name: "status_id", old_value: "1", new_value: "3" }] }] }], cycles), LATER)), ["history: status_id"]);
+  assert.deepEqual(short(await compare(p, redmine([a, { ...odd, journals: [{ ...odd.journals[0], details: [{ property: "attr", name: "status_id", old_value: "1", new_value: "3" }] }] }], cycles), LATER, { past })), ["history: status_id"]);
   const tickets = p.spaces().find((s) => s.prefix === "T")!;
   assert.deepEqual(p.items(tickets.id).map((i) => [i.handle, i.fields.cycle, i.fields.start]), [["T-1", "R1C1F", "2026-11-01"]]);   // the odd one took no number of theirs
-  // the history never leaves the replica: no other, however it asks, is given it
-  assert.match(JSON.stringify(p.spaces().filter((x) => x.prefix === "HISTORY").flatMap((x) => p.items(x.id, { archived: false }))), /a secret/);
-  assert.ok(missingFor(p, { have: {}, limit: 2000 }).length > 5);
-  assert.doesNotMatch(JSON.stringify(missingFor(p, { have: {}, limit: 2000 })), /a secret/);
+  // the history is kept apart, and nowhere a replica or a page reads
+  assert.match(JSON.stringify(past.spaces().flatMap((x) => past.items(x.id, { archived: false }))), /a secret/);
+  assert.doesNotMatch(JSON.stringify(p.missing({})), /a secret/);
   // again: nothing is made twice, and what leaves its cycle leaves it here
   const { fixed_version: _, ...left }: Any = a;
-  const ran = await new Mirror(p, redmine([{ ...left, updated_on: "2026-11-03T00:00:00Z" }, odd], [{ ...cycles[0], due_date: "2026-12-07" }])).run({ whole: true });
+  const ran = await new Mirror(p, redmine([{ ...left, updated_on: "2026-11-03T00:00:00Z" }, odd], [{ ...cycles[0], due_date: "2026-12-07" }]), { past }).run({ whole: true });
   assert.deepEqual([ran.made, ran.changed], [0, 2]);
   assert.equal(p.numbered(tickets.id, 1)!.fields.cycle ?? null, null);
 });

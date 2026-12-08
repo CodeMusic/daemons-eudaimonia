@@ -36,7 +36,7 @@ const FETCH_AT_ONCE = 6;
  *  the tickets these would take the next ticket's number. Its form is not WORK, so no page draws it. */
 export const SHELF = "REDMINE";
 /** Each ticket's CHANGE HISTORY (the user, 2026-12-08: "Copy it, private"), an item a change. A ticket is public, and its history
- *  holds words taken out of it on purpose (T-739), so this space's reach is "phone": it never leaves this replica (replica.ts SENT). */
+ *  holds words taken out of it on purpose (T-739), so it is in a database of its own, which nothing that answers the network opens. */
 export const PAST = "HISTORY";
 const keeping = (name: string, kinds: Record<string, string>): Form => ({ name, version: 1, kinds: Object.fromEntries(Object.entries(kinds).map(([k, title]) =>
   [k, { title, states: [{ name: "kept", phase: "open" as const }], fields: { redmine: { type: "number" as const, title: "Redmine's id" }, project: { type: "text" as const, title: "Project" }, whole: { type: "text" as const, title: "As Redmine gives it" } } }])) });
@@ -59,14 +59,19 @@ export function actorOf(u: User | null | undefined): string {
 const laneOf = (u: User | undefined) => (u && /^Lane /.test(u.name) ? u.name.slice(5) : null);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/** the spaces of that name that only keep */
+export const shelvesOf = (p: Praxis, name: string) => p.spaces().filter((s) => s.prefix === name && s.form?.name === name);
+
 export class Mirror {
   readonly px: Praxis;
   private readonly get: Get;
   private readonly log: (line: string) => void;
+  /** where the change history is kept (PAST): none, and it is not */
+  private readonly past: Praxis | null;
   /** the tickets it could not bring in, at the update it saw them at: not read again until they move */
   private readonly passed = new Map<number, string>();
-  constructor(px: Praxis, get: Get, o: { log?: (line: string) => void } = {}) {
-    this.px = px; this.get = get; this.log = o.log ?? (() => {});
+  constructor(px: Praxis, get: Get, o: { log?: (line: string) => void; past?: Praxis } = {}) {
+    this.px = px; this.get = get; this.past = o.past ?? null; this.log = o.log ?? (() => {});
   }
 
   /** the mirrored spaces, by project (daemons, companion, eudaimonia) -- those that exist yet */
@@ -79,25 +84,26 @@ export class Mirror {
     return out;
   }
 
-  /** the spaces that only keep: Redmine's shelf, and its history */
-  shelves(): Space[] { return this.px.spaces().filter((s) => s.prefix in FORMS && s.form?.name === s.prefix); }
+  /** Redmine's shelf, if it is made yet */
+  shelves(): Space[] { return shelvesOf(this.px, SHELF); }
 
   /** One thing kept on a shelf, made or brought up to date. */
   private kept = new Map<string, { s: Space; by: Map<string, Item> }>();
   private keep(kind: "cycle" | "ticket" | "history", id: number, title: string, project: string, whole: string, ran: Ran) {
-    const name = kind === "history" ? PAST : SHELF;
+    const name = kind === "history" ? PAST : SHELF, px = kind === "history" ? this.past : this.px;
+    if (!px) return;
     let k = this.kept.get(name);
     if (!k) {
-      const s = this.shelves().find((x) => x.prefix === name) ?? this.px.space(this.px.makeSpace({ ...FORMS[name], prefix: name, actor: MIRROR }))!;
-      k = { s, by: new Map(this.px.items(s.id, { archived: false }).map((x) => [`${x.kind} ${x.fields.redmine}`, x])) };
+      const s = shelvesOf(px, name)[0] ?? px.space(px.makeSpace({ ...FORMS[name], prefix: name, actor: MIRROR }))!;
+      k = { s, by: new Map(px.items(s.id, { archived: false }).map((x) => [`${x.kind} ${x.fields.redmine}`, x])) };
       this.kept.set(name, k);
     }
     const { s, by } = k, key = `${kind} ${id}`, it = by.get(key);
-    if (!it) { by.set(key, this.px.item(this.px.make(s.id, kind, { title, redmine: id, project, whole }, { actor: MIRROR }))!); ran.made++; return; }
+    if (!it) { by.set(key, px.item(px.make(s.id, kind, { title, redmine: id, project, whole }, { actor: MIRROR }))!); ran.made++; return; }
     let moved = false;
-    if (it.title !== title) { this.px.set(it.id, "title", title, { actor: MIRROR }); moved = true; }
-    for (const [f, v] of [["project", project], ["whole", whole]]) if (it.fields[f] !== v) { this.px.set(it.id, f, v, { actor: MIRROR }); moved = true; }
-    if (moved) { by.set(key, this.px.item(it.id)!); ran.changed++; }
+    if (it.title !== title) { px.set(it.id, "title", title, { actor: MIRROR }); moved = true; }
+    for (const [f, v] of [["project", project], ["whole", whole]]) if (it.fields[f] !== v) { px.set(it.id, f, v, { actor: MIRROR }); moved = true; }
+    if (moved) { by.set(key, px.item(it.id)!); ran.changed++; }
   }
 
   /** One run: what changed in Redmine since the last, brought in -- or, `whole`, every ticket read again: a relation is made,
@@ -139,7 +145,7 @@ export class Mirror {
       const list = changed.get(p.ident)!.filter((i) => o.whole || byId.get(i.id)?.fields.updated !== i.updated_on && this.passed.get(i.id) !== i.updated_on);
       for (let at = 0; at < list.length; at += 100) {
         const page = await this.fetchAll(list.slice(at, at + 100).map((i) => i.id));
-        this.px.transaction(() => { for (const i of page) this.apply(i, p, spaces.get(p.ident)!, byId, ran); });
+        this.together(() => { for (const i of page) this.apply(i, p, spaces.get(p.ident)!, byId, ran); });
         full.push(...page);
       }
     }
@@ -275,6 +281,7 @@ export class Mirror {
     }
   }
 
+  private together(f: () => void) { this.px.transaction(() => (this.past ? this.past.transaction(f) : f())); }
   private remember(i: Issue, ticket: unknown, project: string, ran: Ran) {
     for (const j of historyOf(i)) this.keep("history", j.id, String(ticket), project, JSON.stringify(j), ran);
   }
