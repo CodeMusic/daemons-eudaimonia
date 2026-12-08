@@ -23,7 +23,7 @@ const value = (d: Dials, id: string) => d.view().find((x) => x.id === id)!.value
 
 test("a Revolution's shape is six weeks, never more Horizon than Forward", () => {
   for (const s of ["F2 F2 H2", "f1 f1 h1  f1 f1 h1", "F1 H2 F2 H1"]) assert.equal(shape(s), s.toUpperCase().replace(/\s+/g, " "));
-  for (const s of ["", "F2 F2", "F3 F3", "H2 H2 F2", "F2 F2 H2 F1", "FFH", null]) assert.throws(() => shape(s), String(s));
+  for (const s of ["", "F2 F2", "F3 F3", "H2 H2 F2", "F2 F2 F2", "F2 F2 H2 F1", "FFH", null]) assert.throws(() => shape(s), String(s));
 });
 
 test("a dial starts where it starts, and keeps each turn: what it was, who and why", () => {
@@ -37,9 +37,11 @@ test("a dial starts where it starts, and keeps each turn: what it was, who and w
     assert.throws(() => dials.turn(b, "ana"), JSON.stringify(b));
   writeFileSync(list, JSON.stringify({ dials: [{ ...LIST.dials[2], min: 4 }] }));   // the list no longer allows 3
   assert.equal(value(dials, "hands"), 4);
-  writeFileSync(file, "{");   // unreadable: refused, and never written over
-  assert.throws(() => dials.turn({ dial: "hands", to: 5 }, "ana"));
-  assert.equal(readFileSync(file, "utf8"), "{");
+  for (const bad of ["{", "{}", "null"]) {   // unreadable: refused, and never written over
+    writeFileSync(file, bad);
+    assert.throws(() => dials.turn({ dial: "hands", to: 5 }, "ana"), /can't be read/);
+    assert.equal(readFileSync(file, "utf8"), bad);
+  }
 });
 
 test("over HTTP: a lane reads by its key, an admin turns, anyone else signed in looks", async () => {

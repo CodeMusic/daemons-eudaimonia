@@ -39,7 +39,7 @@ function row(d) {
 
 try {
   const me = await api("GET", "/api/me");
-  if (!me.account || me.limited) location.replace(me.account ? "/dashboard" : "/");
+  if (!me.account || me.limited || me.account.host) location.replace(me.account ? "/dashboard" : "/");
   else {
     admin = me.account.admin;
     const { dials } = await api("GET", "/api/dials");

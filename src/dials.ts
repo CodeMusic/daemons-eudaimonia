@@ -7,7 +7,7 @@ import { Refused } from "./accounts.ts";
 
 export type Value = string | number;
 type Base = { id: string; group: string; name: string; line?: string; when: "cycle" | "revolution" | "year";
-               /** something reads it: until then a turn is kept, and the page says nothing reads it */ wired?: boolean };
+               /** something reads it: until then a turn is kept, and the page says nothing reads it */ wired?: boolean; /** the daemons may not turn it */ person?: boolean };
 export type Dial = Base & ({ kind: "choice"; start: string; choices: [string, string][] }
   | { kind: "number"; start: number; min: number; max: number; unit?: string } | { kind: "shape"; start: string; examples?: string[] });
 export type Turn = { dial: string; from: Value; to: Value; by: string; why: string; at: string };
@@ -20,6 +20,7 @@ export function shape(v: unknown): string {
   if (!parts.every((p) => /^[FH][12]$/.test(p))) throw new Refused("A Revolution is cycles like F2 F2 H2: F or H, then 1 or 2 weeks.");
   const weeks = (k: string) => parts.reduce((n, p) => n + (p[0] === k ? Number(p[1]) : 0), 0);
   if (weeks("F") + weeks("H") !== 6) throw new Refused(`A Revolution is six weeks; that is ${weeks("F") + weeks("H")}.`);
+  if (!weeks("H")) throw new Refused("A Revolution has at least one Horizon: a Fine-Tuning follows it.");
   if (weeks("H") > weeks("F")) throw new Refused("A Revolution never has more Horizon than Forward.");
   return parts.join(" ");
 }
@@ -43,13 +44,19 @@ export class Dials {
   constructor(list: string, file: string, now: () => number = Date.now) { this.list = list; this.file = file; this.now = now; }
 
   private dials(): Dial[] {
-    try { return (JSON.parse(readFileSync(this.list, "utf8")) as { dials: Dial[] }).dials; }
-    catch { throw new Refused("The list of dials can't be read.", 503); }
+    try {
+      const { dials } = JSON.parse(readFileSync(this.list, "utf8"));
+      if (Array.isArray(dials)) return dials;
+      throw new Error("no list");
+    } catch { throw new Refused("The list of dials can't be read.", 503); }
   }
   private turns(): Turn[] {
     if (!existsSync(this.file)) return [];
-    try { return (JSON.parse(readFileSync(this.file, "utf8")) as { turns: Turn[] }).turns; }
-    catch { throw new Refused("The dials' turns can't be read.", 503); }   // never written over
+    try {
+      const { turns } = JSON.parse(readFileSync(this.file, "utf8"));
+      if (Array.isArray(turns)) return turns;
+      throw new Error("no turns");
+    } catch { throw new Refused("The dials' turns can't be read.", 503); }   // never written over
   }
 
   view(): DialView[] {
