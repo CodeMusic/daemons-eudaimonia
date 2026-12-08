@@ -17,4 +17,6 @@ for name in praxis history; do
   gzip -c "$out.tmp" > "$out.gz.tmp"; gzip -t "$out.gz.tmp"; mv "$out.gz.tmp" "$out.gz"; rm -f "$out.tmp"*
   echo "$(date) ok $(du -h "$out.gz" | cut -f1) $out.gz"
 done
-find "$to" -maxdepth 1 \( -name 'nightly-praxis-*.sqlite.gz' -o -name 'nightly-history-*.sqlite.gz' \) -type f -mtime +14 -delete
+# E-11: what the door knows (people, and whose key is whose, as hashes): once Redmine is retired it cannot be made again
+if [ -f "$from/door.json" ]; then cp "$from/door.json" "$to/nightly-door-$ts.json"; fi
+find "$to" -maxdepth 1 \( -name 'nightly-door-*.json' -o -name 'nightly-praxis-*.sqlite.gz' -o -name 'nightly-history-*.sqlite.gz' \) -type f -mtime +14 -delete

@@ -1,0 +1,151 @@
+// E-11: THE DOOR: Redmine's API, answered from PRAXIS.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { px, type Db } from "../src/praxis.ts";
+import { Door, holderOf, type Book } from "../src/door.ts";
+import { Mirror, MIRROR, type Get } from "../src/mirror.ts";
+import { PROJECTS } from "../src/redmine.ts";
+
+type Any = Record<string, any>;
+const FIELDS = ["Ticket", "Run", "Order", "Commits"].map((name, k) => ({ id: k + 1, name }));
+const STATUSES = [{ id: 8, name: "Backlog", is_closed: false }, { id: 2, name: "In progress", is_closed: false }, { id: 6, name: "Closed", is_closed: true }, { id: 7, name: "Superseded", is_closed: true }];
+const TRACKERS = [{ id: 1, name: "Job", default_status: { id: 8, name: "Backlog" } }];
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const person = (id: number, login: string, lastname: string) => ({ id, login, firstname: "Lane", lastname, custom_fields: [{ id: 18, name: "Kind", value: "AI agent" }, { id: 16, name: "Daemon", value: "ONE" }] });
+const book = (): Book => ({
+  projects: Object.fromEntries(PROJECTS.map((p, k) => [p.ident, { id: k + 2, name: p.ident, identifier: p.ident, trackers: TRACKERS, issue_custom_fields: FIELDS }])),
+  members: Object.fromEntries(PROJECTS.map((p) => [p.ident, [{ user: { id: 6, name: "Lane game" } }, { user: { id: 7, name: "Lane art" } }]])),
+  statuses: STATUSES, priorities: [{ id: 2, name: "Normal", is_default: true }, { id: 3, name: "High" }], trackers: TRACKERS,
+  users: [person(6, "lane-game", "game"), person(7, "lane-art", "art")], keys: { [hash("game's key")]: 6 }, floor: { issue: 50, journal: 90, version: 9, relation: 3 },
+});
+const none: Get = (async (path: string) => (path === "/trackers.json" ? { trackers: TRACKERS } : path === "/issue_statuses.json" ? { issue_statuses: STATUSES }
+  : path.includes("versions") ? { versions: [] } : path.startsWith("/issues/40") ? { issue: FIRST } : path.includes("project_id=daemons&") ? { issues: [FIRST], total_count: 1 } : { issues: [], total_count: 0 })) as Get;
+const FIRST = { id: 40, subject: "T-1 One", description: "Words.", project: { id: 2, name: "daemons" }, tracker: { id: 1, name: "Job" }, status: { id: 8, name: "Backlog" }, priority: { id: 2, name: "Normal" },
+  author: { id: 6, name: "Lane game" }, custom_fields: [{ id: 1, name: "Ticket", value: "T-1" }, { id: 2, name: "Run", value: "1" }, { id: 3, name: "Order", value: "1" }, { id: 4, name: "Commits", value: "" }],
+  created_on: "2026-12-01T00:00:00Z", updated_on: "2026-12-01T00:00:00Z", closed_on: null, start_date: "2026-12-01" };
+
+async function made(writes = true) {
+  const open = () => new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: MIRROR });
+  const p = open(), past = open(), mirror = new Mirror(p, none, { past }), b = book(), saved: Book[] = [];
+  await mirror.run();
+  let clock = Date.parse("2026-12-14T09:00:00Z");
+  const door = new Door(p, past, mirror, b, { writes, now: () => new Date(clock += 1000), save: (x) => saved.push(x) });
+  const ask = (method: string, path: string, body?: unknown, who = b.users[0]) => door.answer(method, path, who, body) as { code: number; json: Any };
+  const ticket = (n: string, more: Any = {}) => ({ issue: { project_id: 2, tracker_id: 1, subject: `${n} New`, custom_fields: [{ id: 1, value: n }, { id: 2, value: "1" }, { id: 3, value: "2" }], ...more } });
+  return { p, past, door, b, saved, ask, ticket, one: (id: number) => ask("GET", `/issues/${id}.json?include=journals,relations`).json.issue as Any };
+}
+
+test("a key says who asks, and nothing is answered without one", async () => {
+  const { door, b } = await made();
+  assert.equal(holderOf(b, "game's key")?.login, "lane-game");
+  for (const k of ["wrong", "", undefined, hash("game's key")]) assert.equal(holderOf(b, k), null);
+  for (const path of ["/issues.json", "/issues/40.json", "/users/current.json"]) assert.equal(door.answer("GET", path, null, null).code, 401);
+  assert.deepEqual(door.answer("GET", "/issues/40", null, null), { code: 302, to: "https://eudaimonia.daemons.codemusic.ca/dashboard#ticket=T-1" });
+});
+
+test("while Redmine keeps the tickets, the door only reads", async () => {
+  const { ask, ticket } = await made(false);
+  assert.equal(ask("GET", "/issues/40.json").code, 200);
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "x" } }).code, 403);
+  assert.equal(ask("POST", "/issues.json", ticket("T-2")).code, 403);
+});
+
+test("a ticket is changed as Redmine changes one, and its history says what, when and by whom", async () => {
+  const { ask, one, p } = await made();
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { status_id: 6, assigned_to_id: 7, priority_id: 3, notes: "Done.", custom_fields: [{ id: 4, value: "DAEMONS@abc" }] } }).code, 204);
+  const i = one(40);
+  assert.deepEqual([i.status, i.assigned_to, i.priority.name, i.updated_on, i.closed_on], [STATUSES[2], { id: 7, name: "Lane art" }, "High", "2026-12-14T09:00:01Z", "2026-12-14T09:00:01Z"]);
+  assert.deepEqual(i.journals.map((j: Any) => [j.id, j.user.name, j.notes, j.details.map((d: Any) => [d.name, d.old_value, d.new_value])]),
+    [[1000001, "Lane game", "Done.", [["status_id", "8", "6"], ["assigned_to_id", null, "7"], ["priority_id", "2", "3"], ["4", null, "DAEMONS@abc"]]]]);
+  const it = p.items(p.spaces().find((s) => s.prefix === "T")!.id)[0];
+  assert.deepEqual([it.handle, it.state, it.fields.lane, it.fields.commits], ["T-1", "closed", "art", "DAEMONS@abc"]);
+  // a note alone; nothing at all; opened again, it was still closed then
+  ask("PUT", "/issues/40.json", { issue: { notes: "More." } });
+  assert.equal(one(40).journals.length, 2);
+  const at = one(40).updated_on;
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { status_id: 6 } }).code, 204);
+  assert.equal(one(40).updated_on, at);
+  ask("PUT", "/issues/40.json", { issue: { status_id: 8, assigned_to_id: "" } });
+  assert.deepEqual([one(40).closed_on, one(40).assigned_to], ["2026-12-14T09:00:01Z", undefined]);
+});
+
+test("a ticket is opened; two sessions taking one number are told apart as Redmine's tool expects", async () => {
+  const { ask, ticket, one, p } = await made();
+  const a = ask("POST", "/issues.json", ticket("T-2", { assigned_to_id: 6 })), b = ask("POST", "/issues.json", ticket("T-2"));
+  assert.deepEqual([a.code, a.json.issue.id, b.json.issue.id], [201, 1000001, 1000002]);
+  assert.deepEqual([a.json.issue.status.name, a.json.issue.author.name, a.json.issue.start_date], ["Backlog", "Lane game", "2026-12-14"]);
+  const twins = () => ask("GET", "/issues.json?project_id=daemons&status_id=*&cf_1=T-2").json.issues.map((i: Any) => i.id);
+  assert.deepEqual(twins(), [1000002, 1000001]);
+  assert.equal(ask("PUT", "/issues/1000002.json", { issue: { status_id: 7, subject: "(id clash, see T-2) New", notes: "Taken.", custom_fields: [{ id: 1, value: "T-2-clash-1000002" }] } }).code, 204);
+  assert.deepEqual([twins(), one(1000002).status.name, one(1000002).journals.length], [[1000001], "Superseded", 1]);
+  assert.equal(ask("POST", "/issues.json", ticket("T-3")).json.issue.id, 1000003);
+  assert.deepEqual(p.items(p.spaces().find((s) => s.prefix === "T")!.id).map((i) => i.handle), ["T-1", "T-2", "T-3"]);
+});
+
+test("a relation, a cycle and a lane's daemon", async () => {
+  const { ask, ticket, one, b, saved } = await made();
+  ask("POST", "/issues.json", ticket("T-2"));
+  const relation = { relation: { issue_to_id: 40, relation_type: "relates" } };
+  assert.equal(ask("POST", "/issues/1000001/relations.json", relation).code, 201);
+  assert.equal(ask("POST", "/issues/1000001/relations.json", relation).code, 422);
+  assert.deepEqual([1000001, 40].map((n) => one(n).relations.map((r: Any) => [r.issue_id, r.issue_to_id])), [[[1000001, 40]], [[1000001, 40]]]);
+  assert.deepEqual(one(40).journals[0].details, [{ property: "relation", name: "relates", old_value: null, new_value: "1000001" }]);
+  const v = ask("POST", "/projects/daemons/versions.json", { version: { name: "R2C1F", due_date: "2026-12-27", description: "It.", status: "open", sharing: "none" } });
+  assert.deepEqual([v.code, v.json.version.id], [201, 1000001]);
+  assert.equal(ask("POST", "/projects/daemons/versions.json", { version: { name: "R2C1F" } }).code, 422);
+  ask("PUT", "/issues/40.json", { issue: { fixed_version_id: 1000001 } });
+  assert.deepEqual(ask("GET", "/issues.json?fixed_version_id=1000001&status_id=*").json.issues.map((i: Any) => i.id), [40]);
+  assert.equal(ask("PUT", "/my/account.json", { user: { custom_fields: [{ id: 16, value: "TWO" }] } }).code, 204);
+  assert.deepEqual([ask("GET", "/users/current.json").json.user.custom_fields[1].value, saved.length, b.users[1].custom_fields[1].value], ["TWO", 1, "ONE"]);
+  assert.equal(ask("PUT", "/my/account.json", { user: { custom_fields: [{ id: 18, value: "Person" }] } }).code, 422);
+  assert.equal(ask("PUT", "/my/account.json", { user: { login: "admin" } }).code, 422);
+});
+
+test("what it does not know, it refuses, and changes nothing", async () => {
+  const { ask, ticket, one } = await made();
+  const was = JSON.stringify(one(40));
+  for (const q of ["author_id=6", "status_id=nope", "sort=subject", "updated_on=yesterday", "project_id=nowhere"]) assert.ok(ask("GET", `/issues.json?${q}`).code >= 400, q);
+  for (const issue of [{ status_id: 99 }, { assigned_to_id: 99 }, { fixed_version_id: 99 }, { subject: "" }, { subject: "x".repeat(256) }, { project_id: 3 }, { parent_issue_id: 1 }, { notes: { a: 1 } },
+    { private_notes: true }, { custom_fields: [{ id: 99, value: "x" }] }, { custom_fields: [{ id: 1, value: "T-9" }] }, { custom_fields: [{ id: 1, value: "" }] }, { custom_fields: [{ id: 3, value: "x" }] }, { custom_fields: {} }, null])
+    assert.equal(ask("PUT", "/issues/40.json", { issue }).code, 422, JSON.stringify(issue));
+  for (const n of ["", "C-1", "T-x", "T-1a"]) assert.equal(ask("POST", "/issues.json", ticket(n)).code, 422, n);
+  for (const [m, path] of [["DELETE", "/issues/40.json"], ["POST", "/users.json"], ["PUT", "/issues/999.json"], ["GET", "/issues/999.json"], ["GET", "/issues/999"]]) assert.equal(ask(m, path, {}).code, 404, path);
+  assert.equal(JSON.stringify(one(40)), was);
+});
+
+test("two lanes say the same thing in the same second, and both are heard, in order; nobody is guessed", async () => {
+  const { ask, one, b, door, p } = await made();
+  door["o"].now = () => new Date("2026-12-14T10:00:00Z");
+  for (const u of b.users) assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "**Approve**" } }, u).code, 204);
+  ask("PUT", "/issues/40.json", { issue: { notes: "Then this.", status_id: 2 } });
+  assert.deepEqual(one(40).journals.map((j: Any) => [j.user.name, j.notes]), [["Lane game", "**Approve**"], ["Lane art", "**Approve**"], ["Lane game", "Then this."]]);
+  assert.deepEqual(door.check(), []);
+  b.users = b.users.slice(1);   // whoever opened it is gone from the book
+  assert.deepEqual(door.check(), ["lane:game, whom the book does not know"]);
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "x" } }).code, 404);
+  assert.equal(p.items(p.spaces().find((s) => s.prefix === "T")!.id)[0].fields.author, "lane:game");
+});
+test("a change PRAXIS will not take leaves no history behind", async () => {
+  const { p, past, door, ask } = await made();
+  const was = past.items(past.spaces()[0]?.id ?? "").length;
+  door["book"].statuses = [...door["book"].statuses, { id: 33, name: "Nowhere", is_closed: false }];
+  assert.throws(() => ask("PUT", "/issues/40.json", { issue: { status_id: 33 } }), /would not take/);
+  assert.equal(past.items(past.spaces()[0]?.id ?? "").length, was);
+  assert.equal(p.items(p.spaces().find((s) => s.prefix === "T")!.id)[0].state, "backlog");
+});
+
+test("a ticket the door opened, once it is back in Redmine under another id, is the same ticket; another's twin is not", async () => {
+  const { ask, ticket, p, past } = await made();
+  ask("POST", "/issues.json", ticket("T-2"));
+  const mirror = new Mirror(p, none, { past }), back = { ...FIRST, id: 41, subject: "T-2 New", custom_fields: [{ id: 1, name: "Ticket", value: "T-2" }] };
+  mirror.take([{ ...back, description: "From Redmine." } as never, PROJECTS[0]]);
+  const all = () => p.items(p.spaces().find((s) => s.prefix === "T")!.id).map((i) => [i.handle, i.fields.redmine, i.fields.description]);
+  assert.deepEqual(all(), [["T-1", 40, "Words."], ["T-2", 41, "From Redmine."]]);
+  ask("POST", "/issues.json", ticket("T-3"));
+  assert.throws(() => mirror.take([{ ...back, id: 43, subject: "T-3 A wholly different job", custom_fields: [{ id: 1, name: "Ticket", value: "T-3" }] } as never, PROJECTS[0]]), /T-3/);
+  assert.equal(all()[2][1], 1000001);   // a number alone is no proof
+  assert.throws(() => mirror.take([{ ...FIRST, id: 42, description: "A twin." } as never, PROJECTS[0]]), /T-1/);
+  assert.equal(all()[0][2], "Words.");
+});
