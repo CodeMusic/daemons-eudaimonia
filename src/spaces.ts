@@ -132,7 +132,7 @@ export class Spaces {
     const fields = Object.entries(kind?.fields ?? {})
       // what the head shows already, and the TODO mirror's bookkeeping, are not shown again
       .filter(([k]) => !["description", "redmine", "opened", "updated", "closed", "author", "tracker", "lane", "priority", "order",
-                         "ticket", "run", "shown_as", "extra_cells", "row_tail", "cf_state"].includes(k))
+                         "ticket", "run", "start", "shown_as", "extra_cells", "row_tail", "cf_state"].includes(k))
       .map(([k, f]) => ({ key: k, name: f.title ?? k, value: text(it.fields[k]) }));
     return {
       ...row, space: s.prefix, spaceTitle: s.title, mirrored: this.mirrored(s), description: text(it.fields.description),

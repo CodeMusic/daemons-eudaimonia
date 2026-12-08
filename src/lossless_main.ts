@@ -1,5 +1,6 @@
 // E-41: the lossless check, run by hand. It reads Redmine and the always-on replica, into memory, and changes neither.
 //   node src/lossless_main.ts            exit 0 when nothing is missing, 1 when something is
+//   --no-private-notes   this key cannot see private notes, and someone who looked as Redmine's admin says there are none
 // Redmine's address and key come from ~/.redmine.env (or $REDMINE_ENV), the replica's address from $PRAXIS_REPLICA.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,6 +19,6 @@ const last = async () => ((await (await fetch(replica + "/px/status")).json()) a
 const ran = await last();
 if (!ran?.ok) { console.error("lossless: the mirror's last run failed, so there is nothing to compare"); process.exit(1); }
 await pull(local, replica);
-const report = await compare(local, redmineGet(rm.url, rm.key), ran.at.slice(0, 19) + "Z");   // Redmine's times have no milliseconds
+const report = await compare(local, redmineGet(rm.url, rm.key), ran.at.slice(0, 19) + "Z", { noPrivateNotes: process.argv.includes("--no-private-notes") });   // Redmine's times have no milliseconds
 console.log(words(report));
 process.exit(report.lossless ? 0 : 1);

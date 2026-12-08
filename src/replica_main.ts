@@ -49,11 +49,14 @@ type Last = { at: string; ok: boolean; ran?: Ran; error?: string; ms: number };
 let last: Last | null = null;
 let running: Promise<Last | null> | null = null;
 let skippedSaid = "";
+const WHOLE_MS = 24 * 3600 * 1000;
+let whole = 0;          // E-41: when every ticket was last read again: at the start, then once a day
 function runOnce() {
   running ??= (async (): Promise<Last | null> => {
     const t = Date.now();
     try {
-      const ran = await mirror.run();
+      const ran = await mirror.run({ whole: t - whole > WHOLE_MS });
+      if (t - whole > WHOLE_MS) whole = t;
       last = { at: ran.at, ok: true, ran, ms: Date.now() - t };
       if (ran.made || ran.changed || ran.notes || ran.links)
         say(`mirrored: ${ran.made} new, ${ran.changed} changed, ${ran.notes} notes, ${ran.links} links (${last.ms} ms)`);
@@ -93,7 +96,7 @@ const server = createServer(async (req, res) => {
     if (path === "/px/missing" && method === "POST") return json(res, 200, missingFor(praxis, body));
     if (path === "/px/mirror" && method === "POST") return json(res, 200, await runOnce());
     if (path === "/px/receive" && method === "POST") {
-      const r = receiveFrom(praxis, body, new Set([...mirror.spaces().values()].map((s) => s.id)));
+      const r = receiveFrom(praxis, body, new Set([...mirror.spaces().values(), mirror.shelf()].flatMap((s) => (s ? [s.id] : []))));
       if (r.applied) say(`took ${r.applied} events from ${site}, ${req.socket.remoteAddress}${r.rejected ? `, refused ${r.rejected}` : ""}`);
       return json(res, 200, r);
     }

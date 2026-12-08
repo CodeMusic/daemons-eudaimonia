@@ -78,11 +78,11 @@ function world() {
 test("the first run brings every ticket in, keeping its id, its journals' times and authors", async () => {
   const issues = world(), r = redmine(issues), p = fresh();
   const ran = await new Mirror(p, r.get).run();
-  assert.equal(ran.made, 136);
-  assert.deepEqual(ran.skipped, [`#${issues[4].id} (T-184a)`]);
+  assert.equal(ran.made, 137);
+  assert.deepEqual(ran.skipped, []);   // T-184a is kept on the shelf (E-41)
   assert.equal(ran.links, 1);
   const spaces = new Map(p.spaces().map((s) => [s.prefix, s]));
-  assert.deepEqual([...spaces.keys()].sort(), ["B", "C", "E", "T"]);
+  assert.deepEqual([...spaces.keys()].sort(), ["B", "C", "E", "REDMINE", "T"]);
   for (const s of spaces.values()) assert.equal(s.reach, "home");
   const t10 = p.numbered(spaces.get("T")!.id, 10)!;
   assert.equal(t10.handle, "T-10");
