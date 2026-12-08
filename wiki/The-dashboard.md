@@ -1,7 +1,7 @@
 # THE DASHBOARD
 
-**EUDAIMONIA's front door: the work under way, drawn as the daemons doing it.** Anyone who reaches the site sees it
-(port 4741, on this machine, a home network or the tailnet). The one thing it changes is a ticket that waits on the
+**The work under way, drawn as the daemons doing it.** Anyone who reaches the site can open it, at `/dashboard`: the
+front door has SIGN IN, REGISTER and a link here. The one thing it changes is a ticket that waits on the
 user, when a signed-in admin answers it. Every word of it is a DRAFT (E-1).
 
 **HOME** is where signing in lands: four panels (DASHBOARD, FIELDS & D-MAIL, CEREMONIES and THE DIALS) around a glowing
@@ -48,12 +48,12 @@ Those addresses can be kept and shared:
 
 | | |
 |---|---|
-| `/#ticket=T-465` | one ticket: its words, its fields, its latest notes |
-| `/#release=v11.411.1` | one release's notes |
-| `/#releases` | every release |
-| `/#lane=game` | one lane |
-| `/#talk`, `/#talk=all` | the questions between the lanes: those still waiting, or every one |
-| `/#talk=T-673/1` | one question and its answer |
+| `/dashboard#ticket=T-465` | one ticket: its words, its fields, its latest notes |
+| `/dashboard#release=v11.411.1` | one release's notes |
+| `/dashboard#releases` | every release |
+| `/dashboard#lane=game` | one lane |
+| `/dashboard#talk`, `/dashboard#talk=all` | the questions between the lanes: those still waiting, or every one |
+| `/dashboard#talk=T-673/1` | one question and its answer |
 
 ## A lane's daemon
 
@@ -83,7 +83,7 @@ it did before.
 - **The releases** come from DAEMONS' `ROM RELEASE/`, read when asked for. Only their notes are read: never a ROM.
 
 **The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each lane's working memory and THE TRIAL
-before the cut-over -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 29 pages).
+before the cut-over -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 34 pages).
 
 ## Answering what waits on you
 
@@ -93,7 +93,7 @@ Sign in as an admin, and past the first password, and YOUR ANSWER appears under 
 - **Its choices**, as buttons, when the ticket gives some; and **your own words**, as well or instead.
 - **ANSWER** adds it to the ticket as a note, in the project's way of quoting you:
   `**The user's answer** (*the user, 2026-11-21, on THE DASHBOARD*): **the choice** -- your words`.
-  It also moves the ticket back to **Ready**, so its lane picks it up again.
+  It also moves the ticket back to **In progress**, so its lane picks it up again.
 - **It still waits on me** leaves only the note, and the ticket keeps waiting.
 
 Nobody else can answer, and nothing else on the page writes to Redmine (`src/answers.ts`).
@@ -109,7 +109,7 @@ adding it.
 python3 tools/tickets.py ask T-581 --lane game --question "Which way?" --choice "One way" --choice "The other"
 ```
 
-The ticket moves to *Needs decision* and gets a note with a `Choices:` line and a list under it, which the dashboard draws
+The ticket moves to *Awaiting Feedback* and gets a note with a `Choices:` line and a list under it, which the dashboard draws
 as buttons, at most eight of them. A ticket written by hand can do the same.
 
 ## For whoever runs it

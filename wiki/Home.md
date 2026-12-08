@@ -4,7 +4,7 @@
 together ([its plan](https://github.com/CodeMusic/daemons-companion/blob/main/docs/PROJECTS.md),
 section 10). Its first pieces are built, on port 4741: [THE DASHBOARD](The-dashboard), [Accounts and sign-in](Accounts-and-sign-in)
 and [the easter egg](The-easter-egg).
-**Its manual is [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (PDF, 29 pages): THE DASHBOARD, THE SPACES, PRAXIS, ARETE, each lane's working
+**Its manual is [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (PDF, 34 pages): THE DASHBOARD, THE SPACES, PRAXIS, ARETE, each lane's working
 memory, the agents, and THE TRIAL before the cut-over from Redmine. It is the site's manual, not a book of the game, and
 has nothing to do with THE EUDAIMON LAYER but a Greek root.
 Beside them the repository still serves what it was named for until 2026-11-20, **the DAEMONS playground**:
@@ -26,9 +26,11 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 
 | page | what it covers |
 |---|---|
-| [THE DASHBOARD](The-dashboard) | EUDAIMONIA's front door: the lanes at work as their daemons, what waits on you, the releases |
+| [THE DASHBOARD](The-dashboard) | the work under way: the lanes at work as their daemons, what waits on you, the releases |
 | [PLAY](PLAY) | a retro or a GamePlan with anyone, by a link or a code: LevelUp++, Fine-Tuning and GamePlan |
 | [THE DEMOS](The-demos) | what each cycle finished, and asking a daemon how its feature works |
+| [HR and the Fields](HR-and-the-Fields) | the company of daemons: its Fields, and appointing who leads them |
+| [PRIVATE MERGES](Private-merges) | settling a private file that was changed on two machines |
 | [Accounts and sign-in](Accounts-and-sign-in) | the first sign-in, asking for an account, the levels and what each may do, who sees the daemons' working memory, a daemon for each, THE EASTER EGG's password |
 | [The easter egg](The-easter-egg) | your cart becomes a DAEMONS cart: FIRERED or LEAFGREEN into CONTENT and CONTEXT, played in the playground's player |
 | [Running the playground](Running-the-playground) | `bindEudaimonia.sh`, its options, what it needs, and who it answers |
