@@ -85,7 +85,7 @@ try {
     $("gate").replaceChildren("D-MAIL uses your EUDAIMONIA sign-in. ", el("a", { href: eudaimonia(signIn) }, "Sign in there"), ", then reload this page.");
   } else {
     [roster] = await Promise.all([api("GET", "/api/roster").then((r) => r.roster), load()]);
-    $("dashboard").hidden = !onDashboard;
+    for (const a of document.querySelectorAll(".site")) a.hidden = !onDashboard;
     $("app").hidden = false;
     if (matchMedia("(min-width: 641px)").matches) list("inbox");
     setInterval(() => load().catch(() => {}), 60_000);

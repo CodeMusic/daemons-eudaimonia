@@ -4,7 +4,9 @@
 <body>
 <p id="gate" hidden></p>
 <div id="app" hidden>
-  <nav aria-label="D-Mail"><h1>D-MAIL</h1><button id="new" class="primary">Write</button><div id="comms"></div><a href="./">‹ FIELDS</a><a id="dashboard" href="/" hidden>‹ THE DASHBOARD</a></nav>
+  <nav aria-label="D-Mail">
+    <div class="site-tabs"><a class="chip site" href="/home" title="Home" aria-label="Home" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect width="7" height="7" rx="1.5"/><rect x="9" width="7" height="7" rx="1.5"/><rect y="9" width="7" height="7" rx="1.5"/><rect x="9" y="9" width="7" height="7" rx="1.5"/></svg></a><a class="chip site" href="/dashboard" hidden>THE DASHBOARD</a><a class="chip site" href="/dashboard#hr" hidden>HR</a><a class="chip" href="./">FIELDS</a><a class="chip" id="dmail" href="dmail.html" aria-current="page">D-MAIL</a></div>
+    <h1>D-MAIL</h1><button id="new" class="primary">Write</button><div id="comms"></div></nav>
   <main>
     <header><button id="back" aria-label="Back">‹</button><h2 id="title"></h2></header>
     <p id="waiting" class="dim" hidden></p>
