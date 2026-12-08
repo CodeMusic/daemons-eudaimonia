@@ -3,6 +3,7 @@ export const $ = (id) => document.getElementById(id);
 
 /** A call to this site's API, as JSON; an answer that is not OK throws its own words. */
 export async function api(method, path, body) {
+  if (method !== "GET") body ??= {};   // the site takes a change only as JSON, even one with nothing to say (SIGN OUT)
   const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {},
                                 body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
   const v = await r.json().catch(() => ({}));

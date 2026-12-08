@@ -2,6 +2,7 @@
 import { $, api, el, plural } from "./ui.js";
 
 const r = await api("GET", "/api/me").catch(() => null);
+if (!r) document.body.prepend(el("p", { class: "error", role: "alert" }, "The site didn't answer. ", el("a", { href: "/home" }, "Try again")));
 if (r && (!r.account || r.limited)) location.replace(r.account ? "/dashboard" : "/");   // a password to change is changed on THE DASHBOARD
 const me = r?.account;
 $("home-name").textContent = me?.name ?? "";

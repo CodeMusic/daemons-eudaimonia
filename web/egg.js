@@ -311,5 +311,5 @@ $("egg-player").addEventListener("cancel", (ev) => { ev.preventDefault(); closeP
 
 const fromHash = () => { if (location.hash === "#egg") openEgg(); };
 addEventListener("hashchange", fromHash);
-$("egg").addEventListener("close", () => { if (location.hash === "#egg") history.replaceState(null, "", location.pathname); });
+$("egg").addEventListener("close", () => { if (location.hash === "#egg") history.replaceState(null, "", location.pathname + ($("hr").hidden ? "" : "#hr")); });
 fromHash();

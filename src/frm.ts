@@ -119,8 +119,8 @@ export class Frm {
     let body = readFileSync(f.path, "utf8"), hashes = "";
     if (f.kind === "demo") {
       hashes = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => ` 'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join("");
-      body = body.replace(/<\/body>\s*<\/html>\s*$/, '<script type="module" src="/frm.js"></script>\n</body>\n</html>\n');
     }
+    if (f.page) body = body.replace(/<\/body>\s*<\/html>\s*$/, `<script type="module" src="/${f.kind === "demo" ? "frm" : "spot"}.js"></script>\n</body>\n</html>\n`);   // E-85: frm.js brings the egg too
     return { body, csp: `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'${hashes}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` };
   }
 
