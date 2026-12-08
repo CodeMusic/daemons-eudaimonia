@@ -5,6 +5,11 @@
 //   node src/replica_main.ts                  on port 4742, the database in data/praxis
 //   node src/replica_main.ts --port 4752 --data DIR --every 60
 //
+// E-11, THE DOOR (door.ts): the tickets as Redmine's API gives them, on a port of their own.
+//   --door PORT         answered from PRAXIS, read only, while Redmine keeps the tickets and the mirror runs
+//   --cutover           with --door: PRAXIS keeps the tickets. The door takes changes, and the mirror never runs again
+//   --book FILE         what the door must know (door_book.ts); data/praxis/door.json unless it is said
+//   --hosts 127.0.0.1   who may listen: every address, unless it is said (a rehearsal's is this machine only)
 // Redmine's address and the playground lane's key come from ~/.redmine.env (or $REDMINE_ENV), as EUDAIMONIA's do:
 // never logged, never sent. It answers this machine, private addresses and the tailnet only (reach.ts).
 //
@@ -14,13 +19,14 @@
 //   POST /px/mirror     run the mirror now (after an answer, so the dashboard sees it at once), and say what it did
 //   POST /px/receive    { events }: a site's changes to its own spaces (E-10) -- never to a mirrored one
 // The last two ask a site's own key (E-53; replica.ts).
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { px, type Db } from "./praxis.ts";
+import { Door, holderOf, type Answer, type Book } from "./door.ts";
 import { MIRROR, Mirror, redmineGet, type Ran } from "./mirror.ts";
 import { haveOf, missingFor, readReplicaEnv, receiveFrom, replicaEnvFile, whoseKey } from "./replica.ts";
 import { allowed } from "./reach.ts";
@@ -37,9 +43,16 @@ const say = (l: string) => console.log(`praxis: ${new Date().toISOString().slice
 
 const envFile = process.env.REDMINE_ENV || join(homedir(), ".redmine.env");
 const rm = existsSync(envFile) ? redmineEnv(readFileSync(envFile, "utf8")) : null;
+const doorPort = Number(opt("--door", "0")), cutover = args.includes("--cutover"), host = opt("--hosts", "::");
+if (cutover && !doorPort) { console.error("praxis: --cutover needs --door PORT, or nothing could change a ticket"); process.exit(64); }
 if (!rm) { console.error(`praxis: no REDMINE_URL and REDMINE_KEY_PLAYGROUND in ${envFile}, so there is nothing to mirror`); process.exit(78); }
 
 mkdirSync(data, { recursive: true });
+// once PRAXIS has kept the tickets, the mirror must not run by mistake: Redmine's old ones would be written over its own
+const switched = join(data, "cutover");
+if (cutover) writeFileSync(switched, `${new Date().toISOString()}\n`, { flag: existsSync(switched) ? "a" : "w" });
+else if (existsSync(switched)) { console.error(`praxis: PRAXIS keeps the tickets (${switched}): start it with --cutover, or, to go back to Redmine, take that file away first`); process.exit(78); }
+if (doorPort && !cutover && new URL(rm.url).port === String(doorPort)) { console.error("praxis: the mirror would read the door, not Redmine"); process.exit(78); }
 const db = new DatabaseSync(join(data, "praxis.sqlite"));
 db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const praxis = new px.Praxis(db as unknown as Db, { actor: MIRROR });
@@ -47,7 +60,8 @@ const praxis = new px.Praxis(db as unknown as Db, { actor: MIRROR });
 const pastFile = join(data, "history.sqlite"), pastDb = new DatabaseSync(pastFile);
 chmodSync(pastFile, 0o600);   // before WAL: its files take this one's mode
 pastDb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
-const mirror = new Mirror(praxis, redmineGet(rm.url, rm.key), { log: say, past: new px.Praxis(pastDb as unknown as Db, { actor: MIRROR }) });
+const past = new px.Praxis(pastDb as unknown as Db, { actor: MIRROR });
+const mirror = new Mirror(praxis, redmineGet(rm.url, rm.key), { log: say, past });
 
 type Last = { at: string; ok: boolean; ran?: Ran; error?: string; ms: number };
 let last: Last | null = null;
@@ -56,6 +70,8 @@ let skippedSaid = "";
 const WHOLE_MS = 24 * 3600 * 1000;
 let whole = 0;          // E-41: when every ticket was last read again: at the start, then once a day
 function runOnce() {
+  // once PRAXIS keeps the tickets there is nothing to copy: Redmine's are old, and the door's are PRAXIS's own
+  if (cutover) return Promise.resolve((last = { at: new Date().toISOString(), ok: true, ms: 0 }));
   running ??= (async (): Promise<Last | null> => {
     const t = Date.now();
     try {
@@ -118,8 +134,42 @@ server.on("error", (e: NodeJS.ErrnoException) => {
   console.error(`praxis: ${e.code === "EADDRINUSE" ? `port ${port} is in use (is it running already?)` : e.message}`);
   process.exit(1);
 });
-server.listen(port, "::", () => {
-  say(`replica ${praxis.replica}, its database in ${data}; mirroring ${rm.url} every ${every / 1000} s, as the playground lane`);
+if (doorPort) {
+  const bookFile = opt("--book", join(data, "door.json")), book = JSON.parse(readFileSync(bookFile, "utf8")) as Book;
+  const count = db.prepare("SELECT COUNT(*) AS n FROM px_events"), stamp = () => (count.get() as { n: number }).n;
+  const save = (b: Book) => { writeFileSync(bookFile + ".tmp", JSON.stringify(b, null, 1) + "\n", { mode: 0o600 }); renameSync(bookFile + ".tmp", bookFile); };
+  const door = new Door(praxis, past, mirror, book, { writes: cutover, stamp, save });
+  const at = createServer(async (req, res) => {
+    const done = (a: Answer) => {
+      if (a.to) { res.writeHead(a.code, { Location: a.to, "Cache-Control": "no-store" }); return res.end(); }
+      if (a.json === undefined) { res.writeHead(a.code, { "Cache-Control": "no-store" }); return res.end(); }
+      json(res, a.code, a.json);
+    };
+    try {
+      if (!allowed(req.socket.remoteAddress)) return done({ code: 403, json: { errors: ["This answers its own network only."] } });
+      const key = req.headers["x-redmine-api-key"], who = holderOf(book, key), method = req.method ?? "GET";
+      if (req.headers["x-redmine-switch-user"]) return done({ code: 412, json: { errors: ["Nobody speaks as another here."] } });
+      let body: unknown = null;
+      if (method !== "GET") {
+        if (!who) { res.setHeader("Connection", "close"); return done({ code: 401, json: { errors: ["A key is needed"] } }); }   // before a byte is read
+        let raw = "";
+        req.setEncoding("utf8");
+        for await (const chunk of req) { raw += chunk; if (raw.length > BODY_MOST) { res.setHeader("Connection", "close"); return done({ code: 413, json: { errors: ["Too much."] } }); } }
+        try { body = raw ? JSON.parse(raw) : {}; } catch { return done({ code: 400, json: { errors: ["Not JSON."] } }); }
+      }
+      const a = door.answer(method, req.url ?? "/", who, body);
+      if (method !== "GET") say(`the door: ${method} ${(req.url ?? "").split("?")[0]} by ${who?.login}: ${a.code}`);
+      done(a);
+    } catch (e) {
+      say(`the door could not answer ${req.method} ${(req.url ?? "").split("?")[0]}: ${(e as Error).message}`);
+      if (!res.headersSent) done({ code: 500, json: { errors: ["The door could not answer."] } });
+    }
+  });
+  at.on("error", (e) => { console.error(`praxis: the door: ${e.message}`); process.exit(1); });
+  at.listen(doorPort, host, () => say(`the door on port ${doorPort}, ${cutover ? "taking changes: PRAXIS keeps the tickets" : "reading only: Redmine keeps the tickets"}`));
+}
+server.listen(port, host, () => {
+  say(`replica ${praxis.replica}, its database in ${data}; ${cutover ? "mirroring nothing: the tickets are its own" : `mirroring ${rm.url} every ${every / 1000} s, as the playground lane`}`);
   say(`answering this machine, private addresses and the tailnet on port ${port}`);
   const sites = [...readReplicaEnv().taken.keys()];
   say(sites.length ? `taking changes from ${sites.join(", ")}` : `taking no changes: no site's key in ${replicaEnvFile()}`);

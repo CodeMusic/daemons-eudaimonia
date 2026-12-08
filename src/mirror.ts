@@ -157,6 +157,26 @@ export class Mirror {
     return ran;
   }
 
+  // E-11: the door (door.ts) brings a change in as the mirror brings Redmine's, one ticket at a time
+  /** a ticket as Redmine would give it: only the journals and relations it carries are added */
+  take(i: Issue, p: (typeof PROJECTS)[number]): Ran {
+    const ran: Ran = { at: new Date().toISOString(), listed: 1, made: 0, changed: 0, notes: 0, links: 0, skipped: [] }, spaces = this.spaces(), byId = this.byRedmineId(spaces);
+    this.kept.clear();
+    this.together(() => { this.apply(i, p, spaces.get(p.ident)!, byId, ran); this.relate(i, byId, ran); });
+    return ran;
+  }
+  /** a ticket kept on the shelf, whole */
+  setAside(i: Issue, ticket: string, project: string) {
+    const ran: Ran = { at: "", listed: 1, made: 0, changed: 0, notes: 0, links: 0, skipped: [] };
+    this.kept.clear();
+    this.together(() => { this.remember(i, ticket, project, ran); this.keep("ticket", i.id, ticket, project, shelved(i), ran); });
+  }
+  /** a cycle */
+  cycle(v: { id: number; name: string }, project: string) {
+    this.kept.clear();
+    this.px.transaction(() => this.keep("cycle", v.id, v.name, project, JSON.stringify(v), { at: "", listed: 0, made: 0, changed: 0, notes: 0, links: 0, skipped: [] }));
+  }
+
   // ---- inside ---------------------------------------------------------------------------------------------------------
 
   /** the newest Redmine update a space holds, or null when it holds none */
