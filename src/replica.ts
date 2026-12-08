@@ -25,18 +25,33 @@ export function missingFor(p: Praxis, body: unknown): PxEvent[] {
   return p.missing(have, { limit, reaches: SENT });
 }
 
-/** the answer to POST /px/receive, { events }: what the asker gives -- never an event in a space `mirrored` names, nor
- *  one making a space under Redmine's prefixes (T, C, E), which only the mirror writes */
+/** the answer to POST /px/receive, { events }: what the asker gives -- never what changes a space `mirrored` names, or
+ *  anything in one, nor what makes a space under Redmine's prefixes (T, C, E, B), which only the mirror writes. An event
+ *  says which space it is in, but PRAXIS folds it by its item, so it is the item's own space that is asked. */
 export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Received {
   const events = Array.isArray((body as { events?: unknown })?.events) ? (body as { events: PxEvent[] }).events.slice(0, BATCH_MOST) : [];
-  const ours = (e: PxEvent) => {
-    if (!e || typeof e !== "object" || mirrored.has(e.space)) return false;
-    const v = e.value as { kind?: unknown; prefix?: unknown } | undefined;
-    const theirs = (prefix: unknown) => MIRRORED.includes(String(prefix)) || prefix === "REDMINE";   // mirror.ts's shelf too
-    if (e.op === "make" && e.item === e.space && v?.kind === "space" && theirs(v.prefix)) return false;
-    if (e.op === "set" && e.item === e.space && e.field === "prefix" && theirs(e.value)) return false;
-    return true;
+  const theirs = (id: unknown) => {
+    if (typeof id !== "string") return false;
+    const it = p.item(id);
+    return mirrored.has(id) || (!!it && (mirrored.has(it.space) || mirrored.has(it.home)));
   };
+  let links: Set<string> | null = null;   // every link of theirs: only an unlink asks, and it may name any item
+  const linked = (id: unknown) => (links ??= new Set([...mirrored].flatMap((s) => p.items(s)).flatMap((i) => p.log(i.id))
+    .flatMap((e) => (e.op === "link" ? [e.id] : [])))).has(String(id));
+  const names = (field: unknown, v: unknown) => (field === "prefix" && (MIRRORED.includes(String(v)) || v === "REDMINE"))   // mirror.ts's shelf too
+    || (field === "joined" && mirrored.has(String(v)));
+  const changes = (op: unknown, field: unknown, value: unknown): boolean => {
+    const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+    switch (op) {
+      case "make": return Object.entries(v).some(([f, x]) => names(f, x));
+      case "set": return names(field, value);
+      case "unlink": return linked(v.link);
+      case "accept": case "decline": { const q = typeof v.proposal === "string" ? p.proposal(v.proposal) : null; return !!q && (theirs(q.item) || mirrored.has(q.space)); }
+      case "propose": return changes(v.op, v.field, v.value);
+      default: return false;
+    }
+  };
+  const ours = (e: PxEvent) => !!e && typeof e === "object" && !mirrored.has(e.space) && !theirs(e.item) && !changes(e.op, e.field, e.value);
   const kept = events.filter(ours);
   const r = p.receive(kept);
   return { ...r, rejected: r.rejected + events.length - kept.length };

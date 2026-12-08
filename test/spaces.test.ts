@@ -117,6 +117,24 @@ test("the site gives its own spaces to the always-on replica, which refuses anyt
   const got = receiveFrom(rover.p, { events }, mirroredIds);
   assert.equal(got.applied, 0);
   assert.equal(got.rejected, events.length);
+  // nor when the event says it is in a space of the site's own: PRAXIS folds by the item
+  const ten = rover.p.numbered(rover.T, 10)!, nine = rover.p.numbered(rover.T, 9)!;
+  const link = rover.p.link(ten.id, "relates", nine.id), had = rover.p.space(rover.T)!;
+  const kitchen = rover.p.spaces().find((x) => x.prefix === "HOME")!;
+  let n = 0;
+  const forged = (item: string, op: string, value: unknown, field?: string) =>
+    ({ ...site.log(kitchen.id)[0], id: (site as unknown as { newId(): string }).newId(), item, op, value, field, hlc: site.log(kitchen.id)[0].hlc.replace(/^\d{18}/, (x) => String(Number(x) + ++n).padStart(18, "0")) });
+  const bad = [
+    forged(rover.T, "set", "public", "reach"), forged(rover.T, "set", kitchen.id, "joined"), forged(ten.id, "set", "Mine now", "title"),
+    forged(ten.id, "note", { text: "x" }), forged(ten.id, "make", { kind: "job" }), forged(kitchen.id, "unlink", { link }),
+    forged(kitchen.id, "set", "C", "prefix"), forged(kitchen.id, "set", rover.T, "joined"),
+    forged(kitchen.id, "propose", { op: "set", field: "prefix", value: "T" }), forged(ten.id, "propose", { op: "set", field: "title", value: "x" }),
+  ];
+  for (const e of bad) assert.deepEqual(receiveFrom(rover.p, { events: [e] }, mirroredIds), { applied: 0, known: 0, rejected: 1, newer: 0, ahead: 0 }, `${e.op} ${e.field ?? ""}`);
+  assert.deepEqual(rover.p.space(rover.T), had);
+  assert.ok(rover.p.links(ten.id).some((l) => l.id === link));
+  // and one just like them, in the site's own, is taken
+  assert.equal(receiveFrom(rover.p, { events: [forged(kitchen.id, "set", "The big kitchen", "title")] }, mirroredIds).applied, 1);
 });
 
 const servers: Server[] = [];
