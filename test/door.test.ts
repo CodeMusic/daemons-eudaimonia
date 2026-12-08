@@ -143,6 +143,9 @@ test("a ticket the door opened, once it is back in Redmine under another id, is 
   mirror.take([{ ...back, description: "From Redmine." } as never, PROJECTS[0]]);
   const all = () => p.items(p.spaces().find((s) => s.prefix === "T")!.id).map((i) => [i.handle, i.fields.redmine, i.fields.description]);
   assert.deepEqual(all(), [["T-1", 40, "Words."], ["T-2", 41, "From Redmine."]]);
+  ask("POST", "/issues.json", ticket("T-3"));
+  assert.throws(() => mirror.take([{ ...back, id: 43, subject: "T-3 A wholly different job", custom_fields: [{ id: 1, name: "Ticket", value: "T-3" }] } as never, PROJECTS[0]]), /T-3/);
+  assert.equal(all()[2][1], 1000001);   // a number alone is no proof
   assert.throws(() => mirror.take([{ ...FIRST, id: 42, description: "A twin." } as never, PROJECTS[0]]), /T-1/);
   assert.equal(all()[0][2], "Words.");
 });

@@ -267,10 +267,11 @@ export class Mirror {
     const k = space.form?.kinds[kind];
     if (!k || !k.states.some((s) => s.name === state)) { this.pass(i, ran, `${ticket} (a ${i.tracker.name} ${i.status.name})`); return; }
 
-    // a ticket the door opened, put back into Redmine (door_back.ts), has another of Redmine's ids now: its number is the same
+    // a ticket the door opened, put back into Redmine (door_back.ts), has another of Redmine's ids now: its number and
+    // title are the same. A number alone proves nothing: Redmine, gone back to, would give the door's numbers out again
     let it = byId.get(i.id) ?? null;
     const twin = it ? null : this.px.numbered(space.id, Number(m[2]), kind);
-    if (twin && typeof twin.fields.redmine === "number" && twin.fields.redmine > OURS && i.id < OURS) it = twin;
+    if (twin && typeof twin.fields.redmine === "number" && twin.fields.redmine > OURS && i.id < OURS && twin.title === title) it = twin;
     if (it && it.home !== space.id) {                // moved to another project: the old one archived, a new one made
       this.px.archive(it.id, true, { actor: MIRROR });
       byId.delete(i.id);
