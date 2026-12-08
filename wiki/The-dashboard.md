@@ -68,13 +68,14 @@ A lane's daemon is the avatar of its **agent account**: an agent named for the l
 ## Where it reads from
 
 **The tickets come from PRAXIS** (E-9), not from Redmine. The always-on replica on the house's server mirrors Redmine's
-three projects into PRAXIS every two minutes, reading only; the site keeps a replica of its own and takes what it lacks
+four projects into PRAXIS every two minutes, reading only; the site keeps a replica of its own and takes what it lacks
 from that one every minute. Away from the always-on replica, the site shows the tickets as they stood at the last pull,
-marked as old after five minutes. Until its first pull has brought all three projects, it reads Redmine directly, as
+marked as old after five minutes. Until its first pull has brought them, it reads Redmine directly, as
 it did before.
 
 - **Redmine is still where they are written**, until the cut-over (E-11): a mirrored ticket is read here and changed
   there. The site reads Redmine itself only to answer what waits on you, and to follow each lane's daemon.
+  The cut-over is built and rehearsed, and not yet made.
 - **The key**: the site's server reads Redmine with the playground lane's key, from `~/.redmine.env` (`REDMINE_URL`,
   `REDMINE_KEY_PLAYGROUND`; or another file named by `$REDMINE_ENV`). The key is never logged and never sent to a page.
 - **What a page sees** is what the TODO mirrors already publish: each ticket's id, title, status, lane, fields and notes.
