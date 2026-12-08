@@ -7,10 +7,15 @@
 //
 // Never public: a handoff carries private material, so the space's reach is HOME and stays so -- it goes to the always-on
 // replica with the site's own spaces (replica.ts) and is never offered to anything public.
-import { px, type Praxis, type Space } from "./praxis.ts";
+import { px, type Form, type Praxis, type Space } from "./praxis.ts";
 import { LANES } from "./redmine.ts";
 
-export type Held = { id: string; words: string; about: string; from: string | null; at: string };
+export type Held = { id: string; words: string; about: string; from: string | null; at: string; private: boolean };
+/** E-80: a lane's memories, with whether its daemon keeps one private (PRAXIS's own form has no such field) */
+const FORM: Form = { ...px.WORKING_MEMORY, kinds: { held: { ...px.WORKING_MEMORY.kinds.held, fields: { ...px.WORKING_MEMORY.kinds.held.fields,
+  private: { type: "choice", title: "only an admin sees it", choices: ["yes", "no"] } } } } };
+/** what is told of a private memory to anyone but an admin: that there is one. Never its words, what it is about or where it came from */
+export const garbled = (h: Held): Held => (h.private ? { id: h.id, words: "", about: "", from: null, at: h.at, private: true } : h);
 /** a lane's space is known by this title */
 export const titleOf = (lane: string) => `Working memory: ${lane}`;
 const PREFIX = "HELD", ABOUT_MOST = 120, WORDS_MOST = 400;
@@ -31,18 +36,24 @@ export class Minds {
   held(lane: string): Held[] {
     const s = this.spaceOf(lane);
     return s ? px.inMind(this.p, s.id).map((it) => ({ id: it.id, words: it.title, about: String(it.fields.about ?? ""),
-      from: typeof it.fields.from === "string" ? it.fields.from : null, at: String(it.fields.rehearsed ?? it.made) })) : [];
+      from: typeof it.fields.from === "string" ? it.fields.from : null, at: String(it.fields.rehearsed ?? it.made),
+      private: it.fields.private === "yes" })) : [];
   }
 
   /** a thing held for a lane, written as the lane: rewritten if it is about something held already */
-  hold(lane: string, words: string, o: { about?: string; from?: string } = {}): Held[] {
+  hold(lane: string, words: string, o: { about?: string; from?: string; private?: boolean } = {}): Held[] {
     const w = String(words).replace(/\s+/g, " ").trim().slice(0, WORDS_MOST);
     if (!w) throw new Error("nothing to hold");
     const actor = `lane:${lane}`;
     let s = this.spaceOf(lane);
-    if (!s) s = this.p.space(this.p.makeSpace({ title: titleOf(lane), prefix: PREFIX, form: px.WORKING_MEMORY, reach: "home", actor }))!;
-    px.hold(this.p, s.id, w, { about: o.about ? String(o.about).slice(0, ABOUT_MOST) : undefined,
-                               from: o.from ? String(o.from).slice(0, 40) : undefined, actor });
+    if (!s) s = this.p.space(this.p.makeSpace({ title: titleOf(lane), prefix: PREFIX, form: FORM, reach: "home", actor }))!;
+    if (!s.form?.kinds.held?.fields?.private) this.p.adopt(s.id, FORM, { actor });   // a space from before E-80
+    // private is kept when its words are rewritten, until the daemon says otherwise; and never held a moment without it
+    this.p.transaction(() => {
+      const id = px.hold(this.p, s.id, w, { about: o.about ? String(o.about).slice(0, ABOUT_MOST) : undefined,
+                                           from: o.from ? String(o.from).slice(0, 40) : undefined, actor });
+      if (o.private !== undefined) this.p.set(id, "private", o.private ? "yes" : "no", { actor });
+    });
     this.o.changed?.();
     return this.held(lane);
   }

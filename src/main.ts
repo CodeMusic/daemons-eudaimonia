@@ -52,6 +52,7 @@ import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields } from "./company.ts";
+import { Sight } from "./sight.ts";   // E-80
 import { Hr, HrSettings } from "./hr.ts";   // E-65
 import { Tests } from "./tests.ts";   // E-54
 import { laneKeys, Minds } from "./mind.ts";
@@ -143,9 +144,9 @@ const tickets = eitherTickets(praxisTickets, redmine);
 let giveSaid = "", giving: ReturnType<typeof setTimeout> | null = null;
 const giveToReplica = async () => {
   if (REPLICA === "off") return;
-  const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
-               ...tenancies.ids()];                                                              // E-35: the types and tenancies
   try {
+    const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
+                 ...tenancies.ids()];                                                              // E-35: the types and tenancies
     const r = await give(local, REPLICA, own, { key: readReplicaEnv().mine });
     if (r.sent) say(`PRAXIS: gave ${r.sent} events of the site's own spaces to ${REPLICA}`);
     giveSaid = "";
@@ -209,7 +210,7 @@ const speaker = tickets ? new Speaker({
   hub, lane: (n) => tickets.lane(n), waiting: async () => (await tickets.board()).waiting,
   question: async (id) => { const t = await tickets.ticket(id); return t ? ticketQuestion(t) : null; },
   daemon: (lane) => { const id = accounts.agents().get(lane), d = id == null ? null : avatars.daemon(id); return d ? { species: d.id, name: d.name } : null; },
-  mind: (lane) => minds.held(lane).map((h) => h.words),
+  mind: (lane) => minds.held(lane).filter((h) => !h.private).map((h) => h.words),
   presence: (lane) => presence.of(lane),   // E-48: it says where it is, as the dashboard draws it
 }) : null;
 say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their own voices" : "THE DASHBOARD's daemons speak plainly, in words only: no hub");
@@ -247,7 +248,7 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
-const server = makeServer({ play, dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+const server = makeServer({ play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)

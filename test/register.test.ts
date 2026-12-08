@@ -74,7 +74,7 @@ test("someone registers, can do nothing, is approved with a level, and then sign
   assert.equal((await as("admin", "GET", "/api/me")).body.waiting, 1);
   assert.equal((await as("contributor", "GET", "/api/me")).body.waiting, undefined);
   const { waiting } = (await as("admin", "GET", "/api/accounts")).body;
-  assert.deepEqual(Object.keys(waiting[0]).sort(), ["at", "id", "name"]);   // never a hash
+  assert.deepEqual(Object.keys(waiting[0]).sort(), ["at", "avatar", "id", "kind", "name"]);   // never a hash
   const at = `/api/accounts/waiting/${waiting[0].id}`;
   for (const level of [undefined, "", "host", "owner", ["admin"]]) assert.equal((await as("admin", "POST", at, { do: "approve", level })).status, 400, String(level));
   for (const who of ["contributor", "observer", "nobody"]) assert.ok([401, 403].includes((await as(who, "POST", at, { do: "approve", level: "admin" })).status), who);
@@ -183,10 +183,7 @@ test("an account closed while its request is still arriving does nothing", async
 
 test("what was the house's alone stays an admin's", async () => {
   for (const who of ["contributor", "observer"]) {
-    assert.equal((await as(who, "GET", "/api/types")).status, 403, who);
-    assert.equal((await as(who, "GET", "/api/tenancies")).status, 403, who);
     assert.equal((await as(who, "GET", "/downdrift/hub/api/drifts")).status, 401, who);
-    for (const p of ["/api/spaces", "/api/space/HOME", "/api/types", "/api/tenancies"]) assert.equal((await as(who, "POST", p, {})).status, 403, `${who} ${p}`);
   }
 });
 

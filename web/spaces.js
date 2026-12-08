@@ -31,7 +31,7 @@ function drawPanel() {
     el("button", { class: "space-name link", onclick: () => openSpace(s.prefix, "list") }, el("b", {}, s.title),
       el("small", { class: "dim" }, ` ${s.prefix}-`)),
     el("span", { class: `tag ${s.mirrored ? "" : "warn"}`, title: s.mirrored ? "Public, as THE DASHBOARD is" : s.reach === "public"
-      ? "Anyone who reaches the site can read it" : "Only an admin can read it" }, s.mirrored ? "FROM REDMINE" : s.reach === "public" ? "PUBLIC" : "PRIVATE"),
+      ? "Anyone who reaches the site can read it" : "Only the signed in can read it" }, s.mirrored ? "FROM REDMINE" : s.reach === "public" ? "PUBLIC" : "PRIVATE"),
     bar(s.closed, s.open + s.closed),
     el("small", { class: "dim space-counts" }, `${s.closed} closed · ${s.open} open${s.working ? ` · ${s.working} at work` : ""}`),
     el("span", { class: "space-views" }, VIEWS.map((v) => el("button", { class: "link", onclick: () => openSpace(s.prefix, v) }, v.toUpperCase()))))))
@@ -77,7 +77,7 @@ function drawSpace() {
   const { space: s, rows, canEdit, canReach } = current.data, f = current.filter;
   $("space-title").textContent = `${s.title} · ${s.prefix}-`;
   $("space-line").textContent = [s.mirrored ? "Mirrored from Redmine: read here, changed there until the cut-over"
-    : `${s.reach === "public" ? "Public: anyone who reaches the site reads it" : "Private: only an admin reads it"}, made by ${s.by} ${day(s.made)}`, `${s.open} open`, `${s.closed} closed`].join(" · ");
+    : `${s.reach === "public" ? "Public: anyone who reaches the site reads it" : "Private: only the signed in read it"}, made by ${s.by} ${day(s.made)}`, `${s.open} open`, `${s.closed} closed`].join(" · ");
   $("space-full").href = `/dashboard#space=${s.prefix}&view=${current.view}`;
   // E-13: the space wears its town's palette -- picked by itself, or chosen in SETTINGS
   const town = townOf(s);
@@ -111,7 +111,7 @@ function reachToggle(s) {
     catch (e) { box.checked = !box.checked; alert(e.message); }
     finally { box.disabled = false; }
   });
-  return el("label", { class: "check reach", title: "Anyone who reaches the site can read a public space; only an admin reads the rest." },
+  return el("label", { class: "check reach", title: "Anyone who reaches the site can read a public space; only the signed in read the rest." },
     box, "PUBLIC");
 }
 

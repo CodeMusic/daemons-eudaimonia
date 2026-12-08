@@ -56,10 +56,10 @@ test("a ticket of the site's own: made, numbered, changed as its account, and it
   assert.equal(h, "HOME-1");
   let it = s.item(h, true);
   assert.deepEqual([it.title, it.lane, it.priority, it.order, it.status, it.description, it.by], ["Mop the floor", "game", "High", 2, "Ready", "**wet**", "admin"]);
-  it = s.change("agent:game", h, { action: "state", state: "in-progress" });
-  it = s.change("agent:game", h, { action: "note", text: "Started with the corners." });
-  it = s.change("person:admin", h, { action: "set", field: "priority", value: "Urgent" });
-  it = s.change("person:admin", h, { action: "state", state: "closed" });
+  it = s.change("agent:game", h, { action: "state", state: "in-progress" }, true);
+  it = s.change("agent:game", h, { action: "note", text: "Started with the corners." }, true);
+  it = s.change("person:admin", h, { action: "set", field: "priority", value: "Urgent" }, true);
+  it = s.change("person:admin", h, { action: "state", state: "closed" }, true);
   assert.equal(it.status, "Closed");
   assert.ok(it.closed && it.closedAt);
   assert.equal(it.arete, 5, "a Job finished pays its points once");
@@ -67,9 +67,9 @@ test("a ticket of the site's own: made, numbered, changed as its account, and it
   assert.deepEqual(it.history.map((x) => [x.by, x.what]), [["admin", "made it"], ["game", "moved it to In progress"],
     ["admin", "set priority to Urgent"], ["admin", "moved it to Closed"], ["admin", "paid 5 ARETE"]]);
   assert.equal(changed, 6);
-  assert.throws(() => s.change("person:admin", h, { action: "set", field: "redmine", value: 1 }), /can't be set/);
-  assert.throws(() => s.change("person:admin", h, { action: "set", field: "priority", value: "Soon" }), /priority is/);
-  assert.throws(() => s.change("person:admin", h, { action: "state", state: "lost" }), /No such state/);
+  assert.throws(() => s.change("person:admin", h, { action: "set", field: "redmine", value: 1 }, true), /can't be set/);
+  assert.throws(() => s.change("person:admin", h, { action: "set", field: "priority", value: "Soon" }, true), /priority is/);
+  assert.throws(() => s.change("person:admin", h, { action: "state", state: "lost" }, true), /No such state/);
   assert.throws(() => s.make("person:admin", "HOME", { title: "" }), /needs a title/);
 });
 
@@ -81,7 +81,7 @@ test("a mirrored ticket reads here and changes only in Redmine", () => {
   assert.deepEqual(it.notes, [{ at: "2026-11-21T09:00:00Z", by: "game", text: "Claimed by lane-game." }]);
   assert.deepEqual(it.links, [{ type: "follows", to: "T-9", toward: true }]);
   assert.deepEqual(s.item("T-9", false).links, [{ type: "follows", to: "T-10", toward: false }]);
-  assert.throws(() => s.change("person:admin", "T-10", { action: "note", text: "hi" }), /Redmine's until the cut-over/);
+  assert.throws(() => s.change("person:admin", "T-10", { action: "note", text: "hi" }, true), /Redmine's until the cut-over/);
   assert.throws(() => s.make("person:admin", "T", { title: "New" }), /Redmine's until the cut-over/);
   const rows = s.rows(s.space("T", false));
   assert.deepEqual(rows.map((r) => [r.id, r.status, r.closed, r.closedAt]).sort(),

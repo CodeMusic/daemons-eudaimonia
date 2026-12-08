@@ -29,7 +29,7 @@ test("the types: the starters until one is kept under the same name, and every s
   const t = new Tenancies(fresh(), { changed: () => changed++ });
   const names = () => t.types().map((x) => [x.name, x.starter]);
   assert.ok(names().some(([n, s]) => n === "Recipe Management" && s === true));
-  t.saveType("person:admin", RECIPES);
+  t.saveType("person:admin", RECIPES, true);
   assert.ok(names().some(([n, s]) => n === "Recipe Management" && s === false));
   assert.equal(names().filter(([n]) => n === "Recipe Management").length, 1, "kept, not twice");
   assert.equal(t.states().find((s) => s.name === "cooking")?.count, 1, "the kept one hides the starter of its name");
@@ -41,7 +41,7 @@ test("the types: the starters until one is kept under the same name, and every s
 
 test("a tenancy two levels deep, a level's words carried down, and refusals said plainly", () => {
   const t = new Tenancies(fresh());
-  t.saveType("person:admin", RECIPES);
+  t.saveType("person:admin", RECIPES, true);
   const kitchen = t.make("person:admin", { type: "Recipe Management", title: "Our kitchen", prefix: "kit" });
   assert.deepEqual([kitchen.prefix, kitchen.levelName, kitchen.mode], ["KIT", "Kitchen", "hybrid"]);
   const dinners = t.addLevel("person:admin", kitchen.id, { title: "Weeknight dinners", prefix: "DIN" });

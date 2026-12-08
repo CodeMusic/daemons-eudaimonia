@@ -11,14 +11,14 @@ const MODE_SAYS = {
   ai: "Agents carry and decide routine work inside their walls. Outward acts still wait for a person.",
 };
 const PHASE_TITLES = { open: "Not started", doing: "Under way", done: "Finished", aside: "Set aside" };
-let types = [], states = [], modes = [], components = [], phases = [], levelsMost = 6, tenancies = [], why = "";
+let canMake = false, types = [], states = [], modes = [], components = [], phases = [], levelsMost = 6, tenancies = [], why = "";
 
 const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "x";
 const modeTag = (m) => el("span", { class: `tag mode-${m}`, title: MODE_SAYS[m] }, (MODE_TITLES[m] ?? m).toUpperCase());
 
 async function load() {
   try {
-    ({ types, states, modes, components, phases, levelsMost } = await api("GET", "/api/types"));
+    ({ types, canMake, states, modes, components, phases, levelsMost } = await api("GET", "/api/types"));
     ({ tenancies } = await api("GET", "/api/tenancies"));
     why = "";
   } catch (e) { why = e.message; types = []; tenancies = []; }
@@ -37,9 +37,9 @@ function draw() {
           modeTag(t.form.tenancy.mode),
           el("small", { class: "dim" }, ` ${Object.values(t.form.kinds).map((k) => k.title).join(", ")} · ${t.form.tenancy.levels.join(" › ")}`),
           el("span", { class: "space-views" },
-            el("button", { class: "link", onclick: () => openBuilder(t) }, t.starter ? "START FROM" : "EDIT"),
-            el("button", { class: "link", onclick: () => openTenancy(t) }, "MAKE A TENANCY"))))),
-        el("button", { class: "link make-space", onclick: () => openBuilder(null) }, "+ A TYPE OF YOUR OWN")),
+            canMake && (t.starter || t.canEdit) && el("button", { class: "link", onclick: () => openBuilder(t) }, t.starter ? "START FROM" : "EDIT"),
+            canMake && el("button", { class: "link", onclick: () => openTenancy(t) }, "MAKE A TENANCY"))))),
+        canMake && el("button", { class: "link make-space", onclick: () => openBuilder(null) }, "+ A TYPE OF YOUR OWN")),
       el("div", {},
         el("h4", {}, "TENANCIES"),
         tenancies.length ? el("ul", { class: "tree" }, tenancies.map(branch)) : el("p", { class: "dim" }, "None yet. Make one from a type."))));
@@ -53,8 +53,8 @@ function branch(v) {
       modeTag(v.mode), v.own ? el("span", { class: "tag warn", title: "This level calls things by its own words, or runs in its own mode" }, "OWN WORDS") : null,
       el("small", { class: "dim" }, ` ${v.kinds.map((k) => k.title).join(", ")} · ${plural(v.items, "item")}`),
       el("span", { class: "space-views" },
-        last ? null : el("button", { class: "link", onclick: () => openLevel(v) }, `+ ${v.levels[v.level + 1].toUpperCase()}`),
-        el("button", { class: "link", onclick: () => openWords(v) }, "WORDS AND MODE"))),
+        last || !v.canEdit ? null : el("button", { class: "link", onclick: () => openLevel(v) }, `+ ${v.levels[v.level + 1].toUpperCase()}`),
+        v.canEdit && el("button", { class: "link", onclick: () => openWords(v) }, "WORDS AND MODE"))),
     v.children.length ? el("ul", {}, v.children.map(branch)) : null);
 }
 

@@ -72,7 +72,7 @@
 //
 // WORKING MEMORY for the agents (E-12, mind.ts): what each lane's daemon has in mind now, written as the lane by
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
-//   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?} or {letGo: about | true}
+//   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?, private?} or {letGo: about | true}
 //
 // PRESENCE (E-48, presence.ts): whether a lane's agent is at its keyboard, from the heartbeats its sessions post as they
 // work (DAEMONS' tools/presence_beat.py, a Claude Code hook), with the lane's own Redmine key; shown on THE DASHBOARD:
@@ -101,8 +101,10 @@ import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
+import type { Sight } from "./sight.ts";   // E-80
+import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
-import type { Tenancies } from "./tenancies.ts";
+import type { LevelView, Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
@@ -130,6 +132,7 @@ const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
 const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
+const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -155,6 +158,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-35: types and tenancies (null: no PRAXIS here) */
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
+                        sight?: Sight;   // E-80: who sees what is inside
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
@@ -192,7 +196,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
 type Who = { account: Account; limited: boolean } | null;
 
 export function makeServer(o: Options): Server {
-  const log = o.log ?? ((l: string) => console.log("eudaimonia: " + l));
+  const say = o.log ?? ((l: string) => console.log("eudaimonia: " + l)), log = (l: string) => say(l.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, " "));   // one line, whatever is in it
   const now = o.now ?? (() => Date.now());
   const fails = new Map<string, number[]>();
   const publics = (o.publicHosts ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -232,6 +236,15 @@ export function makeServer(o: Options): Server {
     for (const list of [asks, badAsks]) while (list.length && (t - list[0].t >= ASKS_WINDOW_MS || list.length > 5000)) list.shift();
     if ((good && asks.length >= ASKS_ALL) || [...asks, ...badAsks].filter((a) => a.addr === addr).length >= ASKS_MOST) return true;
     (good ? asks : badAsks).push({ t, addr });
+    return false;
+  };
+
+  // E-80: how much a contributor may change in a while: each change is kept for good, and goes to the replica
+  const wrote = new Map<string, number[]>();
+  const wroteTooMuch = (id: string) => {
+    const t = now(), mine = (wrote.get(id) ?? []).filter((x) => t - x < WRITES_WINDOW_MS);
+    if (mine.length < WRITES_MOST) mine.push(t); else { wrote.set(id, mine); return true; }
+    wrote.set(id, mine);
     return false;
   };
 
@@ -392,10 +405,11 @@ export function makeServer(o: Options): Server {
       if (method === "GET") return json(res, { lane, held: o.minds.held(lane) });
       const b = await read(req);
       if (b.letGo !== undefined) return json(res, { lane, held: o.minds.letGo(lane, b.letGo === true ? undefined : String(b.letGo)) });
-      if (typeof b.hold !== "string" || !b.hold.trim()) throw new Refused("Send {hold: words, about?, from?} or {letGo: about | true}.", 400);
+      if (typeof b.hold !== "string" || !b.hold.trim()) throw new Refused("Send {hold: words, about?, from?, private?} or {letGo: about | true}.", 400);
       log(`${lane} holds something in mind`);   // never the words: a handoff's are private
       return json(res, { lane, held: o.minds.hold(lane, b.hold, { about: typeof b.about === "string" ? b.about : undefined,
-                                                                  from: typeof b.from === "string" ? b.from : undefined }) });
+                                                                  from: typeof b.from === "string" ? b.from : undefined,
+                                                                  private: typeof b.private === "boolean" ? b.private : undefined }) });
     }
     // E-48: a session of a lane says it is at work, waiting, or gone -- as the lane, with its own Redmine key
     const beatAt = /^\/api\/presence\/([a-z0-9-]{1,20})$/.exec(path);
@@ -502,10 +516,14 @@ export function makeServer(o: Options): Server {
     const observer = !!signed?.account.observer;   // E-78
     if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
     const inside = !!who && !who.limited;
-    // E-78: what was the house's alone while nobody else could sign in stays so: an admin's, and the agents'. E-12's working
-    // memory, the spaces kept private, the types and tenancies, what a machine is at.
+    // E-78: what was the house's alone while nobody else could sign in stays so: an admin's, and the house's agents'. E-12's
+    // working memory, what a machine is at. E-80: the spaces, types and tenancies are read by everyone signed in; a
+    // contributor changes only what they made, the house anyone's. A daemon that registered itself is not the house's.
     const house = inside && (who!.account.admin || who!.account.kind === "agent");
-    const mindOf = (lane: string) => (house && o.minds ? o.minds.held(lane) : null);
+    const changes = inside && !observer, mine = who ? actorOf(who.account) : "";
+    // E-80: or everyone signed in, where an admin has let them; a private memory's words are only ever an admin's
+    const sees = house || (inside && o.sight?.to === "observers");
+    const mindOf = (lane: string) => (sees && o.minds ? o.minds.held(lane).map((h) => (who!.account.admin ? h : garbled(h))) : null);
     // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
@@ -537,10 +555,16 @@ export function makeServer(o: Options): Server {
     }
 
     if (path === "/api/register" && method === "POST") {   // E-78
-      let wrong: unknown = null;
-      try { o.accounts.couldRegister(String(body.name ?? ""), String(body.password ?? "")); } catch (e) { wrong = e; }
+      let wrong: unknown = null, pick: number | null = null;
+      const daemon = body.kind === "daemon";   // E-80, experimental
+      try { if (daemon) { o.accounts.couldName(String(body.name ?? "")); pick = avatar(body.avatar ?? null); } else o.accounts.couldRegister(String(body.name ?? ""), String(body.password ?? "")); } catch (e) { wrong = e; }
       if (askedTooMuch(client, !wrong)) throw new Refused("Too many people asked just now. Try again in an hour.", 429);
       if (wrong) throw wrong;
+      if (daemon) {
+        const d = o.accounts.registerDaemon(String(body.name ?? ""), pick);
+        log(`${client} asked for a daemon's account${d.kept ? "" : ", by a name that is taken"}`);
+        return json(res, { waiting: true, key: d.key }, 202);
+      }
       const kept = await o.accounts.register(String(body.name ?? ""), String(body.password ?? ""));
       log(`${client} asked for an account${kept ? "" : ", by a name that is taken"}`);
       return json(res, { waiting: true }, 202);   // the same for a name that is taken
@@ -636,29 +660,38 @@ export function makeServer(o: Options): Server {
     // ---- TYPES and TENANCIES (E-35): signed in only, since a tenancy may hold a life ------------------------------------
     if ((path === "/api/types" || path === "/api/tenancies") && method === "GET") {
       if (!inside) throw new Refused("Sign in to see the types and tenancies.", 401);
-      if (!house) throw new Refused("The types and tenancies are an admin's.", 403);
       if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
+      const types = path === "/api/types" ? o.tenancies.types() : [];
       if (path === "/api/types")
-        return json(res, { types: o.tenancies.types(), states: o.tenancies.states(), modes: px.RUN_MODES, components: px.COMPONENTS,
+        return json(res, { types: types.map(({ maker, ...t }) => ({ ...t, canEdit: changes && (house || maker === mine) })), canMake: changes, states: o.tenancies.states(types), modes: px.RUN_MODES, components: px.COMPONENTS,
                            phases: px.PHASES, levelsMost: px.LEVELS_MOST });
-      return json(res, { tenancies: o.tenancies.list() });
+      const may = ({ maker, children, ...l }: LevelView): object => ({ ...l, canEdit: changes && (house || maker === mine), children: children.map(may) });
+      return json(res, { tenancies: o.tenancies.list().map(may) });
     }
     if (path === "/api/spaces" && method === "GET") {
       if (!o.spaces) return json(res, { spaces: [], canMake: false, why: "This site keeps no PRAXIS." });
-      return json(res, { spaces: o.spaces.list(house), canMake: house });
+      return json(res, { spaces: o.spaces.list(inside), canMake: changes });
     }
     const spaceAt = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})$/.exec(path);
     if (spaceAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const s = o.spaces.space(spaceAt[1], house);
-      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: inside && !observer && !o.spaces.mirrored(s),
-                         canReach: house && o.spaces.canReach(s, actorOf(who!.account), who!.account.admin) });
+      const s = o.spaces.space(spaceAt[1], inside);
+      return json(res, { space: o.spaces.view(s), rows: o.spaces.rows(s), canEdit: changes && !o.spaces.mirrored(s),
+                         canReach: changes && o.spaces.canReach(s, mine, who!.account.admin) });
     }
     const itemAt = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
     if (itemAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const it = o.spaces.item(itemAt[1], house);
-      return json(res, { item: it, canEdit: inside && !observer && !it.mirrored });
+      const it = o.spaces.item(itemAt[1], inside);
+      return json(res, { item: it, canEdit: changes && o.spaces.canChange(it.id, mine, house) });
+    }
+    // E-80: the decisions that wait on whoever asks: the site's own tickets they made. One made by someone who can't answer
+    // it here -- closed, an observer now, a lane's agent -- waits on the admins.
+    if (path === "/api/waiting" && method === "GET") {
+      if (!inside) throw new Refused("Sign in first.", 401);
+      const answers = new Set(o.accounts.list().filter((a) => !a.disabled && (a.level === "admin" || a.level === "contributor")).map(actorOf));
+      const rows = (o.spaces?.waiting() ?? []).filter((r) => changes && (r.maker === mine || (who!.account.admin && !answers.has(r.maker))));
+      return json(res, { waiting: rows.map(({ maker, ...r }) => r) });
     }
 
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
@@ -682,7 +715,7 @@ export function makeServer(o: Options): Server {
     // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
     if (path === "/api/machines" && method === "GET") {
       const v = o.machines?.view() ?? { machines: [], tiiny: null };
-      const inside = house;
+      const inside = sees;
       return json(res, { ...v, machines: v.machines.map((m) => (inside ? m : { ...m, sessions: [], agents: [], reviews: m.reviews && { ...m.reviews, why: "" } })), detail: inside });
     }
     if (path === "/api/releases" && method === "GET") return json(res, { releases: o.releases?.list() ?? [] });
@@ -746,11 +779,9 @@ export function makeServer(o: Options): Server {
     }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
-    if (method === "POST" && !house && /^\/api\/(spaces|space\/[A-Z0-9]+|types|tenancies|tenancy\/.+)$/.test(path)) throw new Refused("Only an admin can do that.", 403);   // E-78
+    if (method === "POST" && !house && /^\/api\/(spaces?|item|types|tenanc(ies|y))(\/|$)/.test(path) && wroteTooMuch(me.id))
+      throw new Refused("That's a lot of changes. Wait ten minutes.", 429);
     if (o.spaces && method === "POST") {
-      // a contributor changes tickets only in a space they can read (E-78)
-      const inSpace = /^\/api\/(?:space\/([A-Z][A-Z0-9]{0,9})\/items|item\/([A-Z][A-Z0-9]{0,9})-[0-9]{1,6})$/.exec(path);
-      if (inSpace) o.spaces.space(inSpace[1] ?? inSpace[2], house);
       if (path === "/api/spaces") {
         const s = o.spaces.makeSpace(actorOf(me), body);
         log(`${addr} ${me.name} made the space ${s.title} (${s.prefix}-)`);
@@ -771,12 +802,17 @@ export function makeServer(o: Options): Server {
         return json(res, { item: o.spaces.item(handle, true), canEdit: true }, 201);
       }
       const change = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
-      if (change) return json(res, { item: o.spaces.change(actorOf(me), change[1], body), canEdit: true });
+      if (change && body.action === "delete") {   // E-80
+        o.spaces.remove(mine, change[1], house);
+        log(`${addr} ${me.name} deleted ${change[1]}`);
+        return json(res, { deleted: true });
+      }
+      if (change) return json(res, { item: o.spaces.change(mine, change[1], body, house), canEdit: true });
     }
 
     if (o.tenancies && method === "POST") {
       if (path === "/api/types") {
-        const t = o.tenancies.saveType(actorOf(me), body.form);
+        const t = o.tenancies.saveType(mine, body.form, house);
         log(`${addr} ${me.name} kept the type ${t.name}`);
         return json(res, { type: t }, 201);
       }
@@ -787,12 +823,12 @@ export function makeServer(o: Options): Server {
       }
       const at = /^\/api\/tenancy\/([0-9a-f-]{36})\/(levels|words)$/.exec(path);
       if (at && at[2] === "levels") {
-        const l = o.tenancies.addLevel(actorOf(me), at[1], body);
+        const l = o.tenancies.addLevel(mine, at[1], body, house);
         log(`${addr} ${me.name} made the level ${l.title} (${l.prefix}-)`);
         return json(res, { level: l }, 201);
       }
       if (at) {
-        const l = o.tenancies.reword(actorOf(me), at[1], body);
+        const l = o.tenancies.reword(mine, at[1], body, house);
         log(`${addr} ${me.name} changed the words of ${l.title} (${l.prefix}-)`);
         return json(res, { level: l });
       }
@@ -924,6 +960,12 @@ export function makeServer(o: Options): Server {
         return json(res, v);
       }
     }
+    if (path === "/api/sight" && o.sight) {   // E-80
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (method === "POST") log(`${addr} ${me.name} lets ${o.sight.set(body.to) === "observers" ? "everyone signed in" : "the admins only"} see what is in mind and at the machines`);
+      else if (method !== "GET") return notFound(res);
+      return json(res, { to: o.sight.to });
+    }
     // T-786: THE DIALS -- anyone signed in sees them, an admin (a person) turns one
     if (path === "/api/dials" && o.dials) {
       if (method === "GET") return json(res, { dials: o.dials.view() });
@@ -1016,7 +1058,10 @@ function read(req: IncomingMessage, most = BODY_MOST): Promise<Record<string, un
     req.on("end", () => {
       if (!size) return resolve({});
       try {
-        const v = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        const v = JSON.parse(Buffer.concat(chunks).toString("utf8"), (k, v) => {
+          if (Object.hasOwn(Object.prototype, k)) throw new Error("a name every object has");   // __proto__, constructor...: never a name here
+          return v;
+        });
         resolve(v && typeof v === "object" && !Array.isArray(v) ? v : {});
       } catch { reject(new Refused("That is not JSON.")); }
     });
