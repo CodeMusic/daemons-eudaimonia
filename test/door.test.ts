@@ -18,7 +18,7 @@ const book = (): Book => ({
   projects: Object.fromEntries(PROJECTS.map((p, k) => [p.ident, { id: k + 2, name: p.ident, identifier: p.ident, trackers: TRACKERS, issue_custom_fields: FIELDS }])),
   members: Object.fromEntries(PROJECTS.map((p) => [p.ident, [{ user: { id: 6, name: "Lane game" } }, { user: { id: 7, name: "Lane art" } }]])),
   statuses: STATUSES, priorities: [{ id: 2, name: "Normal", is_default: true }, { id: 3, name: "High" }], trackers: TRACKERS,
-  users: [person(6, "lane-game", "game"), person(7, "lane-art", "art")], keys: { [hash("game's key")]: 6 }, floor: { issue: 50, journal: 90, version: 9, relation: 3 },
+  users: [person(6, "lane-game", "game"), person(7, "lane-art", "art"), { ...person(5, "claude-sessions", "sessions"), firstname: "Claude" }], keys: { [hash("game's key")]: 6 }, floor: { issue: 50, journal: 90, version: 9, relation: 3 },
 });
 const none: Get = (async (path: string) => (path === "/trackers.json" ? { trackers: TRACKERS } : path === "/issue_statuses.json" ? { issue_statuses: STATUSES }
   : path.includes("versions") ? { versions: [] } : path.startsWith("/issues/40") ? { issue: FIRST } : path.includes("project_id=daemons&") ? { issues: [FIRST], total_count: 1 } : { issues: [], total_count: 0 })) as Get;
@@ -118,7 +118,7 @@ test("what it does not know, it refuses, and changes nothing", async () => {
 test("two lanes say the same thing in the same second, and both are heard, in order; nobody is guessed", async () => {
   const { ask, one, b, door, p } = await made();
   door["o"].now = () => new Date("2026-12-14T10:00:00Z");
-  for (const u of b.users) assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "**Approve**" } }, u).code, 204);
+  for (const u of b.users.slice(0, 2)) assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "**Approve**" } }, u).code, 204);
   ask("PUT", "/issues/40.json", { issue: { notes: "Then this.", status_id: 2 } });
   assert.deepEqual(one(40).journals.map((j: Any) => [j.user.name, j.notes]), [["Lane game", "**Approve**"], ["Lane art", "**Approve**"], ["Lane game", "Then this."]]);
   assert.deepEqual(door.check(), []);
@@ -145,4 +145,19 @@ test("a ticket the door opened, once it is back in Redmine under another id, is 
   assert.deepEqual(all(), [["T-1", 40, "Words."], ["T-2", 41, "From Redmine."]]);
   assert.throws(() => mirror.take([{ ...FIRST, id: 42, description: "A twin." } as never, PROJECTS[0]]), /T-1/);
   assert.equal(all()[0][2], "Words.");
+});
+
+test("a note is taken back by whoever wrote it, or by the sessions, and is nowhere in PRAXIS", async () => {
+  const { ask, one, b, p } = await made();
+  ask("PUT", "/issues/40.json", { issue: { notes: "A secret.", status_id: 2 } });
+  ask("PUT", "/issues/40.json", { issue: { notes: "Plain." } });
+  const [j] = one(40).journals, was = one(40).updated_on, unsay = (said: Any, who = b.users[0]) => ask("POST", "/issues/40/unsay.json", said, who).code;
+  for (const said of [{}, { at: j.created_on }, { at: j.created_on, starts: "" }, { at: j.created_on, starts: "Other" }, { at: "2026-01-01T00:00:00Z", starts: "A secret" }]) assert.equal(unsay(said), 422);
+  assert.equal(unsay({ at: j.created_on, starts: "A secret" }, b.users[1]), 403);
+  assert.equal(unsay({ at: j.created_on, starts: "A secret" }), 204);
+  assert.deepEqual(one(40).journals.map((x: Any) => [x.notes, x.details.length]), [["", 1], ["Plain.", 0]]);
+  assert.ok(one(40).updated_on > was);
+  assert.doesNotMatch(JSON.stringify(p.missing({})), /A secret/);
+  assert.equal(unsay({ at: one(40).journals[1].created_on, starts: "Plain" }, b.users[2]), 204);
+  assert.equal(one(40).journals.length, 1);
 });

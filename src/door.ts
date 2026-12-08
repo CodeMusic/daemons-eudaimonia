@@ -85,6 +85,7 @@ export class Door {
     else if (method === "PUT" && (g = m(/^\/issues\/(\d+)\.json$/))) { const id = g[1]; write = () => this.change(this.find(id), b.issue, who); }
     else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/relations\.json$/))) { const id = g[1]; write = () => this.relate(this.find(id), b.relation, who); }
     else if (method === "POST" && (g = m(/^\/projects\/([\w-]+)\/versions\.json$/))) { const id = g[1]; write = () => this.version(this.ident(id), b.version); }
+    else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/unsay\.json$/))) { const id = g[1]; write = () => this.unsay(this.find(id), b, who); }
     else if (method === "PUT" && path === "/my/account.json") write = () => this.account(b.user, who);
     if (!write) throw new No(404, "Not found");
     if (!this.o.writes) throw new No(403, "Redmine keeps the tickets still: this only reads");
@@ -358,6 +359,22 @@ export class Door {
       if (!ticket) throw new No(422, "A ticket keeps a number");
       this.mirror.setAside({ ...json, journals: [...(old.journals ?? []), journal], relations: old.relations ?? [] } as Issue, ticket, h.project.ident);
     }
+    this.cache = null;
+    return { code: 204 };
+  }
+
+  /** A note taken back for good (PRAXIS's removeNote), which Redmine's API has no words for: the one written at `at` that begins
+   *  with `starts`. A lane takes back its own; the sessions' key, anyone's. The ticket is marked changed, so what copies it copies it again. */
+  private unsay(h: Held, said: Any, who: Person): Answer {
+    if (!h.item || typeof said.at !== "string" || typeof said.starts !== "string" || said.starts.trim().length < 3) throw new No(422, "at and starts are needed: when the note was written, and how it begins");
+    const found = this.px.notes(h.item.id).filter((n) => n.at === said.at && n.text.startsWith(said.starts));
+    if (found.length !== 1) throw new No(422, `${found.length} notes were written then that begin so`);
+    const me = actorOf(this.me(who));
+    if (me !== "sessions" && found[0].actor !== me) throw new No(403, "That is another's note");
+    this.px.transaction(() => {
+      this.px.removeNote(found[0].id, { actor: me });
+      this.take([{ ...h.json, updated_on: [this.now(), clean(new Date(Date.parse(h.json.updated_on) + 1000))].sort()[1] }, h.project]);
+    });
     this.cache = null;
     return { code: 204 };
   }
