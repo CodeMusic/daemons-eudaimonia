@@ -98,7 +98,7 @@ const server = createServer(async (req, res) => {
     if (path === "/px/missing" && method === "POST") return json(res, 200, missingFor(praxis, body));
     if (path === "/px/mirror" && method === "POST") return json(res, 200, await runOnce());
     if (path === "/px/receive" && method === "POST") {
-      const r = receiveFrom(praxis, body, new Set([...mirror.spaces().values(), mirror.shelf()].flatMap((s) => (s ? [s.id] : []))));
+      const r = receiveFrom(praxis, body, new Set([...mirror.spaces().values(), ...mirror.shelves()].map((s) => s.id)));
       if (r.applied) say(`took ${r.applied} events from ${site}, ${req.socket.remoteAddress}${r.rejected ? `, refused ${r.rejected}` : ""}`);
       return json(res, 200, r);
     }

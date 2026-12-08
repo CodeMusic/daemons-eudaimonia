@@ -6,7 +6,7 @@
 import { type Item, type Praxis } from "./praxis.ts";
 import { PROJECTS } from "./redmine.ts";
 import { fieldName, FORM_NAME, kindName, stateName } from "./work.ts";
-import { actorOf, SHELF, shelved, WHOLE, type Get } from "./mirror.ts";
+import { actorOf, historyOf, PAST, SHELF, shelved, WHOLE, type Get } from "./mirror.ts";
 
 type Any = Record<string, any>;
 /** one sort of thing: how many Redmine holds, and which are not in PRAXIS, or not the same there */
@@ -66,9 +66,10 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
     }
   }
 
-  const shelf = px.spaces().find((s) => s.prefix === SHELF && s.form?.name === SHELF);
-  const onShelf = shelf ? px.items(shelf.id, { archived: false }) : [];
-  const kept = (kind: string, id: number) => onShelf.filter((x) => x.kind === kind && x.fields.redmine === id);
+  const shelf = new Map<string, Item[]>();
+  for (const s of px.spaces()) if ((s.prefix === SHELF || s.prefix === PAST) && s.form?.name === s.prefix)
+    for (const x of px.items(s.id, { archived: false })) { const k = `${x.kind} ${x.fields.redmine}`; shelf.set(k, [...(shelf.get(k) ?? []), x]); }
+  const kept = (kind: string, id: number) => shelf.get(`${kind} ${id}`) ?? [];
 
   const listed = new Map<number, string>();
   for (const p of PROJECTS)
@@ -89,14 +90,10 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
     const custom = (name: string) => (i.custom_fields as Any[] | undefined)?.find((f) => f.name === name)?.value;
     const ticket = String(custom("Ticket") || `#${i.id}`), it = byRedmine.get(i.id);
     if (fresh.has(i.id)) { moved.push(ticket); continue; }
-    const past = kept("history", i.id), was = past.length === 1 ? (JSON.parse(String(past[0].fields.whole)) as Any[]) : [];
-    const changed = ((i.journals ?? []) as Any[]).filter((j) => j.details?.length);
-    for (const j of changed) {
-      const w = was.find((x) => x.id === j.id);
-      for (const d of j.details as Any[])
-        see(history(d), !!w && w.created_on === j.created_on && alike(w.user, j.user) && w.details.length === j.details.length && w.details.some((x: Any) => alike(x, d)), ticket);
+    for (const j of historyOf(i as { id: number })) {
+      const k = kept("history", j.id), same = k.length === 1 && alike(JSON.parse(String(k[0].fields.whole)), JSON.parse(JSON.stringify(j)));
+      for (const d of j.details as Any[]) see(history(d), same, ticket);
     }
-    if (past.length > 1 || was.length !== changed.length && past.length) over("history", ticket);
     const odd = !it && kept("ticket", i.id);
     if (odd && odd.length === 1) {       // not a plain number: kept whole, so compared whole, but for its change history
       see("ticket", alike(JSON.parse(String(odd[0].fields.whole)), JSON.parse(shelved(i))), ticket);
