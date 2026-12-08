@@ -78,6 +78,7 @@
 // work (DAEMONS' tools/presence_beat.py, a Claude Code hook), with the lane's own Redmine key; shown on THE DASHBOARD:
 //   POST /api/presence/<lane> {session, beat: working | waiting | ended}
 //
+// C-767: RoverByte calls it with X-Text-Key, on this machine, for what the project lead texted and said yes to (bytext.ts).
 // An agent calls the API with `Authorization: Bearer <its key>`; a person's browser with the session cookie. A POST
 // from a browser must come from a page of this site (its Origin is this Host), as JSON -- another site's page cannot
 // sign anyone in, out or anywhere else.
@@ -86,6 +87,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
+import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage } from "./fields.ts";   // E-78
 import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, shown } from "./accounts.ts";
 import { type GamePlayer, which } from "./player.ts";
@@ -187,6 +189,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
                         fieldsUrl?: string | null;
+                        /** C-767: the file with the key the project lead's texts come by (bytext.ts; null: none) */
+                        textKey?: string | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
@@ -499,7 +503,9 @@ export function makeServer(o: Options): Server {
       return json(res, { job: tiinyJobs.start(login, async () => ({ answer: await tiiny.ask(project, corpus, question) })) }, 202);
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
-    if (method !== "GET" && method !== "HEAD" && !bearer) {
+    // C-767: the project lead, by text
+    const textKey = req.headers["x-text-key"], texter = textKey === undefined ? null : byText(o.textKey, String(textKey), addr, req.headers, o.accounts);
+    if (method !== "GET" && method !== "HEAD" && !bearer && !texter) {
       // a browser's POST: from this site's own page, as JSON
       const origin = req.headers.origin;
       if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
@@ -509,7 +515,10 @@ export function makeServer(o: Options): Server {
     // E-24: a private file merged is longer than anything else sent here, and is an admin's alone
     const long = method === "POST" && PRIVATE_MERGE.test(path) && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
     const body = method === "POST" ? await read(req, long ? MERGE_BODY_MOST : BODY_MOST) : {};
-    const signed: Who = o.accounts.who(cookie(req, COOKIE), bearer);
+    const textMay = !!texter && mayByText(method, path, body);
+    if (texter && !textMay && method !== "GET" && method !== "HEAD") throw new Refused("That is not done by text.", 403);
+    // anything else it reads, it reads as a visitor
+    const signed: Who = texter ? (textMay ? { account: texter, limited: false } : null) : o.accounts.who(cookie(req, COOKIE), bearer);
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
@@ -938,7 +947,8 @@ export function makeServer(o: Options): Server {
       const asked = await o.redmine?.ticket(answer[1]);   // E-47: a question between lanes is theirs to answer, not yours
       if (asked && newestAsks([...asked.notes].reverse()) === "lanes") throw new Refused(`${answer[1]} waits on a lane, not on you.`, 409);
       const r = await o.answers.answer(answer[1], { text: String(body.text ?? ""), keep: body.keep === true,
-                                                     choice: body.choice == null ? null : String(body.choice) });
+                                                     choice: body.choice == null ? null : String(body.choice),
+                                                     ...(texter ? { where: "by text" } : {}) });
       if (r.kept) {   // E-52: Redmine is away; it is tried again every minute (main.ts)
         log(`${addr} ${me.name} answered ${r.ticket}: kept until Redmine takes it`);
         return json(res, r);

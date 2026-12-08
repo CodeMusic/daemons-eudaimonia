@@ -83,7 +83,7 @@ export function ticketChoices(t: { description: string; notes: { text: string }[
 type Issue = { id: number; project: { id: number }; status: { id: number; name: string };
                custom_fields?: { name: string; value: string | null }[] };
 
-export type Answer = { text: string; choice: string | null; keep: boolean };
+export type Answer = { text: string; choice: string | null; keep: boolean; /** "on THE DASHBOARD" unless said */ where?: string };
 /** an answer Redmine has not taken yet */
 export type Kept = Answer & { id: string; at: number };
 /** what became of an answer: on the ticket, or kept to be tried again */
@@ -142,7 +142,7 @@ export class Answers {
 
   /** The note an answer becomes, in the project's own way of quoting the user. */
   note(a: Answer, day = this.day(this.now())) {
-    const head = `**The user's answer** (*the user, ${day}, on THE DASHBOARD*)`;
+    const head = `**The user's answer** (*the user, ${day}, ${a.where ?? "on THE DASHBOARD"}*)`;
     const body = [a.choice ? `**${a.choice}**` : "", a.text.trim()].filter(Boolean).join(a.text.includes("\n") ? "\n\n" : " -- ");
     return `${head}: ${body}${a.keep ? "\n\n*It still waits on the user.*" : ""}`;
   }
@@ -153,7 +153,7 @@ export class Answers {
     if (!TICKET_ID.test(id)) throw new Refused("No such ticket.", 404);
     if (!text.trim() && !choice) throw new Refused("Choose, or write your answer.");
     if (text.length > TEXT_MOST || (choice?.length ?? 0) > CHOICE_MOST) throw new Refused("That is too long for a note.");
-    const at = this.now(), said: Answer = { text, choice, keep: !!a.keep };
+    const at = this.now(), said: Answer = { text, choice, keep: !!a.keep, ...(a.where ? { where: a.where } : {}) };
     try { return await this.send(id, said, at, false); } catch (e) {
       if (!this.file || !(e instanceof Refused) || e.status !== 503) throw e;
       this.keep([...this.queue.filter((k) => k.id !== id), { id, ...said, at }]);   // a second answer is in the first one's place
