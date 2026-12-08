@@ -9,7 +9,7 @@ ts=$(date +%Y%m%d-%H%M%S)
 for name in praxis history; do
   [ -f "$from/$name.sqlite" ] || { echo "$(date) FAILED: no $from/$name.sqlite" >&2; exit 1; }
   out="$to/nightly-$name-$ts.sqlite"
-  trap 'rm -f "$out.tmp"*' EXIT
+  trap 'rm -f "$out.tmp"* "$out.gz.tmp"' EXIT
   sqlite3 -cmd ".timeout 20000" "file:$from/$name.sqlite?mode=ro" ".backup '$out.tmp'"
   # read through, and not empty: a copy that cannot be read is not a backup
   [ "$(sqlite3 "$out.tmp" "PRAGMA journal_mode = DELETE; PRAGMA integrity_check; SELECT COUNT(*) > 0 FROM px_events")" = $'delete\nok\n1' ] \
@@ -17,4 +17,4 @@ for name in praxis history; do
   gzip -c "$out.tmp" > "$out.gz.tmp"; gzip -t "$out.gz.tmp"; mv "$out.gz.tmp" "$out.gz"; rm -f "$out.tmp"*
   echo "$(date) ok $(du -h "$out.gz" | cut -f1) $out.gz"
 done
-find "$to" -name 'nightly-*.sqlite.gz' -mtime +14 -delete
+find "$to" -maxdepth 1 \( -name 'nightly-praxis-*.sqlite.gz' -o -name 'nightly-history-*.sqlite.gz' \) -type f -mtime +14 -delete

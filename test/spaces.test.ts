@@ -128,11 +128,14 @@ test("the site gives its own spaces to the always-on replica, which refuses anyt
     forged(rover.T, "set", "public", "reach"), forged(rover.T, "set", kitchen.id, "joined"), forged(ten.id, "set", "Mine now", "title"),
     forged(ten.id, "note", { text: "x" }), forged(ten.id, "make", { kind: "job" }), forged(kitchen.id, "unlink", { link }),
     forged(kitchen.id, "set", "C", "prefix"), forged(kitchen.id, "set", rover.T, "joined"),
-    forged(kitchen.id, "propose", { op: "set", field: "prefix", value: "T" }), forged(ten.id, "propose", { op: "set", field: "title", value: "x" }),
+    forged(kitchen.id, "set", { text: "T", base: null }, "prefix"), forged(kitchen.id, "set", { text: rover.T, base: null }, "joined"),
+    forged(kitchen.id, "set", { ...kitchen.form, version: 9, kinds: { job: { ...Object.values(kitchen.form!.kinds)[0], prefix: "T" } } }, "form"),
+    { ...forged(kitchen.id, "note", { text: "x" }), v: 999 }, forged(ten.id, "propose", { op: "set", field: "title", value: "x" }),
   ];
   for (const e of bad) assert.deepEqual(receiveFrom(rover.p, { events: [e] }, mirroredIds), { applied: 0, known: 0, rejected: 1, newer: 0, ahead: 0 }, `${e.op} ${e.field ?? ""}`);
   assert.deepEqual(rover.p.space(rover.T), had);
   assert.ok(rover.p.links(ten.id).some((l) => l.id === link));
+  assert.deepEqual(rover.p.space(kitchen.id), kitchen);
   // and one just like them, in the site's own, is taken
   assert.equal(receiveFrom(rover.p, { events: [forged(kitchen.id, "set", "The big kitchen", "title")] }, mirroredIds).applied, 1);
 });
