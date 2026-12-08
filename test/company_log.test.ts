@@ -83,6 +83,21 @@ test("a Field has one Resolution Conductor, and losing the role loses its rungs"
   assert.throws(() => c.setRole(U, "game", "king"), /role/);
 });
 
+test("T-777: one Cadence Conductor, a daemon with no lane; nobody's role moves", () => {
+  const c = fresh();
+  assert.equal(c.view("user").cadence, null);
+  c.setCadence(U, null);
+  assert.equal(c.view("user").entries.length, 0);
+  c.asUser(U, { do: "cadence", daemon: 25 }); c.setCadence(U, 26);
+  assert.equal(c.cadence(), 26);
+  assert.equal(c.view("user").entries.filter((e) => e.kind === "ROLE").length, 1);
+  assert.ok(c.view({ lane: "game" }).daemons.every((d) => d.role === "engineer"));
+  for (const d of [undefined, "25", 0, -1, 1.5, NaN]) assert.throws(() => c.setCadence(U, d), /daemon/);
+  assert.throws(() => c.asLane("game", { do: "cadence", daemon: 25 }), /A lane may/);
+  c.setCadence(U, null);
+  assert.equal(c.cadence(), null);
+});
+
 test("who is on: no shift is always on; a shift past midnight; time off only once the user approves it", () => {
   const c = fresh(), at = (s: string) => Date.parse(s), on = (l: string, s: string) => c.available(at(s))[l].on;
   assert.ok(Object.values(c.available()).every((x) => x.on));

@@ -76,5 +76,15 @@ test("over HTTP: read by anyone, its private half and its dials by an admin", as
     const cookie = signin.headers.get("set-cookie")!.split(";")[0], v = await get({ cookie });
     assert.equal(v.people.find((p: { lane: string }) => p.lane === "game").private.selfReviews[0].words, "my year");
     assert.equal((await (await post({ cookie, origin: base })).json()).settings.year, 5);
+    // T-777: only an admin, signed in, appoints
+    const rule = (h: Record<string, string>, body: unknown) => fetch(base + "/api/company/log", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
+    const role = { do: "role", lane: "game", role: "resolution-conductor" }, cadence = { do: "cadence", daemon: 25 };
+    for (const b of [role, cadence]) for (const h of [{}, { origin: base }, { authorization: `Bearer ${agent.secret}` }] as Record<string, string>[]) assert.ok((await rule(h, b)).status >= 401);
+    assert.deepEqual([log.role("game"), log.cadence()], ["engineer", null]);
+    assert.equal((await rule({ cookie, origin: base }, cadence)).status, 400, "no such daemon here");
+    assert.equal((await rule({ cookie, origin: base }, role)).status, 200);
+    log.setCadence(U, 25);
+    const now = await get();
+    assert.deepEqual([now.fields[0].conductor, now.cadence], ["game", { daemon: 25, daemonName: null }]);
   } finally { server.close(); server.closeAllConnections(); }
 });

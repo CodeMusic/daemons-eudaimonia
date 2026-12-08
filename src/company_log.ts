@@ -41,7 +41,8 @@ export const FORM: Form = {
   },
 };
 
-export const ROLES = ["engineer", "resolution-conductor"] as const;   // a Cadence Conductor has no lane: T-777
+export const ROLES = ["engineer", "resolution-conductor"] as const;   // a Cadence Conductor has no lane: cadence(), below
+const CADENCE = "cadence-conductor";
 export type Role = (typeof ROLES)[number];
 
 /** the first rungs, by ladder, lowest first (section 5). An ACTING rung merges or publishes. */
@@ -121,6 +122,16 @@ export class CompanyLog {
     const had = this.items("ROLE", l)[0];
     if (!had) this.make(by, "ROLE", `${l}'s role`, { lane: l, role });
     else if (had.fields.role !== role) this.p.set(had.id, "role", role, { actor: by });
+  }
+
+  /** T-777: the Cadence Conductor, a daemon with no lane, or no one. One ROLE entry: whose it is, "daemon:<its id>" ("" for no one). */
+  private cadenceItem() { return this.items("ROLE").find((i) => i.fields.role === CADENCE) ?? null; }
+  cadence(): number | null { const m = /^daemon:(\d+)$/.exec(str(this.cadenceItem()?.fields.lane)); return m ? Number(m[1]) : null; }
+  setCadence(by: string, d: unknown) {
+    if (d !== null && !(Number.isInteger(d) && (d as number) > 0)) throw new Refused("No such daemon.");
+    const whose = d === null ? "" : `daemon:${d}`, had = this.cadenceItem();
+    if (!had) { if (whose) this.make(by, "ROLE", "the Cadence Conductor", { lane: whose, role: CADENCE }); }
+    else if (had.fields.lane !== whose) this.p.set(had.id, "lane", whose, { actor: by });
   }
 
   // ---- rungs -----------------------------------------------------------------------------------------------------------
@@ -278,7 +289,7 @@ export class CompanyLog {
       notes: reader === "user" || i.fields.lane === reader.lane ? this.p.notes(i.id).map((n) => ({ by: n.actor, text: n.text })) : [],
     }));
     const on = this.available();
-    return { daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, rungs: this.rungs(l), shift: this.shift(l),
+    return { cadence: this.cadence(), daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, rungs: this.rungs(l), shift: this.shift(l),
                                           // why a daemon is away is its own
                                           on: on[l].on })),
              entries };
@@ -301,10 +312,11 @@ export class CompanyLog {
     switch (b.do) {
       case "rule-rung": return this.ruleRung(by, b.lane, b.rung, b.to, b.why);
       case "role": return this.setRole(by, b.lane, b.role);
+      case "cadence": return this.setCadence(by, b.daemon);
       case "shift": return this.setShift(by, b.lane, b);
       case "rule-time-off": return this.ruleTimeOff(by, b.id, b.to);
       case "rule-feat": return this.ruleFeat(by, b.id, b.to);
-      default: throw new Refused("The user may: rule-rung, role, shift, rule-time-off, rule-feat.");
+      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, rule-feat.");
     }
   }
 }
