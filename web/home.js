@@ -16,9 +16,9 @@ $("home-signout").addEventListener("click", async () => { await api("POST", "/ap
 
 const facts = (id, list) => $(id).replaceChildren(...list.filter(Boolean).map((f) => el("span", {}, f)));
 async function load() {
-  const [b, rel, m] = (await Promise.allSettled(["/api/board", "/api/releases", "/api/machines"].map((p) => api("GET", p)))).map((x) => x.value);
+  const [b, rel, m, mine] = (await Promise.allSettled(["/api/board", "/api/releases", "/api/machines", "/api/waiting"].map((p) => api("GET", p)))).map((x) => x.value);
   const board = b?.board, machines = m?.machines ?? [], busy = machines.filter((x) => x.stale || x.busy.length);
-  facts("top-facts", [board && `${board.waiting.length} waiting on you`, board && `${plural(board.lanes.filter((l) => l.working.length).length, "lane")} working`]);
+  facts("top-facts", [board && `${(me.admin ? board.waiting.length : 0) + (mine?.waiting.length ?? 0)} waiting on you`, board && `${plural(board.lanes.filter((l) => l.working.length).length, "lane")} working`]);
   facts("foot-facts", [board && `${plural(board.projects.reduce((n, p) => n + p.open, 0), "ticket")} open`, rel?.releases?.[0] && `newest release ${rel.releases[0].name}`,
                        machines.length && (busy.length ? `look at ${busy.map((x) => x.name).join(", ")}` : "every machine well")]);
 }
