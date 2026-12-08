@@ -63,7 +63,7 @@ test("E-81: it reads the commits' files and what else says it -- not the script'
 test("E-81: the house's next model answers when the first is away, none falls back out of the house, and the daemon is told", async () => {
   const x = reader(), said = await x.c.read(x.t.title, [x.t], Q);
   assert.equal(said, "Yes: a RARE CANDY is experience.");
-  assert.deepEqual(x.asked.map((a) => a.model), ["big", "here", "here"], "the one away is not asked twice");
+  assert.deepEqual(x.asked.map((a) => a.model), ["here", "big", "here"], "the search is the quick one's, the reading the big one's");
   assert.ok(x.asked.every((a) => a.disable_fallbacks === true));
   assert.match(x.asked.at(-1).messages[1].content, /ItemUseCB_RareCandyStep/);
   assert.match(askAbout({ name: "f", lane: "game", lead: "A", tickets: ["T-604"] }, [x.t], said), /found in the code.*RARE CANDY/);
@@ -84,4 +84,14 @@ test("E-81: the passages kept fit their room, the rarer word first", () => {
   const got = rank([p("a", "colour colour"), p("b", "colour candy"), p("c", "colour"), p("d", "x".repeat(50) + " colour candy candy")], ["colour", "candy"], { room: 30 });
   assert.equal(got[0].file, "b");
   assert.ok(!got.some((g) => g.file === "d"));
+});
+
+test("E-81: a big model held up by others' asking leaves the one that is here time to answer", async () => {
+  const x = repo(), t = ticket("T-604", "Colour", `engineGba@${x.last}`);
+  const c = new CodeReader({ repos: [{ name: "pokefirered-daemons", dir: x.dir, title: "g" }], secrets: () => [/plugh/], ticket: async () => null, ms: 12_000,
+    models: [{ url: "http://m", key: "k", name: "big" }, { url: "http://m", key: "k", name: "here" }],
+    fetch: ((_u: string, i: { body: string; signal: AbortSignal }) => (JSON.parse(i.body).model === "big"
+      ? new Promise((_ok, no) => { const wait = setInterval(() => {}, 1000); i.signal.addEventListener("abort", () => { clearInterval(wait); no(new Error("timeout")); }); })
+      : Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: "Yes." } }] }))))) as unknown as typeof fetch });
+  assert.equal(await c.read("colour regions", [t], "Does it colour in?"), "Yes.");
 });
