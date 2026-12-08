@@ -1,5 +1,7 @@
 // E-85 (the user, 2026-12-07): THE EASTER EGG's spot, a dim egg in the corner of every page. It opens on THE DASHBOARD (egg.js).
 // Styled here, not in style.css, because some pages (the FRM's) do not load it.
+import "./grid.js";
+
 const a = document.createElement("a");
 a.id = "egg-spot"; a.href = "/dashboard#egg"; a.textContent = "🥚";
 a.setAttribute("aria-label", "An egg, left here");
