@@ -186,16 +186,17 @@ export class Speaker {
   }
 
   /** E-28: a daemon answers a question, from what it is told; never kept for anyone else, and never said plainly instead. */
-  async answer(q: { daemon: { species: number; name: string }; how: string; about: string; ask: string;
+  async answer(q: { daemon: { species: number; name: string }; how: string; about: string | (() => Promise<string>); ask: string;
                     history: { said: string; answer: string }[]; voice: boolean; client: string }): Promise<Spoken> {
     const name = q.daemon.name.toUpperCase();
     if (!this.o.hub && this.o.ask === undefined) throw new Refused("The daemons can't answer here: this site has no hub.", 503);
     if (!this.allowed(`ask|${q.client}`, ASKED_MOST)) throw new Refused("You have asked a lot just now. Wait a few minutes and ask again.", 429);
     if (!this.allowed("ask", ASKED_ALL_MOST)) throw new Refused("The daemons are being asked a lot just now. Wait a few minutes and ask again.", 429);
     let text = "", by = "the hub";
+    const about = typeof q.about === "string" ? q.about : await q.about();   // E-81: looked up only once it may be asked
     try {
       const r = await this.ask("POST", "/api/ai/say", JSON.stringify({ species: q.daemon.species, nickname: q.daemon.name, tokens: TOKENS.modal,
-        how: q.how, about: q.about.slice(0, 8000), ask: q.ask, history: q.history }), THINK_MS);
+        how: q.how, about: about.slice(0, 8000), ask: q.ask, history: q.history }), THINK_MS);
       const j = (await r.json().catch(() => ({}))) as { answer?: string; provider?: string };
       if (r.ok && typeof j.answer === "string") { text = cleaned(j.answer, "modal"); by = j.provider ?? by; }
     } catch { /* refused, below */ }

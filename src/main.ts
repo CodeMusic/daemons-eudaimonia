@@ -30,6 +30,7 @@ import { Linear } from "./linear.ts";   // E-66
 import { Play } from "./play_server.ts";   // E-66
 import { MetronomeChoices } from "./metronome.ts";   // E-57
 import { Stops } from "./stop.ts";   // E-58
+import { CodeReader, secretsFrom } from "./code.ts";   // E-81
 import { Frm } from "./frm.ts";   // E-27
 import { Accounts } from "./accounts.ts";
 import { Avatars } from "./avatars.ts";
@@ -47,6 +48,7 @@ import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
+import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields } from "./company.ts";
 import { Sight } from "./sight.ts";   // E-80
@@ -215,6 +217,9 @@ say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their
 // T-661: THE TIINY IN REDMINE -- the house's model, and the Redmine users who may ask it (by their own keys)
 const model = houseModel();
 const tiiny = model ? new Tiiny(model) : null;
+// E-81: a demo's daemon reads its feature's code -- by the house's big thinker, or the one on this machine while that is away
+const code = model && tickets ? new CodeReader({ repos: reposBeside(DAEMONS, COMPANION, ROOT, dirname(ROOT)), secrets: () => secretsFrom(join(DAEMONS, "docs", "private", "secrets_patterns.txt")),
+  ticket: (id) => tickets.ticket(id), models: [...new Set([model.name, process.env.EUDAIMONIA_MODEL_HERE || "seer-talk-here"])].map((name) => ({ ...model, name })), log: say }) : null;
 say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${model!.url}` : "THE TIINY: no model key here (LITELLM_KEY or ~/.litellm.env)");
 
 // E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
@@ -239,8 +244,11 @@ const pay = async () => {
 void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
+// E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
+const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
+  machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
 const server = makeServer({ play, sight: new Sight(join(data, "sight.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
@@ -249,7 +257,7 @@ const server = makeServer({ play, sight: new Sight(join(data, "sight.json")), me
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)
-                           laneDaemons, speaker,
+                           laneDaemons, speaker, code,
                            publicPlayer: (process.env.EUDAIMONIA_PUBLIC_PLAYER ?? "https://play.daemons.codemusic.ca") || null });
 server.on("error", (e: NodeJS.ErrnoException) => {
   console.error(`eudaimonia: ${e.code === "EADDRINUSE" ? `port ${port} is in use (is it running already?)` : e.message}`);

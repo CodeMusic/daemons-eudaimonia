@@ -80,6 +80,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **Every account picks a daemon** in YOUR ACCOUNT, from the daemons grouped by type, each group in its type's colour.
   Its sprite is the account's picture, and is to be its lane's on THE DASHBOARD. The daemons and their sprites are read
   from DAEMONS and the companion beside this repository, never copied here.
+- **PRIVATE MERGES** (E-24): when a private file has been changed on both machines, Syncthing leaves two, and the dashboard
+  a button saying how many. A signed-in admin takes either whole, or ticks the parts wanted from each and edits what they
+  make. Both are kept in `data/eudaimonia/private-merges/` first. Nobody else sees more than how many, and no log says more
+  (`src/private_merges.ts`, `web/merges.js`).
 - **THE EASTER EGG** is hidden on the front page, behind a riddle and a password the admin keeps (below).
 
 It keeps its accounts in `data/eudaimonia/accounts.json` (this machine's, mode 0600): passwords as scrypt hashes,

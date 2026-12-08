@@ -14,6 +14,8 @@
 //   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
+//   GET  /api/private-merges/count   E-24: how many private files are in conflict, for anyone
+//   GET  /api/private-merges, /api/private-merges/<id>  POST /<id> {take | text, hereWas, otherWas}   (admin) private_merges.ts
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
@@ -23,7 +25,7 @@
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
-//   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone
+//   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
@@ -110,10 +112,12 @@ import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import type { Tests } from "./tests.ts";   // E-54
+import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // E-24
 import { toMerge } from "./merges.ts";   // E-58
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
+import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
@@ -122,6 +126,7 @@ const BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS =
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
+const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
 const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
@@ -139,6 +144,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-26: the machines' latest samples, and the key another machine reports with (machines.ts) */
                         machines?: Machines | null; machinesKey?: string | null;
                         fields?: Fields;   // E-59
+                        /** E-24: the private files in conflict (null: none kept here) */ merges?: PrivateMerges | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
                          *  Redmine until then -- the releases, the companion's art folder */
@@ -175,6 +181,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         play?: Play | null;
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
+                        /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
+                        code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
                         fieldsUrl?: string | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
@@ -486,7 +494,9 @@ export function makeServer(o: Options): Server {
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
     }
     // read before it is asked who sent it: a level taken away, or an account closed, meanwhile counts (E-78)
-    const body = method === "POST" ? await read(req) : {};
+    // E-24: a private file merged is longer than anything else sent here, and is an admin's alone
+    const long = method === "POST" && PRIVATE_MERGE.test(path) && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
+    const body = method === "POST" ? await read(req, long ? MERGE_BODY_MOST : BODY_MOST) : {};
     const signed: Who = o.accounts.who(cookie(req, COOKIE), bearer);
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
@@ -602,7 +612,7 @@ export function makeServer(o: Options): Server {
       const tickets = o.redmine ? (await Promise.all(f.tickets.map((t) => o.redmine!.ticket(t).catch(() => null)))).filter((t) => t !== null) : [];
       const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
         .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
-      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: askAbout(f, tickets),
+      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: async () => askAbout(f, tickets, await o.code?.read(`${f.name}. ${f.feature ?? ""}`, tickets, ask, history.slice(-2).map((h) => h.said)) ?? ""),   // E-81
                                          ask, history, voice: body.voice === true, client });
       return json(res, { ...r, daemon: by.daemon, sprite: d.id });   // the question is never logged
     }
@@ -737,6 +747,7 @@ export function makeServer(o: Options): Server {
       return stream(res, rom.path, "application/octet-stream", "no-store");
     }
 
+    if (path === "/api/private-merges/count" && method === "GET") return json(res, { count: o.merges?.count() ?? 0 });   // E-24: anyone, how many
     if (!who) throw new Refused("Sign in first.", 401);
     const me = who.account;
 
@@ -832,6 +843,22 @@ export function makeServer(o: Options): Server {
       const settings = o.hr.settings.set(body);
       log(`${addr} ${me.name} set HR's ${String(body.dial)}`);
       return json(res, { settings });
+    }
+    if (path === "/api/private-merges" || PRIVATE_MERGE.test(path)) {   // E-24: a signed-in admin's alone
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const id = PRIVATE_MERGE.exec(path)?.[1];
+      if (!o.merges) return notFound(res);
+      try {
+        if (!id) return method === "GET" ? json(res, { files: o.merges.list(), cut: o.merges.cut() }) : notFound(res);
+        if (method === "GET") return json(res, o.merges.view(id));
+        if (method !== "POST") return notFound(res);
+        const r = o.merges.settle(id, body);
+        log(`${addr} ${me.name} settled a private merge; ${r.left} left`);   // never its name nor its words
+        return json(res, r);
+      } catch (e) {
+        if (e instanceof Refused) throw e;
+        throw new Refused(`The file could not be read or written (${(e as NodeJS.ErrnoException).code ?? "it failed"}).`, 500);   // its path is in the error
+      }
     }
     if (path === "/api/notices" && o.notices) {   // E-63: the user's, like the log's own
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
@@ -996,14 +1023,14 @@ function setCookie(res: ServerResponse, token: string, limited: boolean, secure 
   res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure}`);
 }
 
-function read(req: IncomingMessage): Promise<Record<string, unknown>> {
+function read(req: IncomingMessage, most = BODY_MOST): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     req.on("data", (c: Buffer) => {
       size += c.length;
       // the rest is let go by, so that the answer can be read; a flood is cut off
-      if (size > BODY_MOST) { chunks.length = 0; reject(new Refused("Too much.", 413)); if (size > 64 * BODY_MOST) req.destroy(); return; }
+      if (size > most) { chunks.length = 0; reject(new Refused("Too much.", 413)); if (size > Math.max(64 * BODY_MOST, 2 * most)) req.destroy(); return; }
       chunks.push(c);
     });
     req.on("end", () => {
