@@ -136,6 +136,7 @@ server.on("error", (e: NodeJS.ErrnoException) => {
   console.error(`praxis: ${e.code === "EADDRINUSE" ? `port ${port} is in use (is it running already?)` : e.message}`);
   process.exit(1);
 });
+let openDoor = () => {};
 if (doorPort) {
   const bookFile = opt("--book", join(data, "door.json")), book = JSON.parse(readFileSync(bookFile, "utf8")) as Book;
   const count = db.prepare("SELECT COUNT(*) AS n FROM px_events"), stamp = () => (count.get() as { n: number }).n;
@@ -170,12 +171,13 @@ if (doorPort) {
     }
   });
   at.on("error", (e) => { console.error(`praxis: the door: ${e.message}`); process.exit(1); });
-  at.listen(doorPort, host, () => {
+  openDoor = () => at.listen(doorPort, host, () => {
     if (cutover) writeFileSync(switched, `${new Date().toISOString()}\n`, { flag: "a" });   // only once it is open: its first line is when the switch was
     say(`the door on port ${doorPort}, ${cutover ? "taking changes: PRAXIS keeps the tickets" : "reading only: Redmine keeps the tickets"}`);
   });
 }
 server.listen(port, host, () => {
+  openDoor();   // only once this port is its own: an old replica still on it would leave the switch marked and nothing running
   say(`replica ${praxis.replica}, its database in ${data}; ${cutover ? "mirroring nothing: the tickets are its own" : `mirroring ${rm.url} every ${every / 1000} s, as the playground lane`}`);
   say(`answering this machine, private addresses and the tailnet on port ${port}`);
   const sites = [...readReplicaEnv().taken.keys()];
