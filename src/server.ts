@@ -2,6 +2,8 @@
 // EUDAIMONIA sets reaches Fields on the same machine, and Fields asks EUDAIMONIA whose it is. A comm is its maker's alone.
 //   GET  /api/me      GET /api/roster      GET /api/comms      POST /api/comms {members: [lane], name?, entangled?}
 //   GET  /api/comms/<id>/messages?after=N  -> {messages, thinking}      POST the same {text} -> 202, the answers follow
+//   POST /api/turn {lane | field | all: true, text}  -> {answers: [{lane, name, text}]}   C-767: said by text, and waited for
+//   RoverByte sends X-Text-Key, on this machine, for what the project lead texted: /api/roster, /api/turn, and a D-Mail sent.
 //   POST /api/comms/<id>/drafts/<message>  {do: "drop"} | {do: "send", emails, subject, body, include}   (T-793)
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
@@ -9,14 +11,15 @@ import { extname, join } from "node:path";
 import type { DMail } from "./dmail/routes.ts";
 import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
-import { type Account, type Eudaimonia, Unreachable } from "./eudaimonia.ts";
-import { allowed, ourHost } from "./reach.ts";
+import { type Account, byText, type Eudaimonia, isText, Unreachable } from "./eudaimonia.ts";
+import { allowed, ourHost, proxied } from "./reach.ts";
 import type { Store } from "./store.ts";
 
 class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 const HEADERS = { "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]), BY_TEXT = new Set(["GET /api/roster", "POST /api/turn", "POST /api/dmail"]);   // C-767
 const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60, TURNS_MOST = 2, COMMS_MOST = 60;
 
 export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; web: string; signIn: number; log?: (l: string) => void }): Server {
@@ -37,12 +40,20 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     // D-Mail, as a lane: its key is not a browser's, so there is no page for it to come from
     const key = req.headers["x-redmine-key"];
     if (o.dmail && path === "/api/dmail" && key !== undefined) return json(res, await o.dmail.asLane(String(key), method, () => body(req)));
-    if (method === "POST") {
+    const textKey = req.headers["x-text-key"], texted = textKey !== undefined;
+    if (texted) {
+      if (!LOCAL.has(req.socket.remoteAddress ?? "") || proxied(req.headers)) throw new Refused("Not from here.", 403);
+      if (!BY_TEXT.has(`${method} ${path}`)) throw new Refused("That is not done by text.", 403);
+    } else if (path === "/api/turn") throw new Refused("Nothing here.", 404);
+    if (method === "POST" && !texted) {
       let from = ""; try { from = new URL(req.headers.origin ?? "").host; } catch { /* none */ }
       if (!from || from !== req.headers.host) throw new Refused("Not from a page of this site's.", 403);
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
     }
-    const cookie = cookieOf(req), me = await o.eud.who(cookie);
+    const cookie = texted ? byText(String(textKey)) : cookieOf(req), me = await o.eud.who(cookie);
+    if (texted && !me?.admin) throw new Refused("That key opens nothing here.", 401);
+    if (texted && path === "/api/dmail") return json(res, await sent(me!, cookie!, await body(req)));
+    if (texted && path === "/api/turn") return json(res, await turn(me!, cookie!, await body(req)));
     if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name, admin: me.admin, level: me.level ?? null }, signIn: o.signIn });
     if (method === "POST" && me?.level === "observer") throw new Refused("An observer looks, and changes nothing.", 403);   // E-78
     if (o.dmail && path === "/api/dmail") return json(res, await o.dmail.asUser(me, method, () => body(req), async () => (await o.eud.roster(cookie!)).map((e) => e.lane)));
@@ -84,6 +95,30 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     return json(res, { message }, 202);
   }
 
+  /** C-767: a letter from the project lead to one daemon. Never an email. */
+  async function sent(me: Account, cookie: string, b: Record<string, unknown>) {
+    if (!o.dmail) throw new Refused("There is no D-Mail here.", 503);
+    await o.dmail.asUser(me, "POST", async () => ({ do: "send", to: b.to, subject: b.subject, body: b.body }), async () => (await o.eud.roster(cookie)).map((e) => e.lane));
+    return { ok: true };
+  }
+
+  /** C-767: one turn by text, in the comm the lead would have open here, its answers waited for */
+  async function turn(me: Account, cookie: string, b: Record<string, unknown>) {
+    const text = typeof b.text === "string" ? b.text.trim() : "";
+    if (!text || text.length > TEXT_MOST) throw new Refused(`Say something, in ${TEXT_MOST} characters at most.`);
+    const roster = await o.eud.roster(cookie), all = b.all === true;
+    const es = all ? roster : typeof b.field === "string" ? roster.filter((e) => e.field === b.field) : roster.filter((e) => e.lane === b.lane);
+    if (!es.length) throw new Refused("No daemon there.", 404);
+    const members = all ? [] : es.map((e) => e.lane).sort(), kind = all ? "unified" as const : es.length === 1 ? "direct" as const : "group" as const;
+    const name = all ? "Unified Field" : typeof b.field === "string" ? es[0].field : es[0].name;
+    const had = kind === "group" ? o.store.list(me.id).find((c) => c.kind === "group" && c.name === name && JSON.stringify([...c.members].sort()) === JSON.stringify(members)) : null;
+    const comm = had ?? o.store.make({ owner: me.id, name, kind, members, entangled: all, via: "text" });
+    if (o.engine.thinking(comm.id) !== null) throw new Refused("Someone is still answering there.", 409);
+    const m = o.store.add(comm.id, { kind: "person", id: me.id, name: me.name, species: null }, text);
+    await o.engine.turn(comm, text, cookie);   // no email is drafted by text
+    return { answers: o.store.read(comm.id, m.id).filter((x) => x.from.kind !== "person").map((x) => ({ lane: x.from.kind === "daemon" ? x.from.id : null, name: x.from.name, text: x.text })) };
+  }
+
   /** an admin's click on a draft. Whoever it goes to was in their own message: the page may leave one out, never add one. */
   async function draft(me: Account, cookie: string, id: string, message: number, b: Record<string, unknown>) {
     const comm = o.store.of(id, me.id), m = comm && o.store.one(comm.id, message), d = m?.draft;
@@ -117,7 +152,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
 function cookieOf(req: IncomingMessage): string | null {
   for (const p of (req.headers.cookie ?? "").split(";")) {
     const [k, ...v] = p.trim().split("=");
-    if (k === "eudaimonia" && v.length) try { return decodeURIComponent(v.join("=")); } catch { return null; }
+    if (k === "eudaimonia" && v.length) try { const c = decodeURIComponent(v.join("=")); return isText(c) ? null : c; } catch { return null; }
   }
   return null;
 }

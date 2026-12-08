@@ -11,13 +11,18 @@ export type Records = { working: Ticket[]; next: Ticket[]; waiting: Ticket[]; do
 
 export class Unreachable extends Error {}
 
+/** C-767: what the project lead's texts come by, in a cookie's place. EUDAIMONIA says whose it is, and what it may read. */
+const TEXT = "text:";
+export const byText = (key: string) => TEXT + key;
+export const isText = (who: string | null) => !!who?.startsWith(TEXT);
+
 export class Eudaimonia {
   private readonly url: string;
   private readonly fetch: typeof fetch;
   constructor(url: string, f: typeof fetch = fetch) { this.url = url.replace(/\/+$/, ""); this.fetch = f; }
 
   raw(path: string, cookie?: string): Promise<Response> {
-    return this.fetch(this.url + path, { headers: cookie ? { cookie: `eudaimonia=${encodeURIComponent(cookie)}` } : {}, signal: AbortSignal.timeout(15_000) })
+    return this.fetch(this.url + path, { headers: !cookie ? {} : isText(cookie) ? { "X-Text-Key": cookie.slice(TEXT.length) } : { cookie: `eudaimonia=${encodeURIComponent(cookie)}` }, signal: AbortSignal.timeout(15_000) })
       .catch(() => { throw new Unreachable("EUDAIMONIA isn't answering, and Fields reads the daemons' work from it."); });
   }
   private async get(path: string, cookie: string): Promise<any> {
@@ -29,7 +34,10 @@ export class Eudaimonia {
   /** whose cookie this is, or null: a person, with a password already changed from the first. A HOST is a visitor here. */
   async who(cookie: string | null): Promise<Account | null> {
     if (!cookie) return null;
-    const j = await this.get("/api/me", cookie);
+    const r = await this.raw("/api/me", cookie);
+    if (isText(cookie) && r.status === 401) return null;
+    if (!r.ok) throw new Unreachable(`EUDAIMONIA answered ${r.status}.`);
+    const j = (await r.json()) as any;
     return j.account && !j.limited && j.account.kind === "person" && j.account.level !== "host" && !j.account.host ? j.account : null;
   }
 
