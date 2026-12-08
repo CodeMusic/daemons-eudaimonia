@@ -6,9 +6,11 @@
 // time, so run twice it adds nothing twice. Stop the door's changes first; the mirror starts again only once this says 0 changes, 0 failed.
 // What going back costs: a note since the switch shows twice in PRAXIS (its own, and the marked copy the mirror brings); a ticket
 // opened or closed since gets the day it was put back; its changes arrive as one, the sessions'. Relations are not taken back.
+// A note taken back for good (unsay) that Redmine still has comes back with it.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { OURS } from "./mirror.ts";
 import { PROJECTS } from "./redmine.ts";
 
 type Any = Record<string, any>;
@@ -51,7 +53,10 @@ for (const p of PROJECTS) {   // all of it read, and refused, before any of it i
     if (t?.includes("-clash-")) continue;   // a number two sessions took at once: the door's own, and nobody's ticket
     const whole = (await call(door, "GET", `/issues/${i.id}.json?include=journals`)).issue as Any;
     const notes = (whole.journals as Any[]).filter((j) => j.notes && j.created_on >= from);
-    if (!mine.has(t)) writers.add(i.author.name);
+    // the same number is not yet the same ticket: one Redmine had before has its id, one put back by an earlier run its subject
+    const had = mine.get(t);
+    if (had && (i.id > OURS ? had.subject !== i.subject : had.id !== i.id)) stop.push(`Redmine's ${t} (#${had.id}) is another ticket than the door's (#${i.id}): give one another number first`);
+    if (!had) writers.add(i.author.name);
     for (const j of notes) writers.add(j.user.name);
     if (moved.some((m) => m.t === t)) stop.push(`two of the door's tickets are ${t}: give one another number first`);
     moved.push({ i, t, notes });
