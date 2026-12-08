@@ -1,0 +1,23 @@
+// E-41: the lossless check, run by hand. It reads Redmine and the always-on replica, into memory, and changes neither.
+//   node src/lossless_main.ts            exit 0 when nothing is missing, 1 when something is
+// Redmine's address and key come from ~/.redmine.env (or $REDMINE_ENV), the replica's address from $PRAXIS_REPLICA.
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { px, type Db } from "./praxis.ts";
+import { compare, words } from "./lossless.ts";
+import { redmineGet } from "./mirror.ts";
+import { redmineEnv } from "./redmine.ts";
+import { pull } from "./replica.ts";
+
+const rm = redmineEnv(readFileSync(process.env.REDMINE_ENV || join(homedir(), ".redmine.env"), "utf8"));
+if (!rm) { console.error("lossless: no REDMINE_URL and REDMINE_KEY_PLAYGROUND"); process.exit(78); }
+const replica = process.env.PRAXIS_REPLICA || "http://127.0.0.1:4742", local = new px.Praxis(new DatabaseSync(":memory:") as unknown as Db);
+const last = async () => ((await (await fetch(replica + "/px/status")).json()) as { last: { at: string; ok: boolean } | null }).last;
+const ran = await last();
+if (!ran?.ok) { console.error("lossless: the mirror's last run failed, so there is nothing to compare"); process.exit(1); }
+await pull(local, replica);
+const report = await compare(local, redmineGet(rm.url, rm.key), ran.at.slice(0, 19) + "Z");   // Redmine's times have no milliseconds
+console.log(words(report));
+process.exit(report.lossless ? 0 : 1);
