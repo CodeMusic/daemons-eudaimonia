@@ -12,4 +12,5 @@ Kept true in the same commit as any change of files.
 | `src/server.ts`, `src/main.ts` | the pages and the API; the start |
 | `src/reach.ts`, `web/ui.js` | copies of EUDAIMONIA's |
 | `web/` | the page, no framework; `dmail.*` is D-Mail's |
+| `docs/DESIGN.md` | the design |
 | `test/` | the tests; `demo.ts`, a made-up copy to look at |
