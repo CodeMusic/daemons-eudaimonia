@@ -69,7 +69,7 @@
 //
 // WORKING MEMORY for the agents (E-12, mind.ts): what each lane's daemon has in mind now, written as the lane by
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
-//   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?} or {letGo: about | true}
+//   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?, private?} or {letGo: about | true}
 //
 // PRESENCE (E-48, presence.ts): whether a lane's agent is at its keyboard, from the heartbeats its sessions post as they
 // work (DAEMONS' tools/presence_beat.py, a Claude Code hook), with the lane's own Redmine key; shown on THE DASHBOARD:
@@ -98,6 +98,8 @@ import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
+import type { Sight } from "./sight.ts";   // E-80
+import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { LevelView, Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
@@ -148,6 +150,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-35: types and tenancies (null: no PRAXIS here) */
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
+                        sight?: Sight;   // E-80: who sees what is inside
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
@@ -388,10 +391,11 @@ export function makeServer(o: Options): Server {
       if (method === "GET") return json(res, { lane, held: o.minds.held(lane) });
       const b = await read(req);
       if (b.letGo !== undefined) return json(res, { lane, held: o.minds.letGo(lane, b.letGo === true ? undefined : String(b.letGo)) });
-      if (typeof b.hold !== "string" || !b.hold.trim()) throw new Refused("Send {hold: words, about?, from?} or {letGo: about | true}.", 400);
+      if (typeof b.hold !== "string" || !b.hold.trim()) throw new Refused("Send {hold: words, about?, from?, private?} or {letGo: about | true}.", 400);
       log(`${lane} holds something in mind`);   // never the words: a handoff's are private
       return json(res, { lane, held: o.minds.hold(lane, b.hold, { about: typeof b.about === "string" ? b.about : undefined,
-                                                                  from: typeof b.from === "string" ? b.from : undefined }) });
+                                                                  from: typeof b.from === "string" ? b.from : undefined,
+                                                                  private: typeof b.private === "boolean" ? b.private : undefined }) });
     }
     // E-48: a session of a lane says it is at work, waiting, or gone -- as the lane, with its own Redmine key
     const beatAt = /^\/api\/presence\/([a-z0-9-]{1,20})$/.exec(path);
@@ -495,7 +499,9 @@ export function makeServer(o: Options): Server {
     // contributor changes only what they made, the house anyone's. A daemon that registered itself is not the house's.
     const house = inside && (who!.account.admin || who!.account.kind === "agent");
     const changes = inside && !observer, mine = who ? actorOf(who.account) : "";
-    const mindOf = (lane: string) => (house && o.minds ? o.minds.held(lane) : null);
+    // E-80: or everyone signed in, where an admin has let them; a private memory's words are only ever an admin's
+    const sees = house || (inside && o.sight?.to === "observers");
+    const mindOf = (lane: string) => (sees && o.minds ? o.minds.held(lane).map((h) => (who!.account.admin ? h : garbled(h))) : null);
     // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
@@ -687,7 +693,7 @@ export function makeServer(o: Options): Server {
     // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
     if (path === "/api/machines" && method === "GET") {
       const v = o.machines?.view() ?? { machines: [], tiiny: null };
-      const inside = house;
+      const inside = sees;
       return json(res, { ...v, machines: v.machines.map((m) => (inside ? m : { ...m, sessions: [], agents: [], reviews: m.reviews && { ...m.reviews, why: "" } })), detail: inside });
     }
     if (path === "/api/releases" && method === "GET") return json(res, { releases: o.releases?.list() ?? [] });
@@ -914,6 +920,12 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
         return json(res, v);
       }
+    }
+    if (path === "/api/sight" && o.sight) {   // E-80
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (method === "POST") log(`${addr} ${me.name} lets ${o.sight.set(body.to) === "observers" ? "everyone signed in" : "the admins only"} see what is in mind and at the machines`);
+      else if (method !== "GET") return notFound(res);
+      return json(res, { to: o.sight.to });
     }
     // E-58: STOP, for everything or one lane -- anyone signed in sees it, an admin turns it
     if (path === "/api/stop" && o.stops) {

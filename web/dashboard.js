@@ -131,7 +131,7 @@ function laneTile(l) {
     el("span", { class: "who" }, el("b", {}, (l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `lane ${l.lane}`)),
     el("span", { class: "what" }, working && held ? inline(`${held.id} ${held.title}`) : what),
     el("span", { class: `seen st-${w.state}` }, working ? (w.seen ? `AT WORK · SEEN ${w.seen.toUpperCase()}` : "AT WORK") : `${w.word.toUpperCase()}${w.when.toUpperCase()}`),
-    l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words).join("\n") }, `IN MIND · ${l.mind[0].words}`) : null);
+    l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words || RESTRICTED).join("\n") }, `IN MIND · ${l.mind[0].words || garble(l.mind[0])}`) : null);
   // E-29: its daemon speaks from the tile -- play on hover, beside the tile's own button (never inside it)
   const cell = el("div", { class: "lane-cell" }, tile, l.daemon != null ? speakButton(l.lane, l.daemonName ?? l.lane, l.daemon, () => "home") : null);
   cell.dataset.speaks = l.lane;
@@ -242,10 +242,19 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && voice?.d
 
 /** E-12: what a lane's daemon has in mind now -- its WORKING MEMORY, written by its sessions as they stop (tickets.py
  *  mind), about seven at most, the most lately thought of first. Shown to someone signed in only. Every word DRAFT. */
+const RESTRICTED = "This daemon has restricted access to this memory.";
+/** E-80: a memory the daemon keeps private. Its words never reach this page, so there is nothing here to make out. */
+function garble(h) {
+  let n = [...h.id].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7), out = "";
+  const next = (most) => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0, Math.floor((n / 2 ** 32) * most));
+  for (let left = 30 + next(24); left > 0; left--) out += out && !out.endsWith(" ") && next(6) === 0 ? " " : "▓▒░#%&@?¿§∆◊≠ЖѮ"[next(15)];
+  return out.trim();
+}
+const garbledLine = (h) => el("span", { class: "garbled", tabindex: 0, role: "note", title: RESTRICTED, "aria-label": RESTRICTED }, garble(h));
 function inMind(held) {
   if (held == null) return [];
   return [el("h3", {}, "IN MIND"), held.length
-    ? el("ul", { class: "mind-list" }, held.map((h) => el("li", {}, el("span", {}, h.words),
+    ? el("ul", { class: "mind-list" }, held.map((h) => el("li", {}, h.words ? el("span", {}, h.words, h.private && el("span", { class: "tag warn", title: "Only an admin sees this memory" }, "PRIVATE")) : garbledLine(h),
         el("small", { class: "dim" }, [h.from && h.from.toUpperCase(), ago(h.at)].filter(Boolean).join(" · ")))))
     : el("p", { class: "dim" }, "Nothing held just now: its sessions hold what is in flight, what waits on you and what comes next as they stop.")];
 }

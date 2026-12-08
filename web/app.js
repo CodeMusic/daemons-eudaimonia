@@ -162,6 +162,7 @@ async function openAdmin() {
   $("lanes-list").replaceChildren(...LANES.map((l) => el("option", { value: l })));
   await drawAccounts();
   await drawEgg();
+  await drawSight();
   $("admin").showModal();
 }
 
@@ -244,6 +245,19 @@ makeForm.addEventListener("submit", (ev) => {
   });
 });
 
+// E-80: who sees what the daemons have in mind, and the machines at work
+async function drawSight() {
+  $("sight-error").textContent = "";
+  $("sight").disabled = true;
+  try { $("sight").checked = (await api("GET", "/api/sight")).to === "observers"; $("sight").disabled = false; }
+  catch (e) { $("sight-error").textContent = e.message; }
+}
+$("sight").addEventListener("change", async (ev) => {
+  const box = ev.target;
+  $("sight-error").textContent = "";
+  try { await api("POST", "/api/sight", { to: box.checked ? "observers" : "admins" }); }
+  catch (e) { box.checked = !box.checked; $("sight-error").textContent = e.message; }
+});
 async function drawEgg() {
   const e = await api("GET", "/api/egg");
   $("egg-line").textContent = !e.set ? "No password is set, so the easter egg stays shut. Set one here."

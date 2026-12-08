@@ -49,6 +49,7 @@ import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields } from "./company.ts";
+import { Sight } from "./sight.ts";   // E-80
 import { Hr, HrSettings } from "./hr.ts";   // E-65
 import { Tests } from "./tests.ts";   // E-54
 import { laneKeys, Minds } from "./mind.ts";
@@ -206,7 +207,7 @@ const speaker = tickets ? new Speaker({
   hub, lane: (n) => tickets.lane(n), waiting: async () => (await tickets.board()).waiting,
   question: async (id) => { const t = await tickets.ticket(id); return t ? ticketQuestion(t) : null; },
   daemon: (lane) => { const id = accounts.agents().get(lane), d = id == null ? null : avatars.daemon(id); return d ? { species: d.id, name: d.name } : null; },
-  mind: (lane) => minds.held(lane).map((h) => h.words),
+  mind: (lane) => minds.held(lane).filter((h) => !h.private).map((h) => h.words),
   presence: (lane) => presence.of(lane),   // E-48: it says where it is, as the dashboard draws it
 }) : null;
 say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their own voices" : "THE DASHBOARD's daemons speak plainly, in words only: no hub");
@@ -238,7 +239,7 @@ const pay = async () => {
 void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
-const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+const server = makeServer({ play, sight: new Sight(join(data, "sight.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
