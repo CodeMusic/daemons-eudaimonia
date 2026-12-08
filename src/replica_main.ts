@@ -55,8 +55,10 @@ function runOnce() {
   running ??= (async (): Promise<Last | null> => {
     const t = Date.now();
     try {
-      const ran = await mirror.run({ whole: t - whole > WHOLE_MS });
-      if (t - whole > WHOLE_MS) whole = t;
+      const all = t - whole > WHOLE_MS;
+      if (all) whole = t - WHOLE_MS + 3600 * 1000;   // one that fails is tried again in an hour
+      const ran = await mirror.run({ whole: all });
+      if (all) whole = t;
       last = { at: ran.at, ok: true, ran, ms: Date.now() - t };
       if (ran.made || ran.changed || ran.notes || ran.links)
         say(`mirrored: ${ran.made} new, ${ran.changed} changed, ${ran.notes} notes, ${ran.links} links (${last.ms} ms)`);

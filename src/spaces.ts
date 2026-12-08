@@ -158,7 +158,7 @@ export class Spaces {
       case "make": return "made it";
       case "state": return `moved it to ${Object.values(s.form?.kinds ?? {}).flatMap((k) => k.states).find((x) => x.name === v)?.title ?? v}`;
       case "set": {
-        if (!e.field || e.field.startsWith("handle") || ["updated", "redmine", "opened", "author", "tracker"].includes(e.field)) return "";
+        if (!e.field || e.field.startsWith("handle") || ["updated", "redmine", "opened", "start", "author", "tracker"].includes(e.field)) return "";
         const val = v && typeof v === "object" && "text" in v ? String(v.text) : v == null || v === "" ? "nothing" : String(v);
         return e.field === "description" ? "rewrote its description" : `set ${titleOf(e.field).toLowerCase()} to ${val.length > 80 ? val.slice(0, 80) + "…" : val}`;
       }
