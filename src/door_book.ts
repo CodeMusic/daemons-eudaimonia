@@ -18,11 +18,11 @@ const get = redmineGet(rm.url, rm.key);
 type Any = Record<string, any>;
 
 const RUBY = `require 'json'; require 'digest'
-u = User.logged.status(1).to_a
+u = User.logged.to_a  # a locked account still wrote what it wrote; only an active one has a key
 puts 'BOOK' + JSON.generate({
   users: u.map { |x| {id: x.id, login: x.login, admin: false, firstname: x.firstname, lastname: x.lastname, created_on: x.created_on.utc.iso8601,
     custom_fields: x.visible_custom_field_values.map { |v| {id: v.custom_field.id, name: v.custom_field.name, value: v.value} }} },
-  keys: Token.where(action: 'api', user_id: u.reject(&:admin?).map(&:id)).map { |t| [Digest::SHA256.hexdigest(t.value), t.user_id] },
+  keys: Token.where(action: 'api', user_id: u.select { |x| x.active? && !x.admin? }.map(&:id)).map { |t| [Digest::SHA256.hexdigest(t.value), t.user_id] },
   floor: {issue: Issue.maximum(:id), journal: Journal.maximum(:id), version: Version.maximum(:id), relation: IssueRelation.maximum(:id)}})`;
 const said = execFileSync("docker", ["exec", "-i", "redmine-app", "bash", "-c",
   'f=$(mktemp) && cat > $f && chmod 644 $f && export SECRET_KEY_BASE="$REDMINE_SECRET_KEY_BASE" && gosu redmine bundle exec rails runner -e production $f; rm -f $f'],

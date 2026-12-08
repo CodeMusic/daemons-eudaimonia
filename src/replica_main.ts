@@ -50,8 +50,10 @@ if (!rm) { console.error(`praxis: no REDMINE_URL and REDMINE_KEY_PLAYGROUND in $
 mkdirSync(data, { recursive: true });
 // once PRAXIS has kept the tickets, the mirror must not run by mistake: Redmine's old ones would be written over its own
 const switched = join(data, "cutover");
-if (cutover) writeFileSync(switched, `${new Date().toISOString()}\n`, { flag: existsSync(switched) ? "a" : "w" });
-else if (existsSync(switched)) { console.error(`praxis: PRAXIS keeps the tickets (${switched}): start it with --cutover, or, to go back to Redmine, take that file away first`); process.exit(78); }
+if (!cutover && existsSync(switched)) {
+  console.error(`praxis: PRAXIS keeps the tickets, since ${readFileSync(switched, "utf8").split("\n")[0]}: start it with --door and --cutover. Never take ${switched} away unless every change since is in Redmine (src/door_back.ts): the mirror would write Redmine's old tickets over them`);
+  process.exit(78);
+}
 if (doorPort && !cutover && new URL(rm.url).port === String(doorPort)) { console.error("praxis: the mirror would read the door, not Redmine"); process.exit(78); }
 const db = new DatabaseSync(join(data, "praxis.sqlite"));
 db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
@@ -138,7 +140,9 @@ if (doorPort) {
   const bookFile = opt("--book", join(data, "door.json")), book = JSON.parse(readFileSync(bookFile, "utf8")) as Book;
   const count = db.prepare("SELECT COUNT(*) AS n FROM px_events"), stamp = () => (count.get() as { n: number }).n;
   const save = (b: Book) => { writeFileSync(bookFile + ".tmp", JSON.stringify(b, null, 1) + "\n", { mode: 0o600 }); renameSync(bookFile + ".tmp", bookFile); };
-  const door = new Door(praxis, past, mirror, book, { writes: cutover, stamp, save });
+  const door = new Door(praxis, past, mirror, book, { writes: cutover, stamp, save, log: say });
+  const odd = door.check();
+  if (odd.length) { console.error(`praxis: the door's book (${bookFile}) does not know ${odd.slice(0, 10).join("; ")}: make it again (src/door_book.ts)`); process.exit(78); }
   const at = createServer(async (req, res) => {
     const done = (a: Answer) => {
       if (a.to) { res.writeHead(a.code, { Location: a.to, "Cache-Control": "no-store" }); return res.end(); }
@@ -166,7 +170,10 @@ if (doorPort) {
     }
   });
   at.on("error", (e) => { console.error(`praxis: the door: ${e.message}`); process.exit(1); });
-  at.listen(doorPort, host, () => say(`the door on port ${doorPort}, ${cutover ? "taking changes: PRAXIS keeps the tickets" : "reading only: Redmine keeps the tickets"}`));
+  at.listen(doorPort, host, () => {
+    if (cutover) writeFileSync(switched, `${new Date().toISOString()}\n`, { flag: "a" });   // only once it is open: its first line is when the switch was
+    say(`the door on port ${doorPort}, ${cutover ? "taking changes: PRAXIS keeps the tickets" : "reading only: Redmine keeps the tickets"}`);
+  });
 }
 server.listen(port, host, () => {
   say(`replica ${praxis.replica}, its database in ${data}; ${cutover ? "mirroring nothing: the tickets are its own" : `mirroring ${rm.url} every ${every / 1000} s, as the playground lane`}`);

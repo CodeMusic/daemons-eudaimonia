@@ -25,6 +25,8 @@ export type Issue = {
 export type Get = <T>(path: string) => Promise<T>;
 export type Ran = { at: string; listed: number; made: number; changed: number; notes: number; links: number; skipped: string[] };
 
+/** the ids the door (door.ts) gives start here, so that none is one Redmine gave, or would give if the tickets went back to it */
+export const OURS = 1_000_000;
 /** who wrote what the mirror itself writes */
 export const MIRROR = "mirror";
 /** a ticket whole: everything Redmine will give with it */
@@ -158,12 +160,15 @@ export class Mirror {
   }
 
   // E-11: the door (door.ts) brings a change in as the mirror brings Redmine's, one ticket at a time
-  /** a ticket as Redmine would give it: only the journals and relations it carries are added */
-  take(i: Issue, p: (typeof PROJECTS)[number]): Ran {
+  /** tickets as Redmine would give them, all or none: only the journals and relations each carries are added. (The history is
+   *  kept first, so a crash in between leaves a change said that was not made, never one made and not said.) */
+  take(...all: [Issue, (typeof PROJECTS)[number]][]) {
     const ran: Ran = { at: new Date().toISOString(), listed: 1, made: 0, changed: 0, notes: 0, links: 0, skipped: [] }, spaces = this.spaces(), byId = this.byRedmineId(spaces);
     this.kept.clear();
-    this.together(() => { this.apply(i, p, spaces.get(p.ident)!, byId, ran); this.relate(i, byId, ran); });
-    return ran;
+    this.together(() => {
+      for (const [i, p] of all) { this.apply(i, p, spaces.get(p.ident)!, byId, ran); this.relate(i, byId, ran); }
+      if (ran.skipped.length) throw new Error(`PRAXIS would not take ${ran.skipped.join(", ")}`);
+    });
   }
   /** a ticket kept on the shelf, whole */
   setAside(i: Issue, ticket: string, project: string) {
@@ -262,7 +267,10 @@ export class Mirror {
     const k = space.form?.kinds[kind];
     if (!k || !k.states.some((s) => s.name === state)) { this.pass(i, ran, `${ticket} (a ${i.tracker.name} ${i.status.name})`); return; }
 
+    // a ticket the door opened, put back into Redmine (door_back.ts), has another of Redmine's ids now: its number is the same
     let it = byId.get(i.id) ?? null;
+    const twin = it ? null : this.px.numbered(space.id, Number(m[2]), kind);
+    if (twin && typeof twin.fields.redmine === "number" && twin.fields.redmine > OURS && i.id < OURS) it = twin;
     if (it && it.home !== space.id) {                // moved to another project: the old one archived, a new one made
       this.px.archive(it.id, true, { actor: MIRROR });
       byId.delete(i.id);
@@ -290,10 +298,10 @@ export class Mirror {
       if (moved) { it = this.px.item(it.id)!; byId.set(i.id, it); ran.changed++; }
     }
     // the journals' words, each once, with its own time and author
-    const kept = new Set(this.px.notes(it.id).map((n) => `${n.at}\u0000${n.text}`));
+    const kept = new Set(this.px.notes(it.id).map((n) => `${n.at}\u0000${n.actor}\u0000${n.text}`));
     for (const j of i.journals ?? []) {
       if (!j.notes?.trim()) continue;
-      const key = `${j.created_on}\u0000${j.notes}`;
+      const key = `${j.created_on}\u0000${actorOf(j.user)}\u0000${j.notes}`;
       if (kept.has(key)) continue;
       this.px.note(it.id, j.notes, { at: j.created_on, actor: actorOf(j.user) });
       kept.add(key);

@@ -58,7 +58,7 @@ test("a ticket is changed as Redmine changes one, and its history says what, whe
   const i = one(40);
   assert.deepEqual([i.status, i.assigned_to, i.priority.name, i.updated_on, i.closed_on], [STATUSES[2], { id: 7, name: "Lane art" }, "High", "2026-12-14T09:00:01Z", "2026-12-14T09:00:01Z"]);
   assert.deepEqual(i.journals.map((j: Any) => [j.id, j.user.name, j.notes, j.details.map((d: Any) => [d.name, d.old_value, d.new_value])]),
-    [[91, "Lane game", "Done.", [["status_id", "8", "6"], ["assigned_to_id", null, "7"], ["priority_id", "2", "3"], ["4", null, "DAEMONS@abc"]]]]);
+    [[1000001, "Lane game", "Done.", [["status_id", "8", "6"], ["assigned_to_id", null, "7"], ["priority_id", "2", "3"], ["4", null, "DAEMONS@abc"]]]]);
   const it = p.items(p.spaces().find((s) => s.prefix === "T")!.id)[0];
   assert.deepEqual([it.handle, it.state, it.fields.lane, it.fields.commits], ["T-1", "closed", "art", "DAEMONS@abc"]);
   // a note alone; nothing at all; opened again, it was still closed then
@@ -74,13 +74,13 @@ test("a ticket is changed as Redmine changes one, and its history says what, whe
 test("a ticket is opened; two sessions taking one number are told apart as Redmine's tool expects", async () => {
   const { ask, ticket, one, p } = await made();
   const a = ask("POST", "/issues.json", ticket("T-2", { assigned_to_id: 6 })), b = ask("POST", "/issues.json", ticket("T-2"));
-  assert.deepEqual([a.code, a.json.issue.id, b.json.issue.id], [201, 51, 52]);
+  assert.deepEqual([a.code, a.json.issue.id, b.json.issue.id], [201, 1000001, 1000002]);
   assert.deepEqual([a.json.issue.status.name, a.json.issue.author.name, a.json.issue.start_date], ["Backlog", "Lane game", "2026-12-14"]);
   const twins = () => ask("GET", "/issues.json?project_id=daemons&status_id=*&cf_1=T-2").json.issues.map((i: Any) => i.id);
-  assert.deepEqual(twins(), [52, 51]);
-  assert.equal(ask("PUT", "/issues/52.json", { issue: { status_id: 7, subject: "(id clash, see T-2) New", notes: "Taken.", custom_fields: [{ id: 1, value: "T-2-clash-52" }] } }).code, 204);
-  assert.deepEqual([twins(), one(52).status.name, one(52).journals.length], [[51], "Superseded", 1]);
-  assert.equal(ask("POST", "/issues.json", ticket("T-3")).json.issue.id, 53);
+  assert.deepEqual(twins(), [1000002, 1000001]);
+  assert.equal(ask("PUT", "/issues/1000002.json", { issue: { status_id: 7, subject: "(id clash, see T-2) New", notes: "Taken.", custom_fields: [{ id: 1, value: "T-2-clash-1000002" }] } }).code, 204);
+  assert.deepEqual([twins(), one(1000002).status.name, one(1000002).journals.length], [[1000001], "Superseded", 1]);
+  assert.equal(ask("POST", "/issues.json", ticket("T-3")).json.issue.id, 1000003);
   assert.deepEqual(p.items(p.spaces().find((s) => s.prefix === "T")!.id).map((i) => i.handle), ["T-1", "T-2", "T-3"]);
 });
 
@@ -88,15 +88,15 @@ test("a relation, a cycle and a lane's daemon", async () => {
   const { ask, ticket, one, b, saved } = await made();
   ask("POST", "/issues.json", ticket("T-2"));
   const relation = { relation: { issue_to_id: 40, relation_type: "relates" } };
-  assert.equal(ask("POST", "/issues/51/relations.json", relation).code, 201);
-  assert.equal(ask("POST", "/issues/51/relations.json", relation).code, 422);
-  assert.deepEqual([51, 40].map((n) => one(n).relations.map((r: Any) => [r.issue_id, r.issue_to_id])), [[[51, 40]], [[51, 40]]]);
-  assert.deepEqual(one(40).journals[0].details, [{ property: "relation", name: "relates", old_value: null, new_value: "51" }]);
+  assert.equal(ask("POST", "/issues/1000001/relations.json", relation).code, 201);
+  assert.equal(ask("POST", "/issues/1000001/relations.json", relation).code, 422);
+  assert.deepEqual([1000001, 40].map((n) => one(n).relations.map((r: Any) => [r.issue_id, r.issue_to_id])), [[[1000001, 40]], [[1000001, 40]]]);
+  assert.deepEqual(one(40).journals[0].details, [{ property: "relation", name: "relates", old_value: null, new_value: "1000001" }]);
   const v = ask("POST", "/projects/daemons/versions.json", { version: { name: "R2C1F", due_date: "2026-12-27", description: "It.", status: "open", sharing: "none" } });
-  assert.deepEqual([v.code, v.json.version.id], [201, 10]);
+  assert.deepEqual([v.code, v.json.version.id], [201, 1000001]);
   assert.equal(ask("POST", "/projects/daemons/versions.json", { version: { name: "R2C1F" } }).code, 422);
-  ask("PUT", "/issues/40.json", { issue: { fixed_version_id: 10 } });
-  assert.deepEqual(ask("GET", "/issues.json?fixed_version_id=10&status_id=*").json.issues.map((i: Any) => i.id), [40]);
+  ask("PUT", "/issues/40.json", { issue: { fixed_version_id: 1000001 } });
+  assert.deepEqual(ask("GET", "/issues.json?fixed_version_id=1000001&status_id=*").json.issues.map((i: Any) => i.id), [40]);
   assert.equal(ask("PUT", "/my/account.json", { user: { custom_fields: [{ id: 16, value: "TWO" }] } }).code, 204);
   assert.deepEqual([ask("GET", "/users/current.json").json.user.custom_fields[1].value, saved.length, b.users[1].custom_fields[1].value], ["TWO", 1, "ONE"]);
   assert.equal(ask("PUT", "/my/account.json", { user: { custom_fields: [{ id: 18, value: "Person" }] } }).code, 422);
@@ -113,4 +113,36 @@ test("what it does not know, it refuses, and changes nothing", async () => {
   for (const n of ["", "C-1", "T-x", "T-1a"]) assert.equal(ask("POST", "/issues.json", ticket(n)).code, 422, n);
   for (const [m, path] of [["DELETE", "/issues/40.json"], ["POST", "/users.json"], ["PUT", "/issues/999.json"], ["GET", "/issues/999.json"], ["GET", "/issues/999"]]) assert.equal(ask(m, path, {}).code, 404, path);
   assert.equal(JSON.stringify(one(40)), was);
+});
+
+test("two lanes say the same thing in the same second, and both are heard, in order; nobody is guessed", async () => {
+  const { ask, one, b, door, p } = await made();
+  door["o"].now = () => new Date("2026-12-14T10:00:00Z");
+  for (const u of b.users) assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "**Approve**" } }, u).code, 204);
+  ask("PUT", "/issues/40.json", { issue: { notes: "Then this.", status_id: 2 } });
+  assert.deepEqual(one(40).journals.map((j: Any) => [j.user.name, j.notes]), [["Lane game", "**Approve**"], ["Lane art", "**Approve**"], ["Lane game", "Then this."]]);
+  assert.deepEqual(door.check(), []);
+  b.users = b.users.slice(1);   // whoever opened it is gone from the book
+  assert.deepEqual(door.check(), ["lane:game, whom the book does not know"]);
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { notes: "x" } }).code, 404);
+  assert.equal(p.items(p.spaces().find((s) => s.prefix === "T")!.id)[0].fields.author, "lane:game");
+});
+test("a change PRAXIS will not take leaves no history behind", async () => {
+  const { p, past, door, ask } = await made();
+  const was = past.items(past.spaces()[0]?.id ?? "").length;
+  door["book"].statuses = [...door["book"].statuses, { id: 33, name: "Nowhere", is_closed: false }];
+  assert.throws(() => ask("PUT", "/issues/40.json", { issue: { status_id: 33 } }), /would not take/);
+  assert.equal(past.items(past.spaces()[0]?.id ?? "").length, was);
+  assert.equal(p.items(p.spaces().find((s) => s.prefix === "T")!.id)[0].state, "backlog");
+});
+
+test("a ticket the door opened, once it is back in Redmine under another id, is the same ticket; another's twin is not", async () => {
+  const { ask, ticket, p, past } = await made();
+  ask("POST", "/issues.json", ticket("T-2"));
+  const mirror = new Mirror(p, none, { past }), back = { ...FIRST, id: 41, subject: "T-2 New", custom_fields: [{ id: 1, name: "Ticket", value: "T-2" }] };
+  mirror.take([{ ...back, description: "From Redmine." } as never, PROJECTS[0]]);
+  const all = () => p.items(p.spaces().find((s) => s.prefix === "T")!.id).map((i) => [i.handle, i.fields.redmine, i.fields.description]);
+  assert.deepEqual(all(), [["T-1", 40, "Words."], ["T-2", 41, "From Redmine."]]);
+  assert.throws(() => mirror.take([{ ...FIRST, id: 42, description: "A twin." } as never, PROJECTS[0]]), /T-1/);
+  assert.equal(all()[0][2], "Words.");
 });

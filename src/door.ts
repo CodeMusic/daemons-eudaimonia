@@ -7,7 +7,7 @@
 // What it does not know how to answer, it refuses: a filter passed over would answer with the wrong tickets.
 import { createHash } from "node:crypto";
 import { type Item, type Praxis } from "./praxis.ts";
-import { actorOf, PAST, SHELF, shelvesOf, type Issue, type Mirror } from "./mirror.ts";
+import { actorOf, OURS, PAST, SHELF, shelvesOf, type Issue, type Mirror } from "./mirror.ts";
 import { PROJECTS } from "./redmine.ts";
 import { fieldName, kindName, stateName } from "./work.ts";
 
@@ -36,7 +36,7 @@ type Held = { item: Item | null; project: (typeof PROJECTS)[number]; json: Any }
 type Options = {
   /** Redmine's still: only reads are answered */ writes?: boolean;
   now?: () => Date; /** the same while PRAXIS has not changed */ stamp?: () => unknown;
-  /** the book changed: a lane's daemon */ save?: (b: Book) => void;
+  log?: (line: string) => void; /** the book changed: a lane's daemon */ save?: (b: Book) => void;
 };
 
 export class Door {
@@ -45,7 +45,7 @@ export class Door {
   private readonly mirror: Mirror;
   private readonly book: Book;
   private readonly o: Options;
-  private cache: { stamp: unknown; held: Map<number, Held>; past: Map<number, Any[]>; journal: number } | null = null;
+  private cache: { stamp: unknown; held: Map<number, Held>; past: Map<number, Any[]>; journal: number; issue: number } | null = null;
   constructor(px: Praxis, past: Praxis, mirror: Mirror, book: Book, o: Options = {}) {
     this.px = px; this.past = past; this.mirror = mirror; this.book = book; this.o = o;
   }
@@ -105,8 +105,11 @@ export class Door {
   }
   private person(actor: unknown): Named {
     const u = this.book.users.find((x) => actorOf({ id: x.id, name: `${x.firstname} ${x.lastname}` }) === actor);
-    return u ? { id: u.id, name: `${u.firstname} ${u.lastname}` } : { id: 0, name: "Anonymous" };
+    if (!u) throw new Error(`${String(actor)}, whom the book does not know`);   // never guessed: a change would write the guess back
+    return { id: u.id, name: `${u.firstname} ${u.lastname}` };
   }
+  /** who said a note: one the book does not know is nobody in particular, and is never written back */
+  private by(actor: unknown): Named { try { return this.person(actor); } catch { return { id: 0, name: "Anonymous" }; } }
   private kept(p: Praxis, name: string, kind: string): Item[] {
     return shelvesOf(p, name).flatMap((s) => p.items(s.id, { archived: false, kind }));
   }
@@ -114,33 +117,42 @@ export class Door {
     return this.kept(this.px, SHELF, "cycle").filter((x) => x.fields.project === ident).map((x) => JSON.parse(String(x.fields.whole)));
   }
 
+  private readonly odd = new Set<string>();
+  /** What the book does not know of what PRAXIS holds, if anything: the door is not opened on it. */
+  check(): string[] { this.cache = null; this.odd.clear(); this.held(); return [...this.odd]; }
+
   /** every ticket, as a list of Redmine's shows it, by Redmine's id */
   private held(): Map<number, Held> {
     const stamp = this.o.stamp ? this.o.stamp() : {};
     const cache = this.cache;
     if (cache && cache.stamp === stamp) return cache.held;
     const held = new Map<number, Held>(), spaces = this.mirror.spaces();
+    let issue = Math.max(OURS, this.book.floor.issue);
     for (const p of PROJECTS) {
       const s = spaces.get(p.ident);
       if (!s) continue;
       const versions = this.versions(p.ident);
-      for (const it of this.px.items(s.id, { archived: false })) if (!it.archived && typeof it.fields.redmine === "number")
-        held.set(it.fields.redmine, { item: it, project: p, json: this.shown(it, p, versions) });
+      for (const it of this.px.items(s.id, { archived: false })) if (!it.archived && typeof it.fields.redmine === "number") {
+        issue = Math.max(issue, it.fields.redmine);
+        try { held.set(it.fields.redmine, { item: it, project: p, json: this.shown(it, p, versions) }); }
+        catch (e) { this.odd.add((e as Error).message); this.o.log?.(`the door leaves out ${(e as Error).message}`); }   // that one, not all of them
+      }
     }
     for (const x of this.kept(this.px, SHELF, "ticket")) {
       const { journals: _, relations: _r, attachments: _a, watchers: _w, changesets: _c, children: _k, spent_hours: _s, total_spent_hours: _t, ...json } = JSON.parse(String(x.fields.whole)) as Any;
       const project = PROJECTS.find((p) => p.ident === x.fields.project);
+      issue = Math.max(issue, json.id);
       if (project && !held.has(json.id)) held.set(json.id, { item: null, project, json });
     }
     const past = new Map<number, Any[]>();
-    let journal = this.book.floor.journal;
+    let journal = Math.max(OURS, this.book.floor.journal);
     for (const x of this.kept(this.past, PAST, "history")) {
       const j = JSON.parse(String(x.fields.whole)) as Any;
       past.set(j.issue, [...(past.get(j.issue) ?? []), j]);
       journal = Math.max(journal, j.id);
     }
     for (const list of past.values()) list.sort((a, b) => a.id - b.id);
-    this.cache = { stamp, held, past, journal };
+    this.cache = { stamp, held, past, journal, issue };
     return held;
   }
 
@@ -148,7 +160,7 @@ export class Door {
     const f = it.fields as Any, book = this.book.projects[p.ident];
     const status = this.book.statuses.find((s) => stateName(s.name) === it.state), tracker = this.book.trackers.find((t) => kindName(t.name) === it.kind);
     const priority = this.book.priorities.find((x) => x.name === f.priority), version = versions.find((v) => v.name === f.cycle);
-    if (!status || !tracker || (f.cycle && !version)) throw new Error(`${it.handle} is in a state, of a kind or in a cycle the book does not know`);
+    if (!status || !tracker || (f.cycle && !version)) throw new Error(`${it.handle}, in a state, of a kind or in a cycle the book does not know`);
     return {
       id: f.redmine, project: { id: book.id, name: book.name }, tracker: { id: tracker.id, name: tracker.name },
       status: { id: status.id, name: status.name, is_closed: status.is_closed },
@@ -177,7 +189,7 @@ export class Door {
   private journals(h: Held): Any[] {
     this.held();
     const past = this.cache!.past.get(h.json.id) ?? [];
-    const said: Any[] = h.item ? this.px.notes(h.item.id).map((n) => ({ user: this.person(n.actor), notes: n.text, created_on: n.at, actor: n.actor }))
+    const said: Any[] = h.item ? this.px.notes(h.item.id).map((n) => ({ user: this.by(n.actor), notes: n.text, created_on: n.at, actor: n.actor }))
       : (this.shelf(h.json.id).journals ?? []).map((j: Any) => ({ ...j, actor: actorOf(j.user) }));
     // (two in one second by one person may be told apart wrongly: every word and change is there, and that is all that is asked)
     const rows = past.map((j) => {
@@ -308,7 +320,7 @@ export class Door {
     const tracker = blank(said.tracker_id) ? this.book.trackers[0] : this.pick(this.book.trackers, said.tracker_id, "tracker_id");
     const first = this.book.statuses.find((s) => s.name === tracker.default_status?.name) ?? this.book.statuses[0];
     const normal = this.book.priorities.find((x) => x.is_default) ?? this.book.priorities[0];
-    const id = Math.max(this.book.floor.issue, ...this.held().keys()) + 1;
+    const held = this.held(), id = this.cache!.issue + 1;
     const was = {
       id, project: { id: book.id, name: book.name }, tracker: { id: tracker.id, name: tracker.name }, status: { id: first.id, name: first.name, is_closed: first.is_closed },
       priority: { id: normal.id, name: normal.name }, author: this.me(who), subject: "", description: "", start_date: this.today(), due_date: null, done_ratio: 0,
@@ -321,27 +333,26 @@ export class Door {
     const m = TICKET.exec(this.ticketOf(json));
     if (!m || m[1] !== p.prefix) throw new No(422, `Ticket must be ${p.prefix}- and a number`);
     // two sessions at once: the second is set aside on the shelf, beside the first, until its tool has seen it and moves on
-    const taken = [...this.held().values()].some((h) => this.ticketOf(h.json) === this.ticketOf(json));
-    if (taken) this.mirror.setAside(json as Issue, this.ticketOf(json), ident); else this.take(json, p);
+    const taken = [...held.values()].some((h) => this.ticketOf(h.json) === this.ticketOf(json))
+      || !!this.px.numbered(this.mirror.spaces().get(ident)!.id, Number(m[2]), kindName(tracker.name));
+    if (taken) this.mirror.setAside(json as Issue, this.ticketOf(json), ident); else this.take([json, p]);
     this.cache = null;
     return { code: 201, json: { issue: this.find(id).json } };
   }
 
-  private take(json: Any, p: (typeof PROJECTS)[number]) {
-    const ran = this.mirror.take(json as Issue, p);
-    if (ran.skipped.length) throw new No(422, `PRAXIS would not take it: ${ran.skipped.join(", ")}`);
-  }
+  private take(...all: [Any, (typeof PROJECTS)[number]][]) { this.mirror.take(...(all as [Issue, (typeof PROJECTS)[number]][])); }
 
   private change(h: Held, said: Any, who: Person): Answer {
     const { json, details } = this.changed(h.json, h.project.ident, said), notes = text(said.notes);
     if (!details.length && !notes.trim()) return { code: 204 };
-    const now = this.now();
+    // never in the second of the ticket's last change, so what was said first is always read first
+    const now = [this.now(), clean(new Date(Date.parse(h.json.updated_on) + 1000))].sort()[1];
     json.updated_on = now;
     if (json.status.is_closed && !h.json.status.is_closed) json.closed_on = now;
     const journal = { id: this.nextJournal(), user: this.me(who), notes, created_on: now, private_notes: false, details };
     if (h.item) {
       if (this.ticketOf(json) !== this.ticketOf(h.json)) throw new No(422, "A ticket keeps its number");
-      this.take({ ...json, journals: [journal] }, h.project);
+      this.take([{ ...json, journals: [journal] }, h.project]);
     } else {
       const ticket = this.ticketOf(json), old = this.shelf(json.id);
       if (!ticket) throw new No(422, "A ticket keeps a number");
@@ -360,8 +371,7 @@ export class Door {
     const relation = { id: 0, issue_id: a.json.id, issue_to_id: b.json.id, relation_type: type, delay: type === "precedes" ? 0 : null };
     const back = type === "relates" ? type : type === "blocks" ? "blocked" : "follows", entry = (name: string, to: number) =>
       ({ id: this.nextJournal(), user: this.me(who), notes: "", created_on: this.now(), private_notes: false, details: [{ property: "relation", name, old_value: null, new_value: String(to) }] });
-    this.take({ ...a.json, journals: [entry(type, b.json.id)], relations: [relation] }, a.project);
-    this.take({ ...b.json, journals: [entry(back, a.json.id)] }, b.project);
+    this.take([{ ...a.json, journals: [entry(type, b.json.id)], relations: [relation] }, a.project], [{ ...b.json, journals: [entry(back, a.json.id)] }, b.project]);
     this.cache = null;
     return { code: 201, json: { relation } };
   }
@@ -374,7 +384,7 @@ export class Door {
     if (this.versions(ident).some((v) => v.name === name)) throw new No(422, "Name has already been taken");
     if (!blank(said.due_date) && !/^\d{4}-\d\d-\d\d$/.test(String(said.due_date))) throw new No(422, "due_date is not a day");
     const book = this.book.projects[ident], now = this.now();
-    const version = { id: Math.max(this.book.floor.version, ...all.map((x) => Number(x.fields.redmine))) + 1, project: { id: book.id, name: book.name }, name,
+    const version = { id: Math.max(OURS, this.book.floor.version, ...all.map((x) => Number(x.fields.redmine))) + 1, project: { id: book.id, name: book.name }, name,
       description: text(said.description), status: said.status ?? "open", due_date: said.due_date ?? null, sharing: said.sharing ?? "none", wiki_page_title: null, created_on: now, updated_on: now };
     this.mirror.cycle(version, ident);
     this.cache = null;
