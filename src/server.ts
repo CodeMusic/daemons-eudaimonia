@@ -333,11 +333,13 @@ export function makeServer(o: Options): Server {
 
     if (method === "GET" || method === "HEAD") {
       // E-67: the front door is a sign-in, with REGISTER; THE DASHBOARD, which anyone may read, is past it. Someone signed in
-      // is sent on, and so is anyone at the name dashboard.*. A link with a # keeps it (front.js, or the browser itself).
+      // is sent on to HOME (E-82), and anyone at the name dashboard.* to THE DASHBOARD. A link with a # keeps it (front.js, or the browser itself).
       if (path === "/" || path === "/index.html") {
-        if (path === "/" && !/^dashboard\./i.test(req.headers.host ?? "") && !o.accounts.who(cookie(req, COOKIE), null)) return file(res, join(o.web, "front.html"), "no-store");
-        res.writeHead(302, { Location: "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
+        const front = path === "/" && !/^dashboard\./i.test(req.headers.host ?? "");
+        if (front && !o.accounts.who(cookie(req, COOKIE), null)) return file(res, join(o.web, "front.html"), "no-store");
+        res.writeHead(302, { Location: front ? "/home" : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
+      if (path === "/home") return file(res, join(o.web, "home.html"), "no-cache");
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
       if (path === "/dashboard/") { res.writeHead(308, { Location: "/dashboard", ...HEADERS }).end(); return; }
       if (path === "/play" || /^\/play\/[A-Za-z0-9]{1,12}$/.test(path)) return o.play ? file(res, join(o.web, "play.html"), "no-cache", page) : notFound(res);   // E-66

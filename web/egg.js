@@ -1,6 +1,6 @@
 // THE EASTER EGG (C-437, the user 2026-11-20): your cart becomes a DAEMONS cart. Every word here is a DRAFT.
 //
-// A dim egg in THE RELEASES' corner opens it (E-7: it was a cart). Before the first cart choice, its door asks a
+// A dim egg in every page's corner (spot.js, E-85) opens it here, at /dashboard#egg. Before the first cart choice, its door asks a
 // riddle, and takes the answer -- its password -- in any case (accounts.ts). Then:
 // which cart do you own? FIRERED, LEAFGREEN or BOTH, drawn as carts. The others leave and the chosen turn into CONTENT
 // and CONTEXT; a cookie remembers them, so the next visit opens on your carts, with a line to forget them and start
@@ -309,4 +309,7 @@ async function closePlayer(now = false) {
 $("egg-player-close").addEventListener("click", () => closePlayer());
 $("egg-player").addEventListener("cancel", (ev) => { ev.preventDefault(); closePlayer(); });
 
-$("egg-spot").addEventListener("click", openEgg);
+const fromHash = () => { if (location.hash === "#egg") openEgg(); };
+addEventListener("hashchange", fromHash);
+$("egg").addEventListener("close", () => { if (location.hash === "#egg") history.replaceState(null, "", location.pathname); });
+fromHash();

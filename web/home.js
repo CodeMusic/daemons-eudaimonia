@@ -1,0 +1,26 @@
+// E-82: HOME. Who is here, then THE DASHBOARD's facts in the frame: what waits and who is working above, the rest below.
+import { $, api, el, plural } from "./ui.js";
+
+const r = await api("GET", "/api/me").catch(() => null);
+if (r && (!r.account || r.limited)) location.replace(r.account ? "/dashboard" : "/");   // a password to change is changed on THE DASHBOARD
+const me = r?.account;
+$("home-name").textContent = me?.name ?? "";
+// as THE DASHBOARD's own tabs (app.js, E-78)
+const fields = !!(me && r.fields && me.level !== "host" && me.kind === "person");
+$("home-fields").hidden = !fields;
+$("home-dmail").hidden = !(fields && me.admin);
+$("frame").hidden = !me || r.limited;
+$("home-signout").addEventListener("click", async () => { await api("POST", "/api/signout"); location.replace("/"); });
+
+const facts = (id, list) => $(id).replaceChildren(...list.filter(Boolean).map((f) => el("span", {}, f)));
+async function load() {
+  const [b, rel, m] = (await Promise.allSettled(["/api/board", "/api/releases", "/api/machines"].map((p) => api("GET", p)))).map((x) => x.value);
+  const board = b?.board, machines = m?.machines ?? [], busy = machines.filter((x) => x.stale || x.busy.length);
+  facts("top-facts", [board && `${board.waiting.length} waiting on you`, board && `${plural(board.lanes.filter((l) => l.working.length).length, "lane")} working`]);
+  facts("foot-facts", [board && `${plural(board.projects.reduce((n, p) => n + p.open, 0), "ticket")} open`, rel?.releases?.[0] && `newest release ${rel.releases[0].name}`,
+                       machines.length && (busy.length ? `look at ${busy.map((x) => x.name).join(", ")}` : "every machine well")]);
+}
+if (!$("frame").hidden) {
+  await load();
+  setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
+}

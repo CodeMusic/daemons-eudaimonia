@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- E-82 (the user, 2026-12-07): HOME, where signing in lands: THE DASHBOARD made small as a frame, a header above and a
+     banner below, and four panels inside it. home.js fills it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EUDAIMONIA</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/home.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="home">
+<div class="frame" id="frame" hidden>
+  <header><h1>EUDAIMONIA</h1><p class="facts" id="top-facts"></p><p class="facts"><span id="home-name"></span> <button id="home-signout" class="link">SIGN OUT</button></p></header>
+  <main>
+    <article class="panel"><h2><a class="cover" href="/dashboard">DASHBOARD</a></h2>
+      <p>Everything in motion: the work, the questions waiting, and what just shipped.</p></article>
+    <article class="panel" id="home-fields"><h2><a class="cover" href="/fields/">FIELDS &amp; D-MAIL</a></h2>
+      <p>Talk with your daemons: one, a team, or all of them in a Unified Field. D-Mail is the letters they send you.</p>
+      <p class="chips"><a class="chip" href="/fields/">FIELDS</a><a class="chip" id="home-dmail" href="/fields/dmail.html">D-MAIL</a></p></article>
+    <article class="panel"><h2><a class="cover" href="/play">CEREMONIES</a></h2>
+      <p>Where the company meets itself: to plan, to show, and to learn.</p>
+      <p class="chips"><a class="chip" href="/play">⛳️ GamePlan</a><a class="chip" href="/frm/">🎥 ShowCase</a><a class="chip" href="/play">🕹️ LevelUp++</a><a class="chip" href="/play">🪉 Fine-Tuning</a><span class="chip soon">🔋 PowerUp++ · soon</span><span class="chip soon">🍄 ExtraLife++ · soon</span></p></article>
+    <article class="panel soon"><h2>THE DIALS</h2>
+      <p>How we work, one setting at a time. A Fine-Tuning may turn a few of them. Coming soon.</p></article>
+  </main>
+  <footer><p class="facts" id="foot-facts"></p></footer>
+</div>
+</body>
+</html>
