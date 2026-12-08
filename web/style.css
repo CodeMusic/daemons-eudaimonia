@@ -596,3 +596,16 @@ a.chip:hover { border-color: var(--dim); }
 .frame .panel.soon { opacity: .75; }
 .frame .chip.soon { opacity: 1; border-style: dashed; font-size: inherit; }
 @media (max-width: 640px) { .frame > main { grid-template-columns: 1fr; grid-auto-rows: auto; align-content: start; } }
+
+/* T-786: THE DIALS */
+.dial-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+.dial { min-height: 0; }
+.dial label { display: block; font-weight: 600; margin-bottom: 6px; }
+.dial input, .dial select { width: 100%; box-sizing: border-box; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.dial-why { display: flex; gap: 8px; margin-top: 8px; }
+.dial-why[hidden] { display: none; }
+.dial p { margin: 6px 0; }
+.dial ul { margin: 6px 0 0; padding-left: 18px; }
+.dials main a { color: var(--accent); }
+.dials section h2 { margin: 28px 0 10px; }
+.dial .error:empty { display: none; }

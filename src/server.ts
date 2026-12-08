@@ -19,6 +19,7 @@
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now
+//   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
@@ -109,6 +110,7 @@ import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
 import type { Tests } from "./tests.ts";   // E-54
 import { toMerge } from "./merges.ts";   // E-58
+import type { Dials } from "./dials.ts";   // T-786
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
@@ -176,7 +178,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
-                        metronome?: MetronomeChoices | null };
+                        metronome?: MetronomeChoices | null;
+                        /** T-786: THE DIALS */ dials?: Dials | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -340,6 +343,7 @@ export function makeServer(o: Options): Server {
         res.writeHead(302, { Location: front ? "/home" : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
       if (path === "/home") return file(res, join(o.web, "home.html"), "no-cache");
+      if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
       if (path === "/dashboard/") { res.writeHead(308, { Location: "/dashboard", ...HEADERS }).end(); return; }
       if (path === "/play" || /^\/play\/[A-Za-z0-9]{1,12}$/.test(path)) return o.play ? file(res, join(o.web, "play.html"), "no-cache", page) : notFound(res);   // E-66
@@ -422,6 +426,12 @@ export function makeServer(o: Options): Server {
       if (!o.metronome || !o.laneOf) throw new Refused("This site keeps no choices for THE METRONOME.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin chooses.", 403);
       return json(res, o.metronome.view());
+    }
+    // T-786: a lane reads THE DIALS, and turns none
+    if (path === "/api/dials" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
+      return json(res, { dials: o.dials.view() });
     }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
     if (path === "/api/machines" && method === "POST") {
@@ -885,6 +895,16 @@ export function makeServer(o: Options): Server {
         const v = o.metronome.set(body);
         log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
         return json(res, v);
+      }
+    }
+    // T-786: THE DIALS -- anyone signed in sees them, an admin (a person) turns one
+    if (path === "/api/dials" && o.dials) {
+      if (method === "GET") return json(res, { dials: o.dials.view() });
+      if (method === "POST") {
+        if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
+        const dials = o.dials.turn(body, me.name);
+        log(`${addr} ${me.name} turned the dial ${body.dial}`);
+        return json(res, { dials });
       }
     }
     // E-58: STOP, for everything or one lane -- anyone signed in sees it, an admin turns it
