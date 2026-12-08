@@ -25,21 +25,47 @@ export function missingFor(p: Praxis, body: unknown): PxEvent[] {
   return p.missing(have, { limit, reaches: SENT });
 }
 
-/** the answer to POST /px/receive, { events }: what the asker gives -- never an event in a space `mirrored` names, nor
- *  one making a space under Redmine's prefixes (T, C, E), which only the mirror writes */
+const POSING = new Error("a space would pass for a mirrored one");
+/** the answer to POST /px/receive, { events }: what the asker gives -- never what changes a space `mirrored` names, or
+ *  anything in one, nor what makes a space under Redmine's prefixes (T, C, E, B), which only the mirror writes. An event
+ *  says which space it is in, but PRAXIS folds it by its item, so it is the item's own space that is asked. */
 export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Received {
   const events = Array.isArray((body as { events?: unknown })?.events) ? (body as { events: PxEvent[] }).events.slice(0, BATCH_MOST) : [];
+  const theirs = (id: unknown) => {
+    if (typeof id !== "string") return false;
+    const it = p.item(id);
+    return mirrored.has(id) || (!!it && (mirrored.has(it.space) || mirrored.has(it.home)));
+  };
+  let links: Set<string> | null = null;   // every link of theirs: only an unlink asks, and it may name any item
+  const linked = (id: unknown) => (links ??= new Set([...mirrored].flatMap((s) => p.items(s, { archived: false })).flatMap((i) => p.log(i.id))
+    .flatMap((e) => (e.op === "link" ? [e.id] : [])))).has(String(id));
   const ours = (e: PxEvent) => {
-    if (!e || typeof e !== "object" || mirrored.has(e.space)) return false;
-    const v = e.value as { kind?: unknown; prefix?: unknown } | undefined;
-    const theirs = (prefix: unknown) => MIRRORED.includes(String(prefix)) || prefix === "REDMINE";   // mirror.ts's shelf too
-    if (e.op === "make" && e.item === e.space && v?.kind === "space" && theirs(v.prefix)) return false;
-    if (e.op === "set" && e.item === e.space && e.field === "prefix" && theirs(e.value)) return false;
+    if (!e || typeof e !== "object" || mirrored.has(e.space) || theirs(e.item)) return false;
+    const v = (e.value && typeof e.value === "object" ? e.value : {}) as Record<string, unknown>;
+    if (e.op === "unlink") return !linked(v.link);
+    if (e.op === "propose" && v.op === "unlink") return !linked((v.value as { link?: unknown } | null)?.link);
+    if (e.op === "accept" || e.op === "decline") { const q = typeof v.proposal === "string" ? p.proposal(v.proposal) : null; return !q || !(theirs(q.item) || mirrored.has(q.space)); }
     return true;
   };
+  // a prefix, or a join, can be said in more ways than can be listed, so it is what they come to that is asked: one space
+  // that now passes for theirs, or that changes theirs, and none of it is taken
+  const reserved = (x: unknown) => MIRRORED.includes(String(x)) || x === "REDMINE";   // mirror.ts's shelf too
+  const posing = () => new Set(p.spaces().filter((s) => !mirrored.has(s.id) && (reserved(s.prefix) || mirrored.has(s.home)
+    || Object.values(s.form?.kinds ?? {}).some((k) => reserved(k.prefix)))).map((s) => s.id));
+  const real = () => JSON.stringify([...mirrored].map((id) => [p.space(id), p.items(id, { archived: false }).map((i) => [i, p.links(i.id), p.notes(i.id)])]));
+  // one of a newer format would be kept unread, and folded unasked by a later build: the replica is upgraded before its sites
+  if (events.some((e) => e && typeof e === "object" && px.formatOf(e as never) > px.FORMAT)) throw new Error("a newer format than this replica reads");
   const kept = events.filter(ours);
-  const r = p.receive(kept);
-  return { ...r, rejected: r.rejected + events.length - kept.length };
+  if (!kept.length) return { applied: 0, known: 0, rejected: events.length, newer: 0, ahead: 0 };
+  const was = posing(), stood = real();
+  let r: Received | null = null;
+  try {
+    p.transaction(() => {
+      r = p.receive(kept);
+      if (real() !== stood || [...posing()].some((id) => !was.has(id))) throw POSING;
+    });
+  } catch (e) { if (e !== POSING) throw e; return { applied: 0, known: 0, rejected: events.length, newer: 0, ahead: 0 }; }
+  return { ...r!, rejected: r!.rejected + events.length - kept.length };
 }
 
 // E-53: what changes the always-on replica (/px/receive, /px/mirror) asks a key, one for each site that writes to it, in
