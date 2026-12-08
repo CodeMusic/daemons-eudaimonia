@@ -706,7 +706,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
       if (!o.hr) return json(res, { hr: null });
       const a = who && !who.limited ? who.account : null, v = o.hr.view(!!a?.admin && a.kind === "person"), agents = o.accounts.agents();
-      return json(res, { hr: { ...v, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null }; }) } });
+      return json(res, { hr: { ...v, cadence: { daemon: v.cadence, daemonName: v.cadence == null ? null : o.avatars.daemon(v.cadence)?.name ?? null }, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null }; }) } });
     }
     if (path === "/api/tests" && method === "GET")
       return json(res, o.tests ? { tests: await o.tests.view() } : { tests: null, why: "This site reads no tests." });
@@ -848,6 +848,7 @@ export function makeServer(o: Options): Server {
       if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
       if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : o.companyLog.view("user"));
       if (method !== "POST" || path !== "/api/company/log") return notFound(res);
+      if (body.do === "cadence") avatar(body.daemon);   // T-777: a daemon there is
       o.companyLog.asUser(actorOf(me), body);
       log(`${addr} ${me.name} ruled in the company log: ${String(body.do)}`);
       return json(res, o.companyLog.view("user"));

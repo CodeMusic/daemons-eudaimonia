@@ -80,6 +80,6 @@ export class Hr {
     const fields = (this.o.fields ?? new Fields()).view().map((f) => ({ ...f, conductor: people.find((p) => p.field === f.id && p.role === "resolution-conductor")?.lane ?? null }));
     const released = this.o.releases().filter((r) => r.date && !r.sealed).map((r): Feed => ({ at: r.date!, lane: null, what: `${r.name} was released` }));
     const feed = [...v.entries.flatMap(told), ...released].sort((a, b) => b.at.localeCompare(a.at)).slice(0, FEED_MOST);
-    return { people, fields, feed, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };
+    return { people, fields, cadence: v.cadence, feed, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };
   }
 }
