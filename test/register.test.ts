@@ -276,5 +276,8 @@ test("E-67: the front page is for someone not signed in; a session, or the dashb
   const front = await call("GET", "/", undefined, at);
   assert.equal(front.status, 200);
   assert.match(String(front.body), /front\.js/);
-  for (const r of [await as("observer", "GET", "/", undefined, at), await call("GET", "/")]) assert.deepEqual([r.status, r.headers.location], [302, "/dashboard"]);
+  const back = await as("observer", "GET", "/", undefined, at), dash = await call("GET", "/");
+  assert.deepEqual([back.status, back.headers.location], [302, "/home"]);      // E-82
+  assert.deepEqual([dash.status, dash.headers.location], [302, "/dashboard"]);
+  assert.match(String((await call("GET", "/home", undefined, at)).body), /home\.js/);
 });

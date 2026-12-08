@@ -1,6 +1,7 @@
 // E-27: a demo's feedback, for a signed-in admin: a checkbox on each feature that opens a box to write in, and SUBMIT at the
 // bottom. E-28, for anyone: ASK ABOUT THIS FEATURE, a talk with a daemon who worked on it. Served beside a demo page by src/frm.ts; signed out, the page stays as it is. Every word DRAFT.
 import { api, el } from "./ui.js";
+import "./spot.js";
 
 const cycle = /\/(R\d+C\d+[FH])(?:%20| )/.exec(location.pathname)?.[1];
 const me = cycle ? await api("GET", "/api/me").catch(() => null) : null;
