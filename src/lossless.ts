@@ -6,7 +6,7 @@
 import { type Item, type Praxis } from "./praxis.ts";
 import { PROJECTS } from "./redmine.ts";
 import { fieldName, FORM_NAME, kindName, stateName } from "./work.ts";
-import { actorOf, SHELF, shelved, WHOLE, type Get } from "./mirror.ts";
+import { actorOf, historyOf, PAST, SHELF, shelved, shelvesOf, WHOLE, type Get } from "./mirror.ts";
 
 type Any = Record<string, any>;
 /** one sort of thing: how many Redmine holds, and which are not in PRAXIS, or not the same there */
@@ -43,7 +43,7 @@ async function pages<T>(get: Get, path: string, key: string): Promise<T[]> {
 
 /** Everything compared. Pull PRAXIS first and ask Redmine after: `asOf` is when the pull began, and a ticket changed since is
  *  only said to have moved. */
-export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an admin has looked: there are none */ noPrivateNotes?: boolean } = {}): Promise<Report> {
+export async function compare(px: Praxis, get: Get, asOf: string, o: { /** where the change history is */ past?: Praxis; /** an admin has looked: there are none */ noPrivateNotes?: boolean } = {}): Promise<Report> {
   const sorts: Record<string, Sort> = {}, extra: Record<string, string[]> = {}, moved: string[] = [], unseen: string[] = [];
   const see = (sort: string, ok: boolean, where: string) => {
     const s = (sorts[sort] ??= { held: 0, missing: [] });
@@ -66,8 +66,10 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
     }
   }
 
-  const shelf = px.spaces().find((s) => s.prefix === SHELF && s.form?.name === SHELF);
-  const kept = (kind: string, id: number) => (shelf ? px.items(shelf.id, { kind, archived: false }) : []).filter((x) => x.fields.redmine === id);
+  const shelf = new Map<string, Item[]>();
+  for (const [p, name] of [[px, SHELF], [o.past, PAST]] as const) for (const s of p ? shelvesOf(p, name) : [])
+    for (const x of p!.items(s.id, { archived: false })) { const k = `${x.kind} ${x.fields.redmine}`; shelf.set(k, [...(shelf.get(k) ?? []), x]); }
+  const kept = (kind: string, id: number) => shelf.get(`${kind} ${id}`) ?? [];
 
   const listed = new Map<number, string>();
   for (const p of PROJECTS)
@@ -88,10 +90,13 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
     const custom = (name: string) => (i.custom_fields as Any[] | undefined)?.find((f) => f.name === name)?.value;
     const ticket = String(custom("Ticket") || `#${i.id}`), it = byRedmine.get(i.id);
     if (fresh.has(i.id)) { moved.push(ticket); continue; }
+    for (const j of historyOf(i as { id: number })) {
+      const k = kept("history", j.id), same = k.length === 1 && alike(JSON.parse(String(k[0].fields.whole)), JSON.parse(JSON.stringify(j)));
+      for (const d of j.details as Any[]) see(history(d), same, ticket);
+    }
     const odd = !it && kept("ticket", i.id);
     if (odd && odd.length === 1) {       // not a plain number: kept whole, so compared whole, but for its change history
       see("ticket", alike(JSON.parse(String(odd[0].fields.whole)), JSON.parse(shelved(i))), ticket);
-      for (const j of (i.journals ?? []) as Any[]) for (const d of (j.details ?? []) as Any[]) see(history(d), false, ticket);
       continue;
     }
     see("ticket", !!it, ticket);
@@ -140,7 +145,6 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
               is(j.private_notes ? "private note" : "note", at >= 0 && !j.private_notes);   // PRAXIS's notes are all plain
               if (at >= 0) notes.splice(at, 1);     // each note answers for one journal
             }
-            for (const d of (j.details ?? []) as Any[]) is(history(d), false);
           }
           if (notes.length) over("note", `${ticket} (${notes.length})`);
           break;
