@@ -7,5 +7,5 @@ Object.assign(a.style, { position: "fixed", right: "10px", bottom: "8px", zIndex
                          fontSize: "18px", lineHeight: "1", padding: "6px", textDecoration: "none", transition: "opacity .3s" });
 for (const [on, o] of [["mouseenter", ".9"], ["mouseleave", ".3"], ["focus", ".9"], ["blur", ".3"]]) a.addEventListener(on, () => (a.style.opacity = o));
 // at /play it waits at the page's end, in a tab of its own: never over a control, never out of a session
-if (document.body.classList.contains("play")) { Object.assign(a.style, { position: "static", display: "block", textAlign: "right" }); a.target = "_blank"; }
+if (document.body.classList.contains("play")) { Object.assign(a.style, { position: "static", display: "block", width: "fit-content", marginLeft: "auto" }); a.target = "_blank"; }
 document.body.append(a);
