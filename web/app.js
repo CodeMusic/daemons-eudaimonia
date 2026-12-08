@@ -1,4 +1,4 @@
-// EUDAIMONIA's front page: who is signed in, SIGN IN, the forced first password change, YOUR ACCOUNT (a daemon for an
+// THE DASHBOARD's page (its front door is front.js): who is signed in, SIGN IN, the forced first password change, YOUR ACCOUNT (a daemon for an
 // avatar) and the admin's ACCOUNTS -- all in modals over THE DASHBOARD's frame (C-439, C-436). No library. THE EASTER
 // EGG is egg.js's, THE DASHBOARD dashboard.js's (it asks this file who is here, and borrows the daemon picker).
 import { $, api, el } from "./ui.js";
@@ -25,7 +25,7 @@ async function busy(form, fn) {
 async function refresh() {
   const r = await api("GET", "/api/me");
   me = r.account; limited = r.limited;
-  $("signin-open").hidden = $("register-open").hidden = !!me;
+  $("signin-open").hidden = !!me;
   const inside = me && !limited && me.level !== "host";   // E-78
   $("tab-fields").hidden = !(inside && r.fields && me.kind === "person"); $("tab-dmail").hidden = !(inside && r.fields && me.admin);
   $("admin-item").textContent = r.waiting ? `ACCOUNTS (${r.waiting} WAITING)` : "ACCOUNTS";
@@ -53,21 +53,6 @@ $("signin-form").addEventListener("submit", (ev) => {
     // C-507: signed in at THE DOWNDRIFT STUDIO's own name -- on to the studio (unless the password must change first)
     if (/^downdrift\./i.test(location.hostname) && !(await api("GET", "/api/me")).limited) { location.href = "/downdrift/"; return; }
     await refresh();
-  });
-});
-
-// E-78: REGISTER -- ask for an account, and wait for an admin
-$("register-open").addEventListener("click", () => {
-  const f = $("register-form");
-  f.reset(); error(f, null); f.hidden = false; $("register-done").hidden = true; $("register").showModal();
-});
-$("register-form").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  const f = ev.target;
-  busy(f, async () => {
-    if (f.password.value !== f.again.value) throw new Error("The two passwords are not the same.");
-    await api("POST", "/api/register", { name: f.name.value, password: f.password.value });
-    f.reset(); f.hidden = true; $("register-done").hidden = false;
   });
 });
 

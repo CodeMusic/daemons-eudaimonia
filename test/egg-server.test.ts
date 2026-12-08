@@ -33,8 +33,8 @@ const post = (path: string, body: unknown, cookie?: string) =>
   fetch(base + path, { method: "POST", body: JSON.stringify(body),
                        headers: { "Content-Type": "application/json", Origin: base, ...(cookie ? { Cookie: cookie } : {}) } });
 
-test("the front page may frame the playground's page, as the egg's player, and nothing else", async () => {
-  const csp = (await fetch(base + "/")).headers.get("content-security-policy") ?? "";
+test("THE DASHBOARD may frame the playground's page, as the egg's player, and nothing else", async () => {
+  const csp = (await fetch(base + "/dashboard")).headers.get("content-security-policy") ?? "";
   assert.match(csp, /frame-src http:\/\/\*:4999 https:\/\/\*:4999/);
   assert.match(csp, /frame-ancestors 'none'/);
   assert.doesNotMatch((await fetch(base + "/api/egg/carts")).headers.get("content-security-policy") ?? "", /frame-src/);

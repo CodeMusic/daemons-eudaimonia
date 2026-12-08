@@ -58,6 +58,26 @@ test("the front page is served with a strict content policy", async () => {
   assert.equal((await call("GET", "/../src/accounts.ts")).status, 404);
 });
 
+test("E-67: the front door is a sign-in with REGISTER; THE DASHBOARD is past it, for anyone, and someone signed in is sent on", async () => {
+  const at = (path: string, headers: Record<string, string> = {}) => new Promise<{ status: number; to: string; body: string }>((res, rej) => {
+    const [h, port] = host.split(":");
+    request({ host: h, port: Number(port), path, headers }, (r) => {
+      let body = "";
+      r.on("data", (d) => (body += d)).on("end", () => res({ status: r.statusCode ?? 0, to: r.headers.location ?? "", body }));
+    }).on("error", rej).end();
+  });
+  const door = await at("/");
+  assert.equal(door.status, 200);
+  assert.match(door.body, /id="register-open"/);
+  const dash = await at("/dashboard");
+  assert.equal(dash.status, 200);
+  assert.match(dash.body, /THE DASHBOARD/);
+  assert.match(dash.body, /id="signin-open"/);
+  assert.doesNotMatch(dash.body, /register/i);
+  for (const path of ["/index.html", "/dashboard/"]) assert.equal((await at(path)).to, "/dashboard");
+  assert.equal((await at("/", { Cookie: "nothing=1" })).status, 200);
+});
+
 test("a look-alike Host is refused before anything else", async () => {
   // fetch will not send a forged Host, so plain HTTP: a name pointed here by someone else's DNS (rebinding)
   const status = await new Promise<number>((res, rej) => {

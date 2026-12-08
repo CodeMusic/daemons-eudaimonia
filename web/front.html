@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- E-67: EUDAIMONIA's front door, for someone not signed in (anyone else is sent on to /dashboard): SIGN IN, REGISTER
+     (only here), and the way to THE DASHBOARD, which anyone may read. front.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EUDAIMONIA</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/front.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="front">
+<main>
+  <h1>EUDAIMONIA</h1>
+  <p class="sub">PRAXIS and ARETE, held together</p>
+  <form id="signin-form" class="panel" method="post">
+    <h2><img class="sprite" src="/art/player/instinct.png" width="48" height="48" alt="">SIGN IN</h2>
+    <label>Name <input name="name" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button type="button" id="register-open">REGISTER</button><button class="primary">SIGN IN</button></div>
+  </form>
+  <p><a href="/dashboard">See THE DASHBOARD</a></p>
+</main>
+<dialog id="register" aria-labelledby="register-title">
+  <form method="dialog" id="register-form">
+    <h2 id="register-title">REGISTER</h2>
+    <p class="dim">Ask for an account. An admin approves it before it works.</p>
+    <label>Name <input name="name" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+    <label>Password, ten characters or more <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label>The password again <input name="again" type="password" autocomplete="new-password" minlength="10" required></label>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button type="button" data-close>CANCEL</button><button class="primary" value="go">ASK</button></div>
+  </form>
+  <div id="register-done" hidden>
+    <h2>YOU'VE ASKED</h2>
+    <p><b>An admin must approve it before you can sign in.</b></p>
+    <p>Sign in to see where it stands: it says if it is still waiting. If it says the name and password don't match, the name was taken or an admin said no.</p>
+    <div class="actions"><button class="primary" data-close>CLOSE</button></div>
+  </div>
+</dialog>
+</body>
+</html>

@@ -28,6 +28,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Linear } from "./linear.ts";   // E-66
 import { Play } from "./play_server.ts";   // E-66
+import { Dials } from "./dials.ts";   // T-786
 import { MetronomeChoices } from "./metronome.ts";   // E-57
 import { Stops } from "./stop.ts";   // E-58
 import { CodeReader, secretsFrom } from "./code.ts";   // E-81
@@ -223,7 +224,7 @@ say(tiiny ? `THE TIINY answers Redmine's readers through ${model!.name} at ${mod
 
 // E-66, T-785: the sessions at /play. Their words are kept where no backup looks, and only until they end.
 const PLAY_DIR = process.env.EUDAIMONIA_PLAY || join(homedir(), ".cache", "daemons", "play");
-const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
+const PUBLIC_HOSTS = (process.env.EUDAIMONIA_PUBLIC_HOSTS ?? "dashboard.daemons.codemusic.ca,eudaimonia.daemons.codemusic.ca,downdrift.daemons.codemusic.ca").split(",").map((h) => h.trim()).filter(Boolean);
 // E-66: a host's Linear. Whoever runs this site makes an application in Linear's settings (README) and gives its client id here
 const LINEAR_BACK = process.env.EUDAIMONIA_LINEAR_BACK || `https://${PUBLIC_HOSTS[0]}/play/linear`;
 const linear = process.env.EUDAIMONIA_LINEAR_CLIENT && (PUBLIC_HOSTS[0] || process.env.EUDAIMONIA_LINEAR_BACK)
@@ -246,7 +247,7 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
-const server = makeServer({ play, metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+const server = makeServer({ play, dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
