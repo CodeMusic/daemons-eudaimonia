@@ -20,6 +20,11 @@ const OWN: Record<string, { type: "text" | "long" | "number" | "date"; title: st
 /** custom fields that are not text */
 const TYPED: Record<string, "number" | "long"> = { order: "number", commits: "long", extra_cells: "long" };
 
+/** E-41: what else Redmine says of a ticket, beside its custom fields: the cycle it is in (a "version") and its first day */
+export const REDMINE_ALSO = ["Cycle", "Start"];
+/** the fields every ticket has, by name */
+export const OWN_FIELDS = Object.keys(OWN);
+
 /** "In progress" -> in-progress, "Needs decision" -> needs-decision */
 export const stateName = (status: string) => status.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /** where each of Redmine's statuses sits among the engine's four phases (a state is never "failed") */

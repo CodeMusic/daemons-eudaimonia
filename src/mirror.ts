@@ -7,9 +7,9 @@
 // It only reads Redmine and only writes PRAXIS, and it is the only writer of these spaces: one replica runs it (on
 // roverbyteseer, beside Redmine) and the rest receive what it made. A run asks Redmine only for what changed since the
 // newest ticket the spaces hold, and writes only what differs, so running it twice changes nothing the second time.
-import { type Item, type Praxis, type Space } from "./praxis.ts";
+import { type Form, type Item, type Praxis, type Space } from "./praxis.ts";
 import { PROJECTS } from "./redmine.ts";
-import { FORM_NAME, fieldName, kindName, sameForm, stateName, workForm, type Lists } from "./work.ts";
+import { FORM_NAME, fieldName, kindName, OWN_FIELDS, REDMINE_ALSO, sameForm, stateName, workForm, type Lists } from "./work.ts";
 
 type User = { id: number; name: string };
 type Journal = { id: number; user: User; notes?: string | null; created_on: string };
@@ -18,6 +18,7 @@ export type Issue = {
   id: number; subject: string; description?: string | null; project: { id: number; name: string };
   tracker: { id: number; name: string }; status: { id: number; name: string }; priority?: { id: number; name: string };
   author?: User; assigned_to?: User; custom_fields?: { id: number; name: string; value: unknown }[];
+  fixed_version?: { id: number; name: string }; start_date?: string | null;
   created_on: string; updated_on: string; closed_on?: string | null; journals?: Journal[]; relations?: Relation[];
 };
 /** a GET of Redmine's API, answering its JSON */
@@ -26,7 +27,18 @@ export type Ran = { at: string; listed: number; made: number; changed: number; n
 
 /** who wrote what the mirror itself writes */
 export const MIRROR = "mirror";
+/** a ticket whole: everything Redmine will give with it */
+export const WHOLE = "journals,relations,attachments,watchers,changesets";
 const FETCH_AT_ONCE = 6;
+
+/** E-41: REDMINE'S SHELF, a space of its own for what no ticket's page can hold: each cycle (Redmine's versions), and each
+ *  ticket whose id is not a plain number (T-184a), whole, as Redmine gives it. PRAXIS numbers everything in a space, so among
+ *  the tickets these would take the next ticket's number. Its form is not WORK, so no page draws it. */
+export const SHELF = "REDMINE";
+const SHELF_FORM: Form = { name: SHELF, version: 1, kinds: Object.fromEntries([["cycle", "Cycle"], ["ticket", "Ticket"]].map(([k, title]) =>
+  [k, { title, states: [{ name: "kept", phase: "open" as const }], fields: { redmine: { type: "number" as const, title: "Redmine's id" }, project: { type: "text" as const, title: "Project" }, whole: { type: "text" as const, title: "As Redmine gives it" } } }])) };
+/** a ticket as the shelf keeps it: whole, but for its change history (the user's to decide) */
+export const shelved = (i: object) => JSON.stringify(i, (k, v) => (k === "details" ? undefined : v));
 
 /** a Redmine user as PRAXIS's actor: a lane by its name (lane:app), the sessions as such, anyone else by number only */
 export function actorOf(u: User | null | undefined): string {
@@ -57,19 +69,33 @@ export class Mirror {
     return out;
   }
 
-  /** One run: what changed in Redmine since the last, brought in. */
-  async run(): Promise<Ran> {
+  shelf(): Space | null { return this.px.spaces().find((s) => s.prefix === SHELF && s.form?.name === SHELF) ?? null; }
+
+  /** One thing on the shelf, made or brought up to date. */
+  private keep(kind: "cycle" | "ticket", id: number, title: string, project: string, whole: string, ran: Ran) {
+    const s = this.shelf() ?? this.px.space(this.px.makeSpace({ title: "Redmine's shelf", prefix: SHELF, form: SHELF_FORM, reach: "home", actor: MIRROR }))!;
+    const it = this.px.items(s.id, { kind, archived: false }).find((x) => x.fields.redmine === id);
+    if (!it) { this.px.make(s.id, kind, { title, redmine: id, project, whole }, { actor: MIRROR }); ran.made++; return; }
+    let moved = false;
+    if (it.title !== title) { this.px.set(it.id, "title", title, { actor: MIRROR }); moved = true; }
+    for (const [f, v] of [["project", project], ["whole", whole]]) if (it.fields[f] !== v) { this.px.set(it.id, f, v, { actor: MIRROR }); moved = true; }
+    if (moved) ran.changed++;
+  }
+
+  /** One run: what changed in Redmine since the last, brought in -- or, `whole`, every ticket read again: a relation is made,
+   *  and a cycle changed, without marking a ticket changed. */
+  async run(o: { whole?: boolean } = {}): Promise<Ran> {
     const ran: Ran = { at: new Date().toISOString(), listed: 0, made: 0, changed: 0, notes: 0, links: 0, skipped: [] };
     const had = this.spaces();
     // what changed, per project: the newest ticket a space holds says where the last run reached
     const changed = new Map<string, Issue[]>();
     for (const p of PROJECTS) {
-      const s = had.get(p.ident), since = s ? this.since(s.id) : null;
+      const s = had.get(p.ident), since = s && !o.whole ? this.since(s.id) : null;
       changed.set(p.ident, await this.list(p.ident, since));
       ran.listed += changed.get(p.ident)!.length;
     }
     // the form, from Redmine's lists and every field a changed ticket carries (and every one the form had)
-    const fields = new Set<string>();
+    const fields = new Set<string>(REDMINE_ALSO);
     for (const s of had.values()) for (const k of Object.values(s.form?.kinds ?? {})) for (const f of Object.values(k.fields ?? {})) fields.add(f.title ?? "");
     for (const list of changed.values()) for (const i of list) for (const f of i.custom_fields ?? []) fields.add(f.name);
     const form = workForm({ ...(await this.lists()), fields: [...fields].filter((f) => f && !OWN_TITLES.has(f)) });
@@ -91,7 +117,7 @@ export class Mirror {
     for (const p of PROJECTS) {
       // a ticket listed again only because it sits at the edge of the last run (its update is the newest one held) is
       // the same ticket: its journals cannot have moved without its update moving too, so it is not read again
-      const list = changed.get(p.ident)!.filter((i) => byId.get(i.id)?.fields.updated !== i.updated_on && this.passed.get(i.id) !== i.updated_on);
+      const list = changed.get(p.ident)!.filter((i) => o.whole || byId.get(i.id)?.fields.updated !== i.updated_on && this.passed.get(i.id) !== i.updated_on);
       for (let at = 0; at < list.length; at += 100) {
         const page = await this.fetchAll(list.slice(at, at + 100).map((i) => i.id));
         this.px.transaction(() => { for (const i of page) this.apply(i, p, spaces.get(p.ident)!, byId, ran); });
@@ -99,6 +125,10 @@ export class Mirror {
       }
     }
     this.px.transaction(() => { for (const i of full) this.relate(i, byId, ran); });
+    if (o.whole) for (const p of PROJECTS) {
+      const { versions } = await this.get<{ versions: { id: number; name: string }[] }>(`/projects/${p.ident}/versions.json`);
+      this.px.transaction(() => { for (const v of versions) this.keep("cycle", v.id, v.name, p.ident, JSON.stringify(v), ran); });
+    }
     return ran;
   }
 
@@ -137,7 +167,7 @@ export class Mirror {
     let next = 0;
     const worker = async () => {
       for (let k = next++; k < ids.length; k = next++)
-        out[k] = (await this.get<{ issue: Issue }>(`/issues/${ids[k]}.json?include=journals,relations`)).issue;
+        out[k] = (await this.get<{ issue: Issue }>(`/issues/${ids[k]}.json?include=${WHOLE}`)).issue;
     };
     await Promise.all(Array.from({ length: Math.min(FETCH_AT_ONCE, ids.length) }, worker));
     return out;
@@ -150,12 +180,15 @@ export class Mirror {
   }
 
   /** what a ticket says, as the WORK form's fields */
-  private wanted(i: Issue): Record<string, unknown> {
-    const want: Record<string, unknown> = {
+  private wanted(i: Issue, form: Form | null): Record<string, unknown> {
+    const want: Record<string, unknown> = {};
+    for (const k of Object.values(form?.kinds ?? {})) for (const f of Object.keys(k.fields ?? {})) if (!OWN_FIELDS.includes(f)) want[f] = null;   // one it no longer has
+    Object.assign(want, {
       description: i.description ?? "", priority: i.priority?.name ?? null, lane: laneOf(i.assigned_to),
       author: actorOf(i.author), tracker: i.tracker.name, redmine: i.id,
       opened: i.created_on, updated: i.updated_on, closed: i.closed_on ?? null,
-    };
+      cycle: i.fixed_version?.name ?? null, start: i.start_date ?? null,
+    });
     for (const f of i.custom_fields ?? []) {
       const k = fieldName(f.name);
       let v: unknown = Array.isArray(f.value) ? f.value.join(", ") : f.value;
@@ -169,10 +202,11 @@ export class Mirror {
   private apply(i: Issue, p: (typeof PROJECTS)[number], space: Space, byId: Map<number, Item>, ran: Ran) {
     const ticket = i.custom_fields?.find((f) => f.name === "Ticket")?.value;
     const m = typeof ticket === "string" ? /^([A-Z]+)-(\d+)$/.exec(ticket) : null;
-    if (!m || m[1] !== p.prefix) { this.pass(i, ran, `#${i.id} (${ticket ?? "no Ticket field"})`); return; }
+    if (typeof ticket === "string" && ticket && (!m || m[1] !== p.prefix)) { this.keep("ticket", i.id, ticket, p.ident, shelved(i), ran); this.passed.set(i.id, i.updated_on); return; }
+    if (!m) { this.pass(i, ran, `#${i.id} (${ticket ?? "no Ticket field"})`); return; }
     const kind = kindName(i.tracker.name), state = stateName(i.status.name);
     const title = i.subject.startsWith(ticket + " ") ? i.subject.slice(String(ticket).length + 1) : i.subject;
-    const want = this.wanted(i);
+    const want = this.wanted(i, space.form);
     const finisher = actorOf(i.assigned_to);
     const k = space.form?.kinds[kind];
     if (!k || !k.states.some((s) => s.name === state)) { this.pass(i, ran, `${ticket} (a ${i.tracker.name} ${i.status.name})`); return; }

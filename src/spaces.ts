@@ -132,7 +132,7 @@ export class Spaces {
     const fields = Object.entries(kind?.fields ?? {})
       // what the head shows already, and the TODO mirror's bookkeeping, are not shown again
       .filter(([k]) => !["description", "redmine", "opened", "updated", "closed", "author", "tracker", "lane", "priority", "order",
-                         "ticket", "run", "shown_as", "extra_cells", "row_tail", "cf_state"].includes(k))
+                         "ticket", "run", "start", "shown_as", "extra_cells", "row_tail", "cf_state"].includes(k))
       .map(([k, f]) => ({ key: k, name: f.title ?? k, value: text(it.fields[k]) }));
     return {
       ...row, space: s.prefix, spaceTitle: s.title, mirrored: this.mirrored(s), description: text(it.fields.description),
@@ -158,7 +158,7 @@ export class Spaces {
       case "make": return "made it";
       case "state": return `moved it to ${Object.values(s.form?.kinds ?? {}).flatMap((k) => k.states).find((x) => x.name === v)?.title ?? v}`;
       case "set": {
-        if (!e.field || e.field.startsWith("handle") || ["updated", "redmine", "opened", "author", "tracker"].includes(e.field)) return "";
+        if (!e.field || e.field.startsWith("handle") || ["updated", "redmine", "opened", "start", "author", "tracker"].includes(e.field)) return "";
         const val = v && typeof v === "object" && "text" in v ? String(v.text) : v == null || v === "" ? "nothing" : String(v);
         return e.field === "description" ? "rewrote its description" : `set ${titleOf(e.field).toLowerCase()} to ${val.length > 80 ? val.slice(0, 80) + "…" : val}`;
       }

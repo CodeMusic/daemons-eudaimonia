@@ -6,7 +6,7 @@
 import { type Item, type Praxis } from "./praxis.ts";
 import { PROJECTS } from "./redmine.ts";
 import { fieldName, FORM_NAME, kindName, stateName } from "./work.ts";
-import { actorOf, type Get } from "./mirror.ts";
+import { actorOf, SHELF, shelved, WHOLE, type Get } from "./mirror.ts";
 
 type Any = Record<string, any>;
 /** one sort of thing: how many Redmine holds, and which are not in PRAXIS, or not the same there */
@@ -27,6 +27,10 @@ const DERIVED = new Set(["total_estimated_hours", "total_spent_hours", "children
 const ALWAYS = new Set(["priority", "author", "tracker", "redmine", "opened", "updated"]);
 /** what a journal is made of, each compared below */
 const JOURNAL = new Set(["id", "user", "notes", "created_on", "private_notes", "details"]);
+const history = (d: Any) => `history: ${d.property === "cf" ? "custom field" : d.property === "attr" ? d.name : d.property}`;
+/** the same, whatever order their keys came in */
+const alike = (a: unknown, b: unknown): boolean => a === b || (!!a && !!b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b)
+  && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => alike((a as Any)[k], (b as Any)[k])));
 
 async function pages<T>(get: Get, path: string, key: string): Promise<T[]> {
   const out: T[] = [];
@@ -39,7 +43,7 @@ async function pages<T>(get: Get, path: string, key: string): Promise<T[]> {
 
 /** Everything compared. Pull PRAXIS first and ask Redmine after: `asOf` is when the pull began, and a ticket changed since is
  *  only said to have moved. */
-export async function compare(px: Praxis, get: Get, asOf: string): Promise<Report> {
+export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an admin has looked: there are none */ noPrivateNotes?: boolean } = {}): Promise<Report> {
   const sorts: Record<string, Sort> = {}, extra: Record<string, string[]> = {}, moved: string[] = [], unseen: string[] = [];
   const see = (sort: string, ok: boolean, where: string) => {
     const s = (sorts[sort] ??= { held: 0, missing: [] });
@@ -62,6 +66,9 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
     }
   }
 
+  const shelf = px.spaces().find((s) => s.prefix === SHELF && s.form?.name === SHELF);
+  const kept = (kind: string, id: number) => (shelf ? px.items(shelf.id, { kind, archived: false }) : []).filter((x) => x.fields.redmine === id);
+
   const listed = new Map<number, string>();
   for (const p of PROJECTS)
     for (const i of await pages<Any>(get, `/issues.json?project_id=${p.ident}&subproject_id=!*&status_id=*&sort=id`, "issues")) listed.set(i.id, p.ident);
@@ -71,7 +78,7 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
   let next = 0;
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let k = next++; k < ids.length; k = next++)
-      issues[k] = (await get<Any>(`/issues/${ids[k]}.json?include=journals,relations,attachments,watchers,changesets`)).issue;
+      issues[k] = (await get<Any>(`/issues/${ids[k]}.json?include=${WHOLE}`)).issue;
   }));
   const fresh = new Set(issues.filter((i) => i.updated_on >= asOf).map((i) => i.id as number));
   const relations = new Map<number, Any>(), people = new Map<string, string>();
@@ -81,12 +88,20 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
     const custom = (name: string) => (i.custom_fields as Any[] | undefined)?.find((f) => f.name === name)?.value;
     const ticket = String(custom("Ticket") || `#${i.id}`), it = byRedmine.get(i.id);
     if (fresh.has(i.id)) { moved.push(ticket); continue; }
+    const odd = !it && kept("ticket", i.id);
+    if (odd && odd.length === 1) {       // not a plain number: kept whole, so compared whole, but for its change history
+      see("ticket", alike(JSON.parse(String(odd[0].fields.whole)), JSON.parse(shelved(i))), ticket);
+      for (const j of (i.journals ?? []) as Any[]) for (const d of (j.details ?? []) as Any[]) see(history(d), false, ticket);
+      continue;
+    }
     see("ticket", !!it, ticket);
     for (const r of i.relations ?? []) relations.set(r.id, r);
     const f = it?.fields ?? {}, is = (name: string, ok: boolean) => see(name, !!it && ok, ticket);
 
     // what Redmine has emptied, or no longer gives a ticket at all, PRAXIS holds nothing of either
     const given = new Set((i.custom_fields as Any[] | undefined ?? []).filter((c) => !empty(c.value)).map((c) => fieldName(c.name)));
+    if (i.fixed_version) given.add("cycle");
+    if (!empty(i.start_date)) given.add("start");
     if (i.assigned_to) given.add("lane");
     if (!empty(i.description)) given.add("description");
     if (!empty(i.closed_on)) given.add("closed");
@@ -107,6 +122,8 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
         case "created_on": is(k, f.opened === v); break;
         case "updated_on": is(k, f.updated === v); break;
         case "closed_on": if (!empty(v)) is(k, f.closed === v); break;
+        case "fixed_version": is(k, f.cycle === v.name); break;
+        case "start_date": if (!empty(v)) is(k, f.start === v); break;
         case "custom_fields":
           for (const c of v as Any[]) if (!empty(c.value)) {
             const had = f[fieldName(c.name)], want = Array.isArray(c.value) ? c.value.join(", ") : c.value;
@@ -123,7 +140,7 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
               is(j.private_notes ? "private note" : "note", at >= 0 && !j.private_notes);   // PRAXIS's notes are all plain
               if (at >= 0) notes.splice(at, 1);     // each note answers for one journal
             }
-            for (const d of (j.details ?? []) as Any[]) is(`history: ${d.property === "cf" ? "custom field" : d.property === "attr" ? d.name : d.property}`, false);
+            for (const d of (j.details ?? []) as Any[]) is(history(d), false);
           }
           if (notes.length) over("note", `${ticket} (${notes.length})`);
           break;
@@ -156,7 +173,10 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
                                              ["wiki", "wiki/index", "wiki_pages", "wiki page"], ["files", "files", "files", "file"], ["news", "news", "news", "news"],
                                              ["documents", "documents", "documents", "document"], ["boards", "boards", "boards", "forum"], ["time_tracking", "time_entries", "time_entries", "time entry"]]) {
       if (!on.has(module)) { if (module === "issue_tracking") unseen.push(`${p.ident}/${path}`); continue; }
-      try { for (const x of await pages<Any>(get, `/projects/${p.ident}/${path}.json`, key)) see(sort, false, `${p.ident} #${x.id ?? "?"}`); }
+      try { for (const x of await pages<Any>(get, `/projects/${p.ident}/${path}.json`, key)) {
+        const has = path === "versions" ? kept("cycle", x.id) : [];
+        see(sort, has.length === 1 && has[0].fields.project === p.ident && alike(JSON.parse(String(has[0].fields.whole)), x), `${p.ident} #${x.id ?? "?"}`);
+      } }
       catch (e) { if (!/ answered 40[346] /.test((e as Error).message)) throw e; unseen.push(`${p.ident}/${path}`); }
     }
   }
@@ -167,7 +187,7 @@ export async function compare(px: Praxis, get: Get, asOf: string): Promise<Repor
   for (const p of PROJECTS) {
     const roles = mine.get((await get<Any>(`/projects/${p.ident}.json`)).project.id) ?? [];
     for (const id of roles) if (!may.has(id)) may.set(id, ((await get<Any>(`/roles/${id}.json`)).role.permissions as string[]).includes("view_private_notes"));
-    if (!me.admin && !roles.some((id) => may.get(id))) unseen.push(`${p.ident}'s private notes`);
+    if (!o.noPrivateNotes && !me.admin && !roles.some((id) => may.get(id))) unseen.push(`${p.ident}'s private notes`);
   }
   const lossless = issues.length > 0 && !moved.length && !unseen.length && !Object.keys(extra).length && Object.values(sorts).every((x) => !x.missing.length);
   return { sorts, extra, unseen, moved, lossless };

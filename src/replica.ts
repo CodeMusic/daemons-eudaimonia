@@ -32,8 +32,9 @@ export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Re
   const ours = (e: PxEvent) => {
     if (!e || typeof e !== "object" || mirrored.has(e.space)) return false;
     const v = e.value as { kind?: unknown; prefix?: unknown } | undefined;
-    if (e.op === "make" && e.item === e.space && v?.kind === "space" && MIRRORED.includes(String(v.prefix))) return false;
-    if (e.op === "set" && e.item === e.space && e.field === "prefix" && MIRRORED.includes(String(e.value))) return false;
+    const theirs = (prefix: unknown) => MIRRORED.includes(String(prefix)) || prefix === "REDMINE";   // mirror.ts's shelf too
+    if (e.op === "make" && e.item === e.space && v?.kind === "space" && theirs(v.prefix)) return false;
+    if (e.op === "set" && e.item === e.space && e.field === "prefix" && theirs(e.value)) return false;
     return true;
   };
   const kept = events.filter(ours);
