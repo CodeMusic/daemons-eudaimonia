@@ -130,7 +130,7 @@ types under `node_modules`, so `src/praxis.ts` loads it through a small hook of 
 
 THE DASHBOARD draws its tickets from **PRAXIS**, not from Redmine. Getting off Redmine takes three steps, the last one
 the user's call: **the mirror** (E-9, this), **tickets here** (E-10: the list, the board, the roadmap, a ticket's page
-and editing), then **the cut-over** (E-11: `tools/tickets.py` talks to PRAXIS, and Redmine stays as a read-only archive).
+and editing), then **the cut-over** (E-11: PRAXIS answers as Redmine did, so every tool keeps working, and Redmine stays as a read-only archive).
 
 - **The always-on replica** runs on roverbyteseer beside Redmine: `./bindEudaimonia.sh replica` (port 4742;
   `replica always` keeps it running as a login agent). Every two minutes it mirrors Redmine's four projects into
@@ -146,7 +146,14 @@ and editing), then **the cut-over** (E-11: `tools/tickets.py` talks to PRAXIS, a
   home, the dashboard shows the tickets as they stood at the last pull, marked stale after five minutes. Until the first
   pull has brought all three spaces, it reads Redmine as before.
 - Three of the oldest tickets (`T-183b`, `T-184a`, `T-185a`) have a letter in their number, which a handle cannot
-  hold, so they are not mirrored; the cut-over has to decide what they become.
+  hold, so they are kept on a shelf of their own (E-41). Each ticket's history of changes is kept too, in a database of its own
+  (`history.sqlite`) that no page or other replica is given. `node src/lossless_main.ts` says whether anything Redmine holds is missing.
+- **The door** (E-11, built, and not switched on) is Redmine's API answered from PRAXIS: `src/replica_main.ts --door PORT`
+  answers questions, and with `--cutover` takes changes, after which Redmine is mirrored no more. `src/door_book.ts` first
+  copies from Redmine what the door must know (`data/praxis/door.json`: people, fields, states; keys only as hashes).
+  `src/door_check.ts` asks both the same things and lists what differs. `src/door_back.ts` is the way back: what the door took
+  since the switch, put into Redmine; it only says what it would do without `--write`.
+- **The backup**: `backupPraxis.sh` copies PRAXIS's databases while the replica runs, and keeps them 14 days.
 
 ### THE SPACES: the tickets here (E-10)
 
