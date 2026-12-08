@@ -165,7 +165,7 @@ export class CodeReader {
       if ((this.away.get(m.name) ?? 0) > Date.now()) continue;
       try {
         const send = () => (this.o.fetch ?? fetch)(`${m.url}/chat/completions`, {
-          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${m.key}` }, signal: AbortSignal.timeout(Math.max(1, end - Date.now())),
+          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${m.key}` }, signal: AbortSignal.timeout(Math.max(1, Math.round(end - Date.now()))),
           // this model or none: LiteLLM's own fallbacks end outside the house
           body: JSON.stringify({ model: m.name, temperature: 0.1, max_tokens: tokens, disable_fallbacks: true, num_retries: 0, chat_template_kwargs: { enable_thinking: false },
                                  messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });

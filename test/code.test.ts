@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { CodeReader, rank, secretsFrom, shasOf, terms } from "../src/code.ts";
 import { askAbout } from "../src/frm.ts";
+import { Speaker } from "../src/speak.ts";
 import type { Detail } from "../src/redmine.ts";
 
 const ticket = (id: string, title: string, commits = ""): Detail => ({ id, project: "daemons", title, status: "Closed", lane: "game", order: 1, updated: "", closed: null, description: "", notes: [],
@@ -88,10 +89,17 @@ test("E-81: the passages kept fit their room, the rarer word first", () => {
 
 test("E-81: a big model held up by others' asking leaves the one that is here time to answer", async () => {
   const x = repo(), t = ticket("T-604", "Colour", `engineGba@${x.last}`);
-  const c = new CodeReader({ repos: [{ name: "pokefirered-daemons", dir: x.dir, title: "g" }], secrets: () => [/plugh/], ticket: async () => null, ms: 12_000,
+  const c = new CodeReader({ repos: [{ name: "pokefirered-daemons", dir: x.dir, title: "g" }], secrets: () => [/plugh/], ticket: async () => null, ms: 12_001,
     models: [{ url: "http://m", key: "k", name: "big" }, { url: "http://m", key: "k", name: "here" }],
     fetch: ((_u: string, i: { body: string; signal: AbortSignal }) => (JSON.parse(i.body).model === "big"
       ? new Promise((_ok, no) => { const wait = setInterval(() => {}, 1000); i.signal.addEventListener("abort", () => { clearInterval(wait); no(new Error("timeout")); }); })
       : Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: "Yes." } }] }))))) as unknown as typeof fetch });
   assert.equal(await c.read("colour regions", [t], "Does it colour in?"), "Yes.");
+});
+
+test("E-81: a daemon that can't be reached still says what was found, plainly; with nothing found it says it can't", async () => {
+  const s = new Speaker({ hub: null, lane: async () => null, waiting: async () => [], daemon: () => null, ask: async () => { throw new Error("away"); } });
+  const ask = (plain: string) => s.answer({ daemon: { species: 7, name: "A" }, how: "h", about: async () => ({ about: "x", plain }), ask: "q", history: [], voice: false, client: "c" });
+  assert.equal((await ask("Yes, it does.")).text, "Yes, it does.");
+  await assert.rejects(ask(""), /can't be reached/);
 });

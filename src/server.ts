@@ -633,7 +633,7 @@ export function makeServer(o: Options): Server {
       const tickets = o.redmine ? (await Promise.all(f.tickets.map((t) => o.redmine!.ticket(t).catch(() => null)))).filter((t) => t !== null) : [];
       const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
         .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
-      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: async () => askAbout(f, tickets, await o.code?.read(`${f.name}. ${f.feature ?? ""}`, tickets, ask, history.slice(-2).map((h) => h.said)) ?? ""),   // E-81
+      const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: async () => { const found = await o.code?.read(`${f.name}. ${f.feature ?? ""}`, tickets, ask, history.slice(-2).map((h) => h.said)) ?? ""; return { about: askAbout(f, tickets, found), plain: found }; },   // E-81
                                          ask, history, voice: body.voice === true, client });
       return json(res, { ...r, daemon: by.daemon, sprite: d.id });   // the question is never logged
     }
