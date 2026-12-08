@@ -257,7 +257,17 @@ async function refresh() {
   }
 }
 
+/** THE SPACES brought into view, and held there while the panels above it fill in -- until the reader moves */
+function toPraxis() {
+  const at = $("praxis"), go = () => at.scrollIntoView(), watch = new ResizeObserver(go), done = new AbortController();
+  const stop = () => { watch.disconnect(); done.abort(); };
+  for (const e of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(e, stop, { signal: done.signal, passive: true });
+  watch.observe(at.parentElement); go();
+  setTimeout(stop, 5000);
+}
+
 function fromHash() {
+  if (location.hash === "#praxis") { toPraxis(); return; }   // HOME's circle (orb.js)
   const m = /^#space=([A-Z][A-Z0-9]{0,9})(?:&view=(list|board|roadmap))?$/.exec(location.hash);
   if (m) openSpace(m[1], m[2] ?? "list");
 }

@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- E-82 (the user, 2026-12-07): HOME, where signing in lands: THE DASHBOARD made small as a frame, a header above and a
-     banner below, and four panels inside it. home.js fills it. Every word DRAFT. -->
+     banner below, and four panels inside it, PRAXIS a circle where they meet. home.js fills it. Every word DRAFT. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,6 +8,7 @@
 <title>EUDAIMONIA</title>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/home.js"></script>
+<script type="module" src="/orb.js"></script>
 <script type="module" src="/spot.js"></script>
 </head>
 <body class="home">
@@ -19,6 +20,7 @@
     <article class="panel" id="home-fields"><h2><a class="cover" href="/fields/">FIELDS &amp; D-MAIL</a></h2>
       <p>Talk with your daemons: one, a team, or all of them in a Unified Field. D-Mail is the letters they send you.</p>
       <p class="chips"><a class="chip" href="/fields/">FIELDS</a><a class="chip" id="home-dmail" href="/fields/dmail.html">D-MAIL</a></p></article>
+    <a class="orb" href="/dashboard#praxis" title="PRAXIS: every ticket, in its spaces"><canvas id="orb-sky" aria-hidden="true"></canvas><span>PRAXIS</span></a>
     <article class="panel"><h2><a class="cover" href="/play">CEREMONIES</a></h2>
       <p>Where the company meets itself: to plan, to show, and to learn.</p>
       <p class="chips"><a class="chip" href="/play">⛳️ GamePlan</a><a class="chip" href="/frm/">🎥 ShowCase</a><a class="chip" href="/play">🕹️ LevelUp++</a><a class="chip" href="/play">🪉 Fine-Tuning</a><span class="chip soon">🔋 PowerUp++ · soon</span><span class="chip soon">🍄 ExtraLife++ · soon</span></p></article>

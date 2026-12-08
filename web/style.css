@@ -601,6 +601,28 @@ a.chip:hover { border-color: var(--dim); }
 .frame .chip.soon { opacity: 1; border-style: dashed; font-size: inherit; }
 @media (max-width: 640px) { .frame > main { grid-template-columns: 1fr; grid-auto-rows: auto; align-content: start; } }
 
+/* HOME's circle, PRAXIS, where the four panels meet: each gives it a corner (orb.js draws what moves) */
+#praxis { scroll-margin-top: 100px; }
+.orb { --r: clamp(84px, 13vmin, 130px); position: relative; display: grid; place-items: center; width: calc(2 * var(--r)); height: calc(2 * var(--r));
+       border-radius: 50%; overflow: hidden; background: radial-gradient(circle, #04160c, #010603); border: 2px solid #2be66e;
+       box-shadow: 0 0 18px #2be66e99, 0 0 60px #2be66e44; text-decoration: none; transition: box-shadow .3s; animation: orb 4s ease-in-out infinite; }
+.orb:hover, .orb:focus-visible { box-shadow: 0 0 34px #2be66e, 0 0 100px #2be66e88; animation: none; outline: none; border-color: #c8ffdc; }
+@keyframes orb { 50% { box-shadow: 0 0 28px #2be66ecc, 0 0 90px #2be66e66; } }
+.orb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.orb span { position: relative; padding: 4px 14px; border-radius: 999px; background: #010603cc; color: #eafff1; font-size: 20px; font-weight: 700; letter-spacing: .16em; text-indent: .16em; text-shadow: 0 0 12px #2be66e; }
+@media (min-width: 641px) {
+  .frame > main { position: relative; --notch: calc(clamp(84px, 13vmin, 130px) + 14px); }
+  .frame > main > .panel { min-height: 270px; }
+  .frame > main > .panel:nth-of-type(1) { grid-area: 1 / 1; mask: radial-gradient(circle at calc(100% + 8px) calc(100% + 8px), #0000 var(--notch), #000 calc(var(--notch) + 1px)); }
+  .frame > main > .panel:nth-of-type(2) { grid-area: 1 / 2; mask: radial-gradient(circle at -8px calc(100% + 8px), #0000 var(--notch), #000 calc(var(--notch) + 1px)); }
+  .frame > main > .panel:nth-of-type(3) { grid-area: 2 / 1; mask: radial-gradient(circle at calc(100% + 8px) -8px, #0000 var(--notch), #000 calc(var(--notch) + 1px)); }
+  .frame > main > .panel:nth-of-type(4) { grid-area: 2 / 2; mask: radial-gradient(circle at -8px -8px, #0000 var(--notch), #000 calc(var(--notch) + 1px)); }
+  .frame > main > .panel:nth-of-type(n+3) { display: flex; flex-direction: column; justify-content: flex-end; }   /* their words clear of the circle */
+  .orb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+}
+@media (max-width: 640px) { .orb { justify-self: center; margin: 14px 0; } }
+@media (prefers-reduced-motion: reduce) { .orb { animation: none; } }
+
 /* T-786: THE DIALS */
 .dial-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .dial { min-height: 0; }
