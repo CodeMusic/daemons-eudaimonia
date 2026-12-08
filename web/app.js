@@ -125,7 +125,7 @@ try {
     $("gate").replaceChildren("FIELDS uses your EUDAIMONIA sign-in. ", el("a", { href: eudaimonia(signIn) }, "Sign in there"), ", then reload this page.");
   } else {
     looks = account.level === "observer";
-    $("dashboard").hidden = !onDashboard; $("dmail").hidden = !account.admin; $("new").hidden = $("say").hidden = looks;
+    for (const a of document.querySelectorAll(".site")) a.hidden = !onDashboard; $("dmail").hidden = !account.admin; $("new").hidden = $("say").hidden = looks;
     roster = (await api("GET", "/api/roster")).roster;
     await loadComms();
     $("app").hidden = false;
