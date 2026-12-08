@@ -4,6 +4,9 @@
 (port 4741, on this machine, a home network or the tailnet). The one thing it changes is a ticket that waits on the
 user, when a signed-in admin answers it. Every word of it is a DRAFT (E-1).
 
+**HOME** is where signing in lands: four panels (DASHBOARD, FIELDS & D-MAIL, CEREMONIES and THE DIALS) around a glowing
+green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
+
 ## What it shows
 
 - **Each project's progress**: DAEMONS, THE COMPANION, EUDAIMONIA and DAEMONS EMBODIED, closed against open, and how many tickets are at
