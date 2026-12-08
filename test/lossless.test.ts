@@ -55,7 +55,7 @@ test("anything the mirror does not bring is missing, a thing Redmine never said 
   const a = ticket(1, "T-1", { fixed_version: { id: 1, name: "R1C1F" }, due_date: "2026-12-01", something_new: { id: 3 }, attachments: [{ id: 1 }], watchers: [{ id: 1 }],
                                journals: [note(1, "", { details: [{ property: "attr", name: "status_id", old_value: "1", new_value: "2" }] })] });
   const r = await compare(await mirrored([a, ticket(2, "T-2a")]), redmine([a, ticket(2, "T-2a", { description: "Others." })], [{ id: 1, name: "R1C1F" }]), LATER);
-  for (const k of ["due_date", "something_new", "attachment", "watcher", "history: status_id", "version (a cycle)", "ticket"]) assert.ok(short(r).includes(k), k);
+  for (const k of ["due_date", "something_new", "attachment", "watcher", "version (a cycle)", "ticket"]) assert.ok(short(r).includes(k), k);
   assert.deepEqual(r.sorts.ticket.missing, ["T-2a"]);
   assert.equal(r.lossless, false);
 });
@@ -111,10 +111,12 @@ test("a cycle, a ticket's place in it and its first day, and a ticket whose id i
   const cycles = [{ id: 1, name: "R1C1F", due_date: "2026-12-06" }], a = ticket(1, "T-1", { fixed_version: { id: 1, name: "R1C1F" }, start_date: "2026-11-01" });
   const odd = ticket(2, "T-2a", { journals: [note(1, "Words.", { details: [{ property: "attr", name: "status_id", old_value: "1", new_value: "a secret" }] })] });
   const p = await mirrored([a, odd], cycles), r = await compare(p, redmine([a, odd], cycles), LATER);
-  assert.deepEqual(short(r), ["history: status_id"]);
+  assert.deepEqual(short(r), []);
+  assert.deepEqual(short(await compare(p, redmine([a, { ...odd, journals: [{ ...odd.journals[0], details: [{ property: "attr", name: "status_id", old_value: "1", new_value: "3" }] }] }], cycles), LATER)), ["history: status_id"]);
   const tickets = p.spaces().find((s) => s.prefix === "T")!;
   assert.deepEqual(p.items(tickets.id).map((i) => [i.handle, i.fields.cycle, i.fields.start]), [["T-1", "R1C1F", "2026-11-01"]]);   // the odd one took no number of theirs
-  assert.doesNotMatch(JSON.stringify(p.missing({})), /a secret/);
+  // the history is on the shelf, and nowhere a page reads
+  assert.deepEqual(p.missing({}).filter((e) => JSON.stringify(e).includes("a secret")).map((e) => e.space), [p.spaces().find((s) => s.prefix === "REDMINE")!.id]);
   // again: nothing is made twice, and what leaves its cycle leaves it here
   const { fixed_version: _, ...left }: Any = a;
   const ran = await new Mirror(p, redmine([{ ...left, updated_on: "2026-11-03T00:00:00Z" }, odd], [{ ...cycles[0], due_date: "2026-12-07" }])).run({ whole: true });

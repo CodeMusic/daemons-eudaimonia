@@ -67,7 +67,8 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
   }
 
   const shelf = px.spaces().find((s) => s.prefix === SHELF && s.form?.name === SHELF);
-  const kept = (kind: string, id: number) => (shelf ? px.items(shelf.id, { kind, archived: false }) : []).filter((x) => x.fields.redmine === id);
+  const onShelf = shelf ? px.items(shelf.id, { archived: false }) : [];
+  const kept = (kind: string, id: number) => onShelf.filter((x) => x.kind === kind && x.fields.redmine === id);
 
   const listed = new Map<number, string>();
   for (const p of PROJECTS)
@@ -88,10 +89,17 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
     const custom = (name: string) => (i.custom_fields as Any[] | undefined)?.find((f) => f.name === name)?.value;
     const ticket = String(custom("Ticket") || `#${i.id}`), it = byRedmine.get(i.id);
     if (fresh.has(i.id)) { moved.push(ticket); continue; }
+    const past = kept("history", i.id), was = past.length === 1 ? (JSON.parse(String(past[0].fields.whole)) as Any[]) : [];
+    const changed = ((i.journals ?? []) as Any[]).filter((j) => j.details?.length);
+    for (const j of changed) {
+      const w = was.find((x) => x.id === j.id);
+      for (const d of j.details as Any[])
+        see(history(d), !!w && w.created_on === j.created_on && alike(w.user, j.user) && w.details.length === j.details.length && w.details.some((x: Any) => alike(x, d)), ticket);
+    }
+    if (past.length > 1 || was.length !== changed.length && past.length) over("history", ticket);
     const odd = !it && kept("ticket", i.id);
     if (odd && odd.length === 1) {       // not a plain number: kept whole, so compared whole, but for its change history
       see("ticket", alike(JSON.parse(String(odd[0].fields.whole)), JSON.parse(shelved(i))), ticket);
-      for (const j of (i.journals ?? []) as Any[]) for (const d of (j.details ?? []) as Any[]) see(history(d), false, ticket);
       continue;
     }
     see("ticket", !!it, ticket);
@@ -140,7 +148,6 @@ export async function compare(px: Praxis, get: Get, asOf: string, o: { /** an ad
               is(j.private_notes ? "private note" : "note", at >= 0 && !j.private_notes);   // PRAXIS's notes are all plain
               if (at >= 0) notes.splice(at, 1);     // each note answers for one journal
             }
-            for (const d of (j.details ?? []) as Any[]) is(history(d), false);
           }
           if (notes.length) over("note", `${ticket} (${notes.length})`);
           break;
