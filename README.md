@@ -71,9 +71,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **REGISTER** (E-78), beside SIGN IN: anyone may ask for an account, by a name and a password of their own. It can do
   nothing until an admin, in ACCOUNTS, picks its level and approves it, or refuses it. A request is let go after thirty
   days, twenty may wait at once, and a name that is taken is answered as any other is. **The levels**, held by the server:
-  an **admin** does everything; a **contributor** reads what is public, chats in FIELDS and changes tickets in the public
-  spaces of the site's own; an **observer** reads what a contributor reads and changes nothing but their own password. The
-  lanes' working memory, the private spaces, the types and tenancies, and THE DOWNDRIFT STUDIO are an admin's; a **host** (E-66) may start a session at `/play` and is a visitor everywhere else.
+  an **admin** does everything; a **contributor** reads what is public, chats in FIELDS, makes spaces, tickets and types, and
+  changes the tickets they made (E-80); an **observer** reads what a contributor reads and changes nothing but their own
+  password. A daemon may register too, for a key, and is a contributor or an observer. The private spaces and THE DOWNDRIFT
+  STUDIO are an admin's, and so is the lanes' working memory unless an admin lets everyone signed in see it (`src/sight.ts`); a **host** (E-66) may start a session at `/play` and is a visitor everywhere else.
 - **FIELDS and D-MAIL** (E-78), beside THE DASHBOARD's tabs to the signed in: the chat with the lanes' daemons, and an
   admin's letters. They are another server's (daemons-fields), served here under `/fields/` by relaying only the calls
   its pages make, as the person signed in (`src/fields.ts`; `$EUDAIMONIA_FIELDS` is its address, empty for none).
@@ -169,7 +170,9 @@ next -- in a space of PRAXIS's WORKING MEMORY form (C-469): about seven things, 
 held again, the least rehearsed let go when a new one comes. A session writes it as its lane with DAEMONS'
 `tools/tickets.py mind --lane L --hold "..." --about in-flight` (`--let-go` to clear), and EUDAIMONIA asks Redmine which
 lane its key is (`POST /api/mind/<lane>`, the key in `X-Redmine-Key`). It shows as **IN MIND** on the lane's page and its
-tile on THE DASHBOARD, **to someone signed in only**: a handoff carries private material, so the space's reach is home
+tile on THE DASHBOARD, **to an admin, or
+to everyone signed in if an admin chooses** (E-80); one held with `--private` is an admin's always, and garbled to anyone
+else. A handoff carries private material, so the space's reach is home
 and is never made public. It goes to the always-on replica with the spaces of your own.
 
 ### PLAY: LevelUp++, Fine-Tuning and GamePlan (E-66, T-785)

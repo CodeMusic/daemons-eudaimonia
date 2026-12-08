@@ -28,7 +28,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 |---|---|
 | [THE DASHBOARD](The-dashboard) | EUDAIMONIA's front door: the lanes at work as their daemons, what waits on you, the releases |
 | [THE DEMOS](The-demos) | what each cycle finished, and asking a daemon how its feature works |
-| [Accounts and sign-in](Accounts-and-sign-in) | EUDAIMONIA's first pieces: the first sign-in, people and agents, a daemon for each, THE EASTER EGG's password |
+| [Accounts and sign-in](Accounts-and-sign-in) | the first sign-in, asking for an account, the levels and what each may do, who sees the daemons' working memory, a daemon for each, THE EASTER EGG's password |
 | [The easter egg](The-easter-egg) | your cart becomes a DAEMONS cart: FIRERED or LEAFGREEN into CONTENT and CONTEXT, played in the playground's player |
 | [Running the playground](Running-the-playground) | `bindEudaimonia.sh`, its options, what it needs, and who it answers |
 | [Editions and builds](Editions-and-builds) | CONTENT and CONTEXT, the DEBUG builds, the newest release or your own build |

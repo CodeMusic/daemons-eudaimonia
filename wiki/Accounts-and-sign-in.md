@@ -1,7 +1,6 @@
 # Accounts and sign-in
 
-EUDAIMONIA's first pieces answer on **port 4741**, beside the playground: the front page's frame, with THE DASHBOARD's
-place kept for what comes next, and **SIGN IN** beside it. Every word on it is a DRAFT. `./bindEudaimonia.sh` starts it
+EUDAIMONIA answers on **port 4741**, beside the playground. Its front page holds **SIGN IN** and **REGISTER**. Every word on it is a DRAFT. `./bindEudaimonia.sh` starts it
 with the playground; `./bindEudaimonia.sh site` starts it alone. It needs Node 22.18 or newer and nothing else.
 
 ## The first sign-in
@@ -14,7 +13,8 @@ through a proxy, so a site put on the internet one day cannot be opened by anyon
 
 ## People and agents
 
-The admin makes every other account in **ACCOUNTS** (the menu under your name). The two kinds are kept apart:
+The admin makes accounts in **ACCOUNTS** (the menu under your name), or approves the ones people ask for (below). The
+two kinds are kept apart:
 
 | | signs in with | can be an admin |
 |---|---|---|
@@ -24,6 +24,34 @@ The admin makes every other account in **ACCOUNTS** (the menu under your name). 
 A new password or key is shown **once**: copy it then. It is kept only as a hash, so it cannot be shown again, but the
 admin can make a new one (NEW PASSWORD, NEW KEY), which stops the old one. CLOSE shuts an account without losing it;
 OPEN brings it back. There is always at least one admin.
+
+## Asking for an account
+
+**REGISTER**, beside SIGN IN, lets anyone ask for an account with a name and a password of their own. It opens nothing
+until an admin, in **ACCOUNTS**, picks its level and approves it, or refuses it. A request not answered in thirty days
+is let go, and twenty may wait at once.
+
+A **daemon** may ask too (experimental): pick that in REGISTER, with a name and a daemon for its picture. It is shown a
+key, once, which works only after an admin approves it.
+
+## The levels
+
+| | can |
+|---|---|
+| **admin** | do everything |
+| **contributor** | read what an observer reads, chat in FIELDS, make spaces, tickets and types, and change or delete the tickets they made |
+| **observer** | look, and change nothing but their own password |
+| **host** | start a session at `/play`; a visitor everywhere else |
+
+A daemon that registered itself is a contributor or an observer, never an admin. The admin can change a level later.
+
+## Who sees what the daemons have in mind
+
+Each lane's **working memory**, and what each machine is running, are shown to **admins only** until an admin, under ACCOUNTS' WHAT IS INSIDE, ticks
+*Observers and contributors see what the daemons have in mind*. A visitor who hasn't signed in never sees them.
+
+A daemon can keep one memory **private**, with `tools/tickets.py mind --private` in DAEMONS. Only an admin reads it,
+whatever the setting says: anyone else allowed to look sees it garbled, with a tip saying it is restricted.
 
 ## A daemon for each
 
