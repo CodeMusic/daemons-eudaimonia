@@ -16,7 +16,7 @@ const ticket = (id: number, key: string, more: Any = {}): Any => ({
   created_on: "2026-11-01T00:00:00Z", updated_on: "2026-11-02T00:00:00Z", closed_on: null, journals: [], relations: [], attachments: [], watchers: [], ...more });
 const note = (id: number, notes: string, more: Any = {}) => ({ id, user: { id: 10, name: "Lane game" }, notes, created_on: "2026-11-02T00:00:00Z", details: [], ...more });
 
-const redmine = (issues: Any[], versions: Any[] = []): Get => async <T>(path: string) => {
+const redmine = (issues: Any[], versions: Any[] = [], permissions = ["view_private_notes"], modules = ["issue_tracking"]): Get => async <T>(path: string) => {
   const u = new URL("http://redmine" + path), one = /^\/issues\/(\d+)\.json$/.exec(u.pathname);
   if (u.pathname === "/trackers.json") return { trackers: [{ name: "Job" }] } as T;
   if (u.pathname === "/issue_statuses.json") return { issue_statuses: [{ name: "Backlog" }, { name: "In progress" }, { name: "Closed", is_closed: true }] } as T;
@@ -25,6 +25,11 @@ const redmine = (issues: Any[], versions: Any[] = []): Get => async <T>(path: st
     const l = issues.filter((i) => i.project.id === IDS[u.searchParams.get("project_id")!]);
     return { issues: structuredClone(l), total_count: l.length } as T;
   }
+  const project = /^\/projects\/([a-z]+)\.json$/.exec(u.pathname);
+  if (project) return { project: { id: IDS[project[1]], enabled_modules: modules.map((name) => ({ name })) } } as T;
+  if (u.pathname === "/users/current.json") return { user: { memberships: Object.values(IDS).map((id) => ({ project: { id }, roles: [{ id: 4 }] })) } } as T;
+  if (u.pathname === "/roles/4.json") return { role: { permissions } } as T;
+  if (/issue_categories\.json$/.test(u.pathname)) return { issue_categories: [] } as T;
   if (u.pathname === "/projects/daemons/versions.json") return { versions } as T;
   if (/versions\.json$/.test(u.pathname)) return { versions: [] } as T;
   throw new Error(`Redmine answered 403 to ${u.pathname}`);
@@ -75,4 +80,29 @@ test("what Redmine no longer holds is extra, and what changed since the pull is 
 test("Redmine out of reach is an error, never an empty answer", async () => {
   const down: Get = async (path) => { if (/versions/.test(path)) throw new Error("Redmine answered 500 to it"); return redmine([])(path); };
   await assert.rejects(compare(await mirrored([]), down, LATER), /500/);
+});
+
+test("what Redmine has emptied is not still said by PRAXIS", async () => {
+  const a = ticket(1, "T-1", { custom_fields: [{ id: 1, name: "Ticket", value: "T-1" }, { id: 9, name: "Where", value: "Somewhere" }] });
+  const p = await mirrored([a]);
+  const { assigned_to: _, ...b }: Any = { ...a, description: "", custom_fields: a.custom_fields.slice(0, 1) };
+  const r = await compare(p, redmine([b]), LATER);
+  assert.deepEqual(Object.keys(r.extra).sort(), ["value: description", "value: lane", "value: where"]);
+  assert.equal(r.lossless, false);
+});
+
+test("a journal's own flags, and a person's name, are not kept by PRAXIS, and it says so", async () => {
+  const a = ticket(1, "T-1", { author: { id: 7, name: "Someone" }, journals: [note(1, "Between us.", { private_notes: true }), note(2, "Plain.", { updated_on: LATER })] });
+  const r = await compare(await mirrored([a]), redmine([a]), LATER);
+  assert.deepEqual(short(r), ["note's updated_on", "person's name", "private note"]);
+  assert.doesNotMatch(words(r), /Someone|Between/);
+});
+
+test("what could not be looked at is never called kept", async () => {
+  const a = ticket(1, "T-1"), p = await mirrored([a]);
+  assert.deepEqual((await compare(p, redmine([a], [], []), LATER)).unseen.length, 4);
+  const r = await compare(p, redmine([a], [], undefined, ["issue_tracking", "wiki"]), LATER);
+  assert.deepEqual(r.unseen[0], "daemons/wiki/index");
+  assert.equal(r.lossless, false);
+  assert.equal((await compare(await mirrored([]), redmine([]), LATER)).lossless, false);   // no tickets at all is not a pass
 });
