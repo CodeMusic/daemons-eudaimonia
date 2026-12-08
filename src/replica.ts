@@ -37,13 +37,13 @@ export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Re
     return mirrored.has(id) || (!!it && (mirrored.has(it.space) || mirrored.has(it.home)));
   };
   let links: Set<string> | null = null;   // every link of theirs: only an unlink asks, and it may name any item
-  const linked = (id: unknown) => (links ??= new Set([...mirrored].flatMap((s) => p.items(s)).flatMap((i) => p.log(i.id))
+  const linked = (id: unknown) => (links ??= new Set([...mirrored].flatMap((s) => p.items(s, { archived: false })).flatMap((i) => p.log(i.id))
     .flatMap((e) => (e.op === "link" ? [e.id] : [])))).has(String(id));
   const ours = (e: PxEvent) => {
     if (!e || typeof e !== "object" || mirrored.has(e.space) || theirs(e.item)) return false;
-    if (px.formatOf(e as never) > px.FORMAT) return false;   // it would be kept unread, and folded unasked by a later build
     const v = (e.value && typeof e.value === "object" ? e.value : {}) as Record<string, unknown>;
     if (e.op === "unlink") return !linked(v.link);
+    if (e.op === "propose" && v.op === "unlink") return !linked((v.value as { link?: unknown } | null)?.link);
     if (e.op === "accept" || e.op === "decline") { const q = typeof v.proposal === "string" ? p.proposal(v.proposal) : null; return !q || !(theirs(q.item) || mirrored.has(q.space)); }
     return true;
   };
@@ -52,9 +52,12 @@ export function receiveFrom(p: Praxis, body: unknown, mirrored: Set<string>): Re
   const reserved = (x: unknown) => MIRRORED.includes(String(x)) || x === "REDMINE";   // mirror.ts's shelf too
   const posing = () => new Set(p.spaces().filter((s) => !mirrored.has(s.id) && (reserved(s.prefix) || mirrored.has(s.home)
     || Object.values(s.form?.kinds ?? {}).some((k) => reserved(k.prefix)))).map((s) => s.id));
-  const real = () => JSON.stringify([...mirrored].map((id) => p.space(id)));
-  const was = posing(), stood = real();
+  const real = () => JSON.stringify([...mirrored].map((id) => [p.space(id), p.items(id, { archived: false }).map((i) => [i, p.links(i.id), p.notes(i.id)])]));
+  // one of a newer format would be kept unread, and folded unasked by a later build: the replica is upgraded before its sites
+  if (events.some((e) => e && typeof e === "object" && px.formatOf(e as never) > px.FORMAT)) throw new Error("a newer format than this replica reads");
   const kept = events.filter(ours);
+  if (!kept.length) return { applied: 0, known: 0, rejected: events.length, newer: 0, ahead: 0 };
+  const was = posing(), stood = real();
   let r: Received | null = null;
   try {
     p.transaction(() => {
