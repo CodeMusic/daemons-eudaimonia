@@ -37,11 +37,11 @@ function workingHours(h) {
   };
   const days = DAYS.map((d, i) => el("input", { type: "checkbox", checked: h.days[i], "aria-label": d,
     onchange: (e) => save({ days: days.map((b) => b.checked) }, () => { e.target.checked = !e.target.checked; }) }));
-  const hourBox = (key, label) => {
+  const hourBox = (key, label, most = 23, what = "an hour") => {
     const box = el("input", { type: "text", inputmode: "numeric", maxlength: 2, size: 2, pattern: "\\d{1,2}", value: String(h[key]), "aria-label": label,
       onchange: () => {
         const v = box.value.trim();
-        if (!/^\d{1,2}$/.test(v) || Number(v) > 23) { said.textContent = `${label} is an hour, 0 to 23.`; box.value = String(h[key]); return; }
+        if (!/^\d{1,2}$/.test(v) || Number(v) > most) { said.textContent = `${label} is ${what}, 0 to ${most}.`; box.value = String(h[key]); return; }
         void save({ [key]: Number(v) }, () => { box.value = String(h[key]); });
       } });
     return box;
@@ -59,7 +59,12 @@ function workingHours(h) {
     el("p", { class: "dim" }, "When THE METRONOME may wake a daemon. Kept on the site, for everyone."),
     el("label", { class: "check", title: "Keep working until all your tickets are done: ignores working days and hours." }, fermata, " ", el("b", {}, "FERMATA"),
       el("small", { class: "dim" }, "  Keep working until all your tickets are done: ignores working days and hours.")),
-    rest, said];
+    rest,
+    // the caps stand outside FERMATA's fieldset: it never lifts them
+    el("p", {}, el("label", {}, "Usage cap ", hourBox("usageCap", "Usage cap", 99, "a percent"), " %"), "  ",
+      el("label", {}, "Credit usage cap ", hourBox("creditCap", "Credit usage cap", 99, "a percent"), " %")),
+    el("small", { class: "dim" }, "No daemon is woken once the plan's week, or its usage credits, is used this far. FERMATA does not lift these."),
+    said];
 }
 
 async function openCompany() {
