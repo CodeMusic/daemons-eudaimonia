@@ -34,7 +34,7 @@ const TIP = {
   fermata: "Keep working until all your tickets are done. Ignores working days and hours, but never the usage caps or the CPU throttle.",
   days: "Days the metronome may wake lanes. Unchecked days are rest days. Hours past midnight count as the day the work began.",
   start: "Hour (0 to 23, roverbyteseer's local time) from which lanes may be woken. The same start and end is the whole day.",
-  end: "Hour (0 to 23) from which no new lane is woken. A lane already running finishes its ticket. Before the start, it runs past midnight.",
+  end: "Hour (0 to 23) from which no new lane is woken. A lane already running finishes its ticket. If it is before the start, the day runs past midnight.",
   usageCap: "When your Claude plan's weekly usage reaches this percent, the metronome stops waking lanes until usage drops or resets.",
   creditCap: "The same stop, for your usage credits beyond the plan: the percent of this month's credit limit spent. Checked only while usage credits are turned on.",
 };
