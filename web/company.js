@@ -52,7 +52,7 @@ function workingHours(h) {
     el("legend", { class: "dim" }, "Working days"),
     el("div", { class: "choices" }, DAYS.map((d, i) => el("label", { class: "check" }, days[i], ` ${d}`))),
     el("p", {}, el("label", {}, "Start of Day ", start), "  ", el("label", {}, "End of Day ", end)),
-    el("small", { class: "dim" }, "Hours 0 to 23, in roverbyteseer's own time. The same start and end is the whole day; a start after the end runs past midnight."));
+    el("small", { class: "dim" }, "Hours 0 to 23, in roverbyteseer's own time. The same start and end is the whole day; a start after the end runs past midnight, and those small hours count as the day the work began."));
   const grey = () => { rest.disabled = h.fermata; };
   grey();
   return [el("h3", {}, "WORKING HOURS"),
