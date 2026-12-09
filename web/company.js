@@ -29,6 +29,15 @@ function field(f) {
 
 /** E-88: the days and hours the daemons work, and FERMATA above them: kept on the site, and THE METRONOME wakes no lane outside them */
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+// each field's tooltip (the user, 2026-12-09), said as hours.ts and DAEMONS' tools/metronome.py behave. DRAFT
+const TIP = {
+  fermata: "Keep working until all your tickets are done. Ignores working days and hours, but never the usage caps or the CPU throttle.",
+  days: "Days the metronome may wake lanes. Unchecked days are rest days. Hours past midnight count as the day the work began.",
+  start: "Hour (0 to 23, roverbyteseer's local time) from which lanes may be woken. The same start and end is the whole day.",
+  end: "Hour (0 to 23) from which no new lane is woken. A lane already running finishes its ticket. If it is before the start, the day runs past midnight.",
+  usageCap: "When your Claude plan's weekly usage reaches this percent, the metronome stops waking lanes until usage drops or resets.",
+  creditCap: "The same stop, for your usage credits beyond the plan: the percent of this month's credit limit spent. Checked only while usage credits are turned on.",
+};
 function workingHours(h) {
   const said = el("p", { class: "error", role: "alert" });
   const save = async (change, undo) => {
@@ -49,20 +58,20 @@ function workingHours(h) {
   const start = hourBox("start", "Start of Day"), end = hourBox("end", "End of Day");
   const fermata = el("input", { type: "checkbox", checked: h.fermata, onchange: (e) => save({ fermata: e.target.checked }, () => { e.target.checked = !e.target.checked; }) });
   const rest = el("fieldset", { class: "working-hours" },
-    el("legend", { class: "dim" }, "Working days"),
-    el("div", { class: "choices" }, DAYS.map((d, i) => el("label", { class: "check" }, days[i], ` ${d}`))),
-    el("p", {}, el("label", {}, "Start of Day ", start), "  ", el("label", {}, "End of Day ", end)),
+    el("legend", { class: "dim", title: TIP.days }, "Working days"),
+    el("div", { class: "choices" }, DAYS.map((d, i) => el("label", { class: "check", title: TIP.days }, days[i], ` ${d}`))),
+    el("p", {}, el("label", { title: TIP.start }, "Start of Day ", start), "  ", el("label", { title: TIP.end }, "End of Day ", end)),
     el("small", { class: "dim" }, "Hours 0 to 23, in roverbyteseer's own time. The same start and end is the whole day; a start after the end runs past midnight, and those small hours count as the day the work began."));
   const grey = () => { rest.disabled = h.fermata; };
   grey();
   return [el("h3", {}, "WORKING HOURS"),
     el("p", { class: "dim" }, "When THE METRONOME may wake a daemon. Kept on the site, for everyone."),
-    el("label", { class: "check", title: "Keep working until all your tickets are done: ignores working days and hours." }, fermata, " ", el("b", {}, "FERMATA"),
-      el("small", { class: "dim" }, "  Keep working until all your tickets are done: ignores working days and hours.")),
+    el("label", { class: "check", title: TIP.fermata }, fermata, " ", el("b", {}, "FERMATA"),
+      el("small", { class: "dim" }, "  Keep working until all your tickets are done. Ignores working days and hours, never the caps.")),
     rest,
     // the caps stand outside FERMATA's fieldset: it never lifts them
-    el("p", {}, el("label", {}, "Usage cap ", hourBox("usageCap", "Usage cap", 99, "a percent"), " %"), "  ",
-      el("label", {}, "Credit usage cap ", hourBox("creditCap", "Credit usage cap", 99, "a percent"), " %")),
+    el("p", {}, el("label", { title: TIP.usageCap }, "Usage cap ", hourBox("usageCap", "Usage cap", 99, "a percent"), " %"), "  ",
+      el("label", { title: TIP.creditCap }, "Credit usage cap ", hourBox("creditCap", "Credit usage cap", 99, "a percent"), " %")),
     el("small", { class: "dim" }, "No daemon is woken once the plan's week, or its usage credits, is used this far. FERMATA does not lift these."),
     said];
 }
