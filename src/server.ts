@@ -21,7 +21,7 @@
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
-//   POST /api/company {hours: {days?, start?, end?, fermata?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
+//   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
@@ -442,7 +442,7 @@ export function makeServer(o: Options): Server {
     const logAt = path === "/api/company/log" || path === "/api/company/available";
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
-                                        ...(o.hours ? { hours: o.hours.now() } : {}) });   // E-88: the company's, for every lane at once
+                                        ...(o.hours ? { hours: o.hours.now(), caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once
     if (logAt && req.headers["x-redmine-key"] !== undefined) {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
@@ -904,9 +904,9 @@ export function makeServer(o: Options): Server {
     if (path === "/api/company" && method === "POST" && body.hours !== undefined) {   // E-88: the working hours, and FERMATA
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       if (!o.hours) throw new Refused("This site keeps no working hours.", 503);
-      if (typeof body.hours !== "object" || body.hours === null) throw new Refused("Send {hours: {days?, start?, end?, fermata?}}.");
+      if (typeof body.hours !== "object" || body.hours === null) throw new Refused("Send {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}.");
       const hours = o.hours.set(body.hours as Record<string, unknown>);
-      log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}`);
+      log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}; caps ${hours.usageCap}% and ${hours.creditCap}% of credits`);
       return json(res, { hours });
     }
     if (path === "/api/company" && method === "POST" && o.fields) {   // E-59: a Field renamed
