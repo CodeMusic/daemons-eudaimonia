@@ -53,6 +53,7 @@ import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields } from "./company.ts";
+import { WorkingHours } from "./hours.ts";   // E-88
 import { Sight } from "./sight.ts";   // E-80
 import { Hr, HrSettings } from "./hr.ts";   // E-65
 import { Tests } from "./tests.ts";   // E-54
@@ -250,7 +251,7 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, notices, fields, hours: new WorkingHours(join(data, "hours.json")), hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
