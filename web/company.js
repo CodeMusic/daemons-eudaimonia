@@ -27,12 +27,47 @@ function field(f) {
   return li;
 }
 
+/** E-88: the days and hours the daemons work, and FERMATA above them: kept on the site, and THE METRONOME wakes no lane outside them */
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function workingHours(h) {
+  const said = el("p", { class: "error", role: "alert" });
+  const save = async (change, undo) => {
+    said.textContent = "";
+    try { h = (await api("POST", "/api/company", { hours: change })).hours; grey(); } catch (x) { undo?.(); said.textContent = x.message; }
+  };
+  const days = DAYS.map((d, i) => el("input", { type: "checkbox", checked: h.days[i], "aria-label": d,
+    onchange: (e) => save({ days: days.map((b) => b.checked) }, () => { e.target.checked = !e.target.checked; }) }));
+  const hourBox = (key, label) => {
+    const box = el("input", { type: "text", inputmode: "numeric", maxlength: 2, size: 2, pattern: "\\d{1,2}", value: String(h[key]), "aria-label": label,
+      onchange: () => {
+        const v = box.value.trim();
+        if (!/^\d{1,2}$/.test(v) || Number(v) > 23) { said.textContent = `${label} is an hour, 0 to 23.`; box.value = String(h[key]); return; }
+        void save({ [key]: Number(v) }, () => { box.value = String(h[key]); });
+      } });
+    return box;
+  };
+  const start = hourBox("start", "Start of Day"), end = hourBox("end", "End of Day");
+  const fermata = el("input", { type: "checkbox", checked: h.fermata, onchange: (e) => save({ fermata: e.target.checked }, () => { e.target.checked = !e.target.checked; }) });
+  const rest = el("fieldset", { class: "working-hours" },
+    el("legend", { class: "dim" }, "Working days"),
+    el("div", { class: "choices" }, DAYS.map((d, i) => el("label", { class: "check" }, days[i], ` ${d}`))),
+    el("p", {}, el("label", {}, "Start of Day ", start), "  ", el("label", {}, "End of Day ", end)),
+    el("small", { class: "dim" }, "Hours 0 to 23, in roverbyteseer's own time. The same start and end is the whole day; a start after the end runs past midnight."));
+  const grey = () => { rest.disabled = h.fermata; };
+  grey();
+  return [el("h3", {}, "WORKING HOURS"),
+    el("p", { class: "dim" }, "When THE METRONOME may wake a daemon. Kept on the site, for everyone."),
+    el("label", { class: "check", title: "Keep working until all your tickets are done: ignores working days and hours." }, fermata, " ", el("b", {}, "FERMATA"),
+      el("small", { class: "dim" }, "  Keep working until all your tickets are done: ignores working days and hours.")),
+    rest, said];
+}
+
 async function openCompany() {
   const box = $("company-body");
   box.replaceChildren();
   $("company").showModal();
   try {
-    const { navigator: nav, fields } = await api("GET", "/api/company");
+    const { navigator: nav, fields, hours } = await api("GET", "/api/company");
     const held = nav.holder ? (nav.holder.id === whoami()?.id ? `${nav.holder.name.toUpperCase()} (you)` : nav.holder.name.toUpperCase()) : "nobody yet";
     box.replaceChildren(
       el("h3", {}, "NAVIGATOR"),
@@ -41,7 +76,8 @@ async function openCompany() {
         el("input", { type: "radio", name: "navigator-scope", value: s.id, checked: s.id === nav.scope, disabled: !s.ready }),
         el("span", {}, el("b", {}, s.name), !s.ready && el("small", { class: "dim" }, "Later"))))),
       el("h3", {}, "FIELDS"),
-      el("ul", { class: "accounts" }, fields.map(field)));
+      el("ul", { class: "accounts" }, fields.map(field)),
+      ...(hours ? workingHours(hours) : []));
   } catch (e) { box.replaceChildren(el("p", { class: "error", role: "alert" }, e.message)); }
 }
 $("company-open").addEventListener("click", openCompany);

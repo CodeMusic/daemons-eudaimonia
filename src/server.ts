@@ -20,7 +20,8 @@
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
-//   GET  /api/company/available  (the same) which lanes are on shift now
+//   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
+//   POST /api/company {hours: {days?, start?, end?, fermata?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
@@ -96,6 +97,7 @@ import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { company, type Fields } from "./company.ts";   // E-59
+import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
@@ -150,6 +152,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-26: the machines' latest samples, and the key another machine reports with (machines.ts) */
                         machines?: Machines | null; machinesKey?: string | null;
                         fields?: Fields;   // E-59
+                        /** E-88: the company's working hours, and FERMATA */
+                        hours?: WorkingHours | null;
                         /** E-24: the private files in conflict (null: none kept here) */ merges?: PrivateMerges | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
@@ -437,7 +441,8 @@ export function makeServer(o: Options): Server {
     // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
     const logAt = path === "/api/company/log" || path === "/api/company/available";
     // whether each lane is on, never why: a daemon's time off is its own
-    const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])) });
+    const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
+                                        ...(o.hours ? { hours: o.hours.now() } : {}) });   // E-88: the company's, for every lane at once
     if (logAt && req.headers["x-redmine-key"] !== undefined) {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
@@ -894,7 +899,15 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, company(o.accounts, o.fields));
+      return json(res, { ...company(o.accounts, o.fields), ...(o.hours ? { hours: o.hours.view() } : {}) });
+    }
+    if (path === "/api/company" && method === "POST" && body.hours !== undefined) {   // E-88: the working hours, and FERMATA
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.hours) throw new Refused("This site keeps no working hours.", 503);
+      if (typeof body.hours !== "object" || body.hours === null) throw new Refused("Send {hours: {days?, start?, end?, fermata?}}.");
+      const hours = o.hours.set(body.hours as Record<string, unknown>);
+      log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}`);
+      return json(res, { hours });
     }
     if (path === "/api/company" && method === "POST" && o.fields) {   // E-59: a Field renamed
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
