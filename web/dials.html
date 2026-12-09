@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- T-786 (the user, 2026-12-07): THE DIALS, how the work is done as settings. dials.js draws it. Every word DRAFT. -->
+<!-- T-786 (the user, 2026-12-07): THE DIALS, how the work is done as settings. E-87: and COMMANDS, the commands this machine
+     runs, for an admin. dials.js draws both. Every word DRAFT. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -12,9 +13,19 @@
 <body class="dials">
 <main>
   <h1>THE DIALS</h1>
-  <p class="dim">How we work, one setting at a time. Turn a few, then see what helped.</p>
+  <div class="tabs dials-tabs" role="tablist" id="dials-tabs" hidden>
+    <button class="tab on" role="tab" aria-selected="true" data-tab="dials">🎛️ DIALS</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="commands">⌨️ COMMANDS</button>
+  </div>
   <p class="error" id="dials-error" role="alert"></p>
-  <div id="dials"></div>
+  <section id="tab-dials">
+    <p class="dim">How we work, one setting at a time. Turn a few, then see what helped.</p>
+    <div id="dials"></div>
+  </section>
+  <section id="tab-commands" hidden>
+    <p class="dim">What used to be typed on this machine, as buttons. Only these run, each as it is written; what each printed stays beneath it.</p>
+    <div id="commands"></div>
+  </section>
 </main>
 </body>
 </html>

@@ -1,4 +1,5 @@
 // T-786: THE DIALS. Anyone signed in sees them; an admin turns one, with why if they like, and its last turns stand beneath it.
+// E-87: and COMMANDS, a tab an admin who is a person sees: each command a button, its last run and what it printed beneath it.
 import { $, ago, api, el } from "./ui.js";
 
 const WHEN = { cycle: "from the next cycle", revolution: "from the next Revolution", year: "from its next spare cycle" };
@@ -37,11 +38,48 @@ function row(d) {
   return form;
 }
 
+// E-87: COMMANDS
+let commandsAt = null, polling = null;
+const STATE = { running: "running…", done: "done", failed: "failed" };
+function command(c, runs) {
+  const last = runs.find((r) => r.command === c.id), err = el("p", { class: "error", role: "alert" });
+  const pick = c.choice && el("select", { "aria-label": `${c.said}: ${c.choice.said}` }, c.choice.choices.map(([v, t]) => el("option", { value: v }, t)));
+  const go = el("button", { class: c.danger ? "danger" : "primary", disabled: last?.state === "running" }, "RUN");
+  go.addEventListener("click", async () => {
+    const what = pick ? `${c.said}: ${pick.selectedOptions[0].textContent}` : c.said;
+    if (c.danger && !confirm(`${what}?`)) return;
+    go.disabled = true; err.textContent = "";
+    try { draw(await api("POST", "/api/commands", { command: c.id, arg: pick?.value })); }
+    catch (e) { err.textContent = e.message; go.disabled = false; }
+  });
+  return el("div", { class: "panel command" }, el("p", {}, c.said), el("div", { class: "row" }, pick, go), err,
+    last && el("p", { class: "small dim" }, el("span", { class: `run-state ${last.state}` }, STATE[last.state]),
+      ` · ${last.by}, ${ago(last.asked)}${last.arg ? ` · ${c.choice?.choices.find(([v]) => v === last.arg)?.[1] ?? last.arg}` : ""}${last.exit != null && last.exit !== 0 ? ` · exit ${last.exit}` : ""}`),
+    last && (last.output.trim() || last.state !== "running") && el("pre", {}, last.output.trim() || "(it printed nothing)"));
+}
+function draw({ commands, runs }) {
+  commandsAt = { commands, runs };
+  $("commands").replaceChildren(...[...new Set(commands.map((c) => c.group))].map((g) =>
+    el("section", {}, el("h2", {}, g), el("div", { class: "dial-grid" }, commands.filter((c) => c.group === g).map((c) => command(c, runs))))));
+  clearTimeout(polling);
+  if (runs.some((r) => r.state === "running")) polling = setTimeout(async () => { try { draw(await api("GET", "/api/commands")); } catch {} }, 2000);
+}
+function show(tab) {
+  for (const b of document.querySelectorAll("#dials-tabs .tab")) { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }
+  $("tab-dials").hidden = tab !== "dials"; $("tab-commands").hidden = tab !== "commands";
+  if (tab === "commands" && !commandsAt) api("GET", "/api/commands").then(draw, (e) => { $("dials-error").textContent = e.message; });
+}
+
 try {
   const me = await api("GET", "/api/me");
   if (!me.account || me.limited || me.account.host) location.replace(me.account ? "/dashboard" : "/");
   else {
     admin = me.account.admin;
+    if (admin && me.account.kind === "person") {
+      $("dials-tabs").hidden = false;
+      for (const b of document.querySelectorAll("#dials-tabs .tab")) b.addEventListener("click", () => { history.replaceState(null, "", b.dataset.tab === "commands" ? "#commands" : location.pathname); show(b.dataset.tab); });
+      if (location.hash === "#commands") show("commands");
+    }
     const { dials } = await api("GET", "/api/dials");
     $("dials").replaceChildren(...[...new Set(dials.map((d) => d.group))].map((g) =>
       el("section", {}, el("h2", {}, g), el("div", { class: "dial-grid" }, dials.filter((d) => d.group === g).map(row)))));

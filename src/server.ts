@@ -22,6 +22,7 @@
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now
 //   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
+//   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
@@ -118,6 +119,7 @@ import type { Tests } from "./tests.ts";   // E-54
 import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // E-24
 import { toMerge } from "./merges.ts";   // E-58
 import type { Dials } from "./dials.ts";   // T-786
+import type { Commands } from "./commands.ts";   // E-87
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
@@ -195,7 +197,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean } | null;
 
@@ -985,6 +987,16 @@ export function makeServer(o: Options): Server {
         const dials = o.dials.turn(body, me.name);
         log(`${addr} ${me.name} turned the dial ${body.dial}`);
         return json(res, { dials });
+      }
+    }
+    // E-87: THE DIALS' COMMANDS -- what they print is an admin's alone, and only an admin who is a person runs one
+    if (path === "/api/commands" && o.commands) {
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (method === "GET") return json(res, o.commands.view());
+      if (method === "POST") {
+        const run = o.commands.ask(body.command, body.arg ?? null, me.name);
+        log(`${addr} ${me.name} ran the command ${run.command}${run.arg ? ` (${run.arg})` : ""}`);
+        return json(res, { run, ...o.commands.view() });
       }
     }
     // E-58: STOP, for everything or one lane -- anyone signed in sees it, an admin turns it
