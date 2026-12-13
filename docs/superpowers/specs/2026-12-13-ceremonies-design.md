@@ -100,8 +100,8 @@ Shared ceremonies are one list. A SyncUp is per Field, so it has one more step a
 ## 6. Ad-Hoc meetings
 
 Someone signed in calls one: a topic, the Fields or daemons invited, and the ticket it is about. It plays as a SyncUp
-does, with only the invited, and the caller's question as the first hand (recommended on a card; the other choice is a
-placeholder until it is designed).
+does, with only the invited, and the caller's question as the first hand (**decided, the user, 2026-12-13**: in the
+first build).
 
 ## 7. What gets built, once approved (tickets opened then)
 
@@ -116,4 +116,6 @@ placeholder until it is designed).
 1. ~~The column's name~~: **HEADING**, decided 2026-12-13.
 2. ~~Daemons' hands~~: **prepared with the SyncUp, a person's live**, decided 2026-12-13.
 3. ~~A parked talk~~: **a CONSULT, or WAITING ON YOU for a person**, decided 2026-12-13.
-4. Ad-Hoc meetings: called by a person now, or a placeholder.
+4. ~~Ad-Hoc meetings~~: **called by a person, in the first build**, decided 2026-12-13.
+
+All four calls are decided. Merging this pull request approves the design; tickets and a build plan follow.
