@@ -119,3 +119,16 @@ test("the player's sprite, from the companion's art", async () => {
   assert.equal((await fetch(bare + "/art/player.png")).status, 404);
   assert.equal((await fetch(base + "/art/../accounts.json")).status, 404);
 });
+
+test("E-89, E-92: THE DASHBOARD's tabs are THE DASHBOARD, COMMS and CEREMONIES, each a menu, then SOCIAL (signed in); NEW FOR YOU replaces THE DEMOS link", async () => {
+  const page = await (await fetch(base + "/index.html")).text();
+  const nav = /<nav class="site-tabs"[\s\S]*?<\/nav>/.exec(page)![0];
+  assert.deepEqual([...nav.matchAll(/class="chip"[^>]*>([^<]+)/g)].map((m) => m[1].replace(/\s*▾\s*$/, "").trim()), ["THE DASHBOARD", "COMMS", "CEREMONIES", "SOCIAL"]);
+  for (const menu of ["comms-menu", "ceremonies-menu"]) assert.match(nav, new RegExp(`id="${menu}" class="fly-menu" role="menu"`));
+  const comms = /id="comms-menu"[\s\S]*?<\/div>/.exec(nav)![0];
+  assert.deepEqual([...comms.matchAll(/role="menuitem" id="([a-z-]+)"/g)].map((m) => m[1]), ["tab-hr", "tab-fields", "tab-dmail"]);
+  assert.match(page, /id="new-for-you"[^>]*hidden/);
+  assert.doesNotMatch(page, /THE DEMOS/);
+  assert.match(page, /src="\/ceremonies\.js"/);
+  assert.equal((await fetch(base + "/ceremonies.js")).status, 200);
+});

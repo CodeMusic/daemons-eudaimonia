@@ -663,3 +663,45 @@ dialog#merges.full .full-link { display: inline-block; }
 .working-hours { border: 0; padding: 0; margin: 0 0 .5em; }
 .working-hours:disabled { opacity: .45; }
 .working-hours input[type=text], #company-body input[inputmode=numeric] { width: 3ch; text-align: center; }
+
+/* the DUTY toggle beside the bell (hours.ts): ON DUTY / OFF DUTY, and a dashed edge while an admin's override holds */
+.duty { display: flex; align-items: center; gap: 8px; margin-right: 8px; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: 11px;
+        letter-spacing: .1em; font-weight: 700; white-space: nowrap; } .duty[hidden] { display: none; }
+.duty:disabled { opacity: 1; cursor: default; }
+.duty .track { width: 30px; height: 16px; border-radius: 999px; background: var(--line); position: relative; transition: background .2s; }
+.duty .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); transition: left .2s; }
+.duty.on { color: var(--ok); border-color: var(--ok); } .duty.on .track { background: rgba(129, 178, 154, .35); }
+.duty.on .track::after { left: 16px; background: var(--ok); }
+.duty .note { font-weight: 400; color: var(--dim); letter-spacing: .04em; padding-left: 8px; border-left: 1px solid var(--line); }
+.duty.over { border-style: dashed; }
+@media (max-width: 640px) { .duty .note { display: none; } }
+
+/* E-89 to E-92: the COMMS and CEREMONIES fly-outs, an item's list, NEW FOR YOU (ceremonies.js) */
+.site-tabs { align-items: center; }
+.fly { position: relative; }
+.fly[hidden] { display: none; }
+.fly-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; min-width: 260px;
+            background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+.fly-menu[hidden] { display: none; }
+.fly-menu [role=menuitem] { display: block; border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: 6px;
+                            color: inherit; text-decoration: none; font-size: 13px; letter-spacing: .06em; }
+.fly-menu [role=menuitem][hidden] { display: none; }
+.fly-menu [role=menuitem]:hover, .fly-menu [role=menuitem]:focus { background: var(--panel); outline: none; }
+.fly-menu [role=menuitem] small { display: block; color: var(--dim); letter-spacing: 0; margin-top: 2px; }
+.fly-menu [role=menuitem][aria-pressed=true] { color: var(--accent); }
+.count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--accent);
+         color: var(--bg); font-size: 11px; text-align: center; letter-spacing: 0; }
+.count[hidden] { display: none; }
+#new-for-you { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+#new-for-you[hidden] { display: none; }
+#new-for-you a, #new-for-you .link { color: var(--accent); }
+.ceremony-list { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ceremony-list th { text-align: left; font-size: 11px; letter-spacing: .08em; color: var(--dim); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.ceremony-list td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ceremony-list td small { display: block; margin-top: 2px; }
+.ceremony-list a { color: inherit; }
+.new-bubble { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--bg); font-size: 10px; letter-spacing: .08em; }
+.heading { font-size: 11px; letter-spacing: .1em; font-weight: 600; }
+.heading-forward { color: #e9c46a; }
+.heading-horizon { color: #7fb7d8; }
+.heading-latent { color: #b48ee0; }

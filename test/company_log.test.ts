@@ -176,3 +176,45 @@ test("over HTTP: a lane by its key only asks; an admin, signed in, rules; an age
     assert.deepEqual((await (await fetch(base + "/api/company/available", { headers: key })).json()).lanes.game, { on: true });
   } finally { server.close(); server.closeAllConnections(); }
 });
+
+// PR 30, for SOCIAL: money out never below nothing, once a key; time away with its place, and no reason or pay in it
+test("spending: refused below nothing, once a key, and the bank is pay less spend", () => {
+  const c = fresh();
+  assert.throws(() => c.spend("game", 5, "a coffee", "k0"), /Not enough/);
+  c.pay("game", 50, "salary R1C1F");
+  assert.equal(c.spend("game", 30, "a gold necklace", "k1"), true);
+  assert.equal(c.spend("game", 30, "a gold necklace", "k1"), false, "the same key twice is spent once");
+  assert.throws(() => c.spend("game", 21, "a hat", "k2"), /Not enough/);
+  assert.throws(() => c.spend("game", 1.5, "half", "k3"), /whole/);
+  assert.deepEqual(c.bank("game"), { paid: 50, spent: 30, balance: 20 });
+  assert.deepEqual(c.bank("art"), { paid: 0, spent: 0, balance: 0 });
+  assert.equal(c.view({ lane: "art" }).entries.some((e) => e.kind === "SPEND"), false, "a lane reads only its own");
+});
+
+test("time away for SOCIAL: its place, where it stands today, and what the trip cost", () => {
+  const at = Date.parse("2026-12-20T12:00:00Z"), c = fresh({ now: () => at });
+  c.pay("game", 100, "salary R1C1F");
+  const trip = c.askTimeOff("game", "2026-12-18", "2026-12-22", "after the release", "  the   coast ");
+  c.askTimeOff("art", "2027-01-02", "2027-01-03", "a rest");
+  assert.throws(() => c.askTimeOff("game", "2026-12-28", "2026-12-28", "x", "y".repeat(121)), /a line/);
+  assert.throws(() => c.spend("art", 1, "a ticket", "t0", trip), /not its own/);
+  c.spend("game", 40, "plane tickets", "t1", trip);
+  c.ruleTimeOff(U, trip, "approved");
+  const away = c.away();
+  assert.equal(away.length, 2);
+  assert.deepEqual(away[0], { id: trip, lane: "game", kind: "vacation", from: "2026-12-18", to: "2026-12-22", where: "the coast", state: "approved",
+                              now: "away", trip: [{ what: "plane tickets", staters: 40 }] });
+  assert.equal(away[1].now, "ahead");
+  assert.equal(away[1].where, null);
+  assert.equal(JSON.stringify(away).includes("release"), false, "never why");
+});
+
+test("a log made under the first form takes the second, and keeps what it held", () => {
+  const p = praxis();
+  p.makeSpace({ title: "The company log", prefix: "CO", form: { ...FORM, version: 1, kinds: Object.fromEntries(Object.entries(FORM.kinds).filter(([k]) => k !== "SPEND")) }, reach: "phone", actor: "eudaimonia" });
+  const c = new CompanyLog(p);
+  c.pay("game", 10, "salary R1C1F");
+  assert.equal(c.spend("game", 10, "a book", "b1"), true);
+  assert.equal(p.spaces().length, 1);
+  assert.equal(p.spaces()[0].form?.version, FORM.version);
+});

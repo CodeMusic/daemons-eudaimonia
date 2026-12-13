@@ -21,8 +21,10 @@
 <script type="module" src="/machines.js"></script>
 <script type="module" src="/company.js"></script>
 <script type="module" src="/notices.js"></script>
+<script type="module" src="/duty.js"></script>
 <script type="module" src="/hr.js"></script>
 <script type="module" src="/social.js"></script>
+<script type="module" src="/ceremonies.js"></script>
 <script type="module" src="/merges.js"></script>
 </head>
 <body>
@@ -33,6 +35,7 @@
   </div>
   <div id="who">
     <button id="merges-open" class="chip" hidden></button>
+    <button id="duty" class="duty" role="switch" aria-checked="false" hidden></button>
     <button id="bell" class="icon bell" aria-label="NOTICES" title="NOTICES" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z"/></svg><span id="bell-count"></span></button>
     <a class="icon gauge" href="/dials" aria-label="THE DIALS and COMMANDS" title="THE DIALS and COMMANDS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a10 10 0 0 0-10 10c0 1.7.4 3.3 1.2 4.7l.3.3h17l.3-.3A10 10 0 0 0 12 4Zm0 2a8 8 0 0 1 7.9 9.3H4.1A8 8 0 0 1 12 6Zm4.6 2.7-5.2 4.6a1.6 1.6 0 1 0 1.6 1.8Z"/></svg></a>
     <button id="settings-open" class="icon" aria-label="SETTINGS" title="SETTINGS">⚙</button>
@@ -50,7 +53,22 @@
 </header>
 
 <main>
-  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button><a id="tab-fields" class="chip" href="/fields/" hidden>FIELDS</a><a id="tab-dmail" class="chip" href="/fields/dmail.html" hidden>D-MAIL</a><button id="tab-social" class="chip" aria-pressed="false" hidden>SOCIAL</button></nav>
+  <nav class="site-tabs" aria-label="Pages">
+    <button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button>
+    <div class="fly">
+      <button id="comms-open" class="chip" aria-haspopup="menu" aria-expanded="false" aria-controls="comms-menu" aria-pressed="false">COMMS ▾</button>
+      <div id="comms-menu" class="fly-menu" role="menu" aria-label="COMMS" hidden>
+        <button role="menuitem" id="tab-hr" aria-pressed="false">HR<small>The company of daemons</small></button>
+        <a role="menuitem" id="tab-fields" href="/fields/" hidden>FIELDS<small>Each Field's work and talk</small></a>
+        <a role="menuitem" id="tab-dmail" href="/fields/dmail.html" hidden>D-MAIL<small>Letters between the lanes</small></a>
+      </div>
+    </div>
+    <div class="fly" id="ceremonies-fly" hidden>
+      <button id="ceremonies-open" class="chip" aria-haspopup="menu" aria-expanded="false" aria-controls="ceremonies-menu">CEREMONIES <span id="ceremonies-count" class="count" hidden></span> ▾</button>
+      <div id="ceremonies-menu" class="fly-menu" role="menu" aria-label="CEREMONIES" hidden></div>
+    </div>
+    <button id="tab-social" class="chip" aria-pressed="false" hidden>SOCIAL</button>
+  </nav>
   <section id="social" class="dashboard" aria-labelledby="social-title" hidden>
     <h2 id="social-title" class="visually-hidden">SOCIAL</h2>
     <div id="social-body"></div>
@@ -64,7 +82,7 @@
   <section id="dashboard" class="dashboard" aria-labelledby="dash-title">
     <h2 id="dash-title">THE DASHBOARD</h2>
     <p class="dim" id="dash-line">The work under way, drawn as the daemons doing it.</p>
-    <p><a href="/frm/">THE DEMOS: what each cycle did</a></p>
+    <p class="small" id="new-for-you" hidden></p>
     <div class="progress" id="progress"></div>
     <div class="panels">
       <article class="panel wide-panel"><h3>THE LANES</h3><div id="stop" class="stop" hidden></div><div class="lanes" id="lanes"></div></article>
@@ -283,12 +301,17 @@
     <p class="error" role="alert" id="settings-metronome-error"></p>
   </section>
   <section id="settings-frm-section" hidden>
-    <h3>THE DEMOS</h3>
+    <h3>THE SHOWCASES</h3>
     <p class="dim">What anyone may read. What is not ticked needs a sign-in. This one is kept on the site, for everyone.</p>
     <div class="choices" id="settings-frm"></div>
   </section>
 </dialog>
 
+<dialog id="ceremony" class="wide" aria-labelledby="ceremony-title">
+  <div class="dialog-head"><h2 id="ceremony-title">CEREMONIES</h2><button data-close aria-label="Close">✕</button></div>
+  <p class="dim" id="ceremony-line"></p>
+  <div id="ceremony-body"></div>
+</dialog>
 <div id="notice-toasts" role="status" aria-live="polite"></div>
 <dialog id="notices" class="wide" aria-labelledby="notices-title">
   <div class="dialog-head"><h2 id="notices-title">NOTICES</h2><button data-close aria-label="Close">✕</button></div>

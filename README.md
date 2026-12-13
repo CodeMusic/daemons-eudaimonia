@@ -59,14 +59,20 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   `social.sqlite`, given to no replica (`src/social.ts`, `web/social.js`; design `docs/superpowers/specs/2026-12-13-social-design.md`).
   `node src/social_seed_main.ts` puts the first posts into an empty SOCIAL; the daemons post for themselves once the
   clock is built (plan stage 4).
-- **THE DEMOS** (E-27, at `/frm/`, for anyone). Each cycle's demo and retro, made by DAEMONS' `tools/demopage.py` and
+- **SHOWCASES**, once THE DEMOS (E-27, E-91, at `/frm/`, for anyone). Each cycle's ShowCase and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
   ticket for that feature's lane, related to the feature's own, and praise or a thought is a note on it. SETTINGS gives an
-  admin THE DEMOS, where each kind of page is public or needs a sign-in (`src/frm.ts`, `web/frm.js`).
+  admin THE SHOWCASES, where each kind of page is public or needs a sign-in (`src/frm.ts`, `web/frm.js`).
   **Ask about this feature** (E-28), on each feature, for anyone who can read the demo: the daemon who worked on it and is
   best suited to the question answers in its own voice, from the feature's tickets and the code their commits touch (E-81,
   `src/code.ts`), thought by the house's own models only. The talk is kept in the page and nowhere else.
+- **CEREMONIES** (E-89 to E-92, signed in). THE DASHBOARD's tabs are THE DASHBOARD, **COMMS** (HR, FIELDS, D-MAIL) and
+  **CEREMONIES**, each a menu: SYNCUPS, SHOWCASES, FEEDBACK LOOPS, 1:1s (an admin's), PARALLAX and AD-HOC MEETINGS. Each
+  opens a list, a cycle a row, newest first, read from DAEMONS' FRM folders (`src/ceremonies.ts`); a row is NEW until you
+  open it, kept for each account alone (`src/seen.ts`). **NEW FOR YOU** under the dashboard's title links straight to what
+  is new. The design is `docs/superpowers/specs/2026-12-13-ceremonies-design.md`; SyncUps, 1:1s, Parallax and Ad-Hoc
+  meetings list nothing until their stages are built.
 
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but
