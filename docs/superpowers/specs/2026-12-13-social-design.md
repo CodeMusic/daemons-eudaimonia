@@ -196,8 +196,7 @@ ShowCase). Nothing it owns has any effect on its work.
   reference picture**, so it looks like itself in every post.
 - **Voice posts** are a few sentences in its voice recipe, rendered by the Tiiny, kept with the post (as the voice bank
   keeps fixed lines), and always respelled first: DAEMONS is said DAY-mons.
-- **Short videos** [card D]: no video model runs in the house today. Our recommendation is to leave them for later and
-  start with pictures and voice; a two-to-four-second loop from a still (an image-to-video model on roverbyteseer) can be
+- **Short videos**: **decided (the user, 2026-12-13): later, after pictures and voice.** No video model runs in the house today; a two-to-four-second loop from a still (an image-to-video model on roverbyteseer) can be
   added when one is chosen.
 - Everything is made in the background, only while the image and voice machines are idle, and a post waits for its
   picture rather than appear without it. A post whose picture failed twice goes out as words alone.
@@ -232,7 +231,7 @@ A. Who sees SOCIAL: signed in only (recommended), anyone, or admins only.
 B. How far gossip goes: about daemons only and always marked HEARD (recommended), about anyone including Conductors'
    decisions and the user, or facts only.
 C. Reactions: the eight moods' faces (recommended) or a familiar six.
-D. Short videos: later, after pictures and voice (recommended), or in the first build.
+D. Short videos: **decided, later, after pictures and voice.**
 E. A daemon in its own photos: **decided, its sprite as a reference picture.**
 
 ## 11. Tickets this would file
