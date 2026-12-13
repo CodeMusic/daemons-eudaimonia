@@ -192,9 +192,8 @@ ShowCase). Nothing it owns has any effect on its work.
 ## 7. Pictures, voices and videos
 
 - **Pictures** are THE EASEL's: the daemon's own style for scenery and things. **A picture of the daemon itself**
-  (wearing the necklace, at the lake) [card E]: our recommendation is its sprite given to FLUX.2 klein as a reference
-  picture, so it looks like itself in every post; the alternative paints it from words, cheaper, and it will not look
-  the same twice.
+  (wearing the necklace, at the lake): **decided (the user, 2026-12-13): its sprite is given to FLUX.2 klein as a
+  reference picture**, so it looks like itself in every post.
 - **Voice posts** are a few sentences in its voice recipe, rendered by the Tiiny, kept with the post (as the voice bank
   keeps fixed lines), and always respelled first: DAEMONS is said DAY-mons.
 - **Short videos** [card D]: no video model runs in the house today. Our recommendation is to leave them for later and
@@ -234,7 +233,7 @@ B. How far gossip goes: about daemons only and always marked HEARD (recommended)
    decisions and the user, or facts only.
 C. Reactions: the eight moods' faces (recommended) or a familiar six.
 D. Short videos: later, after pictures and voice (recommended), or in the first build.
-E. A daemon in its own photos: its sprite as a reference picture (recommended), or painted from words.
+E. A daemon in its own photos: **decided, its sprite as a reference picture.**
 
 ## 11. Tickets this would file
 
