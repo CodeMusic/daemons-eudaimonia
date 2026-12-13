@@ -7,20 +7,22 @@ import { px, type Item, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRROR } from "./mirror.ts";
 import { MIRRORED, QUEUE } from "./redmine.ts";
-import { closedStates, FORM_NAME, kindName, stateName, workForm } from "./work.ts";
+import { closedStates, FORM_NAME, INITIATIVE, INITIATIVE_CLOSED, INITIATIVE_FIELDS, initiativePrefix, kindName, stateName, withInitiatives,
+         workForm } from "./work.ts";
 
 /** the prefixes the mirror keeps for Redmine's four projects: a space of the site's own takes another */
 export const MIRRORED_PREFIXES = new Set(MIRRORED);
 /** what a space of the site's own is made from: the WORK form, with Redmine's trackers and statuses, so the cut-over
  *  (E-11) reads both kinds of space alike */
-export function ownForm() {
-  return workForm({
+export function ownForm(prefix?: string) {
+  const f = workForm({
     trackers: ["Job", "Bug"],
     statuses: [{ name: "Ready", closed: false }, { name: "In progress", closed: false }, { name: "Blocked", closed: false },
                { name: "Needs decision", closed: false }, { name: "Deferred", closed: false }, { name: "Closed", closed: true },
                { name: "Superseded", closed: true }],
     fields: ["Order", "Blocked on", "See", "From", "Branch", "Commits"],
   });
+  return prefix ? withInitiatives(f, prefix) : f;   // INITIATIVES (2026-12-13): every space made here has them
 }
 /** the fields a person or an agent may set on a ticket of the site's own (the rest are the mirror's bookkeeping) */
 export const EDITABLE = ["title", "description", "lane", "priority", "order", "blocked_on", "see", "from", "branch", "commits"] as const;
@@ -35,7 +37,12 @@ export type Row = { id: string; title: string; kind: string; state: string; stat
 export type SpaceView = { id: string; prefix: string; title: string; mirrored: boolean; reach: string; made: string; by: string;
                           kinds: { name: string; title: string }[];
                           states: { name: string; title: string; phase: string; closed: boolean }[];
-                          open: number; closed: number; working: number };
+                          open: number; closed: number; working: number;
+                          /** INITIATIVES: how many it has, and whether it can have them (none in a mirrored space before the cut-over) */
+                          initiatives: number; hasInitiatives: boolean };
+/** INITIATIVES: one as its list shows it, with how far its tickets have come */
+export type InitiativeRow = { id: string; title: string; state: string; status: string; phase: string; closed: boolean;
+                              owner: string | null; target: string | null; outcome: string; tickets: number; done: number; updated: string; by: string };
 
 /** an actor as a page shows it: an account by its name, a lane by its own, the mirror as Redmine */
 export function actorName(a: string): string {
@@ -82,13 +89,15 @@ export class Spaces {
   view(s: Space): SpaceView {
     const rows = this.rows(s), closed = closedStates(s.form);
     const states = new Map<string, { name: string; title: string; phase: string; closed: boolean }>();
-    for (const k of Object.values(s.form?.kinds ?? {})) for (const st of k.states)
-      if (!states.has(st.name)) states.set(st.name, { name: st.name, title: st.title ?? st.name, phase: st.phase, closed: closed.has(st.name) });
+    for (const [name, k] of Object.entries(s.form?.kinds ?? {})) for (const st of k.states)
+      if (name !== INITIATIVE && !states.has(st.name)) states.set(st.name, { name: st.name, title: st.title ?? st.name, phase: st.phase, closed: closed.has(st.name) });
     return {
       id: s.id, prefix: s.prefix, title: s.title, mirrored: this.mirrored(s), reach: s.reach, made: s.made, by: actorName(s.maker),
-      kinds: Object.entries(s.form?.kinds ?? {}).map(([name, k]) => ({ name, title: k.title })), states: [...states.values()],
+      kinds: Object.entries(s.form?.kinds ?? {}).filter(([name]) => name !== INITIATIVE).map(([name, k]) => ({ name, title: k.title })),
+      states: [...states.values()],
       open: rows.filter((r) => !r.closed).length, closed: rows.filter((r) => r.closed).length,
       working: rows.filter((r) => !r.closed && r.state === "in-progress").length,
+      initiatives: this.px.items(s.id, { kind: INITIATIVE, archived: false }).length, hasInitiatives: !this.mirrored(s),
     };
   }
 
@@ -101,7 +110,39 @@ export class Spaces {
       last.set(r.item, r.h);
     for (const r of this.px.db.prepare("SELECT item, MAX(hlc) AS h FROM px_events WHERE space = ? AND op = 'state' GROUP BY item").all(s.id) as { item: string; h: string }[])
       moved.set(r.item, r.h);
-    return this.px.items(s.id, { archived: false }).map((it) => this.row(s, it, closed, last.get(it.id), moved.get(it.id)));
+    return this.px.items(s.id, { archived: false }).filter((it) => it.kind !== INITIATIVE)   // the tickets alone
+      .map((it) => this.row(s, it, closed, last.get(it.id), moved.get(it.id)));
+  }
+
+  /** INITIATIVES: a space's, the active first, then proposed, paused, done and dropped; each with its tickets counted */
+  initiatives(s: Space): InitiativeRow[] {
+    const closed = closedStates(s.form), order = ["active", "proposed", "paused", "done", "dropped"];
+    const all = this.px.items(s.id, { archived: false });
+    return all.filter((it) => it.kind === INITIATIVE).map((it) => {
+      const under = all.filter((t) => t.parent === it.id && t.kind !== INITIATIVE);
+      const st = s.form?.kinds[INITIATIVE]?.states.find((x) => x.name === it.state);
+      const last = (this.px.db.prepare("SELECT MAX(hlc) AS h FROM px_events WHERE item = ?").get(it.id) as { h: string | null }).h;
+      return { id: it.handle, title: it.title, state: it.state ?? "", status: st?.title ?? it.state ?? "", phase: it.phase ?? "open",
+               closed: INITIATIVE_CLOSED.includes(it.state ?? ""), owner: text(it.fields.owner) || null, target: text(it.fields.target) || null,
+               outcome: text(it.fields.outcome), tickets: under.length, done: under.filter((t) => closed.has(t.state ?? "")).length,
+               updated: last ? px.hlcIso(last) : it.made, by: actorName(text(it.fields.author) || it.maker) };
+    }).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || b.updated.localeCompare(a.updated));
+  }
+
+  /** a handle's space and item: T-581 a ticket, HOMEI-2 an initiative of HOME (numbered on their own) */
+  private locate(handle: string, signedIn: boolean): { s: Space; it: Item } {
+    const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
+    if (!m) throw new Refused(`No ticket ${handle} here.`, 404);
+    const n = Number(m[2]), work = (prefix: string) => this.px.spaces().find((x) => x.prefix === prefix && isWork(x) && !x.archived);
+    let it: Item | null = null, s: Space;
+    if (work(m[1])) { s = this.space(m[1], signedIn); it = this.px.numbered(s.id, n); }
+    else {
+      const base = m[1].endsWith("I") ? work(m[1].slice(0, -1)) : undefined;
+      if (!base?.form?.kinds[INITIATIVE]) throw new Refused(`No ticket ${handle} here.`, 404);
+      s = this.space(base.prefix, signedIn); it = this.px.numbered(s.id, n, INITIATIVE);
+    }
+    if (!it || it.archived) throw new Refused(`No ticket ${handle} here.`, 404);
+    return { s, it };
   }
 
   private row(s: Space, it: Item, closed: Set<string>, last?: string, moved?: string): Row {
@@ -122,12 +163,11 @@ export class Spaces {
 
   /** one ticket by its handle (T-581, W-3): every field, every note, its links and its history */
   item(handle: string, signedIn: boolean) {
-    const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
-    if (!m) throw new Refused(`No ticket ${handle} here.`, 404);
-    const s = this.space(m[1], signedIn), it = this.px.numbered(s.id, Number(m[2]));
-    if (!it || it.archived) throw new Refused(`No ticket ${handle} here.`, 404);
+    const { s, it } = this.locate(handle, signedIn);
     const kind = s.form?.kinds[it.kind];
+    if (it.kind === INITIATIVE) throw new Refused(`${handle} is an initiative.`, 404);
     const row = this.rows(s).find((r) => r.id === it.handle)!;
+    const parent = it.parent ? this.px.item(it.parent) : null;
     const handleOf = (id: string) => this.px.item(id)?.handle ?? null;
     const fields = Object.entries(kind?.fields ?? {})
       // what the head shows already, and the TODO mirror's bookkeeping, are not shown again
@@ -136,6 +176,8 @@ export class Spaces {
       .map(([k, f]) => ({ key: k, name: f.title ?? k, value: text(it.fields[k]) }));
     return {
       ...row, space: s.prefix, spaceTitle: s.title, mirrored: this.mirrored(s), description: text(it.fields.description),
+      initiative: parent && parent.kind === INITIATIVE && !parent.archived ? { id: parent.handle, title: parent.title } : null,
+      initiatives: this.mirrored(s) ? [] : this.initiatives(s).filter((x) => !x.closed || x.id === parent?.handle).map((x) => ({ id: x.id, title: x.title })),
       redmine: typeof it.fields.redmine === "number" ? it.fields.redmine : null,
       opened: text(it.fields.opened) || it.made,
       fields, states: kind?.states.map((x) => ({ name: x.name, title: x.title ?? x.name })) ?? [],
@@ -147,6 +189,27 @@ export class Spaces {
       history: this.px.log(it.id).filter((e) => e.op !== "note").map((e) => ({ at: px.hlcIso(e.hlc), by: actorName(e.actor), what: this.said(s, e) }))
         .filter((h) => h.what),
       arete: this.px.ledger(s.id).filter((e) => e.item === it.id && !e.back).reduce((a, e) => a + (e.op === "award" ? e.points : -e.points), 0),
+    };
+  }
+
+  /** what a handle's page shows: a ticket whole, or (INITIATIVES) an initiative whole */
+  page(handle: string, signedIn: boolean) {
+    const { s, it } = this.locate(handle, signedIn);
+    return it.kind === INITIATIVE ? this.initiative(s, it) : this.item(handle, signedIn);
+  }
+
+  /** INITIATIVES: one whole -- its blocks, its tickets, its notes and its history */
+  private initiative(s: Space, it: Item) {
+    const row = this.initiatives(s).find((r) => r.id === it.handle)!;
+    const tickets = this.rows(s).filter((r) => this.px.numbered(s.id, Number(r.id.split("-")[1]))?.parent === it.id);
+    return {
+      ...row, kind: INITIATIVE, space: s.prefix, spaceTitle: s.title, mirrored: this.mirrored(s),
+      outcome: text(it.fields.outcome), why: text(it.fields.why), description: text(it.fields.description), measures: text(it.fields.measures),
+      opened: it.made, states: s.form?.kinds[INITIATIVE]?.states.map((x) => ({ name: x.name, title: x.title ?? x.name })) ?? [],
+      ticketRows: tickets,
+      notes: this.px.notes(it.id).map((n) => ({ at: n.at ?? px.hlcIso(n.hlc), by: actorName(n.actor), text: n.text })),
+      history: this.px.log(it.id).filter((e) => e.op !== "note").map((e) => ({ at: px.hlcIso(e.hlc), by: actorName(e.actor), what: this.said(s, e) }))
+        .filter((h) => h.what),
     };
   }
 
@@ -183,9 +246,12 @@ export class Spaces {
     const title = text(o.title).trim(), prefix = text(o.prefix).trim().toUpperCase();
     if (!title || title.length > 60) throw new Refused("A space needs a title, at most sixty letters.");
     if (!/^[A-Z][A-Z0-9]{1,5}$/.test(prefix)) throw new Refused("A prefix is two to six capitals or digits, starting with a capital (WORK, LIFE, H2).");
-    if (MIRRORED_PREFIXES.has(prefix) || this.px.spaces().some((s) => s.prefix === prefix)) throw new Refused(`${prefix} is taken.`, 409);
+    const taken = (p: string) => MIRRORED_PREFIXES.has(p) || this.px.spaces().some((s) => s.prefix === p);
+    // INITIATIVES: HOME's are HOMEI-1, so neither HOMEI nor (beside HOMEI) HOME may be another space's prefix
+    if (taken(prefix) || taken(initiativePrefix(prefix)) || (prefix.endsWith("I") && taken(prefix.slice(0, -1))))
+      throw new Refused(`${prefix} is taken.`, 409);
     const reach = o.reach === "public" ? "public" : "home";
-    const id = this.px.makeSpace({ title, prefix, form: ownForm(), reach, actor: by });
+    const id = this.px.makeSpace({ title, prefix, form: ownForm(prefix), reach, actor: by });
     this.changed();
     return this.view(this.px.space(id)!);
   }
@@ -209,20 +275,21 @@ export class Spaces {
   make(by: string, prefix: string, o: Record<string, unknown>): string {
     const s = this.own(prefix);
     const kind = kindName(text(o.kind) || "Job");
-    if (!s.form || !Object.hasOwn(s.form.kinds, kind)) throw new Refused("A ticket is a Job or a Bug.");
+    if (!s.form || kind === INITIATIVE || !Object.hasOwn(s.form.kinds, kind)) throw new Refused("A ticket is a Job or a Bug.");
     const fields: Record<string, unknown> = { title: this.title(o.title) };
     for (const f of EDITABLE) if (f !== "title" && o[f] != null && o[f] !== "") fields[f] = this.value(f, o[f]);
-    const id = this.px.make(s.id, kind, fields as { title: string }, { actor: by });
+    const parent = o.initiative ? this.initiativeIn(s, text(o.initiative)).id : null;
+    const id = this.px.make(s.id, kind, fields as { title: string }, { actor: by, parent });
     this.changed();
     return this.px.item(id)!.handle;
   }
 
   /** E-80: may this account change the ticket? The one who made it, or with `any` -- an admin, the house's agents -- anyone's */
   canChange(handle: string, by: string, any: boolean) {
-    const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
-    const s = m && this.px.spaces().find((x) => x.prefix === m[1] && isWork(x) && !x.archived);
-    if (!s || this.mirrored(s)) return false;
-    return any || this.px.numbered(s.id, Number(m![2]))?.maker === by;
+    try {
+      const { s, it } = this.locate(handle, true);
+      return !this.mirrored(s) && (any || it.maker === by);
+    } catch { return false; }
   }
 
   /** E-80: the site's own tickets that need a decision, each with who made it */
@@ -244,22 +311,34 @@ export class Spaces {
   private shared(s: Space) { return this.px.items(s.id, { archived: false }).some((it) => it.maker !== s.maker); }
 
   private mine(by: string, handle: string, any: boolean) {
-    const m = /^([A-Z][A-Z0-9]{0,9})-(\d{1,6})$/.exec(handle);
-    if (!m) throw new Refused(`No ticket ${handle} here.`, 404);
-    const s = this.own(m[1]), it = this.px.numbered(s.id, Number(m[2]));
-    if (!it || it.archived) throw new Refused(`No ticket ${handle} here.`, 404);
+    const { s, it } = this.locate(handle, true);
+    this.own(s.prefix);
     if (!any && it.maker !== by) throw new Refused(`${handle} is ${actorName(it.maker)}'s: only they or an admin change it.`, 403);
     return { s, it };
   }
 
   /** a change to a ticket of the site's own: a field set, a state moved into, a note written, or a decision made */
   change(by: string, handle: string, o: Record<string, unknown>, any = false) {
+    this.apply(by, handle, o, any);
+    return this.item(handle, true);
+  }
+  /** INITIATIVES: a change to a ticket or an initiative, answered with its page whichever it is */
+  alter(by: string, handle: string, o: Record<string, unknown>, any = false) {
+    this.apply(by, handle, o, any);
+    return this.page(handle, true);
+  }
+
+  private apply(by: string, handle: string, o: Record<string, unknown>, any: boolean) {
     const { s, it } = this.mine(by, handle, any);
     const action = text(o.action);
     if (action === "set") {
       const f = text(o.field);
-      if (!(EDITABLE as readonly string[]).includes(f)) throw new Refused("That field can't be set here.");
+      if (!((it.kind === INITIATIVE ? INITIATIVE_FIELDS : EDITABLE) as readonly string[]).includes(f)) throw new Refused("That field can't be set here.");
       this.px.set(it.id, f, f === "title" ? this.title(o.value) : o.value == null || o.value === "" ? null : this.value(f, o.value), { actor: by });
+    } else if (action === "initiative") {   // INITIATIVES: the one a ticket serves, or none
+      if (it.kind === INITIATIVE) throw new Refused("An initiative serves no initiative.");
+      const to = text(o.value) ? this.initiativeIn(s, text(o.value)).id : null;
+      if (to !== it.parent) this.px.move(it.id, to, { actor: by });
     } else if (action === "state") {
       const st = text(o.state);
       if (!s.form?.kinds[it.kind]?.states.some((x) => x.name === st)) throw new Refused("No such state.");
@@ -277,7 +356,26 @@ export class Spaces {
       this.px.transaction(() => { this.px.note(it.id, t, { actor: by }); this.px.state(it.id, "in-progress", { actor: by }); });
     } else throw new Refused("No such change.");
     this.changed();
-    return this.item(handle, true);
+  }
+
+  /** INITIATIVES: a new one in a space of the site's own (the kind given to a space made before them) */
+  makeInitiative(by: string, prefix: string, o: Record<string, unknown>): string {
+    let s = this.own(prefix);
+    if (!s.form?.kinds[INITIATIVE]) { this.px.adopt(s.id, withInitiatives(s.form!, s.prefix), { actor: by }); s = this.px.space(s.id)!; }
+    const fields: Record<string, unknown> = { title: this.title(o.title) };
+    for (const f of INITIATIVE_FIELDS) if (f !== "title" && o[f] != null && o[f] !== "") fields[f] = this.value(f, o[f]);
+    const st = text(o.state);
+    if (st) { if (!s.form!.kinds[INITIATIVE].states.some((x) => x.name === st)) throw new Refused("No such state."); fields.state = st; }
+    const id = this.px.make(s.id, INITIATIVE, fields as { title: string }, { actor: by });
+    this.changed();
+    return this.px.item(id)!.handle;
+  }
+
+  /** an initiative of this space, by its handle */
+  private initiativeIn(s: Space, handle: string): Item {
+    const { s: at, it } = this.locate(handle, true);
+    if (at.id !== s.id || it.kind !== INITIATIVE) throw new Refused(`${handle} is no initiative of ${s.title}.`);
+    return it;
   }
 
   private title(v: unknown) {

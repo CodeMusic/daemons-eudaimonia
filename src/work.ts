@@ -54,6 +54,43 @@ export function workForm(l: Lists, version = 1): Form {
   return { name: FORM_NAME, version, kinds, rules: [{ closed: l.statuses.filter((s) => s.closed).map((s) => stateName(s.name)) }] };
 }
 
+// INITIATIVES (the user, 2026-12-13, by multiple choice: a native kind, in the site's own spaces now and in Redmine's four at
+// the cut-over): what a space's tickets are FOR, above them. An initiative is numbered on its own, under its space's prefix
+// and an I (HOMEI-1), so it never takes a ticket's number; a ticket serves one by having it as its parent. All words DRAFT.
+export const INITIATIVE = "initiative";
+/** the blocks an initiative is written in, in the order its form shows them: each one the AI may enhance */
+export const INITIATIVE_BLOCKS = ["title", "outcome", "why", "description", "measures"] as const;
+/** the fields of an initiative a person or an agent may set (title is the item's own) */
+export const INITIATIVE_FIELDS = ["title", "outcome", "why", "description", "measures", "owner", "target"] as const;
+/** an initiative's states: Proposed, Active, Paused, Done, Dropped -- by phase, never "failed" */
+export const INITIATIVE_STATES: StateDef[] = [
+  { name: "proposed", title: "Proposed", phase: "open" }, { name: "active", title: "Active", phase: "doing" },
+  { name: "paused", title: "Paused", phase: "aside" }, { name: "done", title: "Done", phase: "done" },
+  { name: "dropped", title: "Dropped", phase: "aside" },
+];
+/** the states an initiative is over in */
+export const INITIATIVE_CLOSED = ["done", "dropped"];
+/** the prefix a space's initiatives are numbered under: HOME's are HOMEI-1 */
+export const initiativePrefix = (spacePrefix: string) => `${spacePrefix}I`;
+/** the kind, for a space with this prefix. It pays no ARETE: its tickets do. */
+export function initiativeKind(spacePrefix: string): KindDef {
+  return {
+    title: "Initiative", prefix: initiativePrefix(spacePrefix), points: 0, states: INITIATIVE_STATES,
+    fields: {
+      outcome: { type: "long", title: "Outcome" }, why: { type: "long", title: "Why it matters" },
+      description: { type: "long", title: "Description" }, measures: { type: "long", title: "How we will know" },
+      owner: { type: "text", title: "Owner" }, target: { type: "text", title: "Target" }, author: { type: "text", title: "Author" },
+    },
+  };
+}
+/** a WORK form with initiatives in it (a newer version when it had none) */
+export function withInitiatives(f: Form, spacePrefix: string): Form {
+  if (f.kinds[INITIATIVE]) return f;
+  const rules = (f.rules ?? []).map((r) => (r && Array.isArray((r as { closed?: unknown }).closed)
+    ? { ...(r as object), closed: [...new Set([...(r as { closed: string[] }).closed, ...INITIATIVE_CLOSED])] } : r));
+  return { ...f, version: f.version + 1, kinds: { ...f.kinds, [INITIATIVE]: initiativeKind(spacePrefix) }, rules };
+}
+
 /** the states a WORK form counts as closed */
 export function closedStates(f: Form | null): Set<string> {
   const rule = (f?.rules ?? []).find((r): r is { closed: string[] } => !!r && Array.isArray((r as { closed?: unknown }).closed));

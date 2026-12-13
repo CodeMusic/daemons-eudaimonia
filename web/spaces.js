@@ -5,12 +5,13 @@
 import { $, ago, api, bar, day, el } from "./ui.js";
 import { inline } from "./md.js";
 import { townOf, townChosen, townsReady, wear } from "./settings.js";
+import { initiativeForm, initiativeList } from "./initiatives.js";   // INITIATIVES
 
 const VIEWS = ["list", "board", "roadmap"];
 const LIST_MOST = 150, DONE_MOST = 12, NEXT_MOST = 5;
 const ROLES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"];
 let spaces = [], canMake = false, why = "";
-let current = null;   // { prefix, view, data: { space, rows, canEdit }, filter: { q, lane, closed }, making }
+let current = null;   // { prefix, view, data: { space, rows, canEdit }, inits: [initiative rows], filter: { q, lane, closed }, making }
 
 const openTicket = (id) => document.dispatchEvent(new CustomEvent("open-ticket", { detail: id }));
 const stateTag = (r) => el("span", { class: `tag st-${r.state}` }, r.status.toUpperCase());
@@ -67,10 +68,17 @@ async function openSpace(prefix, view = "list") {
     $("space-body").replaceChildren(el("p", { class: "dim" }, "Reading it…"));
   }
   showSpace(`#space=${prefix}&view=${view}`);
-  try { current.data = await api("GET", `/api/space/${encodeURIComponent(prefix)}`); }
+  try { current.data = await api("GET", `/api/space/${encodeURIComponent(prefix)}`); await loadInits(); }
   catch (e) { $("space-body").replaceChildren(el("p", { class: "error" }, e.message)); return; }
   drawSpace();
 }
+
+/** INITIATIVES: the open space's, when it can have them */
+async function loadInits() {
+  const s = current?.data?.space;
+  current.inits = s && (s.hasInitiatives || s.initiatives) ? (await api("GET", `/api/space/${encodeURIComponent(s.prefix)}/initiatives`)).initiatives : [];
+}
+const viewsOf = (s) => (s.hasInitiatives || s.initiatives ? ["initiatives", ...VIEWS] : VIEWS);
 
 function drawSpace() {
   if (!current?.data) return;
@@ -85,7 +93,8 @@ function drawSpace() {
   if (town) $("space-line").append(" · ", el("button", { class: "link town-line", title: "Choose another in SETTINGS",
     onclick: () => document.dispatchEvent(new CustomEvent("open-settings", { detail: "towns" })) },
     `in ${town.key}'s colours${townChosen(s.prefix) ? "" : ", by itself"}`));
-  $("space-tabs").replaceChildren(...VIEWS.map((v) => el("button", { role: "tab", "aria-selected": String(v === current.view),
+  if (!viewsOf(s).includes(current.view)) current.view = "list";
+  $("space-tabs").replaceChildren(...viewsOf(s).map((v) => el("button", { role: "tab", "aria-selected": String(v === current.view),
     class: v === current.view ? "tab on" : "tab", onclick: () => { current.view = v; if ($("space").classList.contains("full"))
       history.replaceState(null, "", `#space=${s.prefix}&view=${v}`); drawSpace(); } }, v.toUpperCase())));
   const lanes = [...new Set(rows.map((r) => r.lane).filter(Boolean))].sort();
@@ -98,7 +107,8 @@ function drawSpace() {
     current.view === "list" && el("label", { class: "check" }, el("input", { type: "checkbox", checked: f.closed,
       onchange: (e) => { f.closed = e.target.checked; drawBody(); } }), "closed too"),
     canReach && reachToggle(s),
-    canEdit && el("button", { class: "primary", onclick: () => { current.making = !current.making; drawBody(); } }, "+ A TICKET")].filter(Boolean));
+    canEdit && el("button", { class: "primary", onclick: () => { current.making = !current.making; drawBody(); } },
+      current.view === "initiatives" ? "+ AN INITIATIVE" : "+ A TICKET")].filter(Boolean));
   drawBody();
 }
 
@@ -121,6 +131,14 @@ function filtered() {
 }
 
 function drawBody() {
+  if (current.view === "initiatives") {   // INITIATIVES: what the tickets are for
+    const q = current.filter.q.trim().toLowerCase(), s = current.data.space;
+    const rows = (current.inits ?? []).filter((r) => !q || r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q));
+    const form = current.making && initiativeForm({ space: s, cancel: () => { current.making = false; drawBody(); },
+      done: async (item) => { current.making = false; await refresh(); openTicket(item.id); } });
+    $("space-body").replaceChildren(form || "", initiativeList(rows, openTicket));
+    return;
+  }
   const rows = filtered();
   const body = current.view === "board" ? board(rows) : current.view === "roadmap" ? roadmap(rows) : list(rows);
   $("space-body").replaceChildren(current.making ? newTicket() : "", body);
@@ -189,7 +207,10 @@ function newTicket() {
       el("label", {}, "Kind ", el("select", { name: "kind" }, s.kinds.map((k) => el("option", { value: k.title }, k.title)))),
       el("label", {}, "Lane ", el("input", { name: "lane", list: "space-lanes", autocomplete: "off" })),
       el("label", {}, "Priority ", el("select", { name: "priority" }, ["Low", "Normal", "High", "Urgent"].map((p) => el("option", { value: p, selected: p === "Normal" }, p)))),
-      el("label", {}, "Order ", el("input", { name: "order", type: "number", step: "any" }))),
+      el("label", {}, "Order ", el("input", { name: "order", type: "number", step: "any" })),
+      current.inits?.some((i) => !["done", "dropped"].includes(i.state)) && el("label", {}, "Initiative ", el("select", { name: "initiative" },
+        el("option", { value: "" }, "none"), current.inits.filter((i) => !["done", "dropped"].includes(i.state))
+          .map((i) => el("option", { value: i.id }, `${i.id} ${i.title}`))))),
     el("label", {}, "Title", el("input", { name: "title", required: true, maxlength: 200 })),
     el("label", {}, "What it is", el("textarea", { name: "description", rows: 5 })),
     el("datalist", { id: "space-lanes" }, ROLES.map((l) => el("option", { value: l }))),
@@ -253,7 +274,7 @@ function openMakeSpace() {
 async function refresh() {
   await load();
   if (current?.prefix && $("space").open) {
-    try { current.data = await api("GET", `/api/space/${encodeURIComponent(current.prefix)}`); drawSpace(); } catch { /* the modal keeps what it had */ }
+    try { current.data = await api("GET", `/api/space/${encodeURIComponent(current.prefix)}`); await loadInits(); drawSpace(); } catch { /* the modal keeps what it had */ }
   }
 }
 
@@ -268,7 +289,7 @@ function toPraxis() {
 
 function fromHash() {
   if (location.hash === "#praxis") { toPraxis(); return; }   // HOME's circle (orb.js)
-  const m = /^#space=([A-Z][A-Z0-9]{0,9})(?:&view=(list|board|roadmap))?$/.exec(location.hash);
+  const m = /^#space=([A-Z][A-Z0-9]{0,9})(?:&view=(list|board|roadmap|initiatives))?$/.exec(location.hash);
   if (m) openSpace(m[1], m[2] ?? "list");
 }
 
