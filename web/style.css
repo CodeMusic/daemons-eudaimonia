@@ -749,3 +749,10 @@ dialog.enhance textarea { border-color: #6b5a2c; }
 .heading-forward { color: #e9c46a; }
 .heading-horizon { color: #7fb7d8; }
 .heading-latent { color: #b48ee0; }
+
+/* HR's time off design: WORK AND PAY, and TIME OFF's four-week strip */
+.work { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; } .work h4 { margin: 4px 0; }
+table.strip { border-collapse: collapse; overflow-x: auto; display: block; } table.strip th, table.strip td { padding: 2px 4px; text-align: center; border: 1px solid var(--line); min-width: 1.4em; }
+table.strip th:first-child { text-align: left; white-space: nowrap; }
+table.strip td.away1 { background: color-mix(in srgb, var(--accent, #6a8) 25%, transparent); } table.strip td.away2 { background: color-mix(in srgb, var(--accent, #6a8) 50%, transparent); }
+table.strip td.away3 { background: color-mix(in srgb, var(--accent, #6a8) 80%, transparent); }

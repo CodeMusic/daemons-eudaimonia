@@ -45,6 +45,10 @@ function fading(e: Entry): Omit<Notice, "id" | "standing" | "at"> | null {
   const lane = str(e.fields.lane), words = str(e.fields.words);
   if (e.kind === "PAY") return { lane, title: `was paid ${Number(e.fields.staters)} staters`, said: "", rulings: [] };
   if (e.kind === "SELFREVIEW") return { lane, title: "wrote its self-review", said: words, rulings: [] };
+  // HR's time off design: a Conductor's ruling, and a sick day (never its cause)
+  if (e.kind === "AWAY" && (e.state === "approved" || e.state === "declined") && e.history.at(-1)?.by.startsWith("lane:"))
+    return { lane, title: `had its time off ${e.state} by ${e.history.at(-1)!.by.slice(5)}, ${str(e.fields.from)} to ${str(e.fields.to)}`, said: "", rulings: [] };
+  if (e.kind === "SICK") return { lane, title: `called in sick, ${str(e.fields.day)}`, said: "", rulings: [] };
   if (e.kind === "ONEONE") return { lane, title: `held a 1:1 with ${str(e.fields.with) === "user" ? "you" : str(e.fields.with)}`, said: words, rulings: [] };
   return null;
 }
