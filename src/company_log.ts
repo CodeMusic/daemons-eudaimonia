@@ -413,7 +413,9 @@ export class CompanyLog {
   // ---- reading ---------------------------------------------------------------------------------------------------------
   /** the log as one reader sees it: the user, everything; a lane, everything but others' private entries */
   view(reader: { lane: string } | "user") {
-    const see = (i: Item) => reader === "user" || !PRIVATE.has(i.kind) || i.fields.lane === reader.lane || (i.kind === "ONEONE" && i.fields.with === reader.lane);
+    const see = (i: Item) => reader === "user" || !PRIVATE.has(i.kind) || i.fields.lane === reader.lane || (i.kind === "ONEONE" && i.fields.with === reader.lane)
+      // a Conductor with the rung reads its engineers' time off, to rule on it
+      || (i.kind === "AWAY" && this.ruler(str(i.fields.lane)) === reader.lane);
     const entries: Entry[] = this.p.items(this.space().id, { archived: false }).filter(see).map((i) => ({
       id: i.id, kind: i.kind, title: i.title, state: i.state, at: i.made, fields: i.fields,
       history: this.p.log(i.id).filter((e) => e.op === "state").map((e) => ({ at: px.hlcIso(e.hlc), by: e.actor, to: String(e.value) })),

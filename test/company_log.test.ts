@@ -253,6 +253,8 @@ test("a Conductor rules on its own Field's engineers once it holds the rung, nev
   assert.equal(c.ruler("game"), "story");
   assert.throws(() => c.asLane("story", { do: "rule-time-off", id: own, to: "approved" }), /never itself/);
   assert.throws(() => c.asLane("story", { do: "rule-time-off", id: c.askTimeOff("app", "2026-12-14", "2026-12-14", "x"), to: "approved" }), /own Field/);
+  assert.equal(c.view({ lane: "story" }).entries.some((e) => e.id === ask), true, "the Conductor reads its engineers' time off");
+  assert.equal(c.view({ lane: "art" }).entries.some((e) => e.id === ask), false);
   c.asLane("story", { do: "rule-time-off", id: ask, to: "approved" });
   assert.equal(c.view("user").entries.find((e) => e.id === ask)?.history.at(-1)?.by, "lane:story");
   c.ruleTimeOff(U, own, "declined");   // the user rules on any
