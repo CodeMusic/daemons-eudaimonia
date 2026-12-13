@@ -88,7 +88,7 @@ Shared ceremonies are one list. A SyncUp is per Field, so it has one more step a
   exchange. The voices go through `sayable()` as every voice does.
 - **Decided (the user, 2026-12-13): daemons' hands and exchanges are prepared with the SyncUp**, so playing it costs nothing and
   sounds the same for everyone. A **person's** hand is answered live by the presenter through the Ask door (E-28/E-81).
-- **Parked** (a card asks): a parked talk between two daemons opens a **CONSULT** (PR 61) from the asker to the
+- **Parked** (**decided, the user, 2026-12-13**): a parked talk between two daemons opens a **CONSULT** (PR 61) from the asker to the
   presenter's lane, carrying the three rounds as its context; a person's becomes an item in WAITING ON YOU with a link to
   the moment.
 - **Kept**: DAEMONS' FRM folder, like demos and retros; the site reads it and keeps nothing (E-27's rule). Nothing from
@@ -115,5 +115,5 @@ placeholder until it is designed).
 
 1. ~~The column's name~~: **HEADING**, decided 2026-12-13.
 2. ~~Daemons' hands~~: **prepared with the SyncUp, a person's live**, decided 2026-12-13.
-3. A parked talk: a CONSULT, or a list on the page only.
+3. ~~A parked talk~~: **a CONSULT, or WAITING ON YOU for a person**, decided 2026-12-13.
 4. Ad-Hoc meetings: called by a person now, or a placeholder.
