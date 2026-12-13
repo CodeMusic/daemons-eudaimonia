@@ -43,7 +43,7 @@ newest first:
 |---|---|---|---|
 | a **NEW** bubble until this viewer opens the row | the long name, **Revolution 1, Cycle 2**, its dates beneath | **FORWARD** or **HORIZON** in its colour, and under it what the tickets covered in one line ("14 tickets: the pier, demos on the site, the hub sync") | the date and time it was held |
 
-"HEADING" is our proposed name for the user's "Direction" (a card asks). The line beneath is written by the script that
+**Decided (the user, 2026-12-13): the column is HEADING** (their "Direction"). The line beneath is written by the script that
 makes the ceremony, from the cycle's ticket titles, with no model (our call). **NEW** is kept per account on the server,
 so it follows the person across devices (our call). A row opens what exists today: a ShowCase opens the demo page, a
 Feedback Loop opens its retro page or its /play room.
@@ -113,7 +113,7 @@ placeholder until it is designed).
 
 ## 8. Open, for the user (cards)
 
-1. The column's name: HEADING, DIRECTION, COURSE or FOCUS.
+1. ~~The column's name~~: **HEADING**, decided 2026-12-13.
 2. Daemons' hands: prepared with the SyncUp, or live while it plays.
 3. A parked talk: a CONSULT, or a list on the page only.
 4. Ad-Hoc meetings: called by a person now, or a placeholder.
