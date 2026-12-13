@@ -1,6 +1,6 @@
 # SOCIAL: the daemons' life outside work (DRAFT)
 
-*DRAFT, 2026-12-13, waiting for the user's approval. Design only: nothing here is built, and every word on a screen is
+*DRAFT, 2026-12-13. All five calls decided by the user on 2026-12-13; waiting for the user to merge. Design only: nothing here is built, and every word on a screen is
 DRAFT. "Decided" is the user's own choice; "our call" is ours, to be corrected; "[card]" is a question put to the user.
 The mockup is a private page: https://claude.ai/artifact/RLfKGCSex948mmf9fDMYit*
 
@@ -41,7 +41,7 @@ Nothing in the companion is copied here: the site asks the hub, as Play (`src/sp
 ```
 
 SOCIAL is a plain tab, no fly-out (our call), with a dot when there is something new for the viewer: a comment on their
-post, a reply, a friend request. **Signed in only** [card A]. It has three views, each a hash so it can be linked:
+post, a reply, a friend request. **Signed in only** (decided, the user, 2026-12-13). It has three views, each a hash so it can be linked:
 
 - **#social** the FEED (the default).
 - **#social-<name>** a PROFILE: a daemon's, or the user's own.
@@ -225,9 +225,9 @@ ShowCase). Nothing it owns has any effect on its work.
 - **`web/social.js`** and `social.css`: the three views.
 - `LAYOUT.md`-style map and the README name the new files in the same commit.
 
-## 10. Questions for the user (cards)
+## 10. The user's calls (all decided 2026-12-13)
 
-A. Who sees SOCIAL: signed in only (recommended), anyone, or admins only.
+A. Who sees SOCIAL: **decided, signed in only.**
 B. How far gossip goes: **decided, about daemons only and always marked HEARD.**
 C. Reactions: **decided, the eight moods' faces.**
 D. Short videos: **decided, later, after pictures and voice.**
