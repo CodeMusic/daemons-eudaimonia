@@ -74,7 +74,8 @@ export class Hr {
         reviews: words(of(d.lane, "REVIEW")), selfReviews: words(of(d.lane, "SELFREVIEW")),
         oneOnOnes: v.entries.filter((e) => e.kind === "ONEONE" && (e.fields.lane === d.lane || e.fields.with === d.lane))
           .map((e) => ({ at: e.at, with: e.fields.lane === d.lane ? str(e.fields.with) : str(e.fields.lane), words: str(e.fields.words) })),
-        staters: of(d.lane, "PAY").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0),
+        // what it has: paid in, less what it spent (PR 30)
+        staters: of(d.lane, "PAY").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0) - of(d.lane, "SPEND").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0),
       },
     }));
     const fields = (this.o.fields ?? new Fields()).view().map((f) => ({ ...f, conductor: people.find((p) => p.field === f.id && p.role === "resolution-conductor")?.lane ?? null }));
