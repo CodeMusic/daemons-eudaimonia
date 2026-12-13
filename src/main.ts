@@ -176,7 +176,12 @@ const presence = new Presences({ file: join(data, "presence.json") });
 // E-61: the company log, in a database of its own that no replica gives to or takes from (company_log.ts says why)
 const codb = new DatabaseSync(join(data, "company.sqlite"));
 codb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
-const companyLog = new CompanyLog(new px.Praxis(codb as unknown as Db, { actor: "eudaimonia" }));
+// HR's time off design: the dials and the working days the company log's rules read, each time
+const hrSettings = new HrSettings(join(data, "hr.json")), hours = new WorkingHours(join(data, "hours.json"));
+const companyLog = new CompanyLog(new px.Praxis(codb as unknown as Db, { actor: "eudaimonia" }), { policy: () => {
+  const s = hrSettings.view(), days = hours.view().days;
+  return { pto: s.pto, notice: s.notice, most: s.most, share: s.share, yearDays: s.year * 42, workday: (d) => days[new Date(d + "T00:00:00Z").getUTCDay()] };
+} });
 const notices = new Notices({ log: companyLog, file: join(data, "notices.json") });   // E-63
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
@@ -262,7 +267,6 @@ const play = new Play({ linear, link: PUBLIC_HOSTS[0] ? `https://${PUBLIC_HOSTS[
 if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion", PLAY_DIR], { stdio: "ignore" }); }   // Time Machine leaves it out
   catch { say("play: Time Machine could not be told to leave its folder out"); }
 
-const hrSettings = new HrSettings(join(data, "hr.json"));
 // T-782: payday
 const pay = async () => {
   if (!PAID_FROM) return;
@@ -275,7 +279,7 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), seen: new Seen(join(data, "seen.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, socialPictures: SOCIAL_PICTURES, notices, fields, hours: new WorkingHours(join(data, "hours.json")), hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
