@@ -23,82 +23,82 @@ count against E-88's caps; over a cap, a ceremony is made without its optional p
 4. A script that chooses (presenters, hands' order, pairs, who is due) is deterministic and tested on fixtures.
 5. Every voice goes through `sayable()`; the other spelling of DAEMONS is never written or spoken.
 
-Tickets are filed from a machine on the tailnet (`tools/tickets.py new`); the titles below are what each is opened with.
+Filed 2026-12-13 from the tailnet, in Backlog, titled `CEREMONIES <step>: <name>`; each step below carries its ids. All relate to E-84 (the home screen's CEREMONIES panel).
 Playground-lane tickets go in Redmine's `eudaimonia` project (E-), ops-lane ones in `daemons` (T-).
 
 ## Stage 1: the doors (no new ceremony yet)
 
-- [ ] **1.1 COMMS and CEREMONIES** (E-, playground). `web/index.html`, `web/app.js`, `web/style.css`, a new
+- [ ] **1.1 COMMS and CEREMONIES** (E-89, playground). `web/index.html`, `web/app.js`, `web/style.css`, a new
       `web/ceremonies.js`. The tabs become THE DASHBOARD, COMMS (HR, FIELDS, D-MAIL) and CEREMONIES; each fly-out is a
       `role="menu"` like the account menu, opened by click and by keyboard, closed by Escape and by a click outside.
       Test: `test/dashboard.test.ts` serves the page with both menus and every item.
-- [ ] **1.2 The list modal and NEW** (E-, playground). `src/ceremonies.ts` (the rows of a kind from FRM's files; the
+- [ ] **1.2 The list modal and NEW** (E-90, playground). `src/ceremonies.ts` (the rows of a kind from FRM's files; the
       long name, HEADING, WHEN), `src/seen.ts` (per account, kept beside accounts, an id a row), routes
       `GET /api/ceremonies/:kind`, `POST /api/ceremonies/seen`. SHOWCASES lists every `demo.html`, FEEDBACK LOOPS every
       `retro.html` and finished `/play` room. Test: `test/ceremonies.test.ts` (rows, order, NEW per account, a signed-out
       caller refused).
-- [ ] **1.3 ShowCases, by name** (E-, playground + docs). Every word a person reads: the tabs, `web/index.html`, the
+- [ ] **1.3 ShowCases, by name** (E-91, T-834, playground + docs). Every word a person reads: the tabs, `web/index.html`, the
       /frm/ pages' words (DAEMONS `tools/demopage.py`), the wiki page THE DEMOS renamed SHOWCASES with a line at the old
       name. File names and addresses keep theirs.
-- [ ] **1.4 NEW FOR YOU** (E-, playground). Replaces the dashboard's "THE DEMOS" link: one line from 1.2's marks, each
+- [ ] **1.4 NEW FOR YOU** (E-92, playground). Replaces the dashboard's "THE DEMOS" link: one line from 1.2's marks, each
       phrase a link opening that list (or the one item). Hidden signed out; "Nothing new since you last looked." Test in
       `test/ceremonies.test.ts`.
 
 ## Stage 2: SyncUps
 
-- [ ] **2.1 `tools/syncup.py`** (T-, ops). One SyncUp a Field a working day (E-88's days), at THE METRONOME's first
+- [ ] **2.1 `tools/syncup.py`** (T-835, ops). One SyncUp a Field a working day (E-88's days), at THE METRONOME's first
       wake: each lane's WORKING ON / FINISHED since the last / BLOCKED from Redmine, through the hub's persona; clockwise
       from the Field's Resolution Conductor; a lane with no ticket passes in one line. Writes
       `FRM/<cycle>/syncups/<Field>/W<w>D<d>.json` and its .mp3s. `tools/test_syncup.py` on an export slice.
-- [ ] **2.2 Daemons' hands** (T-, ops). Each listener handed the presenter's words and its own `recall` (PR 61): raise
+- [ ] **2.2 Daemons' hands** (T-836, ops). Each listener handed the presenter's words and its own `recall` (PR 61): raise
       or not, the kind (architecture, interest, similar work, unblock, idea, kudos), the line it rose at; at most two a
       presenter; each exchange up to three rounds, then parked. Made and voiced with the SyncUp.
-- [ ] **2.3 The SyncUp player** (E-, playground). `web/syncup.js`: Field, then the WEEK/DAY list (day tiles in the
+- [ ] **2.3 The SyncUp player** (E-93, playground). `web/syncup.js`: Field, then the WEEK/DAY list (day tiles in the
       week's colours, from the companion's `week.json` copied into `web/`), then the table of seats, the notes, the
       queue, rounds, PARKED. RAISE HAND stamps the moment; the person's turn goes live through the Ask door
       (`src/speak.ts`, `src/code.ts`).
-- [ ] **2.4 Parked talks** (T- + E-, after PR 61 is built). Two daemons' parked talk opens a CONSULT carrying its
+- [ ] **2.4 Parked talks** (E-94, T-837, after PR 61 is built). Two daemons' parked talk opens a CONSULT carrying its
       rounds; a person's becomes a WAITING ON YOU item linked to the moment.
 
 ## Stage 3: the briefs (shared by 1:1s and PARALLAX)
 
-- [ ] **3.1 `tools/brief.py`** (T-, ops). One brief per role, read from records only: **Navigator** (THE SCORE, Quests
+- [ ] **3.1 `tools/brief.py`** (T-838, ops). One brief per role, read from records only: **Navigator** (THE SCORE, Quests
       and Initiatives with status and priority, who is on what), **Conductor** (its Field: who is on what, capacity,
       the current Initiative, blockers), **Engineer** (its projects and due dates, recently finished, in progress with
       expected dates, capacity, its commits and PRs, PRs it reviewed, architecture comments). Tests on fixtures.
 
 ## Stage 4: 1:1s
 
-- [ ] **4.1 Who reports to whom** (E-, playground). THE COMPANY page: engineers report to their Conductor or to the
+- [ ] **4.1 Who reports to whom** (E-95, playground). THE COMPANY page: engineers report to their Conductor or to the
       Navigator (a setting); `src/company.ts` gives the chain. Test in `test/company.test.ts`.
-- [ ] **4.2 `tools/oneone.py`** (T-, ops). Due every other week, in the weeks that are not a cycle's last. Writes a new
+- [ ] **4.2 `tools/oneone.py`** (T-839, ops). Due every other week, in the weeks that are not a cycle's last. Writes a new
       talk each time from both briefs, the pair's last `ONEONE` notes, HR's facts and the feedback; part report, part
       rapport (the one mind's personality and mood, T-831); ends with commitments, written back as `ONEONE`. Voiced
       per daemon (voice designer, `sayable()`), with a face timeline from mood. Test the choosing and the shape.
-- [ ] **4.3 The 1:1s list and call view** (E-, playground). Grouped REQUESTED, CEO, NAVIGATORS, CONDUCTORS, one open
+- [ ] **4.3 The 1:1s list and call view** (E-96, playground). Grouped REQUESTED, CEO, NAVIGATORS, CONDUCTORS, one open
       at a time, counts in brackets; manager <- report sprites with tooltips. The call: the other daemon large, yours
       small, a click swaps them from one timeline; the sprite bobs, a mouth over it, face bubbles; subtitles. Admin only.
-- [ ] **4.4 A 1:1 with a person** (E-, playground). The daemon's opener made ahead; the rest live (typed or spoken,
+- [ ] **4.4 A 1:1 with a person** (E-97, playground). The daemon's opener made ahead; the rest live (typed or spoken,
       answered in its voice in the call view), recorded into the list with its notes.
-- [ ] **4.5 REQUESTED** (E- + T-). A REQUEST button: two daemons (made ahead) or you and a daemon (live after the
+- [ ] **4.5 REQUESTED** (E-98, T-840). A REQUEST button: two daemons (made ahead) or you and a daemon (live after the
       opener). A requested 1:1 needs a reporting line.
 
 ## Stage 5: PARALLAX
 
-- [ ] **5.1 The frequency** (E-, playground). THE DIALS: once a month, a Revolution, or a quarterly harvest; default a
+- [ ] **5.1 The frequency** (E-99, playground). THE DIALS: once a month, a Revolution, or a quarterly harvest; default a
       Revolution; **this company's set to once a month**.
-- [ ] **5.2 `tools/parallax.py`, the year's rotation** (T-, ops). Every pair with no reporting line, any direction;
+- [ ] **5.2 `tools/parallax.py`, the year's rotation** (T-841, ops). Every pair with no reporting line, any direction;
       nearest work first (PR 61's `whoknows` score); one or two a daemon a period; every pair within a year. Fine-Tuning's
       "did this spark anything?" lets a pair meet again once coverage allows. No approval each time; the user may swap or
       drop. Tests: coverage, the dose, no reporting line, determinism.
-- [ ] **5.3 Making and playing** (T- + E-). The three questions, made as a 1:1 is; "carry home" lines that spark go to
+- [ ] **5.3 Making and playing** (E-100, T-842). The three questions, made as a 1:1 is; "carry home" lines that spark go to
       WAITING ON YOU as ThinkUp ideas. The list grouped by the two parts joined, THE YEAR'S PLAN last, REQUESTED first.
 
 ## Stage 6: Ad-Hoc and LATENT
 
-- [ ] **6.1 Ad-Hoc meetings** (E- + T-). A signed-in person calls one: a topic, a ticket, who is invited; it plays as a
+- [ ] **6.1 Ad-Hoc meetings** (E-101, T-843). A signed-in person calls one: a topic, a ticket, who is invited; it plays as a
       SyncUp does, the caller's question the first hand.
-- [ ] **6.2 LATENT in the lists** (E-, playground). HEADING LATENT; THE OFFERINGS in the fly-out (FRM/README.md's
+- [ ] **6.2 LATENT in the lists** (E-102, playground). HEADING LATENT; THE OFFERINGS in the fly-out (FRM/README.md's
       ceremony, ticketed there); the fly-out's foot "LATENT: n in credit, next in March"; CALL THE NEXT CYCLE LATENT on
       THE DIALS, spending a credit (where the Revolutions move is FRM/DIALS.md's rule).
 
