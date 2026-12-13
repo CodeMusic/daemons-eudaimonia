@@ -25,6 +25,8 @@ function daemons() {
   put("FRM/R1C2F Forward/grooming.json", "{}");   // groomed, not yet shown: no row
   put("FRM/R1C10F Forward/demo.html", "<html></html>");
   put("FRM/notes/demo.html", "not a cycle");
+  put("FRM/R4L Latent/demo.html", "<html></html>");          // E-102: a LATENT cycle, and its OFFERINGS
+  put("FRM/R4L Latent/offerings.html", "<html></html>");
   const seat = (lane: string, conductor = false) => ({ lane, daemon: null, conductor, working: [{ id: "T-1", title: "the pier" }], finished: [], blocked: [],
                                                        lines: [{ speaker: lane, text: "I'm working on the pier." }] });
   const sync = (day: number, date: string) => JSON.stringify({ draft: true, field: "Worlds", cycle: "R1C3H", long: "Revolution 1, Cycle 3 (Horizon)", week: 1, day,
@@ -47,8 +49,11 @@ function daemons() {
 
 test("a ShowCase a cycle, newest first, with its HEADING and what it covered; a Feedback Loop a retro", () => {
   const c = new Ceremonies({ root: daemons() }), s = c.rows("showcases");
-  assert.deepEqual(s.map((r) => r.cycle), ["R1C10F", "R1C3H", "R1C1F"]);
-  assert.deepEqual(s.map((r) => r.heading), ["FORWARD", "HORIZON", "FORWARD"]);
+  assert.deepEqual(s.map((r) => r.cycle), ["R4L", "R1C10F", "R1C3H", "R1C1F"]);
+  assert.deepEqual(s.map((r) => r.heading), ["LATENT", "FORWARD", "HORIZON", "FORWARD"]);
+  assert.equal(s[0].long, "The LATENT cycle after Revolution 4");
+  assert.deepEqual(c.rows("offerings").map((r) => [r.id, r.heading, r.href]), [["offerings:R4L", "LATENT", "/frm/FRM/R4L%20Latent/offerings.html"]]);
+  s.shift();
   assert.equal(s[1].long, "Revolution 1, Cycle 3");
   assert.equal(s[1].dates, "14-20 December 2026");
   assert.equal(s[2].covers, "3 tickets: a room, colour by song");
@@ -117,15 +122,15 @@ test("over HTTP: signed out is refused; NEW is yours alone; a 1:1 is an admin's"
     const me = as({ cookie }), it = as({ authorization: `Bearer ${agent.secret}` });
 
     const all = await (await me.get("/api/ceremonies")).json();
-    assert.deepEqual(all.items.map((i: { kind: string }) => i.kind), ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc"]);
+    assert.deepEqual(all.items.map((i: { kind: string }) => i.kind), ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc", "offerings"]);
     const sc = all.items.find((i: { kind: string }) => i.kind === "showcases");
-    assert.equal(sc.name, "SHOWCASES"); assert.equal(sc.count, 3); assert.equal(sc.fresh.length, 3);
+    assert.equal(sc.name, "SHOWCASES"); assert.equal(sc.count, 4); assert.equal(sc.fresh.length, 4);
 
     assert.equal((await me.post("/api/ceremonies/seen", { ids: ["showcases:R1C1F"] })).status, 200);
     const mine = (await (await me.get("/api/ceremonies/showcases")).json()).rows;
-    assert.deepEqual(mine.map((r: { fresh: boolean }) => r.fresh), [true, true, false]);
+    assert.deepEqual(mine.map((r: { fresh: boolean }) => r.fresh), [true, true, true, false]);
     const its = (await (await it.get("/api/ceremonies/showcases")).json()).rows;
-    assert.deepEqual(its.map((r: { fresh: boolean }) => r.fresh), [true, true, true]);
+    assert.deepEqual(its.map((r: { fresh: boolean }) => r.fresh), [true, true, true, true]);
     assert.doesNotMatch(readFileSync(seenFile, "utf8"), /game/);   // kept by id, never by name
 
     assert.equal((await it.get("/api/ceremonies/oneones")).status, 404);

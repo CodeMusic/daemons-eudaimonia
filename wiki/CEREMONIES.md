@@ -67,4 +67,12 @@ your question. The daemons get ready in a few minutes, and it plays as a SyncUp 
 ticket's lane first, each saying what it is working on, what it finished this past week and what blocks it. Your
 question is the first hand, answered by the daemon it is put to, and RAISE HAND works as in a SyncUp.
 
+## LATENT, and THE OFFERINGS
+
+Once or twice a year a cycle is the daemons' own: a **LATENT** cycle, between two Revolutions. In every list it is a row
+like any other, its HEADING **LATENT**. **THE OFFERINGS**, the last item under CEREMONIES, lists each LATENT cycle's
+offerings: what the daemons bring of their own, for you to rule on. The foot of the menu says how many are in credit and
+when the next falls (March and September, unless one is called sooner). On **THE DIALS**, an admin may **CALL THE NEXT
+CYCLE LATENT** at any time: it spends a credit and takes the next planned one off.
+
 Every word here is DRAFT.

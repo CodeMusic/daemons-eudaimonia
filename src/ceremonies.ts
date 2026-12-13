@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Feature } from "./frm.ts";
 
-export const CEREMONIES = ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc"] as const;
+export const CEREMONIES = ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc", "offerings"] as const;   // E-102: THE OFFERINGS
 export type Ceremony = (typeof CEREMONIES)[number];
 export const isCeremony = (v: unknown): v is Ceremony => (CEREMONIES as readonly unknown[]).includes(v);
 /** what the fly-out says, every word DRAFT */
@@ -20,6 +20,7 @@ export const ITEMS: Record<Ceremony, { name: string; line: string; one: string; 
   oneones: { name: "1:1s", line: "A report and its manager, every other week", one: "1:1", many: "1:1s" },
   parallax: { name: "PARALLAX", line: "Two parts of the company, meeting across", one: "Parallax", many: "Parallaxes" },
   adhoc: { name: "AD-HOC MEETINGS", line: "Called by someone, about one thing", one: "Ad-Hoc meeting", many: "Ad-Hoc meetings" },
+  offerings: { name: "THE OFFERINGS", line: "Before each LATENT cycle: what the daemons offer of their own", one: "Offering", many: "Offerings" },
 };
 /** a 1:1 carries what HR keeps (pay, reviews): an admin's alone (spec section 7) */
 export const ADMIN_ONLY: readonly Ceremony[] = ["oneones"];
@@ -49,13 +50,21 @@ export type Plan = { frequency: string; made: string; from: string; until: strin
 export type AdHoc = SyncUp & { topic: string; ticket: string; ticketTitle?: string; by: string; invited: string[]; question: string };
 export type SyncUp = { field: string; cycle: string; long: string; week: number; day: number; date: string; since: string; seats: Seat[]; hands: Hand[] };
 
-const FOLDER = /^(R(\d{1,3})C(\d{1,2})([FHL])) (Forward|Horizon|Latent)$/;
+// a cycle's folder: R1C3H Horizon; E-102: a LATENT cycle's too, R4L Latent (its short name is DRAFT, FRM/README.md)
+const FOLDER_RE = /^(R(\d{1,3})(?:C(\d{1,2})([FHL])|(L))) (Forward|Horizon|Latent)$/;
+const FOLDER = { exec(name: string): [string, string, string, string, string] | null {
+  const m = FOLDER_RE.exec(name);
+  return m ? [m[0], m[1], m[2], m[3] ?? "", m[4] ?? m[5]] : null;
+} };
+/** "Revolution 1, Cycle 3"; a LATENT cycle "the LATENT cycle after Revolution 4" (DRAFT) */
+const longOf = (m: string[]): string => (m[3] ? `Revolution ${m[2]}, Cycle ${m[3]}` : `The LATENT cycle after Revolution ${m[2]}`);
 export const FIELDS = ["Worlds", "Companions", "Platform"] as const;   // DAEMONS' FRM/COMPANY.md section 1
 const PAIR = /^([a-z0-9-]{1,24})-([a-z0-9-]{1,24})$/, PAIR_AUDIO = /^[a-z0-9-]{1,24}-[a-z0-9-]{1,24}\.mp3$/;
 const MEETING = /^[a-z0-9-]{1,40}$/, MEETING_AUDIO = /^[a-z0-9-]{1,40}-(?:[a-z0-9-]{1,24}|hand\d{1,2})\.mp3$/;
 const WD = /^W(\d)D([0-6])$/, AUDIO = /^W\dD[0-6]-(?:[a-z0-9-]{1,24}|hand\d)\.mp3$/;
 const HEADINGS = { F: "FORWARD", H: "HORIZON", L: "LATENT" } as const;
-const PAGES: Partial<Record<Ceremony, string>> = { showcases: "demo.html", feedback: "retro.html" };
+// E-102: THE OFFERINGS are a LATENT cycle's own page, once DAEMONS makes one (FRM/README.md, "The LATENT cycle")
+const PAGES: Partial<Record<Ceremony, string>> = { showcases: "demo.html", feedback: "retro.html", offerings: "offerings.html" };
 const COVERS_MOST = 140;
 
 const read = <T>(file: string): T | null => { try { return JSON.parse(readFileSync(file, "utf8")) as T; } catch { return null; } };
@@ -80,7 +89,7 @@ export class Ceremonies {
   /** a cycle's folder, by its short name, if it is one */
   private folder(cycle: unknown): string | null {
     const frm = join(this.root, "FRM"), c = String(cycle ?? "");
-    if (!/^R\d{1,3}C\d{1,2}[FHL]$/.test(c) || !existsSync(frm)) return null;
+    if (!/^R\d{1,3}(?:C\d{1,2}[FHL]|L)$/.test(c) || !existsSync(frm)) return null;
     const name = readdirSync(frm).find((n) => FOLDER.exec(n)?.[1] === c);
     return name ? join(frm, name) : null;
   }
@@ -101,7 +110,7 @@ export class Ceremonies {
           const s = read<SyncUp>(join(dir, f));
           if (!s || !Array.isArray(s.seats)) continue;
           const said = s.seats.filter((x) => x.working?.length || x.finished?.length || x.blocked?.length).length;
-          out.push({ id: `syncups:${m[1]}-${field}-W${wd[1]}D${wd[2]}`, kind: "syncups", cycle: m[1], long: `Revolution ${m[2]}, Cycle ${m[3]}`,
+          out.push({ id: `syncups:${m[1]}-${field}-W${wd[1]}D${wd[2]}`, kind: "syncups", cycle: m[1], long: longOf(m),
                      dates: String(s.date ?? ""), heading: HEADINGS[m[4] as "F" | "H" | "L"],
                      covers: `${said} of ${s.seats.length} lanes reported${s.hands?.length ? `, ${s.hands.length} hand${s.hands.length === 1 ? "" : "s"} raised` : ""}`,
                      when: s.date ? `${s.date}T09:00:00` : statSync(join(dir, f)).mtime.toISOString(),
@@ -139,7 +148,7 @@ export class Ceremonies {
         if (!f.endsWith(".json") || !PAIR.test(pair)) continue;
         const o = read<OneOne>(join(dir, f));
         if (!o || typeof o.manager !== "string" || typeof o.report !== "string") continue;
-        out.push({ id: `oneones:${m[1]}-${pair}`, kind: "oneones", cycle: m[1], long: `Revolution ${m[2]}, Cycle ${m[3]}`, dates: String(o.date ?? ""),
+        out.push({ id: `oneones:${m[1]}-${pair}`, kind: "oneones", cycle: m[1], long: longOf(m), dates: String(o.date ?? ""),
                    heading: HEADINGS[m[4] as "F" | "H" | "L"], covers: String(o.about || (o.live ? "with you: its opener is ready" : "")).slice(0, 200),
                    when: o.date ? `${o.date}T10:00:00` : statSync(join(dir, f)).mtime.toISOString(), href: `#oneone=${m[1]}/${pair}`,
                    week: Number(o.week), day: Number(o.day), manager: o.manager, report: o.report, group: String(o.group || "NAVIGATORS"), live: !!o.live, pair });
@@ -172,7 +181,7 @@ export class Ceremonies {
         if (!f.endsWith(".json") || !PAIR.test(pair)) continue;
         const o = read<Parallax>(join(dir, f));
         if (!o || typeof o.a !== "string" || typeof o.b !== "string") continue;
-        out.push({ id: `parallax:${m[1]}-${pair}`, kind: "parallax", cycle: m[1], long: `Revolution ${m[2]}, Cycle ${m[3]}`, dates: String(o.date ?? ""),
+        out.push({ id: `parallax:${m[1]}-${pair}`, kind: "parallax", cycle: m[1], long: longOf(m), dates: String(o.date ?? ""),
                    heading: HEADINGS[m[4] as "F" | "H" | "L"], covers: String(o.about || (o.live ? "with you: its opener is ready" : "")).slice(0, 200),
                    when: o.date ? `${o.date}T10:00:00` : statSync(join(dir, f)).mtime.toISOString(), href: `#parallax=${m[1]}/${pair}`,
                    week: Number(o.week), day: Number(o.day), a: o.a, b: o.b, group: String(o.group || ""), live: !!o.live, pair,
@@ -209,7 +218,7 @@ export class Ceremonies {
         if (!f.endsWith(".json") || !MEETING.test(id)) continue;
         const o = read<AdHoc>(join(dir, f));
         if (!o || !Array.isArray(o.seats) || typeof o.topic !== "string") continue;
-        out.push({ id: `adhoc:${m[1]}-${id}`, kind: "adhoc", cycle: m[1], long: `Revolution ${m[2]}, Cycle ${m[3]}`, dates: String(o.date ?? ""),
+        out.push({ id: `adhoc:${m[1]}-${id}`, kind: "adhoc", cycle: m[1], long: longOf(m), dates: String(o.date ?? ""),
                    heading: HEADINGS[m[4] as "F" | "H" | "L"], covers: o.topic.slice(0, 200), href: `#adhoc=${m[1]}/${id}`,
                    when: statSync(join(dir, f)).mtime.toISOString(), week: Number(o.week), day: Number(o.day),
                    by: String(o.by ?? ""), invited: Array.isArray(o.invited) ? o.invited.map(String) : [], ticket: String(o.ticket ?? "") });
@@ -246,13 +255,13 @@ export class Ceremonies {
         : [];
       out.push({
         id: `${kind}:${m[1]}`, kind, cycle: m[1],
-        long: (g.long ?? `Revolution ${m[2]}, Cycle ${m[3]}`).replace(/\s*\((Forward|Horizon|Latent)\)$/, ""),
+        long: (g.long ?? longOf(m)).replace(/\s*\((Forward|Horizon|Latent)\)$/, ""),
         dates: g.dates ?? "", heading: HEADINGS[m[4] as "F" | "H" | "L"], covers: covers(features),
         when: statSync(file).mtime.toISOString(),
         href: `/frm/FRM/${encodeURIComponent(name)}/${page}`,
       });
     }
-    const order = (r: Row) => { const [, rev, cyc] = /^R(\d+)C(\d+)/.exec(r.cycle)!; return Number(rev) * 100 + Number(cyc); };
+    const order = (r: Row) => { const [, rev, cyc] = /^R(\d+)(?:C(\d+))?/.exec(r.cycle)!; return Number(rev) * 100 + (cyc ? Number(cyc) : 99); };   // a LATENT cycle after its Revolution's last
     return out.sort((a, b) => order(b) - order(a));
   }
 }

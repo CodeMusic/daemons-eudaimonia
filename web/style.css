@@ -755,3 +755,6 @@ dialog#merges.full .full-link { display: inline-block; }
 .call-meeting legend { font-size: 0.8em; letter-spacing: 0.08em; }
 .call-meeting .wide { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
 .call-meeting .wide input { flex: 1; }
+/* E-102: the CEREMONIES fly-out's foot: LATENT in credit */
+.fly-menu .fly-foot { display: block; border-top: 1px solid var(--line, #333); margin-top: 4px; padding: 8px 12px 4px; font-size: 0.8em; color: #b48ee0; text-decoration: none; }
+.fly-menu .fly-foot:hover, .fly-menu .fly-foot:focus { text-decoration: underline; }

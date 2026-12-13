@@ -54,6 +54,8 @@
 //   POST /api/adhoc/call {topic, question, invite: [Field or lane], ticket?}   E-101: (a person, signed in) an ad-hoc meeting,
 //                                                 made by adhoc.py in the background
 //   GET  /api/adhoc/:cycle/:id  (.mp3)            E-101: (signed in) one, as a SyncUp; RAISE HAND is /api/syncup/ask with {adhoc}
+//   GET  /api/latent  (signed in, or a lane by its Redmine key)   E-102: LATENT cycles in credit, the next, and the calls
+//   POST /api/latent/call {why?}                  E-102: (an admin, a person) call the next cycle LATENT, spending a credit
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -133,6 +135,7 @@ import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
 import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
+import type { Latent } from "./latent.ts";   // E-102
 import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
 import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
@@ -224,6 +227,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         live?: LiveOneOnes | null; oneonePy?: RunOneOne | null;   // E-97, E-98
                         planChanges?: PlanChanges | null; parallaxPy?: RunOneOne | null;   // E-100
                         adhocPy?: RunOneOne | null;   // E-101
+                        latent?: Latent | null;   // E-102
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -499,6 +503,12 @@ export function makeServer(o: Options): Server {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
       return json(res, { dials: o.dials.view() });
+    }
+    // E-102: a lane reads whether the next cycle was called LATENT
+    if (path === "/api/latent" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.latent || !o.laneOf) throw new Refused("This site keeps no LATENT credit.", 503);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads it, and only an admin calls one.", 403);
+      return json(res, o.latent.view());
     }
     // E-100: tools/parallax.py reads the user's swaps and drops as a lane
     if (path === "/api/parallax/changes" && req.headers["x-redmine-key"] !== undefined) {
@@ -1049,7 +1059,8 @@ export function makeServer(o: Options): Server {
       }
       if (method !== "GET") return notFound(res);
       if (path === "/api/ceremonies")
-        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }) });
+        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
+                           latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null });   // E-102: the fly-out's foot
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k) });
@@ -1229,6 +1240,14 @@ export function makeServer(o: Options): Server {
       const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
       const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
       return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
+    }
+    if (o.latent && (path === "/api/latent" || path === "/api/latent/call")) {   // E-102
+      if (path === "/api/latent" && (method === "GET" || method === "HEAD")) return json(res, o.latent.view());
+      if (path !== "/api/latent/call" || method !== "POST") return notFound(res);
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const v = o.latent.call(me.name, body.why);
+      log(`${addr} ${me.name} called the next cycle LATENT`);
+      return json(res, v);
     }
     if (path === "/api/sight" && o.sight) {   // E-80
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

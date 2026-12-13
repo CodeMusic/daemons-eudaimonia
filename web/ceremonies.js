@@ -7,7 +7,7 @@ import { call, list as oneoneList } from "./oneone.js";   // E-96
 import { list as parallaxList } from "./parallax.js";   // E-100
 import { list as adhocList } from "./adhoc.js";   // E-101
 
-let items = null;
+let items = null, latent = null;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
 
 // ---- the fly-outs: a click or Enter opens one, Escape or a click outside closes it, arrows walk its items ----------
@@ -181,7 +181,9 @@ function menu() {
   $("ceremonies-count").hidden = !fresh; $("ceremonies-count").textContent = String(fresh);
   $("ceremonies-menu").replaceChildren(...items.map((i) =>
     el("button", { role: "menuitem", onclick: () => show(i.kind).catch((e) => alert(e.message)) },
-      i.name, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))));
+      i.name, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))),
+    // E-102: the fly-out's foot, from THE DIALS' LATENT credit
+    ...(latent ? [el("a", { class: "fly-foot", href: "/dials#latent", role: "menuitem" }, `LATENT: ${latent.credit} in credit, next ${latent.next === "the next cycle" ? "is the next cycle" : `in ${latent.next.split(" ")[0]}`}`)] : []));
 }
 
 function whatsNew() {
@@ -200,7 +202,7 @@ function whatsNew() {
 }
 
 async function load() {
-  try { items = (await api("GET", "/api/ceremonies")).items; } catch { items = null; }
+  try { ({ items, latent } = await api("GET", "/api/ceremonies")); } catch { items = null; }
   $("ceremonies-fly").hidden = $("new-for-you").hidden = !items;
   if (!items) return;
   menu(); whatsNew();
@@ -211,13 +213,13 @@ $("ceremony").addEventListener("close", () => { delete $("ceremony").dataset.kin
 document.addEventListener("me", load);
 // a link to one SyncUp: #syncup=<cycle>/<Field>/W<w>D<d>
 async function fromHash() {
-  const m = /^#syncup=(R\d+C\d+[FHL])\/([A-Za-z]+)\/(W\dD\d)$/.exec(location.hash);
+  const m = /^#syncup=(R\d+(?:C\d+[FHL]|L))\/([A-Za-z]+)\/(W\dD\d)$/.exec(location.hash);
   if (m) openSyncup({ id: `syncups:${m[1]}-${m[2]}-${m[3]}`, href: m[0] }).catch(() => {});
-  const o = /^#oneone=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
+  const o = /^#oneone=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);
   if (o) openOneone({ id: `oneones:${o[1]}-${o[2]}`, href: o[0] }).catch(() => {});
-  const x = /^#parallax=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
+  const x = /^#parallax=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);
   if (x) openParallax({ id: `parallax:${x[1]}-${x[2]}`, href: x[0] }).catch(() => {});
-  const h = /^#adhoc=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
+  const h = /^#adhoc=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);
   if (h) openAdhoc({ id: `adhoc:${h[1]}-${h[2]}`, href: h[0] }).catch(() => {});
 }
 addEventListener("hashchange", fromHash);
