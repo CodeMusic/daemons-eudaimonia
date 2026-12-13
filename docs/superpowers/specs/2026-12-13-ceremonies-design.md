@@ -122,9 +122,10 @@ decisions and commitments.
 | a Resolution Conductor, the Cadence Conductor | the Navigator | |
 | a Navigator | the CEO | while the company is on trial the user is both, so this step is empty for now |
 
-**When.** Once a cycle, in the week **without** the ShowCase: week 1 of a two-week cycle, the ShowCase closing week 2.
-In R1's one-week cycles, early in the week (our call). This matches COMPANY.md's decided "every cycle" for engineers and
-adds Conductors to the Navigator every cycle (*new*, the user's).
+**When** (decided, the user, 2026-12-13): **every other week, in the week without a ShowCase**, so once a cycle while
+cycles are two weeks (week 1, the ShowCase closing week 2). It follows the weeks-per-cycle setting: the 1:1 falls in the
+weeks that are not the cycle's last. In R1's one-week cycles, early in the week (our call). Conductors meet the Navigator
+on the same rhythm (*new*, the user's).
 
 **What the manager brings** (read, never guessed, our call on the sources):
 - **Last time**: the pair's last `ONEONE` notes, and what each said they would do.
@@ -136,10 +137,15 @@ adds Conductors to the Navigator every cycle (*new*, the user's).
 two daemons getting to know each other, shaped by each one's personality and mood from the one mind (T-831). It ends with
 commitments, written back as the pair's `ONEONE` item.
 
-**How it is made.** The decided text 1:1 stays the source (recommended on a card): the Conductor's session writes, the
-engineer answers in its next woken session, nothing new is woken. `tools/oneone_render.py` (our call) then turns the
-finished exchange into the ceremony: each line voiced (through `sayable()`), each speaker's face and gestures on a
-timeline, and the subtitles. Nothing new is said in rendering.
+**How it is made** (decided, the user, 2026-12-13):
+- **Between two daemons, made and recorded ahead**, so nobody waits. Every 1:1 is **new**: it is about what is current
+  (the tickets, the team, how things are going, capacity, and anything else), never the same content twice. Each
+  speaking part is **recorded in that daemon's own voice** from the voice designer (through `sayable()`), with each
+  speaker's faces and gestures on a timeline, and the subtitles. `tools/oneone.py` (our call) writes the talk from the
+  manager's brief and both minds, then renders it; its notes land as the pair's `ONEONE` item, as COMPANY.md decided.
+- **With a person** (the user, today, as Navigator and CEO): **only the daemon's opener is ready ahead**. The rest is
+  live: the person talks or types, the daemon answers in its voice in the same call view, and the whole is recorded into
+  the list with its notes.
 
 **The list.** CEREMONIES > 1:1s opens the modal, grouped like the org chart. Each group folds open, **one at a time**,
 with its count in brackets:
@@ -174,7 +180,7 @@ down; a Parallax carries it **across**. It is **association**, where projection 
 | | 1:1 | PARALLAX |
 |---|---|---|
 | Direction | up the reporting line | across, between neighbouring Fields, no reporting line |
-| When | once a cycle, the week without a ShowCase | **once a Revolution**, in its Horizon cycle |
+| When | every other week, the week without a ShowCase | **a setting**: once a month, a Revolution, or a quarterly harvest (two Revolutions) |
 | Its one job | support, alignment, growth, unblocking | perspective, patterns from another world, new ideas |
 | Out of it | decisions and commitments | an insight each carries home |
 
@@ -188,7 +194,11 @@ every pair rotates after two or three Revolutions (the book's pruning). How the 
 2. What pattern from your world might apply to mine?
 3. What is one thing each of us will carry back home?
 
-Made as a 1:1 is (asynchronous turns, then rendered). If it drifts into status, the brief says to stop and return to
+**How often** (decided, the user, 2026-12-13): a setting on THE COMPANY page, **once a month, once a Revolution, or once
+a quarterly harvest** (two Revolutions, a quarter). The default is once a Revolution, in its Horizon cycle where it can;
+**this company's is set to once a month**.
+
+Made as a 1:1 is: recorded ahead between two daemons, the opener ready and the rest live when one of the two is a person. If it drifts into status, the brief says to stop and return to
 the questions. **It decides nothing**: anything that would change work goes home to the Conductor. Each "carry home"
 line that sparks is offered to the user in WAITING ON YOU as an idea for the next ThinkUp, a ticket in the Backlog if
 they say yes.
@@ -218,7 +228,7 @@ video call. Signed-in only, like the rest (it carries no HR facts).
 
 The first four are decided. Four more for 1:1s and PARALLAX (2026-12-13):
 
-5. A 1:1's source: the decided asynchronous text 1:1, voiced and played; or a spoken session made for the ceremony.
-6. A 1:1 where the manager is the user: held live and recorded into the list; or the text notes only.
+5. ~~A 1:1's source~~: **recorded ahead, new each time from current context, in each daemon's own voice**, decided 2026-12-13.
+6. ~~A 1:1 with a person~~: **the opener ready, the rest live, and recorded**, decided 2026-12-13.
 7. The talking faces: the sprite moves, a mouth and emote bubbles drawn over it, from the mood; or new drawn frames.
 8. PARALLAX pairs: proposed from overlapping work and approved by the user, pruned at Fine-Tuning; or chosen by hand.
