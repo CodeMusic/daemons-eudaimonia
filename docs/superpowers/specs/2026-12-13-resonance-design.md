@@ -64,7 +64,7 @@ AFL stays the word for capacity. Cycle, Revolution, Forward, Horizon and LATENT 
 
 ## 4. The page
 
-One page, RESONANCE, signed in only (card 2 asks where it lives). A range (this cycle, the Revolution, the year of THE
+One page, RESONANCE, its own tab, signed in only (decided). A range (this cycle, the Revolution, the year of THE
 SCORE) and a Field picker (the Unified Field or one Field). From top to bottom:
 
 1. **A headline that is the finding**, written with the LINER NOTES: "Platform is carrying the cycle, and Worlds lost a
@@ -114,7 +114,7 @@ next cycle's OPEN NOTES say, beside that number, whether it helped, did nothing,
 (the next Fine-Tuning keeps or turns back a change) reads the same line. That is the "improvements follow on their own"
 part: nobody has to remember to look.
 
-**What it never does on its own** (card 3 asks how far): open a ticket, move a ticket between Fields, change a rung,
+**What it never does on its own** (decided): open a ticket, move a ticket between Fields, change a rung,
 pay or a review, or turn a dial a person must turn.
 
 ## 7. What gets built, once approved (tickets opened then)
@@ -132,9 +132,10 @@ pay or a review, or turn a dial a person must turn.
 
 1. ~~"Top performing members"~~ **Decided (the user, 2026-12-13): SOLOS by evidence, no rank.** COMPANY.md's
    anti-goal stands; no list orders daemons by count, for the user or the daemons.
-2. **Where the page lives**: its own tab, RESONANCE, beside THE DASHBOARD, COMMS and CEREMONIES; a section of THE
-   DASHBOARD; or under CEREMONIES next to the ShowCases.
-3. **How far the loop acts alone**: into briefs, 1:1s, PARALLAX and Fine-Tuning proposals only; or also open Backlog
-   tickets from TUNING lines; or suggestions to the user only.
-4. **Who writes the LINER NOTES**: the Cadence Conductor; each Resolution Conductor for its own Field, then the Cadence
-   Conductor joins them; or a plain session with no persona.
+2. ~~Where the page lives~~ **Decided (the user, 2026-12-13): its own tab, RESONANCE**, beside THE DASHBOARD, COMMS
+   and CEREMONIES, signed in only.
+3. ~~How far the loop acts alone~~ **Decided (the user, 2026-12-13): into the briefs, 1:1s, PARALLAX and Fine-Tuning
+   dial proposals only.** It opens no ticket by itself.
+4. ~~Who writes the LINER NOTES~~ **Decided (the user, 2026-12-13): the Cadence Conductor**, once a cycle.
+
+All four calls are made. Next: the user merges this PR, then a build plan with its tickets.
