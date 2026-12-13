@@ -31,6 +31,9 @@
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
 //   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
+//   GET  /api/ceremonies                          E-90: (signed in) each CEREMONIES item, its rows and how many are NEW to you
+//   GET  /api/ceremonies/:kind                    E-90: (signed in) one item's rows, newest first, each NEW or not to you
+//   POST /api/ceremonies/seen {ids}               E-90: (signed in) you opened them: no longer NEW to you
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -108,6 +111,8 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS } from "./ceremonies.ts";   // E-90
+import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { LevelView, Tenancies } from "./tenancies.ts";
@@ -138,7 +143,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
-const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
+const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|egg\/(open|rom)|play\/.+)$/;
 const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
@@ -192,6 +197,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         play?: Play | null;
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
+                        ceremonies?: Ceremonies | null; seen?: Seen | null;   // E-90
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -986,6 +992,22 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
         return json(res, v);
       }
+    }
+    // E-90: CEREMONIES -- for anyone signed in; a 1:1 an admin's alone; NEW is this account's own, never another's
+    if (o.ceremonies && (path === "/api/ceremonies" || path.startsWith("/api/ceremonies/"))) {
+      const cer = o.ceremonies, seen = o.seen?.of(me.id) ?? new Set<string>();
+      const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
+      const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).map((r) => ({ ...r, fresh: !seen.has(r.id) }));
+      if (path === "/api/ceremonies/seen" && method === "POST") {
+        if (!o.seen) throw new Refused("Nothing is kept here.", 503);
+        return json(res, { marked: o.seen.mark(me.id, body.ids) });
+      }
+      if (method !== "GET") return notFound(res);
+      if (path === "/api/ceremonies")
+        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }) });
+      const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
+      if (!isCeremony(k) || !may(k)) return notFound(res);
+      return json(res, { kind: k, ...ITEMS[k], rows: rows(k) });
     }
     if (path === "/api/sight" && o.sight) {   // E-80
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
