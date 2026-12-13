@@ -24,6 +24,8 @@
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/away  (signed in) PR 30: time away asked for or approved, its place and what the trip cost, for SOCIAL
 //   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
+//   POST /api/company {reporting: conductor | navigator}   (admin) E-95: who the engineers report to, for the 1:1s (company.ts)
+//   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
 //   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
@@ -38,6 +40,25 @@
 //   GET  /api/ceremonies                          E-90: (signed in) each CEREMONIES item, its rows and how many are NEW to you
 //   GET  /api/ceremonies/:kind                    E-90: (signed in) one item's rows, newest first, each NEW or not to you
 //   POST /api/ceremonies/seen {ids}               E-90: (signed in) you opened them: no longer NEW to you
+//   GET  /api/syncup/:cycle/:field/:wd            E-93: (signed in) one SyncUp, each seat with its daemon
+//   GET  /api/syncup/:cycle/:field/:file.mp3      E-93: (signed in) a seat's or a raised hand's voice
+//   POST /api/syncup/ask {cycle, field, wd, lane, question, history?, voice?}   E-93: (signed in) your raised hand: the seat's daemon answers, live
+//   GET  /api/oneone/:cycle/:pair  (.mp3)         E-96: (admin) one 1:1 (pair: manager-report), its talk so far, its voice
+//   POST /api/oneone/say {cycle, pair, said, voice?}   E-97: (an admin, a person) your turn at a live 1:1: the daemon answers
+//   POST /api/oneone/end {cycle, pair, notes?}    E-97: (an admin, a person) the live 1:1 ended: its notes to the company log
+//   POST /api/oneone/request {report, manager?}   E-98: (an admin, a person) REQUESTED: oneone.py makes one, in the background
+//   GET  /api/parallax/plan                       E-100: (signed in) THE YEAR'S PLAN: the pairs still to come, the user's changes laid on
+//   POST /api/parallax/plan {do: drop|restore|swap, pair, with?}   E-100: (an admin, a person) drop or restore a pair, or swap two's days
+//   GET  /api/parallax/changes                    E-100: (a lane by its Redmine key) the user's changes, for tools/parallax.py
+//   GET  /api/parallax/:cycle/:pair  (.mp3)       E-100: (signed in) one Parallax (pair: a-b), its talk so far, its voice
+//   POST /api/parallax/say {cycle, pair, said}    E-100: (an admin, a person) your turn at a live Parallax: the daemon answers
+//   POST /api/parallax/end {cycle, pair, notes?, sparked?}   E-100: ended; a spark is offered as an IDEA in WAITING ON YOU
+//   POST /api/parallax/request {a, b?}            E-100: (an admin, a person) REQUESTED: parallax.py makes one, in the background
+//   POST /api/adhoc/call {topic, question, invite: [Field or lane], ticket?}   E-101: (a person, signed in) an ad-hoc meeting,
+//                                                 made by adhoc.py in the background
+//   GET  /api/adhoc/:cycle/:id  (.mp3)            E-101: (signed in) one, as a SyncUp; RAISE HAND is /api/syncup/ask with {adhoc}
+//   GET  /api/latent  (signed in, or a lane by its Redmine key)   E-102: LATENT cycles in credit, the next, and the calls
+//   POST /api/latent/call {why?}                  E-102: (an admin, a person) call the next cycle LATENT, spending a credit
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -108,7 +129,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, FIELDS, type Fields } from "./company.ts";   // E-59
+import { company, FIELDS, type Fields, lines, type Reporting } from "./company.ts";   // E-59, E-95
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
@@ -119,7 +140,10 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS } from "./ceremonies.ts";   // E-90
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
+import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
+import type { Latent } from "./latent.ts";   // E-102
+import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
 import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
@@ -154,7 +178,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
-const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|egg\/(open|rom)|play\/.+)$/;
+const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/ask|egg\/(open|rom)|play\/.+)$/;
 const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
@@ -213,6 +237,11 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
                         ceremonies?: Ceremonies | null; seen?: Seen | null;   // E-90
+                        reporting?: Reporting | null;   // E-95
+                        live?: LiveOneOnes | null; oneonePy?: RunOneOne | null;   // E-97, E-98
+                        planChanges?: PlanChanges | null; parallaxPy?: RunOneOne | null;   // E-100
+                        adhocPy?: RunOneOne | null;   // E-101
+                        latent?: Latent | null;   // E-102
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
@@ -480,15 +509,16 @@ export function makeServer(o: Options): Server {
                             cookie: (n) => cookie(req, n), json: (v, status) => json(res, v, status), headers: HEADERS });
     }
     // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
-    const logAt = path === "/api/company/log" || path === "/api/company/available";
+    const logAt = path === "/api/company/log" || path === "/api/company/available" || path === "/api/company/lines";   // E-95: lines, for tools/oneone.py
+    const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence()) });
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
-                                        ...(o.hours ? { hours: o.hours.now(), caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once
+                                        ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
     if (logAt && req.headers["x-redmine-key"] !== undefined) {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no lane's.", 403);
-      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : { you: lane, ...o.companyLog.view({ lane }), daysOff: o.companyLog.daysOff(lane) });   // HR's time off: its own days left
+      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : path === "/api/company/lines" ? linesNow(o.companyLog) : { you: lane, ...o.companyLog.view({ lane }), daysOff: o.companyLog.daysOff(lane) });   // E-95: lines; HR's time off: its own days left
       if (method !== "POST" || path !== "/api/company/log") return notFound(res);
       const b = await read(req);
       o.companyLog.asLane(lane, b);
@@ -517,6 +547,18 @@ export function makeServer(o: Options): Server {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
       return json(res, { dials: o.dials.view() });
+    }
+    // E-102: a lane reads whether the next cycle was called LATENT
+    if (path === "/api/latent" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.latent || !o.laneOf) throw new Refused("This site keeps no LATENT credit.", 503);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads it, and only an admin calls one.", 403);
+      return json(res, o.latent.view());
+    }
+    // E-100: tools/parallax.py reads the user's swaps and drops as a lane
+    if (path === "/api/parallax/changes" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.planChanges || !o.laneOf) throw new Refused("This site keeps no Parallax plan.", 503);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin makes them.", 403);
+      return json(res, o.planChanges.view());
     }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
     if (path === "/api/machines" && method === "POST") {
@@ -1012,7 +1054,14 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, { ...company(o.accounts, o.fields), ...(o.hours ? { hours: o.hours.view() } : {}) });
+      return json(res, { ...company(o.accounts, o.fields), ...(o.hours ? { hours: o.hours.view() } : {}), ...(o.companyLog ? { reporting: linesNow(o.companyLog) } : {}) });
+    }
+    if (path === "/api/company" && method === "POST" && body.reporting !== undefined) {   // E-95: who the engineers report to
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.reporting) throw new Refused("This site keeps no reporting lines.", 503);
+      const to = o.reporting.set(body.reporting);
+      log(`${addr} ${me.name} has the engineers report to the ${to}`);
+      return json(res, { reporting: o.companyLog ? linesNow(o.companyLog) : { engineers: to, lines: [] } });
     }
     if (path === "/api/company" && method === "POST" && body.hours !== undefined) {   // E-88: the working hours, and FERMATA
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
@@ -1110,10 +1159,195 @@ export function makeServer(o: Options): Server {
       }
       if (method !== "GET") return notFound(res);
       if (path === "/api/ceremonies")
-        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }) });
+        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
+                           latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null });   // E-102: the fly-out's foot
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k) });
+    }
+    // E-93: a SyncUp, its voices, and a person's raised hand answered live by the seat's daemon (speak.ts, as /api/frm/ask)
+    if (o.ceremonies && path.startsWith("/api/syncup/")) {
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      if (path === "/api/syncup/ask" && method === "POST") {
+        if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
+        const s = body.adhoc != null ? cer.adhoc(body.cycle, body.adhoc) : cer.syncup(body.cycle, body.field, body.wd), seat = s?.seats.find((x) => x.lane === body.lane);   // E-101: or an ad-hoc meeting's
+        if (!s || !seat) throw new Refused("No such seat in that SyncUp.", 404);
+        const ask = String(body.question ?? "").trim();
+        if (!ask) throw new Refused("Ask a question.", 400);
+        if (ask.length > 600) throw new Refused("That is a long question: 600 letters at most.", 400);
+        const id = agents.get(seat.lane), d = id == null ? null : o.avatars.daemon(id);
+        if (!d) throw new Refused(`The ${seat.lane} lane has no daemon here to answer.`, 503);
+        const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
+          .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
+        const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: syncupHow(d.name, seat.lane, s.field), about: syncupAbout(s, seat),
+                                           ask, history, voice: body.voice === true, client });
+        return json(res, { ...r, daemon: d.name, sprite: d.id });   // the question is never logged
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, field, last] = path.slice("/api/syncup/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) {
+        const p = cer.audio(cycle, field, last);
+        return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res);
+      }
+      const s = cer.syncup(cycle, field, last);
+      if (!s) return notFound(res);
+      return json(res, { syncup: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+    }
+    // E-101: AD-HOC MEETINGS -- called by a person signed in, made by DAEMONS' tools/adhoc.py, seen by anyone signed in
+    if (o.ceremonies && path.startsWith("/api/adhoc/")) {
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      if (path === "/api/adhoc/call" && method === "POST") {
+        if (me.kind !== "person") throw new Refused("A person calls a meeting.", 403);
+        if (!o.adhocPy) throw new Refused("Meetings can't be called here.", 503);
+        const topic = String(body.topic ?? "").replace(/\s+/g, " ").trim(), question = String(body.question ?? "").replace(/\s+/g, " ").trim();
+        const invite = Array.isArray(body.invite) ? body.invite.map(String) : [], ticket = body.ticket == null || body.ticket === "" ? "" : String(body.ticket).trim().toUpperCase();
+        if (!topic || topic.length > 120) throw new Refused("A topic, 120 letters at most.");
+        if (!question || question.length > 600) throw new Refused("Your question, 600 letters at most: it is the first hand.");
+        if (!invite.length || invite.length > 16 || !invite.every((x) => /^[A-Za-z0-9-]{1,24}$/.test(x))) throw new Refused("Invite a Field or a lane.");
+        if (ticket && !/^[TCEB]-\d{1,6}$/.test(ticket)) throw new Refused("A ticket is like T-812.");
+        const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "meeting"}-${Math.random().toString(36).slice(2, 6)}`;
+        // every value as --name=value: nothing a person typed is ever read as a flag
+        const args = [`--id=${id}`, `--topic=${topic}`, `--question=${question}`, `--invite=${invite.join(",")}`, ...(ticket ? [`--ticket=${ticket}`] : []),
+                      `--by=${me.name}`, "--write", "--voice"];
+        o.adhocPy(args).then((out) => log(`adhoc.py ${id}: ${out.trim().split("\n").at(-1)}`), (e) => log(`adhoc.py ${id} failed: ${(e as Error).message}`));
+        log(`${addr} ${me.name} called a meeting: ${id}`);
+        return json(res, { called: id }, 202);
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, last] = path.slice("/api/adhoc/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) { const p = cer.adhocAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
+      const s = cer.adhoc(cycle, last);
+      if (!s) return notFound(res);
+      return json(res, { adhoc: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+    }
+    // E-96 to E-98: the 1:1s -- an admin's alone (they carry what HR keeps); live with a person, and asked for by hand
+    if (o.ceremonies && path.startsWith("/api/oneone/")) {
+      if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      const daemonOf = (lane: string) => { const id = agents.get(lane); return id == null ? null : o.avatars.daemon(id); };
+      if (method === "POST") {
+        if (me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+        if (path === "/api/oneone/request") {
+          if (!o.oneonePy) throw new Refused("1:1s can't be made here.", 503);
+          const report = String(body.report ?? ""), manager = body.manager == null ? "" : String(body.manager);
+          if (!/^[a-z0-9-]{1,24}$/.test(report) || (manager && !/^[a-z0-9-]{1,24}$/.test(manager))) throw new Refused("Send {report, manager?}: lanes, or navigator.");
+          const args = ["--request", report, ...(manager ? ["--with", manager] : []), "--write", "--again", "--voice"];
+          o.oneonePy(args).then((out) => log(`oneone.py ${args.join(" ")}: ${out.trim().split("\n").at(-1)}`), (e) => log(`oneone.py ${args.join(" ")} failed: ${(e as Error).message}`));
+          log(`${addr} ${me.name} asked for a 1:1: ${manager || "its manager"} <- ${report}`);
+          return json(res, { asked: true }, 202);
+        }
+        const one = cer.oneone(body.cycle, body.pair), key = `${String(body.cycle)}/${String(body.pair)}`;
+        if (!one) throw new Refused("No such 1:1.", 404);
+        if (!one.live) throw new Refused("That 1:1 was made ahead, between two daemons.", 409);
+        if (!o.live) throw new Refused("Live 1:1s can't be kept here.", 503);
+        if (path === "/api/oneone/say") {
+          if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
+          const said = String(body.said ?? "").trim();
+          if (!said) throw new Refused("Say something.", 400);
+          if (said.length > 600) throw new Refused("That is long: 600 letters at most.", 400);
+          const d = daemonOf(one.report);
+          if (!d) throw new Refused(`The ${one.report} lane has no daemon here.`, 503);
+          if (o.live.of(key).ended) throw new Refused("That 1:1 has ended.", 409);
+          const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
+          const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: oneoneHow(d.name, one.report), about: oneoneAbout(one),
+                                             ask: said, history, voice: body.voice === true, client });
+          o.live.say(key, { said, answer: r.text, at: new Date().toISOString(), id: r.id });
+          return json(res, { ...r, daemon: d.name, sprite: d.id });
+        }
+        if (path === "/api/oneone/end") {
+          const l = o.live.end(key, body.notes, new Date().toISOString());
+          const words = l.notes || `A live 1:1 with the user, ${l.talk.length} turns: ${l.talk.slice(0, 3).map((t) => t.said).join(" / ")}`.slice(0, 900);
+          let noted = false;
+          if (o.companyLog) try { o.companyLog.asLane(one.report, { do: "oneone", with: "user", words }); noted = true; } catch { /* kept here all the same */ }
+          log(`${addr} ${me.name} ended the 1:1 with ${one.report}`);
+          return json(res, { live: l, noted });
+        }
+        return notFound(res);
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, last] = path.slice("/api/oneone/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) { const p = cer.oneoneAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
+      const one = cer.oneone(cycle, last);
+      if (!one) return notFound(res);
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
+      return json(res, { oneone: { ...one, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
+    }
+    // E-100: PARALLAX -- seen by anyone signed in; changed, held live and asked for by an admin who is a person
+    if (o.ceremonies && path.startsWith("/api/parallax/")) {
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      const daemonOf = (lane: string) => { const id = agents.get(lane); return id == null ? null : o.avatars.daemon(id); };
+      const person = () => { if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403); };
+      const changes = () => o.planChanges?.view() ?? { dropped: [], swapped: [] };
+      if (path === "/api/parallax/plan") {
+        if (method === "POST") {
+          person();
+          if (!o.planChanges) throw new Refused("This site keeps no Parallax plan.", 503);
+          if (body.do === "drop") o.planChanges.drop(body.pair);
+          else if (body.do === "restore") o.planChanges.restore(body.pair);
+          else if (body.do === "swap") o.planChanges.swap(body.pair, body.with);
+          else throw new Refused("Send {do: drop, restore or swap, pair: [a, b], with?: [c, d]}.");
+          log(`${addr} ${me.name} changed the Parallax plan: ${String(body.do)}`);
+        } else if (method !== "GET" && method !== "HEAD") return notFound(res);
+        const held = new Set(cer.rows("parallax").map((r) => (r as { pair?: string }).pair ?? ""));
+        return json(res, { plan: yearView(cer.plan(), changes(), held, new Date().toISOString().slice(0, 10)) });
+      }
+      if (method === "POST") {
+        person();
+        if (path === "/api/parallax/request") {
+          if (!o.parallaxPy) throw new Refused("Parallaxes can't be made here.", 503);
+          const a = String(body.a ?? ""), b = body.b == null || body.b === "" ? "navigator" : String(body.b);
+          if (!/^[a-z0-9-]{1,24}$/.test(a) || !/^[a-z0-9-]{1,24}$/.test(b) || a === b) throw new Refused("Send {a, b?}: two lanes, or a lane and you.");
+          const args = ["--request", a, "--with", b, "--write", "--again", "--voice"];
+          o.parallaxPy(args).then((out) => log(`parallax.py ${args.join(" ")}: ${out.trim().split("\n").at(-1)}`), (e) => log(`parallax.py ${args.join(" ")} failed: ${(e as Error).message}`));
+          log(`${addr} ${me.name} asked for a Parallax: ${a} <-> ${b}`);
+          return json(res, { asked: true }, 202);
+        }
+        const one = cer.parallax(body.cycle, body.pair), key = `parallax:${String(body.cycle)}/${String(body.pair)}`;
+        if (!one) throw new Refused("No such Parallax.", 404);
+        if (!one.live) throw new Refused("That Parallax was made ahead, between two daemons.", 409);
+        if (!o.live) throw new Refused("Live Parallaxes can't be kept here.", 503);
+        if (path === "/api/parallax/say") {
+          if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
+          const said = String(body.said ?? "").trim();
+          if (!said) throw new Refused("Say something.", 400);
+          if (said.length > 600) throw new Refused("That is long: 600 letters at most.", 400);
+          const d = daemonOf(one.a);
+          if (!d) throw new Refused(`The ${one.a} lane has no daemon here.`, 503);
+          if (o.live.of(key).ended) throw new Refused("That Parallax has ended.", 409);
+          const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
+          const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: parallaxHow(d.name, one.a), about: parallaxAbout(one),
+                                             ask: said, history, voice: body.voice === true, client });
+          o.live.say(key, { said, answer: r.text, at: new Date().toISOString(), id: r.id });
+          return json(res, { ...r, daemon: d.name, sprite: d.id });
+        }
+        if (path === "/api/parallax/end") {
+          const l = o.live.end(key, body.notes, new Date().toISOString());
+          let offered = false;
+          if (body.sparked === true && l.notes && o.companyLog) try {   // the notes are what you carry home: offered for the next ThinkUp
+            o.companyLog.asLane(one.a, { do: "idea", title: l.notes.slice(0, 200), words: `From a live Parallax with the user, ${one.date}.` });
+            offered = true;
+          } catch { /* kept here all the same */ }
+          log(`${addr} ${me.name} ended the Parallax with ${one.a}`);
+          return json(res, { live: l, offered });
+        }
+        return notFound(res);
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, last] = path.slice("/api/parallax/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) { const p = cer.parallaxAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
+      const one = cer.parallax(cycle, last);
+      if (!one) return notFound(res);
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
+      const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
+      return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
+    }
+    if (o.latent && (path === "/api/latent" || path === "/api/latent/call")) {   // E-102
+      if (path === "/api/latent" && (method === "GET" || method === "HEAD")) return json(res, o.latent.view());
+      if (path !== "/api/latent/call" || method !== "POST") return notFound(res);
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const v = o.latent.call(me.name, body.why);
+      log(`${addr} ${me.name} called the next cycle LATENT`);
+      return json(res, v);
     }
     if (path === "/api/sight" && o.sight) {   // E-80
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

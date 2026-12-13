@@ -82,8 +82,20 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   **CEREMONIES**, each a menu: SYNCUPS, SHOWCASES, FEEDBACK LOOPS, 1:1s (an admin's), PARALLAX and AD-HOC MEETINGS. Each
   opens a list, a cycle a row, newest first, read from DAEMONS' FRM folders (`src/ceremonies.ts`); a row is NEW until you
   open it, kept for each account alone (`src/seen.ts`). **NEW FOR YOU** under the dashboard's title links straight to what
-  is new. The design is `docs/superpowers/specs/2026-12-13-ceremonies-design.md`; SyncUps, 1:1s, Parallax and Ad-Hoc
-  meetings list nothing until their stages are built.
+  is new. The design is `docs/superpowers/specs/2026-12-13-ceremonies-design.md`. **SYNCUPS** (E-93) are DAEMONS'
+  `tools/syncup.py`'s, one a Field a working day: a Field, then WEEK and DAY in the day's colour (`web/week.json`, the
+  companion's), then THE SYNCUP PLAYER (`web/syncup.js`), the seats round the table in their daemons' voices, the hands
+  raised and PARKED, and RAISE HAND answered live by the daemon speaking (`/api/syncup/ask`, `src/speak.ts`). **1:1s**
+  (E-95 to E-98) are DAEMONS' `tools/oneone.py`'s, from the reporting lines set on THE COMPANY (`/api/company/lines`):
+  grouped REQUESTED, CEO, NAVIGATORS, CONDUCTORS; played as a call (`web/oneone.js`), or live with you through the
+  speaker (`/api/oneone/*`, `src/oneones.ts`). **PARALLAX** (E-100) is
+  `tools/parallax.py`'s: two parts of the company with no reporting line, grouped by the parts they join, THE YEAR'S
+  PLAN last (`/api/parallax/plan`; your drops and swaps kept by `src/parallax.ts`), played in the 1:1s' call view; a
+  spark becomes an IDEA in WAITING ON YOU (the company log). **AD-HOC MEETINGS** (E-101) are
+  called here by a person (`/api/adhoc/call`) and made by DAEMONS' `tools/adhoc.py`: a SyncUp of the invited, the
+  caller's question the first hand, played in THE SYNCUP PLAYER (`web/adhoc.js`). **LATENT** (E-102): a LATENT cycle's folder
+  (`R4L Latent`, a DRAFT name) heads its rows LATENT; THE OFFERINGS lists each one's `offerings.html`; the fly-out's foot
+  and THE DIALS show the credit (`src/latent.ts`, `/api/latent`), where an admin calls the next cycle LATENT.
 
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but

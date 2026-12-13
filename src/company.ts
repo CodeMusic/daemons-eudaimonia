@@ -56,3 +56,44 @@ export function company(accounts: Accounts, fields: Fields = new Fields()) {
   return { fields: fields.view(),
            navigator: { scope: "one", scopes: NAVIGATOR_SCOPES, holder: holder && { id: holder.id, name: holder.name } } };
 }
+
+// E-95 (CEREMONIES, docs/superpowers/specs/2026-12-13-ceremonies-design.md section 7): who reports to whom, for the 1:1s.
+// An engineer reports to its Field's Resolution Conductor, or to the Navigator: which, an admin says on THE COMPANY page.
+// Until a Field has a Conductor its engineers report to the Navigator. A Conductor reports to the Navigator; the Navigator
+// to the CEO, an empty step while one person is both (the user, now).
+export const REPORTING = ["conductor", "navigator"] as const;
+export type ReportTo = (typeof REPORTING)[number];
+export class Reporting {
+  private readonly file: string | null;
+  private now: ReportTo = "conductor";
+  constructor(file: string | null = null) {
+    this.file = file;
+    if (file) try { if (JSON.parse(readFileSync(file, "utf8"))?.engineers === "navigator") this.now = "navigator"; } catch { /* to the Conductor */ }
+  }
+  get engineers() { return this.now; }
+  set(to: unknown): ReportTo {
+    if (!(REPORTING as readonly unknown[]).includes(to)) throw new Refused("Send {reporting: conductor | navigator}.");
+    if (this.file) {
+      mkdirSync(dirname(this.file), { recursive: true });
+      writeFileSync(this.file + ".new", JSON.stringify({ engineers: to }), { mode: 0o600 }); renameSync(this.file + ".new", this.file);
+    }
+    return (this.now = to as ReportTo);
+  }
+}
+
+/** a reporting line: its report and manager (a lane, "navigator", "cadence" or "ceo"), and the 1:1s list's group for it */
+export type Line = { report: string; manager: string; group: "CONDUCTORS" | "NAVIGATORS" | "CEO" };
+/** every reporting line, as the roles stand and the setting says */
+export function lines(roleOf: (lane: string) => string, engineers: ReportTo, cadence: number | null): Line[] {
+  const out: Line[] = [];
+  for (const f of FIELDS) {
+    const conductor = f.lanes.find((l) => roleOf(l) === "resolution-conductor") ?? null;
+    for (const l of f.lanes) {
+      if (l === conductor) out.push({ report: l, manager: "navigator", group: "NAVIGATORS" });
+      else if (engineers === "conductor" && conductor) out.push({ report: l, manager: conductor, group: "CONDUCTORS" });
+      else out.push({ report: l, manager: "navigator", group: "NAVIGATORS" });
+    }
+  }
+  if (cadence != null) out.push({ report: "cadence", manager: "navigator", group: "NAVIGATORS" });
+  return out;   // the Navigator's line to the CEO is empty while one person is both
+}
