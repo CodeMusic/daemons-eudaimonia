@@ -45,6 +45,12 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   files THE METRONOME and a woken lane read (`~/.daemons/STOP`, `STOP-<lane>`), so it is offered only where THE METRONOME
   runs. A session at work finishes its step and ends (`src/stop.ts`).
 
+- **HELP** (the user, 2026-12-13; at `/help`, for anyone): one search over every page of this repository's wiki, each
+  section an entry, the house words (`wiki/Words.md`, then DAEMONS' `FRM/COMPANY.md` and `FRM/README.md`) and a few of the
+  FRM's sections (cycles, a ticket's way, LATENT, D-Mail, notices, pay). Nothing is written for it alone: it is read from
+  those files, again whenever one changes, so a new wiki page joins it by itself (`src/help.ts`; the search, as you type
+  and in the page, `web/help_search.js`; `web/help.js`). The **?** in THE DASHBOARD's header, the dim **?** beside the egg
+  on every other page, or the **?** key opens it ([HELP](https://github.com/CodeMusic/daemons-eudaimonia/wiki/HELP)).
 - **THE TESTS** (E-54, for anyone). Each suite's latest result: GitHub Actions' on each repository's main branch, and what
   this machine's own suites leave in `~/.daemons/tests/` (DAEMONS' ROM smoke test) (`src/tests.ts`).
 - **NOTICES** (E-63), the bell, for a signed-in admin: read off the company log. One that wants a ruling is in WAITING ON

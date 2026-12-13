@@ -808,3 +808,34 @@ table.strip { border-collapse: collapse; overflow-x: auto; display: block; } tab
 table.strip th:first-child { text-align: left; white-space: nowrap; }
 table.strip td.away1 { background: color-mix(in srgb, var(--accent, #6a8) 25%, transparent); } table.strip td.away2 { background: color-mix(in srgb, var(--accent, #6a8) 50%, transparent); }
 table.strip td.away3 { background: color-mix(in srgb, var(--accent, #6a8) 80%, transparent); }
+/* HELP (help.html): one search over the wiki, the house words and how the company works */
+.help .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.help-back a { color: var(--dim); }
+.help-main a { color: #9ecbff; text-decoration: none; }
+.help-main a:hover { text-decoration: underline; }
+.help-main { max-width: 860px; margin: 0 auto; padding: 16px; }
+.help-search { display: grid; gap: 10px; margin: 8px 0 6px; }
+.help-search input { width: 100%; box-sizing: border-box; padding: 14px 16px; font-size: 18px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 12px; }
+.help-search input:focus { outline: none; border-color: var(--accent); }
+.help-results { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.help-hit { display: block; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+  color: var(--text); text-decoration: none; }
+.help-hit:hover, .help-hit:focus { border-color: var(--accent); outline: none; }
+.help-hit p { margin: 4px 0 0; }
+.help-tag { float: right; font-size: 11px; letter-spacing: .08em; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+.help-results mark, .help-entry mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; }
+.help-none { padding: 14px; border: 1px dashed var(--line); border-radius: 10px; }
+.help-group { margin: 22px 0; }
+.help-group h2 { font-size: 15px; letter-spacing: .08em; margin: 0; }
+.help-pages { padding-left: 18px; }
+.help-pages li { margin: 6px 0; }
+.help-words { line-height: 1.9; }
+.help-entry h2 { margin: 6px 0 10px; }
+.help-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.help-ways .chip { border: 1px solid var(--line); text-decoration: none; color: var(--text); }
+.help-also { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 8px; }
+.help-also h3 { font-size: 13px; letter-spacing: .08em; color: var(--dim); }
+a.icon.help-q { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; margin-right: 8px;
+  border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; font: 700 16px/1 sans-serif; }
+a.icon.help-q:hover { border-color: var(--accent); color: var(--accent); }

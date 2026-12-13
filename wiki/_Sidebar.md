@@ -1,10 +1,16 @@
 **[daemons-eudaimonia](Home)**
 
+- [HELP](HELP) -- search everything
+- [Words](Words)
+
 - [THE DASHBOARD](The-dashboard)
 - [PLAY](PLAY)
 - [SHOWCASES](SHOWCASES)
 - [CEREMONIES](CEREMONIES)
 - [HR and the Fields](HR-and-the-Fields)
+- [SOCIAL](SOCIAL)
+- [INITIATIVES and ENHANCE](Initiatives-and-ENHANCE)
+- [ON DUTY](ON-DUTY)
 - [PRIVATE MERGES](Private-merges)
 - [Accounts and sign-in](Accounts-and-sign-in)
 - [The easter egg](The-easter-egg)
