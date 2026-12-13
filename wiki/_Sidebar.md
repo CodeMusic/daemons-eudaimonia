@@ -2,7 +2,8 @@
 
 - [THE DASHBOARD](The-dashboard)
 - [PLAY](PLAY)
-- [THE DEMOS](The-demos)
+- [SHOWCASES](SHOWCASES)
+- [CEREMONIES](CEREMONIES)
 - [HR and the Fields](HR-and-the-Fields)
 - [PRIVATE MERGES](Private-merges)
 - [Accounts and sign-in](Accounts-and-sign-in)

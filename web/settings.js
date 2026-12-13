@@ -111,7 +111,7 @@ async function drawFrm() {
   let open;
   try { open = (await api("GET", "/api/frm")).public; } catch { return; }
   const said = el("p", { class: "error", role: "alert" });
-  box.replaceChildren(...[["index", "THE LIST OF CYCLES"], ["demo", "THE DEMOS"], ["retro", "THE RETROS"]].map(([kind, title]) =>
+  box.replaceChildren(...[["index", "THE LIST OF CYCLES"], ["demo", "THE SHOWCASES"], ["retro", "THE RETROS"]].map(([kind, title]) =>
     el("label", { class: "check" }, el("input", { type: "checkbox", checked: open[kind], onchange: async (e) => {
       said.textContent = "";
       try { await api("POST", "/api/frm", { kind, public: e.target.checked }); } catch (x) { e.target.checked = !e.target.checked; said.textContent = x.message; }

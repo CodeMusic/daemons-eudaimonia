@@ -22,6 +22,7 @@
 <script type="module" src="/notices.js"></script>
 <script type="module" src="/duty.js"></script>
 <script type="module" src="/hr.js"></script>
+<script type="module" src="/ceremonies.js"></script>
 <script type="module" src="/merges.js"></script>
 </head>
 <body>
@@ -50,7 +51,21 @@
 </header>
 
 <main>
-  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button><a id="tab-fields" class="chip" href="/fields/" hidden>FIELDS</a><a id="tab-dmail" class="chip" href="/fields/dmail.html" hidden>D-MAIL</a></nav>
+  <nav class="site-tabs" aria-label="Pages">
+    <button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button>
+    <div class="fly">
+      <button id="comms-open" class="chip" aria-haspopup="menu" aria-expanded="false" aria-controls="comms-menu" aria-pressed="false">COMMS ▾</button>
+      <div id="comms-menu" class="fly-menu" role="menu" aria-label="COMMS" hidden>
+        <button role="menuitem" id="tab-hr" aria-pressed="false">HR<small>The company of daemons</small></button>
+        <a role="menuitem" id="tab-fields" href="/fields/" hidden>FIELDS<small>Each Field's work and talk</small></a>
+        <a role="menuitem" id="tab-dmail" href="/fields/dmail.html" hidden>D-MAIL<small>Letters between the lanes</small></a>
+      </div>
+    </div>
+    <div class="fly" id="ceremonies-fly" hidden>
+      <button id="ceremonies-open" class="chip" aria-haspopup="menu" aria-expanded="false" aria-controls="ceremonies-menu">CEREMONIES <span id="ceremonies-count" class="count" hidden></span> ▾</button>
+      <div id="ceremonies-menu" class="fly-menu" role="menu" aria-label="CEREMONIES" hidden></div>
+    </div>
+  </nav>
   <section id="hr" class="dashboard" aria-labelledby="hr-title" hidden>
     <h2 id="hr-title">HR</h2>
     <p class="dim">The company of daemons: who they are, and what they have done.</p>
@@ -60,7 +75,7 @@
   <section id="dashboard" class="dashboard" aria-labelledby="dash-title">
     <h2 id="dash-title">THE DASHBOARD</h2>
     <p class="dim" id="dash-line">The work under way, drawn as the daemons doing it.</p>
-    <p><a href="/frm/">THE DEMOS: what each cycle did</a></p>
+    <p class="small" id="new-for-you" hidden></p>
     <div class="progress" id="progress"></div>
     <div class="panels">
       <article class="panel wide-panel"><h3>THE LANES</h3><div id="stop" class="stop" hidden></div><div class="lanes" id="lanes"></div></article>
@@ -279,12 +294,17 @@
     <p class="error" role="alert" id="settings-metronome-error"></p>
   </section>
   <section id="settings-frm-section" hidden>
-    <h3>THE DEMOS</h3>
+    <h3>THE SHOWCASES</h3>
     <p class="dim">What anyone may read. What is not ticked needs a sign-in. This one is kept on the site, for everyone.</p>
     <div class="choices" id="settings-frm"></div>
   </section>
 </dialog>
 
+<dialog id="ceremony" class="wide" aria-labelledby="ceremony-title">
+  <div class="dialog-head"><h2 id="ceremony-title">CEREMONIES</h2><button data-close aria-label="Close">✕</button></div>
+  <p class="dim" id="ceremony-line"></p>
+  <div id="ceremony-body"></div>
+</dialog>
 <div id="notice-toasts" role="status" aria-live="polite"></div>
 <dialog id="notices" class="wide" aria-labelledby="notices-title">
   <div class="dialog-head"><h2 id="notices-title">NOTICES</h2><button data-close aria-label="Close">✕</button></div>
