@@ -18,6 +18,7 @@
 //   GET  /api/private-merges, /api/private-merges/<id>  POST /<id> {take | text, hereWas, otherWas}   (admin) private_merges.ts
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
+//   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
@@ -96,7 +97,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, type Fields } from "./company.ts";   // E-59
+import { company, FIELDS, type Fields } from "./company.ts";   // E-59
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
@@ -114,6 +115,7 @@ import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
+import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
@@ -170,6 +172,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
+                        /** SOCIAL: the daemons' life away from work (social.ts), signed in only */
+                        social?: Social | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
                         /** E-65: the company as people read it */ hr?: Hr | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
@@ -251,6 +255,22 @@ export function makeServer(o: Options): Server {
 
   // E-80: how much a contributor may change in a while: each change is kept for good, and goes to the replica
   const wrote = new Map<string, number[]>();
+  // SOCIAL's feed for one reader, with who everyone is: a lane's daemon by its species (fixed), lane, Field and role, read
+  // where they are kept; a person by their name and avatar. Never pay, never why anyone is away.
+  const ROLE_NAMES: Record<string, string> = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor" };
+  const socialView = (me: string, url: URL) => {
+    const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
+    const agents = o.accounts.agents(), fieldNames = new Map((o.fields?.view() ?? FIELDS).map((f) => [f.id, f.name]));
+    const lanes = LANES.map((l) => {
+      const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = FIELDS.find((x) => (x.lanes as readonly string[]).includes(l));
+      return { who: `lane:${l}`, kind: "daemon", lane: l, daemon: id, species: d?.name ?? null, types: d?.types ?? [], category: d?.category ?? null,
+               colour: (d && o.avatars.groups.find((g) => g.type === d.types[0])?.colour) ?? null,
+               field: f ? fieldNames.get(f.id) ?? f.name : null, role: ROLE_NAMES[o.companyLog?.role(l) ?? "engineer"] ?? "Engineer" };
+    });
+    const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled)
+      .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.name, daemon: a.avatar }));
+    return { ...v, people: [...lanes, ...people], faces: FACES, marks: MARKS };
+  };
   const wroteTooMuch = (id: string) => {
     const t = now(), mine = (wrote.get(id) ?? []).filter((x) => t - x < WRITES_WINDOW_MS);
     if (mine.length < WRITES_MOST) mine.push(t); else { wrote.set(id, mine); return true; }
@@ -453,6 +473,17 @@ export function makeServer(o: Options): Server {
       o.companyLog.asLane(lane, b);
       log(`${lane} wrote to the company log: ${String(b.do)}`);   // never the words
       return json(res, { ok: true });
+    }
+    // SOCIAL, for a lane's daemon: its Redmine key says which, and it does only what a person's hand may (social.ts)
+    if (path === "/api/social" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.social || !o.laneOf) throw new Refused("This site keeps no SOCIAL.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (method === "GET") return json(res, { social: socialView(`lane:${lane}`, url) });
+      if (method !== "POST") return notFound(res);
+      const b = await read(req), r = o.social.asLane(lane, b);
+      log(`${lane} on SOCIAL: ${String(b.do)}`);   // never the words
+      return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
     }
     // E-57: THE METRONOME reads its choices as a lane, and never writes them
     if (path === "/api/metronome" && req.headers["x-redmine-key"] !== undefined) {
@@ -787,6 +818,16 @@ export function makeServer(o: Options): Server {
       return json(res, { account: r.account, limited: false });
     }
     if (who.limited) throw new Refused("Change the password first.", 403);
+    // SOCIAL (decided 2026-12-13: signed in only). A person acts as themselves; an agent's account acts by its lane's key, above
+    if (path === "/api/social") {
+      if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
+      if (method === "GET") return json(res, { social: socialView(me.kind === "person" ? `person:${me.name}` : `lane:${me.name}`, url) });
+      if (method !== "POST") return notFound(res);
+      if (me.kind !== "person") throw new Refused("A daemon writes on SOCIAL with its lane's key.", 403);
+      const r = o.social.asPerson(`person:${me.name}`, body, me.admin);
+      log(`${addr} ${me.name} on SOCIAL: ${String(body.do)}`);
+      return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
+    }
 
     if (path === "/api/avatar" && method === "POST") return json(res, { account: o.accounts.setAvatar(me, avatar(body.avatar)) });
     if (path === "/api/player" && method === "POST") {   // E-8: a person's own player, or none

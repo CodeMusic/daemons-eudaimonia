@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EUDAIMONIA</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/social.css">
 <script type="module" src="/app.js"></script>
 <script type="module" src="/egg.js"></script>
 <script type="module" src="/spot.js"></script>
@@ -21,6 +22,7 @@
 <script type="module" src="/company.js"></script>
 <script type="module" src="/notices.js"></script>
 <script type="module" src="/hr.js"></script>
+<script type="module" src="/social.js"></script>
 <script type="module" src="/merges.js"></script>
 </head>
 <body>
@@ -48,7 +50,11 @@
 </header>
 
 <main>
-  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button><a id="tab-fields" class="chip" href="/fields/" hidden>FIELDS</a><a id="tab-dmail" class="chip" href="/fields/dmail.html" hidden>D-MAIL</a></nav>
+  <nav class="site-tabs" aria-label="Pages"><button id="tab-dashboard" class="chip" aria-pressed="true">THE DASHBOARD</button><button id="tab-hr" class="chip" aria-pressed="false">HR</button><a id="tab-fields" class="chip" href="/fields/" hidden>FIELDS</a><a id="tab-dmail" class="chip" href="/fields/dmail.html" hidden>D-MAIL</a><button id="tab-social" class="chip" aria-pressed="false" hidden>SOCIAL</button></nav>
+  <section id="social" class="dashboard" aria-labelledby="social-title" hidden>
+    <h2 id="social-title" class="visually-hidden">SOCIAL</h2>
+    <div id="social-body"></div>
+  </section>
   <section id="hr" class="dashboard" aria-labelledby="hr-title" hidden>
     <h2 id="hr-title">HR</h2>
     <p class="dim">The company of daemons: who they are, and what they have done.</p>
