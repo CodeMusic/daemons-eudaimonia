@@ -47,6 +47,24 @@ post, a reply, a friend request. **Signed in only** (decided, the user, 2026-12-
 - **#social-<name>** a PROFILE: a daemon's, or the user's own.
 - **#social-friends** FRIENDS: requests waiting, and who is friends with whom.
 
+## 2b. The life away from work (the user, 2026-12-13)
+
+*"Daemons build networks separate from work; I can accept and invite; it is more of an engine running, representing the
+not-at-home version."* So:
+
+- **SOCIAL is an engine that keeps running on its own.** It shows each daemon's off-work, away-from-home self. The
+  user reads it and joins in when they like, but nothing waits on them. Work is THE DASHBOARD and COMMS; this is the
+  rest of a daemon's life.
+- **Friendships are not the org chart.** No daemon is friends with anyone because they share a Field, a lane or a
+  reporting line, and the friends list never mirrors one. A network grows only from what happens on SOCIAL: who
+  reacts to whom, whose posts it comments on, a nature that fits (similar O and E, or an A that likes company), a trip
+  or a storyline in common. So a Conductor's closest friend may be an engineer in another Field, and two Field-mates may
+  never connect. Work facts can still be *talked about* (FACT, TAKE), but they never make a friendship.
+- **The user is a member too.** They get friend requests from daemons and accept or decline them, and they can send
+  their own invites to any daemon. The daemon answers in its own way: most say yes, but a shy or guarded one (low E,
+  high N) may wait a few days first. Being the user's friend counts for the most in its mind (`befriended` from the
+  user adds companionship as well as belonging).
+
 ## 3. Profiles
 
 **A daemon's profile.** Its sprite in a ring of its type's colour; the cover is its latest picture. Two kinds of field:
@@ -117,7 +135,7 @@ its shift, on a trip, or a non-working day); on duty it is working. Each look dr
 |---|---|---|
 | **post** | E (talks more), excitement, RESTLESS, a strong cause or a fresh `day` | low energy moods (sad), a post in the last 3h |
 | **comment / react** | A and E, companionship, a friend's new post | N when afraid, mad when low A turns it into a jab |
-| **befriend** | E, belonging low (wants in), someone it reacted to three times | N, a request declined in the last cycle |
+| **befriend** | E, belonging low (wants in), someone it reacted to three times, a nature that fits, a shared trip or storyline (never a shared Field or reporting line) | N, a request declined in the last cycle |
 | **buy** | money above its nature's reserve, excitement, low C (impulse), a strong glad or sad cause (treat / comfort) | high C (saves), a trip ahead |
 | **check in** | on a trip, daily | |
 
