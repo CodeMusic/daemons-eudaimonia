@@ -170,6 +170,17 @@ a new tab (`/#space=C&view=board`). A ticket opens as its own page: every field 
   or an agent (by its key: `Authorization: Bearer ...`), and goes to the always-on replica within a second. That
   replica refuses anything in a mirrored space. A space of your own is shown only to the signed in, unless made public: **THE FRONT DOOR** (E-4) is THE DASHBOARD for anyone, with SIGN IN beside it, and a space's maker or an admin ticks PUBLIC in its modal to let anyone who reaches the site read it, or unticks it to keep it to the signed in again -- off unless chosen. The mirrored spaces are read by anyone, as THE DASHBOARD is (the user, 2026-11-21).
 
+- **INITIATIVES** (the user, 2026-12-13): what a space's tickets are *for*, a layer above them. An initiative has a
+  title, an outcome, why it matters, a description, how we will know, a status (Proposed, Active, Paused, Done,
+  Dropped), an owner and a target (a Revolution or a date), and is numbered on its own under its space's prefix and an
+  `I` (`HOMEI-1`), so it never takes a ticket's number. A ticket serves one as its parent, chosen on the ticket's page or
+  when it is made; the INITIATIVES tab shows each with its tickets closed of all. They are a kind of PRAXIS's, so a
+  space of your own has them now and the mirrored ones at the cut-over (E-11). **ENHANCE**: the gold sparkle at the
+  top left of an initiative's form asks the house model (the Tiiny, as FLESH OUT does) to rewrite every block at once;
+  each block's small sparkle rewrites that block alone. Its dialog shows the rewrite, the original, or both side by
+  side, the rewrite editable; ORIGINAL keeps your words, ENHANCED puts the rewrite (as you edited it) into the form,
+  CANCEL changes nothing and keeps the draft for next time. Nothing is saved until the form is. Every word DRAFT.
+
 ### WORKING MEMORY: what each lane has in mind (E-12)
 
 Each lane's daemon keeps what it has in mind now -- what a session's handoff holds: in flight, waiting on the user,

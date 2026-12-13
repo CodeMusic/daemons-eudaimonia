@@ -14,6 +14,7 @@ import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
 import { standingRows, writing } from "./notices.js";   // E-63
 import { ladder } from "./ladders.js";   // E-64
+import { drawInitiative } from "./initiatives.js";   // INITIATIVES
 
 let board = null, releases = [], why = "";
 const REFRESH_MS = 60 * 1000;
@@ -645,6 +646,10 @@ function drawTicket(t) {
 }
 
 function drawItem(it, canEdit, t) {
+  if (it.kind === "initiative") {   // INITIATIVES: their own page
+    $("ticket-title").textContent = `${it.id} · INITIATIVE · ${it.status.toUpperCase()}`;
+    return drawInitiative($("ticket-body"), it, canEdit, openTicket, (item, can) => { if (shown === it.id) drawItem(item, can, null); });
+  }
   const change = async (body, msg) => {
     try {
       const r = await api("POST", `/api/item/${encodeURIComponent(it.id)}`, body);
@@ -653,6 +658,8 @@ function drawItem(it, canEdit, t) {
     } catch (e) { if (msg) msg.textContent = e.message; else alert(e.message); }
   };
   $("ticket-title").textContent = `${it.id} · ${it.status.toUpperCase()}`;
+  const serves = it.initiative && el("p", { class: "small serves" }, "Serves ",
+    el("button", { class: "link", onclick: () => openTicket(it.initiative.id) }, `${it.initiative.id} ${it.initiative.title}`));
   const meta = el("p", { class: "dim small" }, [it.spaceTitle, it.mirrored && "from Redmine", it.lane ? `lane ${it.lane}` : "no lane",
     it.priority && it.priority !== "Normal" && it.priority.toLowerCase(), it.order != null && `order ${it.order}`,
     `opened ${day(it.opened)} by ${it.by}`, `updated ${ago(it.updated)}`, it.closedAt && `closed ${day(it.closedAt)}`,
@@ -686,7 +693,9 @@ function drawItem(it, canEdit, t) {
       ["Low", "Normal", "High", "Urgent"].map((p) => el("option", { value: p, selected: p === (it.priority ?? "Normal") }, p)))),
     el("label", {}, "Order ", el("input", { type: "number", step: "any", value: it.order ?? "", size: 5,
       onchange: (e) => change({ action: "set", field: "order", value: e.target.value }, err) })),
-    el("datalist", { id: "ticket-lanes" }, (board?.lanes ?? []).map((l) => el("option", { value: l.lane }))));
+    el("datalist", { id: "ticket-lanes" }, (board?.lanes ?? []).map((l) => el("option", { value: l.lane }))),
+    (it.initiatives?.length || it.initiative) && el("label", {}, "Initiative ", el("select", { onchange: (e) => change({ action: "initiative", value: e.target.value }, err) },
+      el("option", { value: "" }, "none"), (it.initiatives ?? []).map((i) => el("option", { value: i.id, selected: i.id === it.initiative?.id }, `${i.id} ${i.title}`)))));
 
   const fields = it.fields.filter((f) => f.value.trim() && f.value !== "(empty)");
   const links = it.links.length && el("ul", { class: "links" }, it.links.map((l) => el("li", {},
@@ -722,7 +731,7 @@ function drawItem(it, canEdit, t) {
   } }, "DELETE IT"));
   const notes = [...it.notes].reverse();
   $("ticket-body").replaceChildren(...[
-    title, meta, controls, edit, words, err, decide,
+    title, meta, serves, controls, edit, words, err, decide,
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
     t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,

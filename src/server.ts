@@ -64,6 +64,10 @@
 //   POST /api/space/<PREFIX>/items {kind?, title, description?, lane?, priority?, order?, ...}   (signed in) a ticket
 //   POST /api/item/<HANDLE> {action: set | state | note, field?, value?, state?, text?}   (signed in) a change
 //   POST /api/space/<PREFIX> {public: true | false}   (its maker or an admin) E-4: made public, or private again
+//   GET  /api/space/<PREFIX>/initiatives    INITIATIVES: a space's, each with its tickets counted
+//   POST /api/space/<PREFIX>/initiatives {title, outcome?, why?, description?, measures?, owner?, target?, state?}   (signed in)
+//   POST /api/enhance {what, blocks: {key: words}, only?}   (signed in) the house model's rewrite of a form's blocks, a job;
+//   GET  /api/enhance/job/<ID>             its answer when it has one: {state, result: {blocks, model}}
 //
 // TYPES and TENANCIES (E-35, tenancies.ts): a type of management, and the tree of spaces made from it -- signed in only:
 //   GET  /api/types                  every type (kept and starter), the states in use, the run modes and components
@@ -214,6 +218,7 @@ export function makeServer(o: Options): Server {
   // E-19: a request by a public name, through the proxy in the house: the Host is that name and the hops are said
   const isPublic = (req: IncomingMessage) => proxied(req.headers) && publicName(req.headers.host, publics);
   const tiinyJobs = new Jobs();   // T-661
+  const enhanceJobs = new Jobs();   // INITIATIVES: the sparkles' rewrites, each the asking account's alone
   const secure = (req: IncomingMessage) => (isPublic(req) ? "; Secure" : "");
   // the front page frames the playground's page, on this same host, as THE EASTER EGG's player (egg.js)
   const port = o.player ?? 4740;
@@ -699,8 +704,14 @@ export function makeServer(o: Options): Server {
     const itemAt = /^\/api\/item\/([A-Z][A-Z0-9]{0,9}-[0-9]{1,6})$/.exec(path);
     if (itemAt && method === "GET") {
       if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
-      const it = o.spaces.item(itemAt[1], inside);
+      const it = o.spaces.page(itemAt[1], inside);
       return json(res, { item: it, canEdit: changes && o.spaces.canChange(it.id, mine, house) });
+    }
+    const initiativesAt = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})\/initiatives$/.exec(path);
+    if (initiativesAt && method === "GET") {   // INITIATIVES
+      if (!o.spaces) throw new Refused("This site keeps no PRAXIS.", 503);
+      const s = o.spaces.space(initiativesAt[1], inside);
+      return json(res, { space: o.spaces.view(s), initiatives: o.spaces.initiatives(s), canMake: changes && !o.spaces.mirrored(s) });
     }
     // E-80: the decisions that wait on whoever asks: the site's own tickets they made. One made by someone who can't answer
     // it here -- closed, an observer now, a lane's agent -- waits on the admins.
@@ -796,7 +807,7 @@ export function makeServer(o: Options): Server {
     }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
-    if (method === "POST" && !house && /^\/api\/(spaces?|item|types|tenanc(ies|y))(\/|$)/.test(path) && wroteTooMuch(me.id))
+    if (method === "POST" && !house && /^\/api\/(spaces?|item|types|tenanc(ies|y)|enhance)(\/|$)/.test(path) && wroteTooMuch(me.id))
       throw new Refused("That's a lot of changes. Wait ten minutes.", 429);
     if (o.spaces && method === "POST") {
       if (path === "/api/spaces") {
@@ -812,6 +823,12 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} made ${v.title} (${v.prefix}-) ${v.reach === "public" ? "public" : "private again"}`);
         return json(res, { space: v });
       }
+      const made = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})\/initiatives$/.exec(path);
+      if (made) {   // INITIATIVES
+        const handle = o.spaces.makeInitiative(actorOf(me), made[1], body);
+        log(`${addr} ${me.name} made the initiative ${handle}`);
+        return json(res, { item: o.spaces.page(handle, true), canEdit: true }, 201);
+      }
       const items = /^\/api\/space\/([A-Z][A-Z0-9]{0,9})\/items$/.exec(path);
       if (items) {
         const handle = o.spaces.make(actorOf(me), items[1], body);
@@ -824,7 +841,31 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} deleted ${change[1]}`);
         return json(res, { deleted: true });
       }
-      if (change) return json(res, { item: o.spaces.change(mine, change[1], body, house), canEdit: true });
+      if (change) return json(res, { item: o.spaces.alter(mine, change[1], body, house), canEdit: true });
+    }
+
+    // INITIATIVES: ENHANCE, the sparkles. The house model rewrites a form's blocks as a DRAFT; the page shows it beside the
+    // writer's own and writes nothing unless they choose it, through the form's usual save. Only someone who may change things.
+    const enhanceAt = /^\/api\/enhance(?:\/job\/([0-9a-f]{24}))?$/.exec(path);
+    if (enhanceAt) {
+      if (!changes) throw new Refused("Only someone who can change things asks for this.", 403);
+      if (!o.tiiny) throw new Refused("This site has no model to ask (LITELLM_KEY, or roverbyteseer's ~/.litellm.env).", 503);
+      if (enhanceAt[1] && method === "GET") {
+        const j = enhanceJobs.get(mine, enhanceAt[1]);
+        if (!j) throw new Refused("No such job (they are kept half an hour).", 404);
+        return json(res, j);
+      }
+      if (!enhanceAt[1] && method === "POST") {
+        const blocks = body.blocks;
+        if (!blocks || typeof blocks !== "object" || Array.isArray(blocks)) throw new Refused("Send {what, blocks: {key: words}, only?}.");
+        const clean = Object.fromEntries(Object.entries(blocks as Record<string, unknown>).map(([k, v]) => [k, String(v ?? "")]));
+        const what = String(body.what ?? "initiative").replace(/[^a-z ]/gi, "").slice(0, 30) || "initiative";
+        const only = typeof body.only === "string" && body.only ? body.only : undefined;
+        if (only && !(only in clean)) throw new Refused(`No block ${only} was sent.`);
+        const tiiny = o.tiiny;
+        log(`${addr} ${me.name} asked the house model to enhance a ${what}${only ? ` (${only})` : ""}`);
+        return json(res, { job: enhanceJobs.start(mine, () => tiiny.enhance(what, clean, only)) }, 202);
+      }
     }
 
     if (o.tenancies && method === "POST") {

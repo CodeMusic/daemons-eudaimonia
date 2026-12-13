@@ -675,3 +675,48 @@ dialog#merges.full .full-link { display: inline-block; }
 .duty .note { font-weight: 400; color: var(--dim); letter-spacing: .04em; padding-left: 8px; border-left: 1px solid var(--line); }
 .duty.over { border-style: dashed; }
 @media (max-width: 640px) { .duty .note { display: none; } }
+
+/* INITIATIVES (the user, 2026-12-13): the form with its sparkles, the ENHANCE dialog, the list and the page */
+.initiative-form { display: flex; flex-direction: column; gap: 12px; background: var(--raised); border: 1px solid var(--line);
+                   border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.initiative-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.initiative-head h3 { margin: 0; }
+.sparkle-all, .sparkle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
+.sparkle { width: 40px; padding: 0; color: var(--accent); }
+.sparkle-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.initiative-form .block { display: flex; flex-direction: column; gap: 6px; }
+.block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.block-head label { font-size: 13px; letter-spacing: .08em; color: var(--dim); }
+.initiative-form input, .initiative-form textarea, .initiative-form select, dialog.enhance textarea {
+  font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.initiative-form input[name=title] { font-weight: 700; }
+.initiative-form textarea, dialog.enhance textarea { resize: vertical; width: 100%; }
+dialog.enhance { width: min(980px, calc(100vw - 32px)); }
+.enhance-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.enhance-top .dialog-head h2 { color: var(--accent); margin: 0; }
+.segmented { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.segmented button { border: 0; background: none; padding: 8px 12px; }
+.segmented button[aria-pressed=true] { background: var(--accent); color: #111; font-weight: 700; }
+.enhance-block { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.enhance-block h3 { margin: 0 0 6px; }
+.enhance-block .was, .enhance-block .now { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.enhance-block .now { border-color: #6b5a2c; }
+.enhance-block .now small { display: block; color: var(--accent); }
+.enhance-block .was small { display: block; }
+.enhance-block .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .enhance-block .side { grid-template-columns: 1fr; } }
+dialog.enhance textarea { border-color: #6b5a2c; }
+.enhance-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+                border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.thinking { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+.initiatives { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.initiative { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) 160px auto auto; align-items: center; gap: 12px;
+              text-align: left; letter-spacing: normal; }
+.initiative .ttl { display: flex; flex-direction: column; min-width: 0; }
+.initiative .ttl small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.init-meta, .init-progress { display: flex; flex-direction: column; gap: 4px; }
+.init-progress { max-width: 320px; margin: 8px 0; }
+@media (max-width: 640px) { .initiative { grid-template-columns: auto minmax(0, 1fr); } }
+.serves { margin: 4px 0; }
+.initiative .tid { font: 600 12px/1.4 ui-monospace, Menlo, monospace; color: var(--accent); white-space: nowrap; }
+.tag.st-active { color: var(--accent); border-color: var(--accent); }
