@@ -32,8 +32,8 @@ fly-out with six items, each with a line under it (our call):
 | **SYNCUPS** | Each Field, every working day | one Field |
 | **SHOWCASES** | What each cycle finished, shown by its daemons | every Field |
 | **FEEDBACK LOOPS** | Every retro: LevelUp++, Fine-Tuning, both | every Field |
-| **1:1s** | A report and its manager, once a cycle | the pair; listed by the org chart |
-| **PARALLAX** | Two Fields side by side, once a Revolution | the pair; listed by the two Fields |
+| **1:1s** | A report and its manager, every other week | the pair; listed by the org chart |
+| **PARALLAX** | Two Fields side by side, once a month (a setting) | the pair; listed by the two Fields |
 | **AD-HOC MEETINGS** | Called by someone, about one thing | every Field, or those invited |
 
 Signed-in only to start, as THE DASHBOARD's private panels are (our call; SETTINGS' existing per-kind switch for demos
