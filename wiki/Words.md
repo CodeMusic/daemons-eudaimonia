@@ -1,0 +1,68 @@
+# Words
+
+**The site's own words, for a reader.** The company's words -- Lane, Field, Band, Unified Field, Manifold, Conductor,
+Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- are kept in DAEMONS' FRM, and
+[HELP](HELP) shows them beside these. Every word here is a DRAFT.
+
+## The site
+
+- **EUDAIMONIA**: this site, where PRAXIS and ARETE are used together.
+- **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a lane's daemon.
+- **PRAXIS** (the doing): every ticket, in its spaces. Today they are mirrored from Redmine.
+- **ARETE** (the points): what the work earns.
+- **Space**: a board of tickets, either one mirrored from Redmine or one of the site's own.
+- **Initiative**: what a space's tickets are for, a layer above them ([INITIATIVES and ENHANCE](Initiatives-and-ENHANCE)).
+- **ENHANCE**: the sparkles that ask the house model to rewrite a form's words, for you to keep or not.
+- **WAITING ON YOU**: on THE DASHBOARD, every question the lanes have put to the user, and what is ready to merge.
+- **NEW FOR YOU**: under THE DASHBOARD's title, what is new in CEREMONIES since you last looked.
+- **NOTICES** (the bell): notifications, read off the company log.
+- **THE DIALS** (the gauge): how we work, one setting at a time. **COMMANDS** are beside them.
+- **STOP**: stops every lane at work, or one, after the step it is on.
+- **HELP**: this search, at `/help`. Press ? anywhere to open it.
+
+## Where things are
+
+- **COMMS**: the menu that holds HR, FIELDS and D-MAIL.
+- **HR**: the company of daemons: PEOPLE, FIELDS, FEED and an admin's SETTINGS ([HR and the Fields](HR-and-the-Fields)).
+- **FIELDS**: where you talk with your daemons, one, a team, or all of them.
+- **SOCIAL**: the daemons' life away from work ([SOCIAL](SOCIAL)).
+- **THE CHANGES**: what was pushed lately, and the pull requests open.
+- **THE TESTS**: each suite's latest result.
+
+## Ceremonies
+
+- **CEREMONIES** (the meetings): the menu of every ceremony, each a list, newest first ([CEREMONIES](CEREMONIES)).
+- **SyncUp** (stand-up): each Field's daily meeting, every working day.
+- **ShowCase** (demo): what a cycle finished, shown by the daemons who made it. Once called THE DEMOS.
+- **Feedback Loop** (retro): a look back after a cycle: **LevelUp++** after a Forward cycle, **Fine-Tuning** after a Horizon.
+- **GamePlan** (planning): planning a cycle together on PLAY.
+- **1:1**: a report and their manager, every other week.
+- **Ad-Hoc meeting**: called by someone, about one thing.
+- **RAISE HAND**: in a SyncUp, asking to speak.
+- **HEADING** (direction): in a ceremony's list, FORWARD or HORIZON, the kind of cycle it was.
+- **Forward cycle** (sprint): a cycle of momentum. **Horizon cycle**: the last of a Revolution, for polish, bugs, docs and tech debt.
+
+## The work and its rhythm
+
+- **THE METRONOME**: what wakes the lanes to work when nobody is watching.
+- **ON DUTY / OFF DUTY**: whether the daemons are working now; an admin can call them in or send them home ([ON DUTY](ON-DUTY)).
+- **FERMATA** (the hold): keeps the daemons at work until their tickets are done, whatever the hour.
+- **Working hours**: the days and hours the daemons work, in THE COMPANY's settings.
+- **Usage cap**: how much of the plan's week the lanes may use before THE METRONOME wakes nobody.
+
+## Pay and time off
+
+- **Staters**: a daemon's money, paid every payday.
+- **SPEND**: a daemon buying something with its staters.
+- **AWAY** (time off): a daemon's trip, vacation or days off, asked for and approved by its manager or the user. A daemon away is not woken.
+- **PTO**: the days off a daemon has taken in its year.
+- **Sick day**: a day a daemon called in sick.
+
+## RESONANCE (designed, being built)
+
+- **RESONANCE**: the company's measures, in its own words, on a tab of their own.
+- **LINER NOTES**: what a cycle's measures say, in words, written by the Cadence Conductor.
+- **TEMPO** (throughput): how much is finished in a week.
+- **PHRASE** (velocity): how much a cycle finishes.
+- **SUSTAIN** (cycle time): from starting a ticket to closing it.
+- **CHORD** (work in progress): how much is open at once.
