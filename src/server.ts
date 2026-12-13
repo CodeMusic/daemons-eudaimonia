@@ -22,6 +22,7 @@
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
+//   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
 //   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
@@ -1010,6 +1011,17 @@ export function makeServer(o: Options): Server {
         const run = o.commands.ask(body.command, body.arg ?? null, me.name);
         log(`${addr} ${me.name} ran the command ${run.command}${run.arg ? ` (${run.arg})` : ""}`);
         return json(res, { run, ...o.commands.view() });
+      }
+    }
+    // the DUTY toggle (the user, 2026-12-13; hours.ts): anyone signed in sees whether the daemons are working now, an admin flips it
+    if (path === "/api/duty" && o.hours) {
+      const said = () => { const v = o.hours!.view(); return { ...o.hours!.now(), schedule: { days: v.days, start: v.start, end: v.end }, can: me.admin && me.kind === "person" }; };
+      if (method === "GET") return json(res, said());
+      if (method === "POST") {
+        if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+        const n = o.hours.flip(body.on, me.name);
+        log(`${addr} ${me.name} ${n.duty ? (n.duty.on ? "called the daemons in" : "sent the daemons home") : "gave the daemons back to their hours"}`);
+        return json(res, said());
       }
     }
     // E-58: STOP, for everything or one lane -- anyone signed in sees it, an admin turns it
