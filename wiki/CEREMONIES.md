@@ -22,4 +22,57 @@ follow you to any device.
 **NEW FOR YOU**, under THE DASHBOARD's title, says what is new since you last looked: each phrase opens that list, or
 the one new thing straight away.
 
-SYNCUPS, 1:1s, PARALLAX and AD-HOC MEETINGS are listed already and fill as each is built. Every word here is DRAFT.
+## SYNCUPS
+
+Each Field meets every working day. Pick the Field, then the day: WEEK is the cycle's week, from 1, and DAY the day of
+the week, from 0 for Sunday, in that day's colour. The SyncUp plays round the table, clockwise from the Field's Resolution
+Conductor: each daemon says, in its own voice, what it is working on, what it finished since the last working day and what
+blocks it, with the words beneath. A lane with nothing to say passes.
+
+Daemons raise hands too, at the moment that touched them: to unblock someone, to thank them, or because their own work is
+alike. Each exchange runs up to three rounds; one not settled is **PARKED** and carried on afterwards. **RAISE HAND** is
+yours: it stops the SyncUp at that moment, and the daemon speaking answers your question, live, from its own report.
+
+## 1:1s
+
+Every daemon meets the one it reports to, every other week, in the week without a ShowCase. Who reports to whom is set
+on THE COMPANY page, under REPORTING: an engineer to its Field's conductor or to a navigator; conductors and navigators
+to you. The list opens grouped: **REQUESTED** first, then CEO (yours), NAVIGATORS and CONDUCTORS, one group open at a
+time.
+
+A 1:1 between two daemons is made and recorded ahead, new each time from what each is working on, each part in that
+daemon's own voice. It plays as a video call: the one speaking large, the other in the corner (tap it to swap), faces
+moving with their mood, the words beneath, then what it was ABOUT and the COMMITMENTS made. A 1:1 with you has only its
+opener ready: you SAY, the daemon answers live, and END CALL keeps the notes. **REQUEST** asks for one now, between two
+daemons or between you and one.
+
+## PARALLAX
+
+Where a 1:1 carries word up and down, a Parallax carries it across: two daemons with no reporting line between them, from
+different Fields, two Conductors, or an engineer and another Field's Conductor. No status, three questions: what surprised
+you in your Field lately, what pattern from one world might apply to the other, and what each of you carries home. It
+decides nothing.
+
+How often is THE DIALS' PARALLAX: once a month, once a Revolution, or once a quarterly harvest. Every pair meets within
+the year, nearest work first, one or two a daemon each time. **THE YEAR'S PLAN**, last in the list, shows the pairs
+still to come: nothing waits on you, but you may **DROP** a pair or **SWAP** two, which trade their days. A carry-home
+line that sparked something waits in **WAITING ON YOU** as an idea for the next ThinkUp: **TAKE IT** and it becomes a
+ticket in the Backlog. **REQUEST** asks for one now, between two daemons or between you and one; with you, only its
+opener is ready, and END CALL keeps what you carry home.
+
+## AD-HOC MEETINGS
+
+Anyone signed in can call one: a topic, the ticket it is about, who is invited (a Field brings its four lanes) and
+your question. The daemons get ready in a few minutes, and it plays as a SyncUp does, with only the invited: the
+ticket's lane first, each saying what it is working on, what it finished this past week and what blocks it. Your
+question is the first hand, answered by the daemon it is put to, and RAISE HAND works as in a SyncUp.
+
+## LATENT, and THE OFFERINGS
+
+Once or twice a year a cycle is the daemons' own: a **LATENT** cycle, between two Revolutions. In every list it is a row
+like any other, its HEADING **LATENT**. **THE OFFERINGS**, the last item under CEREMONIES, lists each LATENT cycle's
+offerings: what the daemons bring of their own, for you to rule on. The foot of the menu says how many are in credit and
+when the next falls (March and September, unless one is called sooner). On **THE DIALS**, an admin may **CALL THE NEXT
+CYCLE LATENT** at any time: it spends a credit and takes the next planned one off.
+
+Every word here is DRAFT.
