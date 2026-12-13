@@ -28,7 +28,7 @@ four weeks (oldest first): Worlds 26, 3, 27, 33; Companions 24, 19, 24, 27; Plat
 
 COMPANY.md says pay and reviews must never become a score for a lane, and AFL "is never a score for a lane": *reviews
 judge a daemon's work by evidence, never by throughput.* The user's ask for "top performing team members" meets that
-rule head on. This design keeps it (card 1 asks the user to confirm):
+rule head on. This design keeps it (decided by the user, 2026-12-13: SOLOS by evidence, no rank):
 
 - **Fields are compared; lanes are not ranked.** A Field's numbers are shown and the Field most in tune is named.
 - **SOLOS replace a leaderboard.** A daemon is named for something it did that a number shows (no ECHO in fourteen
@@ -130,8 +130,8 @@ pay or a review, or turn a dial a person must turn.
 
 ## 8. Open, for the user (cards)
 
-1. **"Top performing members"**: SOLOS by evidence and no rank (keeps COMPANY.md's anti-goal), or a ranked list by
-   count (changes it), or both with the rank hidden from the daemons.
+1. ~~"Top performing members"~~ **Decided (the user, 2026-12-13): SOLOS by evidence, no rank.** COMPANY.md's
+   anti-goal stands; no list orders daemons by count, for the user or the daemons.
 2. **Where the page lives**: its own tab, RESONANCE, beside THE DASHBOARD, COMMS and CEREMONIES; a section of THE
    DASHBOARD; or under CEREMONIES next to the ShowCases.
 3. **How far the loop acts alone**: into briefs, 1:1s, PARALLAX and Fine-Tuning proposals only; or also open Backlog
