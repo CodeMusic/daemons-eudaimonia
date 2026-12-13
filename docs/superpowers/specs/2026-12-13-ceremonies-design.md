@@ -127,11 +127,18 @@ cycles are two weeks (week 1, the ShowCase closing week 2). It follows the weeks
 weeks that are not the cycle's last. In R1's one-week cycles, early in the week (our call). Conductors meet the Navigator
 on the same rhythm (*new*, the user's).
 
-**What the manager brings** (read, never guessed, our call on the sources):
-- **Last time**: the pair's last `ONEONE` notes, and what each said they would do.
-- **The work**: the report's tickets this cycle (In progress, Closed, Blocked), and its SyncUps' blockers.
-- **HR**: days off and sick days used and left (E-60), shifts and overtime, pay and the last review (HR's facts).
-- **Feedback**: the ShowCase's feedback on its features, its reviews, kudos from SyncUps and consults.
+**What each brings** (the user, 2026-12-13: *"each party should have the context appropriate"*). Every party is handed
+a brief for its own role, read from PRAXIS, git and HR, never guessed. The same briefs serve PARALLAX (section 8):
+
+| Role | Its brief |
+|---|---|
+| **Navigator** | THE SCORE and the roadmap: every Quest and Initiative, its status and priority; who is working on what across the Fields; the Revolution's progress |
+| **Conductor** | its Field: who is working on what, each engineer's capacity (shifts, days off, load), the current immediate Initiative, the Field's blockers and its Cycle Backlog |
+| **Engineer** | its own work: the projects and tickets it is on, their due dates; tickets recently finished; tickets in progress and when each is expected done; its capacity; its commits and PRs, the PRs it reviewed, and review comments on architecture and alignment |
+
+**And in a 1:1 the manager also brings** (our call on the sources): the pair's last `ONEONE` notes and what each said
+they would do; HR's facts for the report (days off and sick days used and left, E-60; overtime; pay and the last
+review); the feedback it has had (the ShowCase's, kudos from SyncUps and consults).
 
 **What it is.** Part report (the report speaks first: done, next, stuck, what it needs), part **rapport**: the rest is
 two daemons getting to know each other, shaped by each one's personality and mood from the one mind (T-831). It ends with
@@ -152,6 +159,7 @@ with its count in brackets:
 
 ```
 1:1s
+  REQUESTED (1)                   asked for by hand, outside the rhythm (below)
   CEO (0)                         the Navigators' 1:1s with the CEO (none while the user is both)
   NAVIGATORS (3)                  the Conductors' 1:1s with a Navigator
   CONDUCTORS (9)                  the engineers' 1:1s with their Conductor
@@ -170,6 +178,11 @@ call: drawn in the browser from the timeline, as the demo page draws its slides,
 the same and costs nothing to make). The speaking daemon moves as it talks, a small mouth drawn over its sprite, and makes **faces** as bubbles from its mood (decided, the user, 2026-12-13: no new art), and **subtitles** run
 under the frame, the speaker's name in their colour. The whole talk's words are below, as a demo's are.
 
+**REQUESTED** (the user, 2026-12-13), the topmost group in both 1:1s and PARALLAX: ones asked for by hand, outside the
+rhythm. A REQUEST button above the list asks for one **between two daemons** (made and recorded ahead, like the rest)
+or **between you and a daemon** (its opener ready, the rest live). A requested 1:1 needs a reporting line; a requested
+PARALLAX needs none. It counts toward nobody's rotation.
+
 **Who sees them.** A signed-in admin, as HR's facts are (our call): a 1:1 carries days off, pay and reviews.
 
 ## 8. PARALLAX (the user, 2026-12-13; the FRM book's World 4)
@@ -184,10 +197,22 @@ down; a Parallax carries it **across**. It is **association**, where projection 
 | Its one job | support, alignment, growth, unblocking | perspective, patterns from another world, new ideas |
 | Out of it | decisions and commitments | an insight each carries home |
 
-**Who pairs.** Two daemons in different Fields, neither managing the other, whose work sits side by side: Conductors of
-two Fields, or two engineers whose files and words overlap. **Each daemon holds one or two Parallaxes at a time.** At
-Fine-Tuning each pair answers *"did this spark anything?"*; pairs that resonate carry on, quiet ones are released, and
-every pair rotates after two or three Revolutions (the book's pruning). How the pairs are chosen is a card.
+**Who pairs** (decided, the user, 2026-12-13): **any two with no reporting line between them, in any direction**:
+across Bands (engineering to sales, when there are other Bands), across Fields in one Band, Conductor to Conductor,
+Navigator to Navigator, an engineer to another Field's Conductor. Never a report and its own manager (that is a 1:1).
+
+**The rotation: proposed, and no approval each time** (decided, the user, 2026-12-13). The user sets the frequency; a
+script proposes the pairs and they simply happen. The aim is **full coverage in a year**: every eligible pair meets at
+least once within twelve months. How (our call, `tools/parallax.py`, no model):
+1. List every eligible pair (no reporting line, not the same lane).
+2. Order them by how near their work sits (PR 61's `whoknows` score: shared files, Where, words), so neighbours meet first.
+3. Deal them out over the year's periods (twelve, at once a month), each daemon in **one or two a period** (the book's
+   dose), so the year covers every pair; with today's twelve lanes that is well inside the year.
+4. **Pruning** keeps the book's spirit: at Fine-Tuning each pair answers *"did this spark anything?"*. A pair that
+   sparked is offered a repeat once the year's coverage allows it; a quiet one waits for the next year.
+
+The year's plan is shown under PARALLAX (section below) as rows not yet held. The user may swap or drop any pair, and
+nothing waits on them to say yes.
 
 **How it runs.** No status, three questions:
 1. What are you seeing in your Field right now that surprised you?
@@ -203,8 +228,9 @@ the questions. **It decides nothing**: anything that would change work goes home
 line that sparks is offered to the user in WAITING ON YOU as an idea for the next ThinkUp, a ticket in the Backlog if
 they say yes.
 
-**The list.** CEREMONIES > PARALLAX: grouped by the pair of Fields (WORLDS <-> PLATFORM (2)), one group open at a time,
-the same NEW, two sprites with a two-way arrow, "about", CYCLE, HEADING, WEEK and DAY. **The player** is the 1:1's
+**The list.** CEREMONIES > PARALLAX: grouped by the two parts of the org they join (WORLDS <-> PLATFORM (2), CONDUCTORS
+<-> CONDUCTORS (1)), one group open at a time, the same NEW, two sprites with a two-way arrow, "about", CYCLE, HEADING,
+WEEK and DAY. A last group, **THE YEAR'S PLAN**, shows the pairs still to come, with their month. **The player** is the 1:1's
 video call. Signed-in only, like the rest (it carries no HR facts).
 
 ## 9. What gets built, once approved (tickets opened then)
@@ -217,7 +243,9 @@ video call. Signed-in only, like the rest (it carries no HR facts).
 6. 1:1s: the reporting setting on THE COMPANY page, the manager's brief (last notes, work, HR, feedback), `ONEONE`
    items, `tools/oneone_render.py`, the org-chart list and the video-call player (ops and playground lanes; with T-776's
    `oneone` verb and C-756's engine).
-7. PARALLAX: pairing, pruning at Fine-Tuning, the three-question brief, sparks into WAITING ON YOU (ops and playground).
+7. PARALLAX: the year's rotation (`tools/parallax.py`), pruning at Fine-Tuning, the three-question brief, sparks into
+   WAITING ON YOU, the frequency setting (ops and playground).
+8. The role briefs (Navigator, Conductor, Engineer) shared by 1:1s and PARALLAX, and REQUESTED with its button (ops and playground).
 
 ## 10. Open, for the user (cards)
 
@@ -231,4 +259,6 @@ The first four are decided. Four more for 1:1s and PARALLAX (2026-12-13):
 5. ~~A 1:1's source~~: **recorded ahead, new each time from current context, in each daemon's own voice**, decided 2026-12-13.
 6. ~~A 1:1 with a person~~: **the opener ready, the rest live, and recorded**, decided 2026-12-13.
 7. ~~The talking faces~~: **the sprite we have, animated**: it moves as it talks, a small mouth over it, and face bubbles from its mood (the one mind); no new art. Decided 2026-12-13.
-8. PARALLAX pairs: proposed from overlapping work and approved by the user, pruned at Fine-Tuning; or chosen by hand.
+8. ~~PARALLAX pairs~~: **proposed for full coverage in a year, any direction, no approval each time**; plus REQUESTED ones. Decided 2026-12-13.
+
+All eight calls are decided. Merging this pull request approves the design; tickets and a build plan follow.
