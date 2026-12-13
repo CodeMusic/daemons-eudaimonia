@@ -9,6 +9,11 @@
 // Kept in a file beside the Fields; with none, every day and every hour, so nothing changes until an admin sets them.
 // A start equal to the end is the whole day; a start after the end runs past midnight, and those small hours belong to
 // the day the work began. Every word DRAFT.
+//
+// The DUTY toggle (the user, 2026-12-13): an admin flips the header's ON DUTY / OFF DUTY to call the daemons in outside
+// the hours, or send them home inside them. It holds only until the schedule's own next turn: called in, until the
+// working day's end hour next comes round; sent home, until a working day's start. Then the schedule speaks again.
+// Flipping it to what the schedule already says lets it go. FERMATA is above it: with FERMATA on there is nothing to flip.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
@@ -22,10 +27,14 @@ const upTo = (most: number) => (v: unknown): number | null => {
   return /^\d{1,2}$/.test(s) && Number(s) <= most ? Number(s) : null;
 };
 const hour = upTo(23), percent = upTo(99);
+/** the DUTY toggle's override: on or off until a moment (ms), after which the schedule speaks again */
+export type Duty = { on: boolean; until: number; by: string };
+const HOUR = 3_600_000;
 
 export class WorkingHours {
   private readonly file: string | null;
   private kept: Hours = EVERY;
+  private duty: Duty | null = null;
   constructor(file: string | null = null) {
     this.file = file;
     if (file) try {
@@ -34,7 +43,44 @@ export class WorkingHours {
       if (Array.isArray(v?.days) && v.days.length === 7 && v.days.every((d: unknown) => typeof d === "boolean") && start !== null && end !== null)
         this.kept = { days: v.days, start, end, fermata: v.fermata === true,
                       usageCap: percent(v.usageCap) ?? EVERY.usageCap, creditCap: percent(v.creditCap) ?? EVERY.creditCap };
+      const d = v?.duty;
+      if (d && typeof d.on === "boolean" && Number.isFinite(d.until)) this.duty = { on: d.on, until: d.until, by: String(d.by ?? "") };
     } catch { /* none set yet: every day, every hour */ }
+  }
+
+  private keep() {
+    if (!this.file) return;
+    mkdirSync(dirname(this.file), { recursive: true });
+    writeFileSync(this.file + ".new", JSON.stringify({ ...this.kept, ...(this.duty ? { duty: this.duty } : {}) }), { mode: 0o600 });
+    renameSync(this.file + ".new", this.file);
+  }
+
+  /** what the days and hours alone say at this moment, FERMATA and the toggle aside */
+  scheduled(at: Date): boolean {
+    const h = this.kept, hr = at.getHours();
+    const inHours = h.start === h.end || (h.start < h.end ? h.start <= hr && hr < h.end : hr >= h.start || hr < h.end);
+    // past midnight, the small hours are the day the work began
+    const day = (at.getDay() + (h.start > h.end && hr < h.end ? 6 : 0)) % 7;
+    return inHours && h.days[day];
+  }
+
+  /** when an override flipped at this moment gives way: called in, the next end hour; sent home, the next start on a working day */
+  private turn(on: boolean, at: Date): number {
+    const h = this.kept, t = new Date(at); t.setMinutes(0, 0, 0);
+    for (let i = 1; i <= 8 * 24; i++) {
+      const c = new Date(t.getTime() + i * HOUR);
+      if (c.getHours() === (on ? h.end : h.start) && (on || this.scheduled(c))) return c.getTime();
+    }
+    return t.getTime() + 24 * HOUR;   // no working day at all: a day
+  }
+
+  /** the DUTY toggle: an admin calls them in (true) or sends them home (false); to what the schedule says, it lets go */
+  flip(on: unknown, by: string, at: Date = new Date()): ReturnType<WorkingHours["now"]> {
+    if (typeof on !== "boolean") throw new Refused("On duty or off: true or false.");
+    if (this.kept.fermata) throw new Refused("FERMATA is on: they work until their tickets are done. Let it go in THE COMPANY first.");
+    this.duty = on === this.scheduled(at) ? null : { on, until: this.turn(on, at), by };
+    this.keep();
+    return this.now(at);
   }
 
   view(): Hours { return { ...this.kept, days: [...this.kept.days] }; }
@@ -61,24 +107,17 @@ export class WorkingHours {
       if (typeof b.fermata !== "boolean") throw new Refused("FERMATA is on or off.");
       v.fermata = b.fermata;
     }
-    if (this.file) {
-      mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(this.file + ".new", JSON.stringify(v), { mode: 0o600 });
-      renameSync(this.file + ".new", this.file);
-    }
     this.kept = v;
+    this.keep();
     return this.view();
   }
 
   /** whether it is working time at this moment, in this machine's own time, and if not, why */
-  now(at: Date = new Date()): { on: boolean; why: string | null; fermata: boolean } {
-    const h = this.kept;
-    if (h.fermata) return { on: true, why: null, fermata: true };
-    const hr = at.getHours();
-    const inHours = h.start === h.end || (h.start < h.end ? h.start <= hr && hr < h.end : hr >= h.start || hr < h.end);
-    // past midnight, the small hours are the day the work began
-    const day = (at.getDay() + (h.start > h.end && hr < h.end ? 6 : 0)) % 7;
-    const on = inHours && h.days[day];
+  now(at: Date = new Date()): { on: boolean; why: string | null; fermata: boolean; duty?: Duty } {
+    if (this.kept.fermata) return { on: true, why: null, fermata: true };
+    const d = this.duty && at.getTime() < this.duty.until ? this.duty : null;
+    if (d) return { on: d.on, why: d.on ? null : "sent home", fermata: false, duty: { ...d } };
+    const on = this.scheduled(at);
     return { on, why: on ? null : "outside working hours", fermata: false };
   }
 }

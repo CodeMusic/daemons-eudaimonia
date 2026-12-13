@@ -115,3 +115,66 @@ test("over HTTP: an admin sets them; a lane reads them with who is on; nobody el
     assert.equal((await (await post(me, { field: "field-1", name: "Games", about: "" })).json()).fields[0].name, "Games");
   } finally { server.close(); server.closeAllConnections(); }
 });
+
+// the DUTY toggle (the user, 2026-12-13): called in until the end hour comes round, sent home until a working day's start
+test("the DUTY toggle: called in on a day off until the end hour, sent home until the next start, then the schedule", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "eud-duty-")), "hours.json"), h = new WorkingHours(file);
+  h.set({ days: [false, true, true, true, true, true, false], start: 9, end: 17 });
+  const sunday = at(0, 12);                                   // Sunday 12:30, off
+  const n = h.flip(true, "admin", sunday);
+  assert.equal(n.on, true);
+  assert.equal(n.duty!.until, new Date(2026, 11, 6, 17).getTime());   // till 17:00 that Sunday
+  assert.equal(h.now(at(0, 16)).on, true);
+  assert.equal(h.now(at(0, 17)).on, false);                   // the schedule again
+  assert.equal(h.now(at(0, 17)).duty, undefined);
+  assert.equal(new WorkingHours(file).now(at(0, 13)).duty?.on, true);   // kept across a restart
+  // sent home on Tuesday at 11:30: back Wednesday 9:00
+  const t = h.flip(false, "admin", at(2, 11));
+  assert.deepEqual([t.on, t.why], [false, "sent home"]);
+  assert.equal(t.duty!.until, new Date(2026, 11, 9, 9).getTime());
+  assert.equal(h.now(at(2, 16)).on, false);
+  assert.equal(h.now(at(3, 9)).on, true);
+  // sent home on Friday: back Monday, not Saturday
+  assert.equal(h.flip(false, "admin", at(5, 10)).duty!.until, new Date(2026, 11, 14, 9).getTime());
+  // flipped to what the schedule says, it lets go
+  assert.equal(h.flip(true, "admin", at(5, 10)).duty, undefined);
+  // called in on a weekday evening: till 17:00 the next day, never a run with no end
+  assert.equal(h.flip(true, "admin", at(3, 20)).duty!.until, new Date(2026, 11, 10, 17).getTime());
+  assert.throws(() => h.flip("yes", "admin", sunday));
+  h.set({ fermata: true });
+  assert.throws(() => h.flip(false, "admin", sunday));
+  assert.deepEqual(h.now(sunday), { on: true, why: null, fermata: true });
+  assert.deepEqual(Object.keys(h.view()).sort(), ["creditCap", "days", "end", "fermata", "start", "usageCap"]);
+});
+
+test("the DUTY toggle over HTTP: anyone signed in sees it, only an admin person flips it, and a lane reads it as the hours", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "eud-duty-http-"));
+  writeFileSync(join(dir, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  const agent = await accounts.make(admin, "game", "agent", false, null);
+  const GAME = "g".repeat(40), hours = new WorkingHours();
+  hours.set({ days: [false, false, false, false, false, false, false], start: 9, end: 17 });   // never working
+  const server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: dir, log: () => {}, fields: new Fields(), hours,
+                              companyLog: new CompanyLog(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" })),
+                              laneOf: async (k) => (k === GAME ? "game" : null) });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const signin = await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base },
+                                                       body: JSON.stringify({ name: "admin", password: "admin" }) });
+    const me = { cookie: signin.headers.get("set-cookie")!.split(";")[0] };
+    const post = (h: Record<string, string>, b: unknown) => fetch(base + "/api/duty", { method: "POST", headers: { "content-type": "application/json", origin: base, ...h }, body: JSON.stringify(b) });
+    assert.equal((await fetch(base + "/api/duty")).status, 401);
+    const seen = await (await fetch(base + "/api/duty", { headers: me })).json();
+    assert.deepEqual([seen.on, seen.can, seen.schedule.start], [false, true, 9]);
+    assert.equal((await post({ authorization: `Bearer ${agent.secret}` }, { on: true })).status, 403);
+    assert.equal((await post(me, { on: "yes" })).status, 400);
+    const called = await (await post(me, { on: true })).json();
+    assert.deepEqual([called.on, called.duty.on], [true, true]);
+    const lane = await (await fetch(base + "/api/company/available", { headers: { "x-redmine-key": GAME } })).json();
+    assert.equal(lane.hours.on, true);   // THE METRONOME wakes them
+  } finally { server.close(); server.closeAllConnections(); }
+});

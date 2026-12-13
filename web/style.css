@@ -663,3 +663,15 @@ dialog#merges.full .full-link { display: inline-block; }
 .working-hours { border: 0; padding: 0; margin: 0 0 .5em; }
 .working-hours:disabled { opacity: .45; }
 .working-hours input[type=text], #company-body input[inputmode=numeric] { width: 3ch; text-align: center; }
+
+/* the DUTY toggle beside the bell (hours.ts): ON DUTY / OFF DUTY, and a dashed edge while an admin's override holds */
+.duty { display: flex; align-items: center; gap: 8px; margin-right: 8px; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: 11px;
+        letter-spacing: .1em; font-weight: 700; white-space: nowrap; } .duty[hidden] { display: none; }
+.duty:disabled { opacity: 1; cursor: default; }
+.duty .track { width: 30px; height: 16px; border-radius: 999px; background: var(--line); position: relative; transition: background .2s; }
+.duty .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); transition: left .2s; }
+.duty.on { color: var(--ok); border-color: var(--ok); } .duty.on .track { background: rgba(129, 178, 154, .35); }
+.duty.on .track::after { left: 16px; background: var(--ok); }
+.duty .note { font-weight: 400; color: var(--dim); letter-spacing: .04em; padding-left: 8px; border-left: 1px solid var(--line); }
+.duty.over { border-style: dashed; }
+@media (max-width: 640px) { .duty .note { display: none; } }
