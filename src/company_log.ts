@@ -19,7 +19,7 @@ const text = (title: string) => ({ type: "text" as const, title }), long = (titl
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 2,   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
+  name: "company-log", version: 3,   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which") } },
     RUNG: { title: "Rung", states: [
@@ -37,6 +37,8 @@ export const FORM: Form = {
     NOTICE: { title: "Notice", states: [{ name: "standing", phase: "open" }, { name: "ruled", phase: "done" }, { name: "faded", phase: "aside" }],
               fields: { to: text("who it is for"), about: text("what it is about") } },
     PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), staters: { type: "number" }, key: text("what it was for, once") } },
+    // a sick day, called in by THE METRONOME from a real cause (HR's time off design, card C); never shown with its cause
+    SICK: { title: "Sick", states: [{ name: "called", phase: "done" }], fields: { lane: text("whose"), day: text("the day"), cause: text("why, the user's alone") } },
     // money out (HR's time off design, PR 30, section 5): what SOCIAL buys, never below nothing
     SPEND: { title: "Spent", states: [{ name: "spent", phase: "done" }],
              fields: { lane: text("whose"), staters: { type: "number" }, what: text("what was bought"), for: text("the time away it was for, if any"), key: text("what it was, once") } },
@@ -67,7 +69,7 @@ const USER_MOVES: Record<string, readonly string[]> = {
 const ASKABLE = new Set(["none", "declined", "taken-back"]);
 
 /** kinds a lane reads only its own of; everything is shown to the user */
-const PRIVATE = new Set(["PAY", "SPEND", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE"]);
+const PRIVATE = new Set(["PAY", "SPEND", "SICK", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE"]);
 const WORDS_MOST = 8000;
 const words = (v: unknown, what: string, most = WORDS_MOST) => {
   const t = typeof v === "string" ? v.trim() : "";
@@ -83,6 +85,16 @@ const day = (v: unknown) => {
   return d;
 };
 
+/** what a sick day may come from, before T-787's hidden state: the real causes THE METRONOME reads (card C) */
+export const CAUSES = ["machine-down", "sessions-failing"] as const;
+
+/** HR's time off rules (the dials, HR SETTINGS) and which days are working days (E-88): main.ts hands them in. With none,
+ *  every day works and nothing is refused but the shape. */
+export type Policy = { pto: number; notice: number; most: number; share: number; yearDays: number; workday: (day: string) => boolean };
+const DAY_MS = 86_400_000;
+const plus = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
+const span = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to; d = plus(d, 1)) out.push(d); return out; };
+
 export type Entry = { id: string; kind: string; title: string; state: string | null; at: string; fields: Record<string, unknown>;
                       history: { at: string; by: string; to: string }[]; notes: { by: string; text: string }[] };
 
@@ -91,7 +103,10 @@ export class CompanyLog {
   private readonly now: () => number;
   /** whether the locks on merging and publishing are in (T-781): until then no ACTING rung is granted or counts as held */
   private readonly locked: boolean;
-  constructor(p: Praxis, o: { now?: () => number; locked?: boolean } = {}) { this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; }
+  private readonly policy: (() => Policy) | null;
+  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy } = {}) {
+    this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; this.policy = o.policy ?? null;
+  }
 
   private space(): Space {
     const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
@@ -241,13 +256,89 @@ export class CompanyLog {
     const it = this.items("SHIFT", l).find((i) => i.state === "kept");
     return it ? { zone: str(it.fields.zone), start: str(it.fields.start), hours: Number(it.fields.hours) } : null;
   }
-  askTimeOff(l: string, from0: unknown, to0: unknown, why: unknown, where0?: unknown) {
+  /** a lane asks for time off; `by` the user asks for it on a lane's behalf, and needs give neither notice nor leave its Field enough on */
+  askTimeOff(l: string, from0: unknown, to0: unknown, why: unknown, where0?: unknown, by?: string) {
     const from = day(from0), to = day(to0 ?? from0), where = str(where0).replace(/\s+/g, " ").trim();
     if (to < from) throw new Refused("It ends before it starts.");
     if (where.length > 120) throw new Refused("Where it goes is a line.");
-    return this.make(`lane:${l}`, "AWAY", `${l}: ${from} to ${to}`, { lane: l, from, to, why: words(why, "Asking for time off", 400), ...(where ? { where } : {}) });
+    const reason = words(why, "Asking for time off", 400), r = this.policy?.();
+    if (r) {
+      const today = this.today(l), days = this.workdays(from, to);
+      if (from <= today) throw new Refused("Time off is asked for ahead of its first day.");
+      if (!days) throw new Refused("There is no working day in it.");
+      if (days > r.most) throw new Refused(`At most ${r.most} working days at once.`);
+      if (!by && this.workdays(plus(today, 1), plus(from, -1)) < r.notice) throw new Refused(`Ask at least ${r.notice} working days ahead.`);
+      const u = this.used(l, r), left = r.pto - u.taken - u.asked;
+      if (days > left) throw new Refused(`Only ${Math.max(left, 0)} days of time off are left this year.`);
+      if (!by) this.fieldKeeps(l, from, to, r);
+    }
+    return this.make(by ?? `lane:${l}`, "AWAY", `${l}: ${from} to ${to}`, { lane: l, from, to, why: reason, ...(where ? { where } : {}) });
   }
+  /** the user rules on any request, always (decided); a Field left thin is theirs to allow */
   ruleTimeOff(by: string, id: unknown, to: unknown) { this.ruled(by, id, "AWAY", to, ["approved", "declined"], "asked"); }
+  /** a Resolution Conductor rules on its own Field's engineers, once it holds the rung (card B), never on itself */
+  conductorRules(l: string, id: unknown, to: unknown) {
+    const it = this.one(id, "AWAY"), whose = str(it.fields.lane);
+    if (!this.holds(l, "approve-time-off")) throw new Refused("Ruling on time off is a rung this daemon does not hold.", 403);
+    if (whose === l || !(this.field(l).lanes as readonly string[]).includes(whose)) throw new Refused("A Conductor rules on its own Field's engineers, never itself.", 403);
+    const r = this.policy?.();
+    if (to === "approved" && r) this.fieldKeeps(whose, str(it.fields.from), str(it.fields.to), r, it.id);
+    this.ruled(`lane:${l}`, id, "AWAY", to, ["approved", "declined"], "asked");
+  }
+  /** a lane takes back its own request before it starts */
+  withdrawTimeOff(l: string, id: unknown) {
+    const it = this.one(id, "AWAY");
+    if (it.fields.lane !== l) throw new Refused("That time off is not its own.", 403);
+    if (!["asked", "approved"].includes(it.state ?? "") || str(it.fields.from) <= this.today(l)) throw new Refused("Only time off not yet begun can be withdrawn.", 409);
+    this.p.state(it.id, "withdrawn", { actor: `lane:${l}` });
+  }
+  /** the user calls a daemon back from approved time off (overtime's rules then apply, T-780) */
+  recallTimeOff(by: string, id: unknown) {
+    const it = this.one(id, "AWAY");
+    if (it.state !== "approved" || str(it.fields.to) < this.today(str(it.fields.lane))) throw new Refused("Only approved time off not yet over can be recalled.", 409);
+    this.p.state(it.id, "recalled", { actor: by });
+  }
+  /** THE METRONOME calls a lane in sick, from a real cause, once a day */
+  callInSick(l: string, cause0: unknown) {
+    const cause = CAUSES.find((c) => c === cause0);
+    if (!cause) throw new Refused(`A sick day comes from ${CAUSES.join(" or ")}.`);
+    const today = this.today(l);
+    if (this.items("SICK", l).some((i) => i.fields.day === today)) return null;
+    return this.make(`lane:${l}`, "SICK", `${l}: sick ${today}`, { lane: l, day: today, cause, state: "called" });
+  }
+
+  private today(l: string, at = this.now()) { return clock(at, this.shift(l)?.zone ?? "UTC").day; }
+  private workdays(from: string, to: string) { const w = this.policy?.().workday ?? (() => true); return from > to ? 0 : span(from, to).filter(w).length; }
+  /** working days of time off this daemon year (the last `yearDays`, and any ahead): approved, and asked */
+  private used(l: string, r: Policy) {
+    const since = plus(this.today(l), -r.yearDays), out = { taken: 0, asked: 0 };
+    for (const i of this.items("AWAY", l)) {
+      const from = str(i.fields.from), to = str(i.fields.to);
+      if (to < since || !["approved", "asked"].includes(i.state ?? "")) continue;
+      out[i.state === "approved" ? "taken" : "asked"] += this.workdays(from < since ? since : from, to);
+    }
+    return out;
+  }
+  /** a Field keeps at least its share of lanes on, every day of it */
+  private fieldKeeps(l: string, from: string, to: string, r: Policy, except?: string) {
+    const lanes = this.field(l).lanes as readonly string[], least = Math.ceil(lanes.length * r.share / 100);
+    const away = this.items("AWAY").filter((i) => i.state === "approved" && i.id !== except && lanes.includes(str(i.fields.lane)) && i.fields.lane !== l);
+    for (const d of span(from, to)) if (r.workday(d) && lanes.length - 1 - away.filter((i) => str(i.fields.from) <= d && d <= str(i.fields.to)).length < least)
+      throw new Refused(`${this.field(l).name} keeps at least ${least} of its lanes on; ${d} it would not.`, 409);
+  }
+  /** a lane's time off and sick calls, for HR's WORK AND PAY (an admin's) */
+  daysOff(l: string) {
+    const r = this.policy?.(), today = this.today(l), since = plus(today, -(r?.yearDays ?? 168));
+    const next = this.items("AWAY", l).filter((i) => i.state === "approved" && str(i.fields.to) >= today).sort((a, b) => str(a.fields.from).localeCompare(str(b.fields.from)))[0];
+    const sick = this.items("SICK", l).filter((i) => str(i.fields.day) >= since).map((i) => str(i.fields.day)).sort();
+    return { taken: r ? this.used(l, r).taken : 0, allowance: r?.pto ?? null, next: next ? { from: str(next.fields.from), to: str(next.fields.to) } : null,
+             sick: sick.length, lastSick: sick.at(-1) ?? null };
+  }
+  /** who rules on a lane's time off now: its Field's Conductor, once it holds the rung; else the user alone */
+  ruler(l: string): string | null {
+    const c = (this.field(l).lanes as readonly string[]).find((x) => x !== l && this.role(x) === "resolution-conductor");
+    return c && this.holds(c, "approve-time-off") ? c : null;
+  }
 
   /** which lanes are on now, for whatever wakes them (T-780). A lane with no shift set is on. */
   available(at = this.now()): Record<string, { on: boolean; why: string | null }> {
@@ -255,6 +346,7 @@ export class CompanyLog {
       const s = this.shift(l), local = clock(at, s?.zone ?? "UTC");
       if (this.items("AWAY", l).some((i) => i.state === "approved" && str(i.fields.from) <= local.day && local.day <= str(i.fields.to)))
         return [l, { on: false, why: "time off" }];
+      if (this.items("SICK", l).some((i) => i.fields.day === local.day)) return [l, { on: false, why: "sick" }];
       if (!s) return [l, { on: true, why: null }];
       const [h, m] = s.start.split(":").map(Number);
       const on = (local.minute - (h * 60 + m) + 1440) % 1440 < s.hours * 60;   // past midnight too
@@ -341,10 +433,13 @@ export class CompanyLog {
       case "request-rung": return this.requestRung(l, b.rung, b.why);
       case "used-rung": return this.usedRung(l, b.rung, b.what);
       case "time-off": return this.askTimeOff(l, b.from, b.to, b.why, b.where);
+      case "withdraw-time-off": return this.withdrawTimeOff(l, b.id);
+      case "rule-time-off": return this.conductorRules(l, b.id, b.to);
+      case "sick": return this.callInSick(l, b.cause);
       case "feat": return this.proposeFeat(l, b.title, b.words);
       case "selfreview": return this.selfReview(l, b.words);
       case "oneone": return this.oneOnOne(l, b.with, b.words);
-      default: throw new Refused("A lane may: request-rung, used-rung, time-off, feat, selfreview, oneone.");
+      default: throw new Refused("A lane may: request-rung, used-rung, time-off, withdraw-time-off, rule-time-off, sick, feat, selfreview, oneone.");
     }
   }
   /** what the user may do */
@@ -355,8 +450,10 @@ export class CompanyLog {
       case "cadence": return this.setCadence(by, b.daemon);
       case "shift": return this.setShift(by, b.lane, b);
       case "rule-time-off": return this.ruleTimeOff(by, b.id, b.to);
+      case "time-off": return this.askTimeOff(lane(b.lane), b.from, b.to, b.why, b.where, by);
+      case "recall-time-off": return this.recallTimeOff(by, b.id);
       case "rule-feat": return this.ruleFeat(by, b.id, b.to);
-      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, rule-feat.");
+      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat.");
     }
   }
 }

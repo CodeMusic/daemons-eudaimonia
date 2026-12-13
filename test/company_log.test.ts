@@ -218,3 +218,65 @@ test("a log made under the first form takes the second, and keeps what it held",
   assert.equal(p.spaces().length, 1);
   assert.equal(p.spaces()[0].form?.version, FORM.version);
 });
+
+// HR's time off design: the rules are code (dials), the Conductor rules once it holds the rung, a sick day from a real cause
+const RULES = { pto: 10, notice: 2, most: 5, share: 50, yearDays: 168, workday: (d: string) => ![0, 6].includes(new Date(d + "T00:00:00Z").getUTCDay()) };
+const monday = Date.parse("2026-12-07T12:00:00Z");   // a Monday
+const ruled = (o = {}) => new CompanyLog(praxis(), { now: () => monday, policy: () => ({ ...RULES, ...o }) });
+
+test("asking for time off: notice, length, allowance and the Field kept on, each refused with why", () => {
+  const c = ruled();
+  assert.throws(() => c.askTimeOff("game", "2026-12-08", "2026-12-08", "x"), /2 working days ahead/);
+  assert.throws(() => c.askTimeOff("game", "2026-12-12", "2026-12-13", "x"), /no working day/);
+  assert.throws(() => c.askTimeOff("game", "2026-12-14", "2026-12-21", "x"), /At most 5/);
+  const a = c.askTimeOff("game", "2026-12-10", "2026-12-16", "a week off");   // Thu to Wed: 5 working days
+  c.ruleTimeOff(U, a, "approved");
+  c.askTimeOff("game", "2026-12-21", "2026-12-25", "and more");   // 5 asked: 10 of 10
+  assert.throws(() => c.askTimeOff("game", "2026-12-28", "2026-12-28", "x"), /Only 0 days/);
+  // Worlds is four lanes: half stay on. game away the 14th; story too; a third is refused
+  c.ruleTimeOff(U, c.askTimeOff("story", "2026-12-14", "2026-12-14", "x"), "approved");
+  assert.throws(() => c.askTimeOff("audio", "2026-12-14", "2026-12-14", "x"), /keeps at least 2/);
+  // the user may send one anyway, and needs no notice
+  const sent = c.askTimeOff("audio", "2026-12-08", "2026-12-08", "sent home", "", U);
+  c.ruleTimeOff(U, sent, "approved");
+  assert.equal(c.daysOff("game").taken, 5);
+  assert.deepEqual(c.daysOff("game").next, { from: "2026-12-10", to: "2026-12-16" });
+});
+
+test("a Conductor rules on its own Field's engineers once it holds the rung, never on itself", () => {
+  const c = ruled();
+  c.setRole(U, "story", "resolution-conductor");
+  const ask = c.askTimeOff("game", "2026-12-14", "2026-12-14", "x"), own = c.askTimeOff("story", "2026-12-15", "2026-12-15", "x");
+  assert.throws(() => c.asLane("story", { do: "rule-time-off", id: ask, to: "approved" }), /does not hold/);
+  assert.equal(c.ruler("game"), null);
+  for (const r of ["groom-field", "reprioritise", "approve-time-off"]) c.ruleRung(U, "story", r, "granted");
+  assert.equal(c.ruler("game"), "story");
+  assert.throws(() => c.asLane("story", { do: "rule-time-off", id: own, to: "approved" }), /never itself/);
+  assert.throws(() => c.asLane("story", { do: "rule-time-off", id: c.askTimeOff("app", "2026-12-14", "2026-12-14", "x"), to: "approved" }), /own Field/);
+  c.asLane("story", { do: "rule-time-off", id: ask, to: "approved" });
+  assert.equal(c.view("user").entries.find((e) => e.id === ask)?.history.at(-1)?.by, "lane:story");
+  c.ruleTimeOff(U, own, "declined");   // the user rules on any
+});
+
+test("withdrawn before it starts, recalled by the user only", () => {
+  const c = ruled();
+  const a = c.askTimeOff("game", "2026-12-14", "2026-12-14", "x");
+  assert.throws(() => c.withdrawTimeOff("art", a), /not its own/);
+  c.withdrawTimeOff("game", a);
+  assert.throws(() => c.recallTimeOff(U, a), /Only approved/);
+  const b = c.askTimeOff("game", "2026-12-15", "2026-12-15", "x");
+  c.ruleTimeOff(U, b, "approved");
+  c.recallTimeOff(U, b);
+  assert.equal(c.daysOff("game").taken, 0, "neither counts");
+});
+
+test("a sick day: only from a real cause, once a day, off that day, its cause never on HR's public side", () => {
+  const c = ruled();
+  assert.throws(() => c.asLane("game", { do: "sick", cause: "tired" }), /machine-down or sessions-failing/);
+  assert.ok(c.asLane("game", { do: "sick", cause: "machine-down" }));
+  assert.equal(c.asLane("game", { do: "sick", cause: "sessions-failing" }), null, "once a day");
+  assert.deepEqual(c.available().game, { on: false, why: "sick" });
+  assert.equal(c.daysOff("game").sick, 1);
+  assert.equal(c.daysOff("game").lastSick, "2026-12-07");
+  assert.equal(c.view({ lane: "art" }).entries.some((e) => e.kind === "SICK"), false);
+});
