@@ -19,7 +19,7 @@ const text = (title: string) => ({ type: "text" as const, title }), long = (titl
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 2,   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
+  name: "company-log", version: 3,   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30); 3: IDEA (E-100)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which") } },
     RUNG: { title: "Rung", states: [
@@ -43,6 +43,10 @@ export const FORM: Form = {
     REVIEW: { title: "Review", states: [{ name: "drafted", phase: "open" }, { name: "signed", phase: "done" }], fields: { lane: text("whose"), words: long("the review") } },
     SELFREVIEW: { title: "Self-review", states: [open], fields: { lane: text("whose"), words: long("its own words") } },
     ONEONE: { title: "1:1", states: [open], fields: { lane: text("who wrote it"), with: text("who with"), words: long("what was said") } },
+    // E-100: a PARALLAX's carry-home line that sparked, offered for the next ThinkUp; taken, a ticket in the Backlog
+    IDEA: { title: "Idea", states: [{ name: "offered", phase: "open" }, { name: "taken", phase: "doing" }, { name: "filed", phase: "done" },
+                                    { name: "not-now", phase: "aside", title: "not now" }],
+            fields: { lane: text("whose"), words: long("where it came from"), ticket: text("its ticket, once filed") } },
   },
 };
 
@@ -271,6 +275,17 @@ export class CompanyLog {
     if (other === l) throw new Refused("A 1:1 is with someone else.");
     return this.make(`lane:${l}`, "ONEONE", `${l} and ${other}`, { lane: l, with: other, words: words(w, "A 1:1") });
   }
+  /** E-100: an idea from a PARALLAX, offered to the user; filed by its lane once taken (tools/parallax.py --file-ideas) */
+  offerIdea(l: string, title: unknown, w: unknown) { return this.make(`lane:${l}`, "IDEA", words(title, "An idea", 200), { lane: l, words: words(w, "An idea") }); }
+  ruleIdea(by: string, id: unknown, to: unknown) { this.ruled(by, id, "IDEA", to, ["taken", "not-now"], "offered"); }
+  filedIdea(l: string, id: unknown, ticket: unknown) {
+    const it = this.one(id, "IDEA"), key = str(ticket);
+    if (it.fields.lane !== l) throw new Refused("That idea is another lane's.", 403);
+    if (it.state !== "taken") throw new Refused("Only an idea the user took is filed.", 409);
+    if (!/^[TCEB]-\d{1,6}$/.test(key)) throw new Refused("A ticket is like T-123.");
+    this.p.set(it.id, "ticket", key, { actor: `lane:${l}` });
+    this.p.state(it.id, "filed", { actor: `lane:${l}` });
+  }
   private ruled(by: string, id: unknown, kind: string, to: unknown, can: string[], from: string) {
     const it = this.one(id, kind);
     if (typeof to !== "string" || !can.includes(to)) throw new Refused(`Rule ${can.join(" or ")}.`);
@@ -344,7 +359,9 @@ export class CompanyLog {
       case "feat": return this.proposeFeat(l, b.title, b.words);
       case "selfreview": return this.selfReview(l, b.words);
       case "oneone": return this.oneOnOne(l, b.with, b.words);
-      default: throw new Refused("A lane may: request-rung, used-rung, time-off, feat, selfreview, oneone.");
+      case "idea": return this.offerIdea(l, b.title, b.words);
+      case "filed-idea": return this.filedIdea(l, b.id, b.ticket);
+      default: throw new Refused("A lane may: request-rung, used-rung, time-off, feat, selfreview, oneone, idea, filed-idea.");
     }
   }
   /** what the user may do */
@@ -356,7 +373,8 @@ export class CompanyLog {
       case "shift": return this.setShift(by, b.lane, b);
       case "rule-time-off": return this.ruleTimeOff(by, b.id, b.to);
       case "rule-feat": return this.ruleFeat(by, b.id, b.to);
-      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, rule-feat.");
+      case "rule-idea": return this.ruleIdea(by, b.id, b.to);
+      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, rule-feat, rule-idea.");
     }
   }
 }

@@ -70,7 +70,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   raised and PARKED, and RAISE HAND answered live by the daemon speaking (`/api/syncup/ask`, `src/speak.ts`). **1:1s**
   (E-95 to E-98) are DAEMONS' `tools/oneone.py`'s, from the reporting lines set on THE COMPANY (`/api/company/lines`):
   grouped REQUESTED, CEO, NAVIGATORS, CONDUCTORS; played as a call (`web/oneone.js`), or live with you through the
-  speaker (`/api/oneone/*`, `src/oneones.ts`). Parallax and Ad-Hoc meetings list nothing until their stages are built.
+  speaker (`/api/oneone/*`, `src/oneones.ts`). **PARALLAX** (E-100) is
+  `tools/parallax.py`'s: two parts of the company with no reporting line, grouped by the parts they join, THE YEAR'S
+  PLAN last (`/api/parallax/plan`; your drops and swaps kept by `src/parallax.ts`), played in the 1:1s' call view; a
+  spark becomes an IDEA in WAITING ON YOU (the company log). Ad-Hoc meetings list nothing until their stage is built.
 
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but

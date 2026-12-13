@@ -44,6 +44,13 @@
 //   POST /api/oneone/say {cycle, pair, said, voice?}   E-97: (an admin, a person) your turn at a live 1:1: the daemon answers
 //   POST /api/oneone/end {cycle, pair, notes?}    E-97: (an admin, a person) the live 1:1 ended: its notes to the company log
 //   POST /api/oneone/request {report, manager?}   E-98: (an admin, a person) REQUESTED: oneone.py makes one, in the background
+//   GET  /api/parallax/plan                       E-100: (signed in) THE YEAR'S PLAN: the pairs still to come, the user's changes laid on
+//   POST /api/parallax/plan {do: drop|restore|swap, pair, with?}   E-100: (an admin, a person) drop or restore a pair, or swap two's days
+//   GET  /api/parallax/changes                    E-100: (a lane by its Redmine key) the user's changes, for tools/parallax.py
+//   GET  /api/parallax/:cycle/:pair  (.mp3)       E-100: (signed in) one Parallax (pair: a-b), its talk so far, its voice
+//   POST /api/parallax/say {cycle, pair, said}    E-100: (an admin, a person) your turn at a live Parallax: the daemon answers
+//   POST /api/parallax/end {cycle, pair, notes?, sparked?}   E-100: ended; a spark is offered as an IDEA in WAITING ON YOU
+//   POST /api/parallax/request {a, b?}            E-100: (an admin, a person) REQUESTED: parallax.py makes one, in the background
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -121,7 +128,8 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
+import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
 import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
 import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
@@ -211,6 +219,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         ceremonies?: Ceremonies | null; seen?: Seen | null;   // E-90
                         reporting?: Reporting | null;   // E-95
                         live?: LiveOneOnes | null; oneonePy?: RunOneOne | null;   // E-97, E-98
+                        planChanges?: PlanChanges | null; parallaxPy?: RunOneOne | null;   // E-100
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -486,6 +495,12 @@ export function makeServer(o: Options): Server {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
       return json(res, { dials: o.dials.view() });
+    }
+    // E-100: tools/parallax.py reads the user's swaps and drops as a lane
+    if (path === "/api/parallax/changes" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.planChanges || !o.laneOf) throw new Refused("This site keeps no Parallax plan.", 503);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin makes them.", 403);
+      return json(res, o.planChanges.view());
     }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
     if (path === "/api/machines" && method === "POST") {
@@ -1114,6 +1129,75 @@ export function makeServer(o: Options): Server {
       if (!one) return notFound(res);
       const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
       return json(res, { oneone: { ...one, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
+    }
+    // E-100: PARALLAX -- seen by anyone signed in; changed, held live and asked for by an admin who is a person
+    if (o.ceremonies && path.startsWith("/api/parallax/")) {
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      const daemonOf = (lane: string) => { const id = agents.get(lane); return id == null ? null : o.avatars.daemon(id); };
+      const person = () => { if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403); };
+      const changes = () => o.planChanges?.view() ?? { dropped: [], swapped: [] };
+      if (path === "/api/parallax/plan") {
+        if (method === "POST") {
+          person();
+          if (!o.planChanges) throw new Refused("This site keeps no Parallax plan.", 503);
+          if (body.do === "drop") o.planChanges.drop(body.pair);
+          else if (body.do === "restore") o.planChanges.restore(body.pair);
+          else if (body.do === "swap") o.planChanges.swap(body.pair, body.with);
+          else throw new Refused("Send {do: drop, restore or swap, pair: [a, b], with?: [c, d]}.");
+          log(`${addr} ${me.name} changed the Parallax plan: ${String(body.do)}`);
+        } else if (method !== "GET" && method !== "HEAD") return notFound(res);
+        const held = new Set(cer.rows("parallax").map((r) => (r as { pair?: string }).pair ?? ""));
+        return json(res, { plan: yearView(cer.plan(), changes(), held, new Date().toISOString().slice(0, 10)) });
+      }
+      if (method === "POST") {
+        person();
+        if (path === "/api/parallax/request") {
+          if (!o.parallaxPy) throw new Refused("Parallaxes can't be made here.", 503);
+          const a = String(body.a ?? ""), b = body.b == null || body.b === "" ? "navigator" : String(body.b);
+          if (!/^[a-z0-9-]{1,24}$/.test(a) || !/^[a-z0-9-]{1,24}$/.test(b) || a === b) throw new Refused("Send {a, b?}: two lanes, or a lane and you.");
+          const args = ["--request", a, "--with", b, "--write", "--again", "--voice"];
+          o.parallaxPy(args).then((out) => log(`parallax.py ${args.join(" ")}: ${out.trim().split("\n").at(-1)}`), (e) => log(`parallax.py ${args.join(" ")} failed: ${(e as Error).message}`));
+          log(`${addr} ${me.name} asked for a Parallax: ${a} <-> ${b}`);
+          return json(res, { asked: true }, 202);
+        }
+        const one = cer.parallax(body.cycle, body.pair), key = `parallax:${String(body.cycle)}/${String(body.pair)}`;
+        if (!one) throw new Refused("No such Parallax.", 404);
+        if (!one.live) throw new Refused("That Parallax was made ahead, between two daemons.", 409);
+        if (!o.live) throw new Refused("Live Parallaxes can't be kept here.", 503);
+        if (path === "/api/parallax/say") {
+          if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
+          const said = String(body.said ?? "").trim();
+          if (!said) throw new Refused("Say something.", 400);
+          if (said.length > 600) throw new Refused("That is long: 600 letters at most.", 400);
+          const d = daemonOf(one.a);
+          if (!d) throw new Refused(`The ${one.a} lane has no daemon here.`, 503);
+          if (o.live.of(key).ended) throw new Refused("That Parallax has ended.", 409);
+          const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
+          const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: parallaxHow(d.name, one.a), about: parallaxAbout(one),
+                                             ask: said, history, voice: body.voice === true, client });
+          o.live.say(key, { said, answer: r.text, at: new Date().toISOString(), id: r.id });
+          return json(res, { ...r, daemon: d.name, sprite: d.id });
+        }
+        if (path === "/api/parallax/end") {
+          const l = o.live.end(key, body.notes, new Date().toISOString());
+          let offered = false;
+          if (body.sparked === true && l.notes && o.companyLog) try {   // the notes are what you carry home: offered for the next ThinkUp
+            o.companyLog.asLane(one.a, { do: "idea", title: l.notes.slice(0, 200), words: `From a live Parallax with the user, ${one.date}.` });
+            offered = true;
+          } catch { /* kept here all the same */ }
+          log(`${addr} ${me.name} ended the Parallax with ${one.a}`);
+          return json(res, { live: l, offered });
+        }
+        return notFound(res);
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, last] = path.slice("/api/parallax/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) { const p = cer.parallaxAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
+      const one = cer.parallax(cycle, last);
+      if (!one) return notFound(res);
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
+      const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
+      return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
     }
     if (path === "/api/sight" && o.sight) {   // E-80
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

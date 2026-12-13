@@ -48,11 +48,13 @@ export async function list(box, v, open, seen) {
   }));
 }
 
-/** the call, drawn into `box`. Returns a function that stops it. */
-export function call(box, one, ids, back) {
-  const me = one.who.manager, them = one.who.report;   // your seat is the manager's
+/** the call, drawn into `box`; `kind` "oneone", or "parallax" (E-100), which this draws the same way. Returns a function
+ *  that stops it. */
+export function call(box, one, ids, back, kind = "oneone") {
+  const px = kind === "parallax";
+  const me = px ? one.who.b : one.who.manager, them = px ? one.who.a : one.who.report;   // your seat is the manager's, or b's
   const lines = one.lines.map((l) => ({ ...l })), live = one.live;
-  for (const t of one.now?.talk ?? []) lines.push({ speaker: "navigator", text: t.said }, { speaker: one.report, text: t.answer, face: "neutral" });
+  for (const t of one.now?.talk ?? []) lines.push({ speaker: "navigator", text: t.said }, { speaker: them.lane, text: t.answer, face: "neutral" });
   let big = them, small = me, at = -1, timer = null, sound = null, playing = false;
   const frame = el("div", { class: "call-frame" }), corner = el("button", { class: "call-corner", title: "Swap" });
   const sub = el("p", { class: "subtitle", "aria-live": "polite" }, "Press PLAY.");
@@ -84,7 +86,7 @@ export function call(box, one, ids, back) {
     if (playing) { playing = false; stop(); play.textContent = "PLAY"; return; }
     playing = true; play.textContent = "PAUSE";
     if (one.audio && at < 0 && lines.every((l) => l.start != null)) {   // the recording, the words following its timeline
-      sound = new Audio(`/api/oneone/${encodeURIComponent(ids.cycle)}/${encodeURIComponent(one.audio)}`);
+      sound = new Audio(`/api/${kind}/${encodeURIComponent(ids.cycle)}/${encodeURIComponent(one.audio)}`);
       sound.addEventListener("timeupdate", () => { const k = lines.findIndex((l) => sound.currentTime >= l.start && sound.currentTime < l.end); if (k >= 0 && k !== at) show((at = k)); });
       sound.addEventListener("ended", () => { playing = false; play.textContent = "PLAY AGAIN"; draw(); at = -1; });
       sound.play().catch(() => { sound = null; step(); });
@@ -93,12 +95,17 @@ export function call(box, one, ids, back) {
   // E-97: your turn, live
   const say = el("form", { class: "ask-hand", hidden: !(live && !one.now?.ended && !lines.length) });
   const box_ = el("input", { type: "text", maxlength: "600", placeholder: `Say something to ${name(them)}`, "aria-label": "What you say" });
-  const notes = el("input", { type: "text", maxlength: "900", placeholder: "Notes and commitments, for the company log", "aria-label": "Notes" });
+  const notes = el("input", { type: "text", maxlength: "900", "aria-label": "Notes",
+                              placeholder: px ? "What you carry home" : "Notes and commitments, for the company log" });
+  const spark = el("input", { type: "checkbox", "aria-label": "It sparked an idea" });
   const said = el("small", { class: "dim", role: "status" });
-  say.append(box_, el("button", { class: "chip" }, "SAY"), el("span", { class: "grow" }), notes,
+  say.append(box_, el("button", { class: "chip" }, "SAY"), el("span", { class: "grow" }), notes, px ? el("label", { class: "small" }, spark, " IT SPARKED") : "",
     el("button", { class: "chip", type: "button", onclick: async () => {
-      try { const r = await api("POST", "/api/oneone/end", { ...ids, notes: notes.value }); said.textContent = r.noted ? "Ended. Its notes are in the company log." : "Ended."; say.hidden = true; }
-      catch (e) { said.textContent = e.message; } } }, "END CALL"), said);
+      try {
+        const r = await api("POST", `/api/${kind}/end`, { ...ids, notes: notes.value, ...(px ? { sparked: spark.checked } : {}) });
+        said.textContent = r.noted ? "Ended. Its notes are in the company log." : r.offered ? "Ended. Your idea waits in WAITING ON YOU." : "Ended.";
+        say.hidden = true;
+      } catch (e) { said.textContent = e.message; } } }, "END CALL"), said);
   say.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const t = box_.value.trim();
@@ -106,7 +113,7 @@ export function call(box, one, ids, back) {
     box_.value = ""; box_.disabled = true;
     lines.push({ speaker: me.lane, text: t }); words.append(el("li", {}, el("b", {}, "YOU: "), t)); show(lines.length - 1);
     try {
-      const r = await api("POST", "/api/oneone/say", { ...ids, said: t, voice: true });
+      const r = await api("POST", `/api/${kind}/say`, { ...ids, said: t, voice: true });
       lines.push({ speaker: them.lane, text: r.text, face: "neutral" });
       words.append(el("li", {}, el("b", {}, `${name(them)}: `), r.text)); show(lines.length - 1);
       voice(r);
@@ -124,11 +131,14 @@ export function call(box, one, ids, back) {
   dayColours().then((cs) => {
     words.replaceChildren(...lines.map((l) => el("li", {}, el("b", {}, `${name(whoOf(l.speaker))}: `), l.text)));
     box.replaceChildren(
-      el("div", { class: "syncup-head" }, el("button", { class: "link", onclick: () => { stop(); back(); } }, "← ALL 1:1s"),
+      el("div", { class: "syncup-head" }, el("button", { class: "link", onclick: () => { stop(); back(); } }, px ? "← ALL PARALLAXES" : "← ALL 1:1s"),
         el("span", {}, `${one.long} · WEEK ${one.week} · `), dayTile(one.day, cs), el("small", { class: "dim" }, ` ${one.date}`)),
       el("div", { class: "call" }, frame, corner), sub, el("div", { class: "actions" }, play), say,
       one.about ? el("p", { class: "small" }, el("b", {}, "ABOUT "), one.about) : "",
       one.commitments?.length ? el("p", { class: "small" }, el("b", {}, "COMMITMENTS "), one.commitments.join("; ")) : "",
+      px && one.questions?.length ? el("details", { class: "small" }, el("summary", {}, "THE THREE QUESTIONS"), el("ol", {}, one.questions.map((q) => el("li", {}, q)))) : "",
+      px && one.carry?.length ? el("div", { class: "small" }, el("b", {}, "CARRIED HOME"), one.sparked ? el("span", { class: "new-bubble" }, "SPARKED") : "",
+        el("ul", {}, one.carry.map((c) => el("li", {}, el("b", {}, `${name(whoOf(c.who))}: `), c.text)))) : "",
       el("h4", {}, "THE WORDS"), words);
     draw();
   });

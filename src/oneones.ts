@@ -3,6 +3,7 @@
 // in its voice (speak.ts), and kept here, by the 1:1, so the call can be played back from the list. Ended, its notes go
 // to the company log as the pair's ONEONE, written as the report's lane. An admin's alone, as every 1:1 is.
 // E-98: a 1:1 asked for by hand (REQUESTED) is made by tools/oneone.py --request, run here in the background.
+// E-100: a live PARALLAX with a person is kept here the same way, by `parallax:<cycle>/<pair>`.
 import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -43,9 +44,12 @@ export class LiveOneOnes {
   }
 }
 
-/** DAEMONS' tools/oneone.py, run with these arguments, in the background: resolves with what it printed */
+/** one of DAEMONS' ceremony tools (tools/oneone.py, tools/parallax.py), run with these arguments, in the background:
+ *  resolves with what it printed */
 export type RunOneOne = (args: string[]) => Promise<string>;
-export function oneonePy(root: string): RunOneOne {
-  return (args) => new Promise((done, no) => execFile("python3", ["tools/oneone.py", ...args], { cwd: root, timeout: 30 * 60_000 },
+export function toolPy(root: string, tool: "oneone" | "parallax"): RunOneOne {
+  return (args) => new Promise((done, no) => execFile("python3", [`tools/${tool}.py`, ...args], { cwd: root, timeout: 30 * 60_000 },
     (e, out, err) => (e ? no(new Error((err || e.message).trim().split("\n").at(-1))) : done(out))));
 }
+export const oneonePy = (root: string) => toolPy(root, "oneone");
+export const parallaxPy = (root: string) => toolPy(root, "parallax");   // E-100

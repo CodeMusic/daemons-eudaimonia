@@ -4,6 +4,7 @@
 import { $, api, el } from "./ui.js";
 import { dayColours, dayTile, player } from "./syncup.js";   // E-93
 import { call, list as oneoneList } from "./oneone.js";   // E-96
+import { list as parallaxList } from "./parallax.js";   // E-100
 
 let items = null;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
@@ -105,6 +106,19 @@ async function openOneone(r) {
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 
+// E-100: a Parallax, opened in the same call view
+async function openParallax(r) {
+  const [cycle, pair] = r.href.slice("#parallax=".length).split("/");
+  seen([r.id]).then(load);
+  const one = (await api("GET", `/api/parallax/${encodeURIComponent(cycle)}/${encodeURIComponent(pair)}`)).parallax;
+  $("ceremony-title").textContent = `PARALLAX: ${one.a.toUpperCase()} ⇄ ${one.b === "navigator" ? "YOU" : one.b.toUpperCase()}`;
+  $("ceremony-line").textContent = one.live ? "Its opener was made ahead; the rest is yours, live. No status: three questions." : `${one.group}. Made ahead, between two daemons: three questions, no status.`;
+  $("ceremony").dataset.kind = "";
+  stopping?.();
+  stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("parallax"), "parallax");
+  if (!$("ceremony").open) $("ceremony").showModal();
+}
+
 export async function show(kind) {
   shut();
   const v = await api("GET", `/api/ceremonies/${kind}`);
@@ -112,6 +126,13 @@ export async function show(kind) {
     $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
     await oneoneList($("ceremony-body"), v, (r) => openOneone(r).catch((e) => alert(e.message)));
+    if (!$("ceremony").open) $("ceremony").showModal();
+    return;
+  }
+  if (kind === "parallax") {
+    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony").dataset.kind = kind;
+    await parallaxList($("ceremony-body"), v, (r) => openParallax(r).catch((e) => alert(e.message)));
     if (!$("ceremony").open) $("ceremony").showModal();
     return;
   }
@@ -147,6 +168,7 @@ function whatsNew() {
     const n = i.fresh.length, words = `${n} new ${n === 1 ? i.one : i.many}`;
     // one new: straight to it; more: its list, already open
     if (n === 1 && i.kind === "oneones") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openOneone(i.fresh[0]).catch((e) => alert(e.message)); } }, words);
+    if (n === 1 && i.kind === "parallax") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openParallax(i.fresh[0]).catch((e) => alert(e.message)); } }, words);
     if (n === 1 && i.kind === "syncups") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openSyncup(i.fresh[0]).catch((e) => alert(e.message)); } }, `${words} (${i.fresh[0].field})`);
     return n === 1 ? el("a", { href: i.fresh[0].href, onclick: go(i.fresh[0]) }, words)
       : el("button", { class: "link", onclick: () => show(i.kind).catch((e) => alert(e.message)) }, words);
@@ -171,6 +193,8 @@ async function fromHash() {
   if (m) openSyncup({ id: `syncups:${m[1]}-${m[2]}-${m[3]}`, href: m[0] }).catch(() => {});
   const o = /^#oneone=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
   if (o) openOneone({ id: `oneones:${o[1]}-${o[2]}`, href: o[0] }).catch(() => {});
+  const x = /^#parallax=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
+  if (x) openParallax({ id: `parallax:${x[1]}-${x[2]}`, href: x[0] }).catch(() => {});
 }
 addEventListener("hashchange", fromHash);
 document.addEventListener("me", fromHash, { once: true });

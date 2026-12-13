@@ -38,6 +38,10 @@ function standing(e: Entry): Omit<Notice, "id" | "standing" | "at"> | null {
     const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-feat", id: e.id, to: v } });
     return { lane, said: str(e.fields.words), title: `proposes a feat: ${e.title}`, rulings: [rule("CONFIRM", "confirmed"), rule("DECLINE", "declined")] };
   }
+  if (e.kind === "IDEA" && e.state === "offered") {   // E-100: a PARALLAX's spark
+    const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-idea", id: e.id, to: v } });
+    return { lane, said: str(e.fields.words), title: `offers an idea for the next ThinkUp: ${e.title}`, rulings: [rule("TAKE IT", "taken"), rule("NOT NOW", "not-now")] };
+  }
   return null;
 }
 
@@ -45,6 +49,7 @@ function fading(e: Entry): Omit<Notice, "id" | "standing" | "at"> | null {
   const lane = str(e.fields.lane), words = str(e.fields.words);
   if (e.kind === "PAY") return { lane, title: `was paid ${Number(e.fields.staters)} staters`, said: "", rulings: [] };
   if (e.kind === "SELFREVIEW") return { lane, title: "wrote its self-review", said: words, rulings: [] };
+  if (e.kind === "IDEA" && e.state === "filed") return { lane, title: `filed its idea in the Backlog as ${str(e.fields.ticket)}: ${e.title}`, said: "", rulings: [] };
   if (e.kind === "ONEONE") return { lane, title: `held a 1:1 with ${str(e.fields.with) === "user" ? "you" : str(e.fields.with)}`, said: words, rulings: [] };
   return null;
 }
