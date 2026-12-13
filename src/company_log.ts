@@ -19,7 +19,7 @@ const text = (title: string) => ({ type: "text" as const, title }), long = (titl
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 1,
+  name: "company-log", version: 2,   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which") } },
     RUNG: { title: "Rung", states: [
@@ -28,13 +28,18 @@ export const FORM: Form = {
       fields: { lane: text("whose"), rung: text("which") } },
     SHIFT: { title: "Shift", states: [{ name: "kept", phase: "doing" }, { name: "cleared", phase: "aside" }],
              fields: { lane: text("whose"), zone: text("its home timezone"), start: text("when it starts, HH:MM there"), hours: { type: "number" } } },
-    AWAY: { title: "Time away", states: [{ name: "asked", phase: "open" }, { name: "approved", phase: "done" }, { name: "declined", phase: "aside" }],
-            fields: { lane: text("whose"), why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day") } },
+    AWAY: { title: "Time away", states: [{ name: "asked", phase: "open" }, { name: "approved", phase: "done" }, { name: "declined", phase: "aside" },
+                                         { name: "withdrawn", phase: "aside" }, { name: "recalled", phase: "aside" }],
+            fields: { lane: text("whose"), why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day"),
+                      where: text("where it goes, a place of its choosing") } },
     FEAT: { title: "Feat", states: [{ name: "proposed", phase: "open" }, { name: "confirmed", phase: "done" }, { name: "declined", phase: "aside" }],
             fields: { lane: text("whose"), words: long("what was done") } },
     NOTICE: { title: "Notice", states: [{ name: "standing", phase: "open" }, { name: "ruled", phase: "done" }, { name: "faded", phase: "aside" }],
               fields: { to: text("who it is for"), about: text("what it is about") } },
     PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), staters: { type: "number" }, key: text("what it was for, once") } },
+    // money out (HR's time off design, PR 30, section 5): what SOCIAL buys, never below nothing
+    SPEND: { title: "Spent", states: [{ name: "spent", phase: "done" }],
+             fields: { lane: text("whose"), staters: { type: "number" }, what: text("what was bought"), for: text("the time away it was for, if any"), key: text("what it was, once") } },
     REVIEW: { title: "Review", states: [{ name: "drafted", phase: "open" }, { name: "signed", phase: "done" }], fields: { lane: text("whose"), words: long("the review") } },
     SELFREVIEW: { title: "Self-review", states: [open], fields: { lane: text("whose"), words: long("its own words") } },
     ONEONE: { title: "1:1", states: [open], fields: { lane: text("who wrote it"), with: text("who with"), words: long("what was said") } },
@@ -62,7 +67,7 @@ const USER_MOVES: Record<string, readonly string[]> = {
 const ASKABLE = new Set(["none", "declined", "taken-back"]);
 
 /** kinds a lane reads only its own of; everything is shown to the user */
-const PRIVATE = new Set(["PAY", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE"]);
+const PRIVATE = new Set(["PAY", "SPEND", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE"]);
 const WORDS_MOST = 8000;
 const words = (v: unknown, what: string, most = WORDS_MOST) => {
   const t = typeof v === "string" ? v.trim() : "";
@@ -90,6 +95,8 @@ export class CompanyLog {
 
   private space(): Space {
     const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
+    // a log made under an older form takes this one: every item it holds still reads under it
+    if (s && (s.form?.version ?? 0) < FORM.version) { this.p.adopt(s.id, FORM, { actor: "eudaimonia" }); return this.p.space(s.id)!; }
     return s ?? this.p.space(this.p.makeSpace({ title: "The company log", prefix: "CO", form: FORM, reach: "phone", actor: "eudaimonia" }))!;
   }
   private items(kind: string, of?: string): Item[] {
@@ -234,10 +241,11 @@ export class CompanyLog {
     const it = this.items("SHIFT", l).find((i) => i.state === "kept");
     return it ? { zone: str(it.fields.zone), start: str(it.fields.start), hours: Number(it.fields.hours) } : null;
   }
-  askTimeOff(l: string, from0: unknown, to0: unknown, why: unknown) {
-    const from = day(from0), to = day(to0 ?? from0);
+  askTimeOff(l: string, from0: unknown, to0: unknown, why: unknown, where0?: unknown) {
+    const from = day(from0), to = day(to0 ?? from0), where = str(where0).replace(/\s+/g, " ").trim();
     if (to < from) throw new Refused("It ends before it starts.");
-    return this.make(`lane:${l}`, "AWAY", `${l}: ${from} to ${to}`, { lane: l, from, to, why: words(why, "Asking for time off", 400) });
+    if (where.length > 120) throw new Refused("Where it goes is a line.");
+    return this.make(`lane:${l}`, "AWAY", `${l}: ${from} to ${to}`, { lane: l, from, to, why: words(why, "Asking for time off", 400), ...(where ? { where } : {}) });
   }
   ruleTimeOff(by: string, id: unknown, to: unknown) { this.ruled(by, id, "AWAY", to, ["approved", "declined"], "asked"); }
 
@@ -278,6 +286,38 @@ export class CompanyLog {
     return true;
   }
 
+  // ---- money out, and time away for SOCIAL (HR's time off design, PR 30, sections 5 and 7) -----------------------------
+  /** money out, once for each key: refused below nothing; false when that key was spent already. No route: SOCIAL calls it. */
+  spend(l: string, staters: number, what0: unknown, key: string, for0?: string | null): boolean {
+    if (!isLane(l)) throw new Refused("No such lane.", 404);
+    if (!Number.isInteger(staters) || staters <= 0) throw new Refused("A price is a whole number of staters.");
+    const what = words(what0, "What was bought", 200);
+    if (!key) throw new Refused("A purchase needs a key.");
+    if (this.items("SPEND", l).some((i) => i.fields.key === key)) return false;
+    if (for0 && !this.items("AWAY", l).some((i) => i.id === for0)) throw new Refused("That time away is not its own.", 404);
+    this.p.transaction(() => {
+      if (staters > this.bank(l).balance) throw new Refused("Not enough staters.", 409);
+      this.make(`lane:${l}`, "SPEND", `${l}: ${what}`, { lane: l, staters, what, key, ...(for0 ? { for: for0 } : {}) });
+    });
+    return true;
+  }
+  /** what a lane has: every PAY in, less every SPEND out */
+  bank(l: string) {
+    const sum = (k: string) => this.items(k, l).reduce((n, i) => n + (Number(i.fields.staters) || 0), 0), paid = sum("PAY"), spent = sum("SPEND");
+    return { paid, spent, balance: paid - spent };
+  }
+  /** time away asked for or approved, with no reason and no pay. `now` is where it stands today in the lane's own zone:
+   *  SOCIAL sees a trip start or end by watching it move. */
+  away(at = this.now()) {
+    const trips = this.items("SPEND");
+    return this.items("AWAY").filter((i) => i.state === "approved" || i.state === "asked").map((i) => {
+      const l = str(i.fields.lane), today = clock(at, this.shift(l)?.zone ?? "UTC").day, from = str(i.fields.from), to = str(i.fields.to);
+      const now: "ahead" | "away" | "over" = today < from ? "ahead" : today > to ? "over" : "away";
+      return { id: i.id, lane: l, kind: "vacation" as const, from, to, where: str(i.fields.where) || null, state: i.state, now,
+               trip: trips.filter((t) => t.fields.for === i.id).map((t) => ({ what: str(t.fields.what), staters: Number(t.fields.staters) })) };
+    }).sort((a, b) => a.from.localeCompare(b.from));
+  }
+
   // ---- reading ---------------------------------------------------------------------------------------------------------
   /** the log as one reader sees it: the user, everything; a lane, everything but others' private entries */
   view(reader: { lane: string } | "user") {
@@ -300,7 +340,7 @@ export class CompanyLog {
     switch (b.do) {
       case "request-rung": return this.requestRung(l, b.rung, b.why);
       case "used-rung": return this.usedRung(l, b.rung, b.what);
-      case "time-off": return this.askTimeOff(l, b.from, b.to, b.why);
+      case "time-off": return this.askTimeOff(l, b.from, b.to, b.why, b.where);
       case "feat": return this.proposeFeat(l, b.title, b.words);
       case "selfreview": return this.selfReview(l, b.words);
       case "oneone": return this.oneOnOne(l, b.with, b.words);
