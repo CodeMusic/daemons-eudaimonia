@@ -73,7 +73,9 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   speaker (`/api/oneone/*`, `src/oneones.ts`). **PARALLAX** (E-100) is
   `tools/parallax.py`'s: two parts of the company with no reporting line, grouped by the parts they join, THE YEAR'S
   PLAN last (`/api/parallax/plan`; your drops and swaps kept by `src/parallax.ts`), played in the 1:1s' call view; a
-  spark becomes an IDEA in WAITING ON YOU (the company log). Ad-Hoc meetings list nothing until their stage is built.
+  spark becomes an IDEA in WAITING ON YOU (the company log). **AD-HOC MEETINGS** (E-101) are
+  called here by a person (`/api/adhoc/call`) and made by DAEMONS' `tools/adhoc.py`: a SyncUp of the invited, the
+  caller's question the first hand, played in THE SYNCUP PLAYER (`web/adhoc.js`).
 
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but

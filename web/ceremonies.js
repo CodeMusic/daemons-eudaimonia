@@ -5,6 +5,7 @@ import { $, api, el } from "./ui.js";
 import { dayColours, dayTile, player } from "./syncup.js";   // E-93
 import { call, list as oneoneList } from "./oneone.js";   // E-96
 import { list as parallaxList } from "./parallax.js";   // E-100
+import { list as adhocList } from "./adhoc.js";   // E-101
 
 let items = null;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
@@ -93,6 +94,19 @@ async function openSyncup(r) {
 }
 $("ceremony").addEventListener("close", () => { stopping?.(); stopping = null; });
 
+// E-101: an ad-hoc meeting, in the SyncUp's player
+async function openAdhoc(r) {
+  const [cycle, id] = r.href.slice("#adhoc=".length).split("/");
+  seen([r.id]).then(load);
+  const s = (await api("GET", `/api/adhoc/${encodeURIComponent(cycle)}/${encodeURIComponent(id)}`)).adhoc;
+  $("ceremony-title").textContent = `AD-HOC: ${s.topic}`;
+  $("ceremony-line").textContent = `Called by ${s.by}${s.ticket ? `, about ${s.ticket}${s.ticketTitle ? ` (${s.ticketTitle})` : ""}` : ""}. Their question is the first hand.`;
+  $("ceremony").dataset.kind = "";
+  stopping?.();
+  stopping = player($("ceremony-body"), s, { cycle, field: "AD-HOC", adhoc: id }, () => show("adhoc"));
+  if (!$("ceremony").open) $("ceremony").showModal();
+}
+
 // E-96: a 1:1, opened in its call view
 async function openOneone(r) {
   const [cycle, pair] = r.href.slice("#oneone=".length).split("/");
@@ -126,6 +140,13 @@ export async function show(kind) {
     $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
     await oneoneList($("ceremony-body"), v, (r) => openOneone(r).catch((e) => alert(e.message)));
+    if (!$("ceremony").open) $("ceremony").showModal();
+    return;
+  }
+  if (kind === "adhoc") {
+    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony").dataset.kind = kind;
+    await adhocList($("ceremony-body"), v, (r) => openAdhoc(r).catch((e) => alert(e.message)));
     if (!$("ceremony").open) $("ceremony").showModal();
     return;
   }
@@ -168,6 +189,7 @@ function whatsNew() {
     const n = i.fresh.length, words = `${n} new ${n === 1 ? i.one : i.many}`;
     // one new: straight to it; more: its list, already open
     if (n === 1 && i.kind === "oneones") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openOneone(i.fresh[0]).catch((e) => alert(e.message)); } }, words);
+    if (n === 1 && i.kind === "adhoc") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openAdhoc(i.fresh[0]).catch((e) => alert(e.message)); } }, words);
     if (n === 1 && i.kind === "parallax") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openParallax(i.fresh[0]).catch((e) => alert(e.message)); } }, words);
     if (n === 1 && i.kind === "syncups") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openSyncup(i.fresh[0]).catch((e) => alert(e.message)); } }, `${words} (${i.fresh[0].field})`);
     return n === 1 ? el("a", { href: i.fresh[0].href, onclick: go(i.fresh[0]) }, words)
@@ -195,6 +217,8 @@ async function fromHash() {
   if (o) openOneone({ id: `oneones:${o[1]}-${o[2]}`, href: o[0] }).catch(() => {});
   const x = /^#parallax=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
   if (x) openParallax({ id: `parallax:${x[1]}-${x[2]}`, href: x[0] }).catch(() => {});
+  const h = /^#adhoc=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
+  if (h) openAdhoc({ id: `adhoc:${h[1]}-${h[2]}`, href: h[0] }).catch(() => {});
 }
 addEventListener("hashchange", fromHash);
 document.addEventListener("me", fromHash, { once: true });

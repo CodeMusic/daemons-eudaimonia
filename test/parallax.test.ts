@@ -140,3 +140,50 @@ test("over HTTP: seen when signed in; changed, held live and asked for by an adm
     assert.equal((await post("/api/parallax/request", { a: "art", b: "art" })).status, 400);
   } finally { server.close(); }
 });
+
+test("E-101 over HTTP: a person calls a meeting; it is read back as a SyncUp; RAISE HAND reaches its seats", async () => {
+  const root = mkdtempSync(join(tmpdir(), "eud-ah-")), web = mkdtempSync(join(tmpdir(), "eud-ah-web-"));
+  mkdirSync(join(root, "FRM/R1C3H Horizon/adhoc"), { recursive: true });
+  const seat = { lane: "game", daemon: null, conductor: false, working: [{ id: "T-1", title: "the pier" }], finished: [], blocked: [], lines: [{ speaker: "game", text: "I'm working on the pier." }] };
+  writeFileSync(join(root, "FRM/R1C3H Horizon/adhoc/20261214-the-pier-ab12.json"), JSON.stringify({ draft: true, field: "AD-HOC", topic: "the pier", ticket: "T-1", by: "admin",
+    invited: ["game"], question: "Is it the boards?", cycle: "R1C3H", long: "Revolution 1, Cycle 3 (Horizon)", week: 1, day: 1, date: "2026-12-14", since: "2026-12-07",
+    seats: [seat], hands: [{ presenter: "game", by: "admin", kind: "question", about: "T-1", at: 0, why: "Is it the boards?", rounds: [[{ speaker: "admin", text: "Is it the boards?" }]], parked: false, caller: true }] }));
+  writeFileSync(join(root, "FRM/R1C3H Horizon/adhoc/20261214-the-pier-ab12-hand1.mp3"), "ID3");
+  writeFileSync(join(web, "cards.json"), JSON.stringify({ type_colours: {}, cards: { 7: { name: "BOOTROM", number: "007", types: ["A"], category: "x", art: { front: "x.png" } } } }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  const agent = await accounts.make(admin, "game", "agent", false, 7);
+  const ran: string[][] = [], asked: any[] = [];
+  const speaker = new Speaker({ hub: null, lane: async () => null, waiting: async () => [], daemon: () => null,
+    ask: async (_m, path, body) => { asked.push({ path, ...JSON.parse(body) }); return new Response(JSON.stringify({ answer: "The boards." })); } });
+  const c = new Ceremonies({ root });
+  assert.deepEqual(c.rows("adhoc").map((r: any) => [r.id, r.covers, r.by, r.ticket]), [["adhoc:R1C3H-20261214-the-pier-ab12", "the pier", "admin", "T-1"]]);
+  assert.equal(c.adhoc("R1C3H", "../adhoc/x"), null);
+  assert.ok(c.adhocAudio("R1C3H", "20261214-the-pier-ab12-hand1.mp3"));
+  const server = makeServer({ accounts, avatars: new Avatars(join(web, "cards.json"), root), web, ceremonies: c, speaker, adhocPy: async (a) => { ran.push(a); return "wrote it"; }, log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const cookie = (await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) }))
+    .headers.get("set-cookie")!.split(";")[0];
+  const post = (p: string, b: object, h: Record<string, string> = { cookie }) => fetch(base + p, { method: "POST", headers: { "content-type": "application/json", origin: base, ...h }, body: JSON.stringify(b) });
+  try {
+    const got = (await (await fetch(base + "/api/adhoc/R1C3H/20261214-the-pier-ab12", { headers: { authorization: `Bearer ${agent.secret}` } })).json()).adhoc;
+    assert.deepEqual([got.topic, got.seats[0].daemon, got.seats[0].sprite], ["the pier", "BOOTROM", 7]);
+    assert.equal(await (await fetch(base + "/api/adhoc/R1C3H/20261214-the-pier-ab12-hand1.mp3", { headers: { cookie } })).text(), "ID3");
+    const r = await (await post("/api/syncup/ask", { cycle: "R1C3H", adhoc: "20261214-the-pier-ab12", lane: "game", question: "And the bridge?" })).json();
+    assert.equal(r.text, "The boards.");
+    assert.match(asked[0].about, /I'm working on the pier/);
+
+    const called = await post("/api/adhoc/call", { topic: "  The pier's  lag ", question: "--write the boards?", invite: ["Worlds", "hub"], ticket: "t-1" });
+    assert.equal(called.status, 202);
+    const id = (await called.json()).called;
+    assert.match(id, /^\d{8}-the-pier-s-lag-[a-z0-9]{1,4}$/);
+    assert.deepEqual(ran[0], [`--id=${id}`, "--topic=The pier's lag", "--question=--write the boards?", "--invite=Worlds,hub", "--ticket=T-1", "--by=admin", "--write", "--voice"]);
+    for (const bad of [{ topic: "", question: "q", invite: ["game"] }, { topic: "t", question: "q", invite: [] }, { topic: "t", question: "q", invite: ["../x"] },
+                       { topic: "t", question: "q", invite: ["game"], ticket: "rm" }, { topic: "t", question: "", invite: ["game"] }])
+      assert.equal((await post("/api/adhoc/call", bad)).status, 400, JSON.stringify(bad));
+    assert.equal((await post("/api/adhoc/call", { topic: "t", question: "q", invite: ["game"] }, { authorization: `Bearer ${agent.secret}` })).status, 403);
+  } finally { server.close(); }
+});

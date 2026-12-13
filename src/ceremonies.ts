@@ -3,8 +3,8 @@
 // newest first: its long name and dates, its HEADING (FORWARD, HORIZON, later LATENT) with what it covered beneath, and
 // when it was held. A row opens what exists today: a ShowCase its demo page, a Feedback Loop its retro page.
 // SYNCUPS (E-93) are DAEMONS' tools/syncup.py's, one a Field a working day, opened in the site's own player. 1:1s (E-96)
-// are tools/oneone.py's and PARALLAX (E-100) tools/parallax.py's, with the year's plan; AD-HOC MEETINGS list nothing
-// until their script writes them (stage 6).
+// are tools/oneone.py's and PARALLAX (E-100) tools/parallax.py's, with the year's plan; AD-HOC MEETINGS (E-101) are
+// tools/adhoc.py's, called here by a person and played in the SyncUp's player.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Feature } from "./frm.ts";
@@ -45,11 +45,14 @@ export type Parallax = { cycle: string; long: string; week: number; day: number;
 export type Slot = { a: string; b: string; period: string; date: string; near?: number };
 export type Plan = { frequency: string; made: string; from: string; until: string; dose: number; pairs: number;
                      periods: { name: string; from: string; to: string }[]; slots: Slot[]; uncovered: string[][] };
+/** E-101: an ad-hoc meeting as DAEMONS' tools/adhoc.py writes it (T-843): a SyncUp of the invited, and what it is about */
+export type AdHoc = SyncUp & { topic: string; ticket: string; ticketTitle?: string; by: string; invited: string[]; question: string };
 export type SyncUp = { field: string; cycle: string; long: string; week: number; day: number; date: string; since: string; seats: Seat[]; hands: Hand[] };
 
 const FOLDER = /^(R(\d{1,3})C(\d{1,2})([FHL])) (Forward|Horizon|Latent)$/;
 export const FIELDS = ["Worlds", "Companions", "Platform"] as const;   // DAEMONS' FRM/COMPANY.md section 1
 const PAIR = /^([a-z0-9-]{1,24})-([a-z0-9-]{1,24})$/, PAIR_AUDIO = /^[a-z0-9-]{1,24}-[a-z0-9-]{1,24}\.mp3$/;
+const MEETING = /^[a-z0-9-]{1,40}$/, MEETING_AUDIO = /^[a-z0-9-]{1,40}-(?:[a-z0-9-]{1,24}|hand\d{1,2})\.mp3$/;
 const WD = /^W(\d)D([0-6])$/, AUDIO = /^W\dD[0-6]-(?:[a-z0-9-]{1,24}|hand\d)\.mp3$/;
 const HEADINGS = { F: "FORWARD", H: "HORIZON", L: "LATENT" } as const;
 const PAGES: Partial<Record<Ceremony, string>> = { showcases: "demo.html", feedback: "retro.html" };
@@ -194,11 +197,43 @@ export class Ceremonies {
     return v && Array.isArray(v.slots) && Array.isArray(v.periods) ? v : null;
   }
 
+  /** E-101: every ad-hoc meeting, newest first */
+  private adhocs(): (Row & { by: string; invited: string[]; ticket: string })[] {
+    const frm = join(this.root, "FRM"), out: (Row & { by: string; invited: string[]; ticket: string })[] = [];
+    if (!existsSync(frm)) return out;
+    for (const name of readdirSync(frm)) {
+      const m = FOLDER.exec(name), dir = join(frm, name, "adhoc");
+      if (!m || !existsSync(dir)) continue;
+      for (const f of readdirSync(dir)) {
+        const id = f.replace(/\.json$/, "");
+        if (!f.endsWith(".json") || !MEETING.test(id)) continue;
+        const o = read<AdHoc>(join(dir, f));
+        if (!o || !Array.isArray(o.seats) || typeof o.topic !== "string") continue;
+        out.push({ id: `adhoc:${m[1]}-${id}`, kind: "adhoc", cycle: m[1], long: `Revolution ${m[2]}, Cycle ${m[3]}`, dates: String(o.date ?? ""),
+                   heading: HEADINGS[m[4] as "F" | "H" | "L"], covers: o.topic.slice(0, 200), href: `#adhoc=${m[1]}/${id}`,
+                   when: statSync(join(dir, f)).mtime.toISOString(), week: Number(o.week), day: Number(o.day),
+                   by: String(o.by ?? ""), invited: Array.isArray(o.invited) ? o.invited.map(String) : [], ticket: String(o.ticket ?? "") });
+      }
+    }
+    return out.sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : a.id.localeCompare(b.id)));
+  }
+  adhoc(cycle: unknown, id: unknown): AdHoc | null {
+    const dir = this.folder(cycle), n = String(id ?? "");
+    return dir && MEETING.test(n) ? read<AdHoc>(join(dir, "adhoc", `${n}.json`)) : null;
+  }
+  adhocAudio(cycle: unknown, file: unknown): string | null {
+    const dir = this.folder(cycle), n = String(file ?? "");
+    if (!dir || !MEETING_AUDIO.test(n)) return null;
+    const p = join(dir, "adhoc", n);
+    return existsSync(p) ? p : null;
+  }
+
   /** a kind's rows, newest first */
   rows(kind: Ceremony): Row[] {
     if (kind === "syncups") return this.syncups();
     if (kind === "oneones") return this.oneones();
     if (kind === "parallax") return this.parallaxes();
+    if (kind === "adhoc") return this.adhocs();
     const page = PAGES[kind], frm = join(this.root, "FRM");
     if (!page || !existsSync(frm)) return [];
     const out: Row[] = [];

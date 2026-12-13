@@ -51,6 +51,9 @@
 //   POST /api/parallax/say {cycle, pair, said}    E-100: (an admin, a person) your turn at a live Parallax: the daemon answers
 //   POST /api/parallax/end {cycle, pair, notes?, sparked?}   E-100: ended; a spark is offered as an IDEA in WAITING ON YOU
 //   POST /api/parallax/request {a, b?}            E-100: (an admin, a person) REQUESTED: parallax.py makes one, in the background
+//   POST /api/adhoc/call {topic, question, invite: [Field or lane], ticket?}   E-101: (a person, signed in) an ad-hoc meeting,
+//                                                 made by adhoc.py in the background
+//   GET  /api/adhoc/:cycle/:id  (.mp3)            E-101: (signed in) one, as a SyncUp; RAISE HAND is /api/syncup/ask with {adhoc}
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -220,6 +223,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         reporting?: Reporting | null;   // E-95
                         live?: LiveOneOnes | null; oneonePy?: RunOneOne | null;   // E-97, E-98
                         planChanges?: PlanChanges | null; parallaxPy?: RunOneOne | null;   // E-100
+                        adhocPy?: RunOneOne | null;   // E-101
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -1055,7 +1059,7 @@ export function makeServer(o: Options): Server {
       const cer = o.ceremonies, agents = o.accounts.agents();
       if (path === "/api/syncup/ask" && method === "POST") {
         if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
-        const s = cer.syncup(body.cycle, body.field, body.wd), seat = s?.seats.find((x) => x.lane === body.lane);
+        const s = body.adhoc != null ? cer.adhoc(body.cycle, body.adhoc) : cer.syncup(body.cycle, body.field, body.wd), seat = s?.seats.find((x) => x.lane === body.lane);   // E-101: or an ad-hoc meeting's
         if (!s || !seat) throw new Refused("No such seat in that SyncUp.", 404);
         const ask = String(body.question ?? "").trim();
         if (!ask) throw new Refused("Ask a question.", 400);
@@ -1077,6 +1081,33 @@ export function makeServer(o: Options): Server {
       const s = cer.syncup(cycle, field, last);
       if (!s) return notFound(res);
       return json(res, { syncup: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+    }
+    // E-101: AD-HOC MEETINGS -- called by a person signed in, made by DAEMONS' tools/adhoc.py, seen by anyone signed in
+    if (o.ceremonies && path.startsWith("/api/adhoc/")) {
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      if (path === "/api/adhoc/call" && method === "POST") {
+        if (me.kind !== "person") throw new Refused("A person calls a meeting.", 403);
+        if (!o.adhocPy) throw new Refused("Meetings can't be called here.", 503);
+        const topic = String(body.topic ?? "").replace(/\s+/g, " ").trim(), question = String(body.question ?? "").replace(/\s+/g, " ").trim();
+        const invite = Array.isArray(body.invite) ? body.invite.map(String) : [], ticket = body.ticket == null || body.ticket === "" ? "" : String(body.ticket).trim().toUpperCase();
+        if (!topic || topic.length > 120) throw new Refused("A topic, 120 letters at most.");
+        if (!question || question.length > 600) throw new Refused("Your question, 600 letters at most: it is the first hand.");
+        if (!invite.length || invite.length > 16 || !invite.every((x) => /^[A-Za-z0-9-]{1,24}$/.test(x))) throw new Refused("Invite a Field or a lane.");
+        if (ticket && !/^[TCEB]-\d{1,6}$/.test(ticket)) throw new Refused("A ticket is like T-812.");
+        const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "meeting"}-${Math.random().toString(36).slice(2, 6)}`;
+        // every value as --name=value: nothing a person typed is ever read as a flag
+        const args = [`--id=${id}`, `--topic=${topic}`, `--question=${question}`, `--invite=${invite.join(",")}`, ...(ticket ? [`--ticket=${ticket}`] : []),
+                      `--by=${me.name}`, "--write", "--voice"];
+        o.adhocPy(args).then((out) => log(`adhoc.py ${id}: ${out.trim().split("\n").at(-1)}`), (e) => log(`adhoc.py ${id} failed: ${(e as Error).message}`));
+        log(`${addr} ${me.name} called a meeting: ${id}`);
+        return json(res, { called: id }, 202);
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, last] = path.slice("/api/adhoc/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) { const p = cer.adhocAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
+      const s = cer.adhoc(cycle, last);
+      if (!s) return notFound(res);
+      return json(res, { adhoc: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
     }
     // E-96 to E-98: the 1:1s -- an admin's alone (they carry what HR keeps); live with a person, and asked for by hand
     if (o.ceremonies && path.startsWith("/api/oneone/")) {

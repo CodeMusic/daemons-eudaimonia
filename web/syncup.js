@@ -25,13 +25,15 @@ const who = (seat) => (seat.daemon ?? seat.lane).toUpperCase();
 
 /** the player, drawn into `box`; `back` returns to the list. Returns a function that stops it. */
 export function player(box, s, ids, back) {
-  const base = `/api/syncup/${encodeURIComponent(ids.cycle)}/${encodeURIComponent(ids.field)}/`;
+  // E-101: an ad-hoc meeting plays here too, its voices under /api/adhoc/
+  const base = ids.adhoc ? `/api/adhoc/${encodeURIComponent(ids.cycle)}/` : `/api/syncup/${encodeURIComponent(ids.cycle)}/${encodeURIComponent(ids.field)}/`;
+  const what = ids.adhoc ? "meeting" : "SyncUp";
   const steps = [];
   for (const seat of s.seats) {
     steps.push({ seat, lines: seat.lines, audio: seat.audio, label: `${who(seat)} reports` });
     s.hands.forEach((h, k) => {
       if (h.presenter !== seat.lane) return;
-      steps.push({ seat, hand: h, k, lines: h.rounds.flat(), audio: h.audio, label: `${h.by.toUpperCase()}'s hand: ${h.kind}` });
+      steps.push({ seat, hand: h, k, lines: h.rounds.flat(), audio: h.audio, label: h.caller ? `${h.by} asks: ${h.why}` : `${h.by.toUpperCase()}'s hand: ${h.kind}` });
     });
   }
   let at = -1, line = -1, playing = false, timer = null, sound = null, mine = [], talk = [];
@@ -45,7 +47,7 @@ export function player(box, s, ids, back) {
   const ask = el("form", { class: "ask-hand", hidden: true });
   const q = el("input", { type: "text", maxlength: "600", placeholder: "Your question", "aria-label": "Your question" });
   const said = el("div", { class: "small" });
-  ask.append(q, el("button", { class: "chip" }, "ASK"), el("button", { class: "link", type: "button", onclick: () => { ask.hidden = true; go(); } }, "Back to the SyncUp"), said);
+  ask.append(q, el("button", { class: "chip" }, "ASK"), el("button", { class: "link", type: "button", onclick: () => { ask.hidden = true; go(); } }, `Back to the ${what}`), said);
 
   function drawTable() {
     const n = s.seats.length, cur = steps[at];
@@ -70,7 +72,7 @@ export function player(box, s, ids, back) {
   function next() {
     stop();
     at++; line = -1;
-    if (at >= steps.length) { playing = false; play.textContent = "PLAY AGAIN"; hand.disabled = true; show("That is the SyncUp."); drawTable(); at = -1; return; }
+    if (at >= steps.length) { playing = false; play.textContent = "PLAY AGAIN"; hand.disabled = true; show(`That is the ${what}.`); drawTable(); at = -1; return; }
     drawTable();
     const st = steps[at];
     hand.disabled = !!st.hand;
@@ -139,7 +141,7 @@ export function player(box, s, ids, back) {
 
   dayColours().then((cs) => {
     box.replaceChildren(
-      el("div", { class: "syncup-head" }, el("button", { class: "link", onclick: () => { stop(); back(); } }, "← ALL SYNCUPS"),
+      el("div", { class: "syncup-head" }, el("button", { class: "link", onclick: () => { stop(); back(); } }, ids.adhoc ? "← ALL MEETINGS" : "← ALL SYNCUPS"),
         el("span", {}, `${s.long} · WEEK ${s.week} · `), dayTile(s.day, cs), el("small", { class: "dim" }, ` ${s.date}`)),
       table, sub, el("div", { class: "actions" }, play, hand), ask, el("h4", {}, "HANDS"), queue);
     drawTable(); drawQueue();

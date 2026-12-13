@@ -60,4 +60,11 @@ line that sparked something waits in **WAITING ON YOU** as an idea for the next 
 ticket in the Backlog. **REQUEST** asks for one now, between two daemons or between you and one; with you, only its
 opener is ready, and END CALL keeps what you carry home.
 
-AD-HOC MEETINGS are listed already and fill once they are built. Every word here is DRAFT.
+## AD-HOC MEETINGS
+
+Anyone signed in can call one: a topic, the ticket it is about, who is invited (a Field brings its four lanes) and
+your question. The daemons get ready in a few minutes, and it plays as a SyncUp does, with only the invited: the
+ticket's lane first, each saying what it is working on, what it finished this past week and what blocks it. Your
+question is the first hand, answered by the daemon it is put to, and RAISE HAND works as in a SyncUp.
+
+Every word here is DRAFT.

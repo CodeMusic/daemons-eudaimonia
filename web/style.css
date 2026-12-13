@@ -749,3 +749,9 @@ dialog#merges.full .full-link { display: inline-block; }
 .call-words li.now { color: var(--accent); }
 .ask-hand .grow { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .call-seat.speaking .sprite, .call-seat .mouth { animation: none; } }
+/* E-101: CALL THE MEETING */
+.call-meeting { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0 14px; }
+.call-meeting fieldset { border: 1px solid var(--line, #333); border-radius: 8px; padding: 4px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.call-meeting legend { font-size: 0.8em; letter-spacing: 0.08em; }
+.call-meeting .wide { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
+.call-meeting .wide input { flex: 1; }

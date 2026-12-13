@@ -47,9 +47,10 @@ export class LiveOneOnes {
 /** one of DAEMONS' ceremony tools (tools/oneone.py, tools/parallax.py), run with these arguments, in the background:
  *  resolves with what it printed */
 export type RunOneOne = (args: string[]) => Promise<string>;
-export function toolPy(root: string, tool: "oneone" | "parallax"): RunOneOne {
+export function toolPy(root: string, tool: "oneone" | "parallax" | "adhoc"): RunOneOne {
   return (args) => new Promise((done, no) => execFile("python3", [`tools/${tool}.py`, ...args], { cwd: root, timeout: 30 * 60_000 },
     (e, out, err) => (e ? no(new Error((err || e.message).trim().split("\n").at(-1))) : done(out))));
 }
 export const oneonePy = (root: string) => toolPy(root, "oneone");
 export const parallaxPy = (root: string) => toolPy(root, "parallax");   // E-100
+export const adhocPy = (root: string) => toolPy(root, "adhoc");   // E-101
