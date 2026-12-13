@@ -3,6 +3,7 @@
 // dashboard's title. The rows are the server's (src/ceremonies.ts); NEW is kept there, for your account alone. Every word DRAFT.
 import { $, api, el } from "./ui.js";
 import { dayColours, dayTile, player } from "./syncup.js";   // E-93
+import { call, list as oneoneList } from "./oneone.js";   // E-96
 
 let items = null;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
@@ -91,9 +92,29 @@ async function openSyncup(r) {
 }
 $("ceremony").addEventListener("close", () => { stopping?.(); stopping = null; });
 
+// E-96: a 1:1, opened in its call view
+async function openOneone(r) {
+  const [cycle, pair] = r.href.slice("#oneone=".length).split("/");
+  seen([r.id]).then(load);
+  const one = (await api("GET", `/api/oneone/${encodeURIComponent(cycle)}/${encodeURIComponent(pair)}`)).oneone;
+  $("ceremony-title").textContent = `1:1: ${one.manager === "navigator" ? "YOU" : one.manager.toUpperCase()} ← ${one.report.toUpperCase()}`;
+  $("ceremony-line").textContent = one.live ? "Its opener was made ahead; the rest is yours, live." : "Made ahead, between two daemons. Click the small box to swap who fills the frame.";
+  $("ceremony").dataset.kind = "";
+  stopping?.();
+  stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("oneones"));
+  if (!$("ceremony").open) $("ceremony").showModal();
+}
+
 export async function show(kind) {
   shut();
   const v = await api("GET", `/api/ceremonies/${kind}`);
+  if (kind === "oneones") {
+    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony").dataset.kind = kind;
+    await oneoneList($("ceremony-body"), v, (r) => openOneone(r).catch((e) => alert(e.message)));
+    if (!$("ceremony").open) $("ceremony").showModal();
+    return;
+  }
   if (kind === "syncups") {
     $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
@@ -125,6 +146,7 @@ function whatsNew() {
   const line = $("new-for-you"), parts = items.filter((i) => i.fresh.length).map((i) => {
     const n = i.fresh.length, words = `${n} new ${n === 1 ? i.one : i.many}`;
     // one new: straight to it; more: its list, already open
+    if (n === 1 && i.kind === "oneones") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openOneone(i.fresh[0]).catch((e) => alert(e.message)); } }, words);
     if (n === 1 && i.kind === "syncups") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openSyncup(i.fresh[0]).catch((e) => alert(e.message)); } }, `${words} (${i.fresh[0].field})`);
     return n === 1 ? el("a", { href: i.fresh[0].href, onclick: go(i.fresh[0]) }, words)
       : el("button", { class: "link", onclick: () => show(i.kind).catch((e) => alert(e.message)) }, words);
@@ -147,6 +169,8 @@ document.addEventListener("me", load);
 async function fromHash() {
   const m = /^#syncup=(R\d+C\d+[FHL])\/([A-Za-z]+)\/(W\dD\d)$/.exec(location.hash);
   if (m) openSyncup({ id: `syncups:${m[1]}-${m[2]}-${m[3]}`, href: m[0] }).catch(() => {});
+  const o = /^#oneone=(R\d+C\d+[FHL])\/([a-z0-9-]+)$/.exec(location.hash);
+  if (o) openOneone({ id: `oneones:${o[1]}-${o[2]}`, href: o[0] }).catch(() => {});
 }
 addEventListener("hashchange", fromHash);
 document.addEventListener("me", fromHash, { once: true });

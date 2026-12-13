@@ -728,3 +728,24 @@ dialog#merges.full .full-link { display: inline-block; }
 .ask-hand[hidden] { display: none; }
 .ask-hand input { flex: 1 1 240px; }
 .ask-hand > div { flex-basis: 100%; }
+
+/* E-96, E-97: the 1:1s (oneone.js) */
+.fold { border-bottom: 1px solid var(--line); }
+.fold-head { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px 4px; font-size: 13px; letter-spacing: .08em; }
+.call { position: relative; height: 300px; border-radius: 12px; background: radial-gradient(circle at 50% 40%, var(--raised), var(--bg)); border: 1px solid var(--line); overflow: hidden; }
+.call-frame { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.call-corner { position: absolute; right: 10px; bottom: 10px; width: 96px; height: 96px; padding: 4px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.call-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.call-seat .sprite { border-radius: 10px; }
+.call-seat.big .sprite { width: 160px; height: 160px; }
+.call-seat.small .sprite { width: 56px; height: 56px; }
+.call-seat.small b { font-size: 10px; }
+.call-seat.speaking .sprite { animation: bob .5s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+.call-seat .mouth { position: absolute; left: 50%; top: 62%; width: 14%; height: 5%; margin-left: -7%; border-radius: 0 0 50% 50%; background: #1b0f0f; animation: talk .18s ease-in-out infinite alternate; }
+.call-seat.small .mouth { top: 44%; }
+@keyframes talk { from { transform: scaleY(.3); } to { transform: scaleY(1.3); } }
+.face-bubble { position: absolute; top: -10px; right: -26px; font-size: 22px; background: var(--raised); border: 1px solid var(--line); border-radius: 50%; padding: 2px 6px; }
+.call-words li.now { color: var(--accent); }
+.ask-hand .grow { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .call-seat.speaking .sprite, .call-seat .mouth { animation: none; } }

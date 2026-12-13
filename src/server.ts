@@ -40,6 +40,10 @@
 //   GET  /api/syncup/:cycle/:field/:wd            E-93: (signed in) one SyncUp, each seat with its daemon
 //   GET  /api/syncup/:cycle/:field/:file.mp3      E-93: (signed in) a seat's or a raised hand's voice
 //   POST /api/syncup/ask {cycle, field, wd, lane, question, history?, voice?}   E-93: (signed in) your raised hand: the seat's daemon answers, live
+//   GET  /api/oneone/:cycle/:pair  (.mp3)         E-96: (admin) one 1:1 (pair: manager-report), its talk so far, its voice
+//   POST /api/oneone/say {cycle, pair, said, voice?}   E-97: (an admin, a person) your turn at a live 1:1: the daemon answers
+//   POST /api/oneone/end {cycle, pair, notes?}    E-97: (an admin, a person) the live 1:1 ended: its notes to the company log
+//   POST /api/oneone/request {report, manager?}   E-98: (an admin, a person) REQUESTED: oneone.py makes one, in the background
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -117,7 +121,8 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96
+import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
 import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
@@ -205,6 +210,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         frm?: Frm | null;
                         ceremonies?: Ceremonies | null; seen?: Seen | null;   // E-90
                         reporting?: Reporting | null;   // E-95
+                        live?: LiveOneOnes | null; oneonePy?: RunOneOne | null;   // E-97, E-98
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -1056,6 +1062,58 @@ export function makeServer(o: Options): Server {
       const s = cer.syncup(cycle, field, last);
       if (!s) return notFound(res);
       return json(res, { syncup: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+    }
+    // E-96 to E-98: the 1:1s -- an admin's alone (they carry what HR keeps); live with a person, and asked for by hand
+    if (o.ceremonies && path.startsWith("/api/oneone/")) {
+      if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      const daemonOf = (lane: string) => { const id = agents.get(lane); return id == null ? null : o.avatars.daemon(id); };
+      if (method === "POST") {
+        if (me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+        if (path === "/api/oneone/request") {
+          if (!o.oneonePy) throw new Refused("1:1s can't be made here.", 503);
+          const report = String(body.report ?? ""), manager = body.manager == null ? "" : String(body.manager);
+          if (!/^[a-z0-9-]{1,24}$/.test(report) || (manager && !/^[a-z0-9-]{1,24}$/.test(manager))) throw new Refused("Send {report, manager?}: lanes, or navigator.");
+          const args = ["--request", report, ...(manager ? ["--with", manager] : []), "--write", "--again", "--voice"];
+          o.oneonePy(args).then((out) => log(`oneone.py ${args.join(" ")}: ${out.trim().split("\n").at(-1)}`), (e) => log(`oneone.py ${args.join(" ")} failed: ${(e as Error).message}`));
+          log(`${addr} ${me.name} asked for a 1:1: ${manager || "its manager"} <- ${report}`);
+          return json(res, { asked: true }, 202);
+        }
+        const one = cer.oneone(body.cycle, body.pair), key = `${String(body.cycle)}/${String(body.pair)}`;
+        if (!one) throw new Refused("No such 1:1.", 404);
+        if (!one.live) throw new Refused("That 1:1 was made ahead, between two daemons.", 409);
+        if (!o.live) throw new Refused("Live 1:1s can't be kept here.", 503);
+        if (path === "/api/oneone/say") {
+          if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
+          const said = String(body.said ?? "").trim();
+          if (!said) throw new Refused("Say something.", 400);
+          if (said.length > 600) throw new Refused("That is long: 600 letters at most.", 400);
+          const d = daemonOf(one.report);
+          if (!d) throw new Refused(`The ${one.report} lane has no daemon here.`, 503);
+          if (o.live.of(key).ended) throw new Refused("That 1:1 has ended.", 409);
+          const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
+          const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: oneoneHow(d.name, one.report), about: oneoneAbout(one),
+                                             ask: said, history, voice: body.voice === true, client });
+          o.live.say(key, { said, answer: r.text, at: new Date().toISOString(), id: r.id });
+          return json(res, { ...r, daemon: d.name, sprite: d.id });
+        }
+        if (path === "/api/oneone/end") {
+          const l = o.live.end(key, body.notes, new Date().toISOString());
+          const words = l.notes || `A live 1:1 with the user, ${l.talk.length} turns: ${l.talk.slice(0, 3).map((t) => t.said).join(" / ")}`.slice(0, 900);
+          let noted = false;
+          if (o.companyLog) try { o.companyLog.asLane(one.report, { do: "oneone", with: "user", words }); noted = true; } catch { /* kept here all the same */ }
+          log(`${addr} ${me.name} ended the 1:1 with ${one.report}`);
+          return json(res, { live: l, noted });
+        }
+        return notFound(res);
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, last] = path.slice("/api/oneone/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) { const p = cer.oneoneAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
+      const one = cer.oneone(cycle, last);
+      if (!one) return notFound(res);
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
+      return json(res, { oneone: { ...one, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
     }
     if (path === "/api/sight" && o.sight) {   // E-80
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

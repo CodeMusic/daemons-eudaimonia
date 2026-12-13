@@ -67,8 +67,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   is new. The design is `docs/superpowers/specs/2026-12-13-ceremonies-design.md`. **SYNCUPS** (E-93) are DAEMONS'
   `tools/syncup.py`'s, one a Field a working day: a Field, then WEEK and DAY in the day's colour (`web/week.json`, the
   companion's), then THE SYNCUP PLAYER (`web/syncup.js`), the seats round the table in their daemons' voices, the hands
-  raised and PARKED, and RAISE HAND answered live by the daemon speaking (`/api/syncup/ask`, `src/speak.ts`). 1:1s,
-  Parallax and Ad-Hoc meetings list nothing until their stages are built.
+  raised and PARKED, and RAISE HAND answered live by the daemon speaking (`/api/syncup/ask`, `src/speak.ts`). **1:1s**
+  (E-95 to E-98) are DAEMONS' `tools/oneone.py`'s, from the reporting lines set on THE COMPANY (`/api/company/lines`):
+  grouped REQUESTED, CEO, NAVIGATORS, CONDUCTORS; played as a call (`web/oneone.js`), or live with you through the
+  speaker (`/api/oneone/*`, `src/oneones.ts`). Parallax and Ad-Hoc meetings list nothing until their stages are built.
 
 - **The first sign-in is `admin` / `admin`, and it is changed at once.** Until it is, that password is taken only from
   this machine, a home network or the tailnet, with no proxy between, and the session it opens can do nothing but

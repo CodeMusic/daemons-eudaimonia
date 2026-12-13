@@ -33,4 +33,17 @@ Daemons raise hands too, at the moment that touched them: to unblock someone, to
 alike. Each exchange runs up to three rounds; one not settled is **PARKED** and carried on afterwards. **RAISE HAND** is
 yours: it stops the SyncUp at that moment, and the daemon speaking answers your question, live, from its own report.
 
-1:1s, PARALLAX and AD-HOC MEETINGS are listed already and fill as each is built. Every word here is DRAFT.
+## 1:1s
+
+Every daemon meets the one it reports to, every other week, in the week without a ShowCase. Who reports to whom is set
+on THE COMPANY page, under REPORTING: an engineer to its Field's conductor or to a navigator; conductors and navigators
+to you. The list opens grouped: **REQUESTED** first, then CEO (yours), NAVIGATORS and CONDUCTORS, one group open at a
+time.
+
+A 1:1 between two daemons is made and recorded ahead, new each time from what each is working on, each part in that
+daemon's own voice. It plays as a video call: the one speaking large, the other in the corner (tap it to swap), faces
+moving with their mood, the words beneath, then what it was ABOUT and the COMMITMENTS made. A 1:1 with you has only its
+opener ready: you SAY, the daemon answers live, and END CALL keeps the notes. **REQUEST** asks for one now, between two
+daemons or between you and one.
+
+PARALLAX and AD-HOC MEETINGS are listed already and fill as each is built. Every word here is DRAFT.

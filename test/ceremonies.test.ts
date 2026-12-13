@@ -11,6 +11,7 @@ import { Ceremonies, covers } from "../src/ceremonies.ts";
 import { Seen } from "../src/seen.ts";
 import { makeServer } from "../src/server.ts";
 import { Speaker } from "../src/speak.ts";
+import { LiveOneOnes } from "../src/oneones.ts";
 
 function daemons() {
   const root = mkdtempSync(join(tmpdir(), "eud-cer-"));
@@ -34,6 +35,13 @@ function daemons() {
   put("FRM/R1C3H Horizon/syncups/Worlds/W1D2-game.mp3", "ID3");
   put("FRM/R1C3H Horizon/syncups/Worlds/notes.json", "{}");
   put("FRM/R1C3H Horizon/syncups/Elsewhere/W1D1.json", sync(1, "2026-12-14"));
+  const one = (manager: string, live: boolean, group: string) => JSON.stringify({ draft: true, cycle: "R1C3H", long: "Revolution 1, Cycle 3 (Horizon)", week: 1, day: 1,
+    date: "2026-12-14", manager, report: "game", group, live, briefs: { report: "The game lane's own work. In progress: T-1 the pier.", manager: "x" }, last: "",
+    lines: [{ speaker: "game", text: "Hi! The pier, mostly.", face: "glad" }], about: live ? "" : "the pier", commitments: [] });
+  put("FRM/R1C3H Horizon/oneones/navigator-game.json", one("navigator", true, "NAVIGATORS"));
+  put("FRM/R1C3H Horizon/oneones/audio-game.json", one("audio", false, "CONDUCTORS"));
+  put("FRM/R1C3H Horizon/oneones/audio-game.mp3", "ID3");
+  put("FRM/R1C3H Horizon/oneones/Bad Name.json", one("audio", false, "CONDUCTORS"));
   return root;
 }
 
@@ -46,7 +54,11 @@ test("a ShowCase a cycle, newest first, with its HEADING and what it covered; a 
   assert.equal(s[2].covers, "3 tickets: a room, colour by song");
   assert.equal(s[2].href, "/frm/FRM/R1C1F%20Forward/demo.html");
   assert.deepEqual(c.rows("feedback").map((r) => [r.id, r.href]), [["feedback:R1C1F", "/frm/FRM/R1C1F%20Forward/retro.html"]]);
-  for (const k of ["oneones", "parallax", "adhoc"] as const) assert.deepEqual(c.rows(k), []);
+  for (const k of ["parallax", "adhoc"] as const) assert.deepEqual(c.rows(k), []);
+  assert.deepEqual(c.rows("oneones").map((r) => r.id).sort(), ["oneones:R1C3H-audio-game", "oneones:R1C3H-navigator-game"]);
+  assert.equal(c.oneone("R1C3H", "../oneones/audio-game"), null);
+  assert.ok(c.oneoneAudio("R1C3H", "audio-game.mp3"));
+  assert.equal(c.oneoneAudio("R1C3H", "navigator-game.mp3"), null);
   assert.deepEqual(new Ceremonies({ root: join(tmpdir(), "no-such-daemons") }).rows("showcases"), []);
 });
 
@@ -119,6 +131,7 @@ test("over HTTP: signed out is refused; NEW is yours alone; a 1:1 is an admin's"
     assert.equal((await it.get("/api/ceremonies/oneones")).status, 404);
     assert.ok(!(await (await it.get("/api/ceremonies")).json()).items.some((i: { kind: string }) => i.kind === "oneones"));
     assert.equal((await me.get("/api/ceremonies/oneones")).status, 200);
+    assert.equal((await (await me.get("/api/ceremonies/oneones")).json()).rows.length, 2);
     assert.equal((await me.get("/api/ceremonies/nothing")).status, 404);
     assert.equal((await me.post("/api/ceremonies/seen", { ids: "everything" })).status, 400);
 
@@ -165,5 +178,47 @@ test("E-93 over HTTP: your raised hand is answered by the seat's daemon, from it
     assert.equal((await fetch(base + "/api/syncup/ask", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: "{}" })).status, 401);
     const got = (await (await fetch(base + "/api/syncup/R1C3H/Worlds/W1D2", { headers: { authorization: `Bearer ${agent.secret}` } })).json()).syncup;
     assert.deepEqual(got.seats.map((x: { daemon: string | null; sprite: number | null }) => [x.daemon, x.sprite]), [["BOOTROM", 7], [null, null]]);
+  } finally { server.close(); }
+});
+
+test("E-96 to E-98 over HTTP: a 1:1 is an admin's; with you, live: you say, it answers, and the end goes to the log", async () => {
+  const root = daemons(), web = mkdtempSync(join(tmpdir(), "eud-11-"));
+  mkdirSync(join(root, "gfx/daemons"), { recursive: true }); writeFileSync(join(root, "gfx/daemons/bootrom_front.png"), "png");
+  writeFileSync(join(web, "cards.json"), JSON.stringify({ type_colours: {}, cards: { 7: { name: "BOOTROM", number: "007", types: ["A"], category: "x", art: { front: "gfx/daemons/bootrom_front.png" } } } }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  const agent = await accounts.make(admin, "game", "agent", false, 7);
+  const asked: any[] = [], ran: string[][] = [];
+  const speaker = new Speaker({ hub: null, lane: async () => null, waiting: async () => [], daemon: () => null,
+    ask: async (_m, path, body) => { asked.push({ path, ...JSON.parse(body) }); return new Response(JSON.stringify({ answer: "The pier is close." })); } });
+  const server = makeServer({ accounts, avatars: new Avatars(join(web, "cards.json"), root), web, ceremonies: new Ceremonies({ root }), speaker,
+                              live: new LiveOneOnes(join(web, "live.json")), oneonePy: async (a) => { ran.push(a); return "wrote it"; }, log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const cookie = (await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) }))
+    .headers.get("set-cookie")!.split(";")[0];
+  const post = (p: string, b: object, h: Record<string, string> = { cookie }) => fetch(base + p, { method: "POST", headers: { "content-type": "application/json", origin: base, ...h }, body: JSON.stringify(b) });
+  try {
+    assert.equal((await fetch(base + "/api/oneone/R1C3H/audio-game", { headers: { authorization: `Bearer ${agent.secret}` } })).status, 403);   // not an admin's
+    const got = (await (await fetch(base + "/api/oneone/R1C3H/navigator-game", { headers: { cookie } })).json()).oneone;
+    assert.deepEqual([got.who.report.name, got.who.report.sprite, got.live], ["BOOTROM", 7, true]);
+    assert.equal(await (await fetch(base + "/api/oneone/R1C3H/audio-game.mp3", { headers: { cookie } })).text(), "ID3");
+    assert.equal((await post("/api/oneone/say", { cycle: "R1C3H", pair: "audio-game", said: "hi" })).status, 409);   // made ahead
+    const r = await (await post("/api/oneone/say", { cycle: "R1C3H", pair: "navigator-game", said: "How is the pier?" })).json();
+    assert.equal(r.text, "The pier is close.");
+    assert.match(asked[0].about, /T-1 the pier/);
+    assert.match(asked[0].how, /one-to-one meeting with your manager, a person/);
+    const now = (await (await fetch(base + "/api/oneone/R1C3H/navigator-game", { headers: { cookie } })).json()).oneone.now;
+    assert.deepEqual(now.talk.map((t: { said: string }) => t.said), ["How is the pier?"]);
+    const end = await (await post("/api/oneone/end", { cycle: "R1C3H", pair: "navigator-game", notes: "game: the pier by Friday" })).json();
+    assert.equal(end.live.notes, "game: the pier by Friday");
+    assert.equal(end.noted, false);                                                   // no company log here
+    assert.equal((await post("/api/oneone/say", { cycle: "R1C3H", pair: "navigator-game", said: "again" })).status, 409);   // ended
+    assert.equal((await post("/api/oneone/request", { report: "game", manager: "audio" })).status, 202);
+    assert.deepEqual(ran[0], ["--request", "game", "--with", "audio", "--write", "--again", "--voice"]);
+    assert.equal((await post("/api/oneone/request", { report: "../x" })).status, 400);
+    assert.equal((await post("/api/oneone/request", { report: "game" }, { authorization: `Bearer ${agent.secret}` })).status, 403);
   } finally { server.close(); }
 });
