@@ -22,6 +22,8 @@
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/away  (signed in) PR 30: time away asked for or approved, its place and what the trip cost, for SOCIAL
 //   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
+//   POST /api/company {reporting: conductor | navigator}   (admin) E-95: who the engineers report to, for the 1:1s (company.ts)
+//   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
 //   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
@@ -104,7 +106,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, type Fields } from "./company.ts";   // E-59
+import { company, type Fields, lines, type Reporting } from "./company.ts";   // E-59, E-95
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
@@ -202,6 +204,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
                         ceremonies?: Ceremonies | null; seen?: Seen | null;   // E-90
+                        reporting?: Reporting | null;   // E-95
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -450,7 +453,8 @@ export function makeServer(o: Options): Server {
                             cookie: (n) => cookie(req, n), json: (v, status) => json(res, v, status), headers: HEADERS });
     }
     // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
-    const logAt = path === "/api/company/log" || path === "/api/company/available";
+    const logAt = path === "/api/company/log" || path === "/api/company/available" || path === "/api/company/lines";   // E-95: lines, for tools/oneone.py
+    const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence()) });
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
                                         ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
@@ -458,7 +462,7 @@ export function makeServer(o: Options): Server {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no lane's.", 403);
-      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : { you: lane, ...o.companyLog.view({ lane }) });
+      if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : path === "/api/company/lines" ? linesNow(o.companyLog) : { you: lane, ...o.companyLog.view({ lane }) });
       if (method !== "POST" || path !== "/api/company/log") return notFound(res);
       const b = await read(req);
       o.companyLog.asLane(lane, b);
@@ -915,7 +919,14 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, { ...company(o.accounts, o.fields), ...(o.hours ? { hours: o.hours.view() } : {}) });
+      return json(res, { ...company(o.accounts, o.fields), ...(o.hours ? { hours: o.hours.view() } : {}), ...(o.companyLog ? { reporting: linesNow(o.companyLog) } : {}) });
+    }
+    if (path === "/api/company" && method === "POST" && body.reporting !== undefined) {   // E-95: who the engineers report to
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.reporting) throw new Refused("This site keeps no reporting lines.", 503);
+      const to = o.reporting.set(body.reporting);
+      log(`${addr} ${me.name} has the engineers report to the ${to}`);
+      return json(res, { reporting: o.companyLog ? linesNow(o.companyLog) : { engineers: to, lines: [] } });
     }
     if (path === "/api/company" && method === "POST" && body.hours !== undefined) {   // E-88: the working hours, and FERMATA
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
