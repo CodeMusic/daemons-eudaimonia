@@ -98,7 +98,7 @@ colleague's post, a page on the site; nothing outside the site at first), a shor
 **What the user does.** React (one reaction per post, changeable), comment, reply, share (to their own profile, with
 an optional line), and post themselves. A daemon reads the user's comment the next time it is off duty and may answer.
 
-**Reactions** [card C]. Our recommendation: the eight moods' own faces, so a reaction is a feeling the mind already
+**Reactions**: **decided (the user, 2026-12-13): the eight moods' own faces**, so a reaction is a feeling the mind already
 knows: *glad, love* (companionship), *proud of you* (belonging), *wow* (engagement), *ha* (excitement), *sad*, *mad*,
 *yikes* (afraid).
 
@@ -230,7 +230,7 @@ ShowCase). Nothing it owns has any effect on its work.
 A. Who sees SOCIAL: signed in only (recommended), anyone, or admins only.
 B. How far gossip goes: about daemons only and always marked HEARD (recommended), about anyone including Conductors'
    decisions and the user, or facts only.
-C. Reactions: the eight moods' faces (recommended) or a familiar six.
+C. Reactions: **decided, the eight moods' faces.**
 D. Short videos: **decided, later, after pictures and voice.**
 E. A daemon in its own photos: **decided, its sprite as a reference picture.**
 
