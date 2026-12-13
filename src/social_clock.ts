@@ -205,6 +205,22 @@ export function feelings(h: Happened, since: number, now: number, seen: { friend
   return out;
 }
 
+/** who is off duty: everyone, outside THE COMPANY's hours or when the DUTY toggle sends them home (hours.ts); inside them,
+ *  a lane whose own HR shift or time off says so (company_log.ts available()). A lane not named is on. */
+export function offDuty(company: { on: boolean }, lanes: Record<string, { on: boolean }>, all: string[]): Record<string, { on: boolean }> {
+  return Object.fromEntries(all.map((l) => [l, { on: company.on && (lanes[l]?.on ?? true) }]));
+}
+
+export type CheckIn = "SOD" | "EOD";
+/** the chance a daemon posts at the start or end of the working day (the user, 2026-12-13: "a prob grid, where it is likely
+ *  it will, but it is still their choice"). Likely for everyone; outgoing, engaged or restless daemons more so, a low one less. */
+export function checkInChance(m: Mind, kind: CheckIn): number {
+  const { E, O, C } = m.nature, md = m.mood;
+  const p = 0.7 + E / 40 + (kind === "SOD" ? md.excitement / 40 + C / 60 : md.engagement / 40 + O / 60) + m.restless / 60
+    + md.companionship / 60 - Math.max(0, md.sad) / 50 - Math.max(0, md.afraid) / 60;
+  return Math.max(0.35, Math.min(0.95, p));
+}
+
 /** the hour at home */
 export function homeHour(at: number, zone: string): number {
   const h = new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", hour: "2-digit" }).format(at);
@@ -282,6 +298,37 @@ export class SocialClock {
       } catch { return null; }
     }
     return null;
+  }
+
+  private wasOn: boolean | null = null;
+  /** THE COMPANY's day turning (hours.ts, the DUTY toggle too): on to off is the end of the day, off to on its start, and
+   *  every daemon gets a check-in. Called often (each minute); it does something only when the day turns. */
+  async watch(on: boolean): Promise<string[]> {
+    const was = this.wasOn;
+    this.wasOn = on;
+    if (was === null || was === on) return [];
+    return this.checkIns(on ? "SOD" : "EOD");
+  }
+
+  /** a check-in for every daemon: each draws against its own chance, from its nature and mood, and posts if it chooses to */
+  async checkIns(kind: CheckIn): Promise<string[]> {
+    const did: string[] = [];
+    if (!this.o.ask) return did;
+    for (const d of this.o.daemons()) {
+      const m = await this.mind(d);
+      const chance = checkInChance(m, kind), r = this.rnd();
+      if (r >= chance) { did.push(`${d.lane}: kept its ${kind} to itself (${Math.round(chance * 100)}%)`); continue; }
+      const topic = kind === "SOD" ? "the start of your working day: how you feel going in, and one small thing you look forward to"
+        : "the end of your working day: how it went, in a line, and what you will do with your evening";
+      const ask = postAsk(d, m, { topic, mark: null, aboutName: null, picture: false, place: null });
+      const said = await this.words(d, ask.how + " Say only what your mood and day say; nothing private about anyone.", ask.about, 120);
+      if (!said) continue;
+      try {
+        const id = this.o.social.makePost(`lane:${d.lane}`, { words: readPost(said).words || (kind === "SOD" ? "Morning." : "That's the day.") });
+        did.push(`${d.lane}: ${kind} posted ${id}`);
+      } catch (e) { did.push(`${d.lane}: ${kind} not posted (${(e as Error).message})`); }
+    }
+    return did;
   }
 
   /** one tick: what happened goes back to the minds; then each daemon off duty may do one thing */

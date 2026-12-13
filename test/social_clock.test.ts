@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { px, type Db } from "../src/praxis.ts";
 import { Social } from "../src/social.ts";
-import { accepts, band, draw, readBuy, tripBand, tripPlace, type Away, type Money, faceOf, feelings, homeHour, leanings, mindOf, pick, quiet, readPost, SocialClock, DIALS, type Ask, type Mind } from "../src/social_clock.ts";
+import { accepts, band, checkInChance, offDuty, draw, readBuy, tripBand, tripPlace, type Away, type Money, faceOf, feelings, homeHour, leanings, mindOf, pick, quiet, readPost, SocialClock, DIALS, type Ask, type Mind } from "../src/social_clock.ts";
 
 const make = (now: () => number) => new Social(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia", now }), { now });
 const mind = (o: Partial<{ nature: Partial<Mind["nature"]>; mood: Partial<Mind["mood"]>; restless: number }> = {}): Mind => mindOf({
@@ -193,4 +193,39 @@ test("a person's comment on a daemon's post is answered, as a reply", async () =
   const replies = s.view("person:admin").posts.find((p) => p.id === post)!.comments.filter((x) => x.reply === c);
   assert.equal(replies.length, 1);
   assert.deepEqual([replies[0].by, replies[0].words], ["lane:game", "Mint, always."]);
+});
+
+test("off duty: outside THE COMPANY's hours or sent home, everyone; inside them, a lane's own shift or time off", () => {
+  const lanes = ["game", "art", "audio"];
+  assert.deepEqual(offDuty({ on: false }, { game: { on: true } }, lanes), { game: { on: false }, art: { on: false }, audio: { on: false } });
+  assert.deepEqual(offDuty({ on: true }, { game: { on: false }, art: { on: true } }, lanes), { game: { on: false }, art: { on: true }, audio: { on: true } });
+});
+
+test("start and end of day: likely to post, more so for the outgoing, less for a low one, and never certain", () => {
+  const plain = checkInChance(mind(), "EOD");
+  assert.ok(plain >= 0.6 && plain < 0.95);
+  assert.ok(checkInChance(mind({ nature: { E: 9 }, mood: { engagement: 8 } }), "EOD") > plain);
+  assert.ok(checkInChance(mind({ nature: { E: -9 }, mood: { sad: 9 } }), "SOD") < plain);
+  assert.ok(checkInChance(mind({ nature: { E: -10 }, mood: { sad: 10, afraid: 10 } }), "SOD") >= 0.35);
+  assert.ok(checkInChance(mind({ nature: { E: 10, O: 10 }, mood: { engagement: 10, companionship: 10 }, restless: 10 }), "EOD") <= 0.95);
+});
+
+test("the day turning gives every daemon a check-in; most post, each its own choice", async () => {
+  let t = Date.UTC(2026, 11, 13, 17);
+  const s = make(() => t);
+  const lanes = ["game", "art", "audio", "story", "hub", "docs"];
+  const ask: Ask = async (_m, p, b) => p === "/api/ai/say"
+    ? Response.json({ answer: JSON.parse(b!).about.includes("end of your working day") ? "Long day. Soup tonight." : "Morning. Coffee first." })
+    : Response.json({ state: { nature: { E: 4 }, mood: { engagement: 4 } } });
+  const clock = new SocialClock({ social: s, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 11, ask,
+    daemons: () => lanes.map((lane, i) => ({ lane, species: i + 1, name: lane })), off: () => ({}) });
+  assert.deepEqual(await clock.watch(true), []);              // the first look only learns the day
+  assert.deepEqual(await clock.watch(true), []);              // nothing turned
+  const eod = await clock.watch(false);
+  assert.equal(eod.length, lanes.length);
+  const posted = eod.filter((x) => x.includes("EOD posted")).length;
+  assert.ok(posted >= 3, eod.join("\n"));
+  assert.ok(s.view("person:admin").posts.every((p) => p.words === "Long day. Soup tonight."));
+  t += 8 * 3_600_000;
+  assert.ok((await clock.watch(true)).some((x) => x.includes("SOD posted")));
 });

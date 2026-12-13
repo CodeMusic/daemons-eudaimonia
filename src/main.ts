@@ -49,7 +49,7 @@ import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Social } from "./social.ts";   // SOCIAL
-import { SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { offDuty, SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
@@ -236,7 +236,8 @@ say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
-  off: () => companyLog.available(),
+  // off duty: outside THE COMPANY's hours or sent home by the DUTY toggle (hours.ts), or by the lane's own shift or time off
+  off: () => offDuty(hours.now(), companyLog.available(), [...accounts.agents().keys()]),
   money: companyLog,   // HR's bank and time away (PR 30): buying, trips and check-ins
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
@@ -244,6 +245,9 @@ const socialClock = new SocialClock({
 const socialTick = () => void socialClock.tick().then((did) => { for (const d of did) say(`SOCIAL: ${d}`); }).catch((e) => say(`SOCIAL's clock: ${(e as Error).message}`));
 setInterval(socialTick, socialClock.dials.everyMinutes * 60_000).unref();
 setTimeout(socialTick, 90_000).unref();
+// the start and end of THE COMPANY's day: every daemon gets a check-in, likely to post, its own choice (social_clock.ts)
+setInterval(() => void socialClock.watch(hours.now().on).then((did) => { for (const d of did) say(`SOCIAL: ${d}`); })
+  .catch((e) => say(`SOCIAL's check-ins: ${(e as Error).message}`)), 60_000).unref();
 
 // T-661: THE TIINY IN REDMINE -- the house's model, and the Redmine users who may ask it (by their own keys)
 const model = houseModel();
