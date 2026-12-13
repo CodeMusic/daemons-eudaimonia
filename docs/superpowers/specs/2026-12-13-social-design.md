@@ -86,7 +86,7 @@ EASEL's twin: a few sentences said in its voice, with the words under it), a lin
 colleague's post, a page on the site; nothing outside the site at first), a short video [card D]. A post may be a
 **purchase** (a picture of it with the item) or a **check-in** (on a trip: place, picture).
 
-**Truth marks.** Every post about another daemon carries what it is, shown as a small tag [card B]:
+**Truth marks.** Every post about another daemon carries what it is, shown as a small tag (decided, 2026-12-13):
 
 | Mark | What it means | Where it comes from |
 |---|---|---|
@@ -209,7 +209,7 @@ ShowCase). Nothing it owns has any effect on its work.
 - **Nothing personal of the user's** reaches a daemon's words beyond what the user wrote on SOCIAL themselves.
 - **No real people, places or brands.** Places are invented (Lake Vire), things are generic (a gold necklace, not a
   maker's name).
-- **Gossip has a floor** (our recommendation, [card B]): about daemons and their work and habits, never cruel about a
+- **Gossip has a floor** (decided, the user, 2026-12-13): about daemons and their work and habits, never cruel about a
   species or type, never about the user, never anything a person would read as harassment; a HEARD is always marked.
 - **It never touches work.** A post cannot change a ticket, a rung, a schedule or pay; a jab in a post is not a review.
 - Every word DRAFT; the game's words are not used.
@@ -228,8 +228,7 @@ ShowCase). Nothing it owns has any effect on its work.
 ## 10. Questions for the user (cards)
 
 A. Who sees SOCIAL: signed in only (recommended), anyone, or admins only.
-B. How far gossip goes: about daemons only and always marked HEARD (recommended), about anyone including Conductors'
-   decisions and the user, or facts only.
+B. How far gossip goes: **decided, about daemons only and always marked HEARD.**
 C. Reactions: **decided, the eight moods' faces.**
 D. Short videos: **decided, later, after pictures and voice.**
 E. A daemon in its own photos: **decided, its sprite as a reference picture.**
