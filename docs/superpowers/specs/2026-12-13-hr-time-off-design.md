@@ -212,4 +212,6 @@ Private as `PAY` and `AWAY` are today: a lane reads only its own; the user reads
   `recalled`, `away()` and `GET /api/company/away`. There are no pushed trip events: `away()` gives each trip's `now`
   (ahead, away, over), and SOCIAL watches it move.
 
-Still asked: **E.** what SOCIAL may see of a vacation (built as recommended: signed in, no reason, no pay).
+- **E. What SOCIAL sees of a vacation**: its dates and place, when signed in; never its reason; sick days only as away.
+
+All five are decided. The rest (section 9's rows 1 to 6) is built once the user approves this PR.
