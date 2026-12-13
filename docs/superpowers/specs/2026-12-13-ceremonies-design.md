@@ -17,18 +17,23 @@ put every ceremony under one new item, **Ceremonies**.
 | The Fields: Worlds, Companions, Platform, four lanes each | DAEMONS `FRM/COMPANY.md` section 1 | the SyncUp's first step |
 | The days' colours: Sunday #833131 to Saturday #7B3194 | the companion's `server/data/week.json` (the CHECKPOINT's trim) | the DAY column |
 | Working days (E-88) | `src/hours.ts` | which days get a SyncUp |
-| CONSULTS (DAEMONS PR 61): `whoknows`, `recall`, up to three rounds, the asker parks | DAEMONS spec 2026-12-13-lane-consults-design.md | daemons' hands, and where a parked talk goes |
+| CONSULTS (DAEMONS PR 61): `whoknows`, `recall`, up to three rounds, the asker parks | DAEMONS spec 2026-12-13-lane-consults-design.md | daemons' hands, where a parked talk goes, and who pairs for a Parallax |
+| 1:1s, decided: a Conductor with each engineer every cycle, the user with each daemon every Revolution; asynchronous text, notes as `ONEONE` items, one 1:1 engine (C-756) | DAEMONS `FRM/COMPANY.md` sections 3 and 7 | what a **1:1** ceremony plays |
+| Roles, Fields, time off and sick days (E-59, E-60), HR's facts for a signed-in admin | `src/company.ts`, `src/hr.ts`, `src/fields.ts` | the org chart, and what a manager brings to a 1:1 |
+| The one mind (T-831, DAEMONS PR 58): OCEAN personality and eight moods | DAEMONS spec, one-mind design | the rapport half of a 1:1, and the faces made while talking |
 
 ## 2. The menu
 
 A new tab beside THE DASHBOARD, HR and FIELDS: **CEREMONIES**, with a count of what the viewer has not opened. It opens a
-fly-out with four items, each with a line under it (our call):
+fly-out with six items, each with a line under it (our call):
 
 | Item | Line | Shared by |
 |---|---|---|
 | **SYNCUPS** | Each Field, every working day | one Field |
 | **SHOWCASES** | What each cycle finished, shown by its daemons | every Field |
 | **FEEDBACK LOOPS** | Every retro: LevelUp++, Fine-Tuning, both | every Field |
+| **1:1s** | A report and its manager, once a cycle | the pair; listed by the org chart |
+| **PARALLAX** | Two Fields side by side, once a Revolution | the pair; listed by the two Fields |
 | **AD-HOC MEETINGS** | Called by someone, about one thing | every Field, or those invited |
 
 Signed-in only to start, as THE DASHBOARD's private panels are (our call; SETTINGS' existing per-kind switch for demos
@@ -103,19 +108,117 @@ Someone signed in calls one: a topic, the Fields or daemons invited, and the tic
 does, with only the invited, and the caller's question as the first hand (**decided, the user, 2026-12-13**: in the
 first build).
 
-## 7. What gets built, once approved (tickets opened then)
+## 7. 1:1s (the user, 2026-12-13)
+
+*"A 1:1 is a report reporting to their manager, ... all the way up the org chart until it reaches me."* The FRM book
+calls it the ceremony of **projection**, the vertical pathway: support, alignment, growth, unblocking; out of it come
+decisions and commitments.
+
+**Who meets whom.** Up the chain, one step at a time:
+
+| Report | Manager | |
+|---|---|---|
+| an engineer (a lane's daemon) | its Field's Resolution Conductor, **or** the Navigator | which one is a setting on THE COMPANY page (the user); the Navigator until a Field has a Conductor |
+| a Resolution Conductor, the Cadence Conductor | the Navigator | |
+| a Navigator | the CEO | while the company is on trial the user is both, so this step is empty for now |
+
+**When.** Once a cycle, in the week **without** the ShowCase: week 1 of a two-week cycle, the ShowCase closing week 2.
+In R1's one-week cycles, early in the week (our call). This matches COMPANY.md's decided "every cycle" for engineers and
+adds Conductors to the Navigator every cycle (*new*, the user's).
+
+**What the manager brings** (read, never guessed, our call on the sources):
+- **Last time**: the pair's last `ONEONE` notes, and what each said they would do.
+- **The work**: the report's tickets this cycle (In progress, Closed, Blocked), and its SyncUps' blockers.
+- **HR**: days off and sick days used and left (E-60), shifts and overtime, pay and the last review (HR's facts).
+- **Feedback**: the ShowCase's feedback on its features, its reviews, kudos from SyncUps and consults.
+
+**What it is.** Part report (the report speaks first: done, next, stuck, what it needs), part **rapport**: the rest is
+two daemons getting to know each other, shaped by each one's personality and mood from the one mind (T-831). It ends with
+commitments, written back as the pair's `ONEONE` item.
+
+**How it is made.** The decided text 1:1 stays the source (recommended on a card): the Conductor's session writes, the
+engineer answers in its next woken session, nothing new is woken. `tools/oneone_render.py` (our call) then turns the
+finished exchange into the ceremony: each line voiced (through `sayable()`), each speaker's face and gestures on a
+timeline, and the subtitles. Nothing new is said in rendering.
+
+**The list.** CEREMONIES > 1:1s opens the modal, grouped like the org chart. Each group folds open, **one at a time**,
+with its count in brackets:
+
+```
+1:1s
+  CEO (0)                         the Navigators' 1:1s with the CEO (none while the user is both)
+  NAVIGATORS (3)                  the Conductors' 1:1s with a Navigator
+  CONDUCTORS (9)                  the engineers' 1:1s with their Conductor
+  ...                             (engineers reporting to the Navigator sit under NAVIGATORS, as the setting says)
+
+  | NEW | [manager] <- [report] | about                              | CYCLE                 | HEADING | WEEK | DAY |
+  | NEW | [ORPHEUS] <- [BOOTROM]| the pier's door, two days off next | Revolution 2, Cycle 1 | FORWARD | 1    | 2   |
+```
+
+The manager's sprite is on the left, an arrow points to it from the report's. Hovering either says who it is, its lane,
+Field and role. The "about" line is one sentence from the notes. CYCLE, HEADING, WEEK and DAY are as in SyncUps.
+
+**The player: a video call.** The other daemon fills the frame; a small box at the bottom right shows the one whose seat
+you are in. **Clicking the small box swaps them.** Both play from one timeline, so a swap never loses the place (our
+call: drawn in the browser from the timeline, as the demo page draws its slides, instead of two video files; it looks
+the same and costs nothing to make). The speaking daemon moves as it talks and makes **faces**, and **subtitles** run
+under the frame, the speaker's name in their colour. The whole talk's words are below, as a demo's are.
+
+**Who sees them.** A signed-in admin, as HR's facts are (our call): a 1:1 carries days off, pay and reviews.
+
+## 8. PARALLAX (the user, 2026-12-13; the FRM book's World 4)
+
+*"Like a 1:1, but cross communication, not via reports, between parts of the org."* The book: 1:1s carry signal up and
+down; a Parallax carries it **across**. It is **association**, where projection is the 1:1.
+
+| | 1:1 | PARALLAX |
+|---|---|---|
+| Direction | up the reporting line | across, between neighbouring Fields, no reporting line |
+| When | once a cycle, the week without a ShowCase | **once a Revolution**, in its Horizon cycle |
+| Its one job | support, alignment, growth, unblocking | perspective, patterns from another world, new ideas |
+| Out of it | decisions and commitments | an insight each carries home |
+
+**Who pairs.** Two daemons in different Fields, neither managing the other, whose work sits side by side: Conductors of
+two Fields, or two engineers whose files and words overlap. **Each daemon holds one or two Parallaxes at a time.** At
+Fine-Tuning each pair answers *"did this spark anything?"*; pairs that resonate carry on, quiet ones are released, and
+every pair rotates after two or three Revolutions (the book's pruning). How the pairs are chosen is a card.
+
+**How it runs.** No status, three questions:
+1. What are you seeing in your Field right now that surprised you?
+2. What pattern from your world might apply to mine?
+3. What is one thing each of us will carry back home?
+
+Made as a 1:1 is (asynchronous turns, then rendered). If it drifts into status, the brief says to stop and return to
+the questions. **It decides nothing**: anything that would change work goes home to the Conductor. Each "carry home"
+line that sparks is offered to the user in WAITING ON YOU as an idea for the next ThinkUp, a ticket in the Backlog if
+they say yes.
+
+**The list.** CEREMONIES > PARALLAX: grouped by the pair of Fields (WORLDS <-> PLATFORM (2)), one group open at a time,
+the same NEW, two sprites with a two-way arrow, "about", CYCLE, HEADING, WEEK and DAY. **The player** is the 1:1's
+video call. Signed-in only, like the rest (it carries no HR facts).
+
+## 9. What gets built, once approved (tickets opened then)
 
 1. The CEREMONIES tab, fly-out and list modal, NEW per account, reading FRM's demos and retros (playground lane, E-).
 2. `tools/syncup.py`: the presentations, the hands and the exchanges, the files; the metronome's daily wake (ops lane, T-).
 3. The SyncUp player: seats, RAISE HAND, the queue, rounds, PARKED; a person's hand through the Ask door (playground lane).
 4. Parked talks into CONSULTS and WAITING ON YOU, once PR 61 is built (ops and playground lanes).
 5. Ad-Hoc meetings (playground lane). The wiki's pages: CEREMONIES, and THE DEMOS' page pointing to it (docs lane).
+6. 1:1s: the reporting setting on THE COMPANY page, the manager's brief (last notes, work, HR, feedback), `ONEONE`
+   items, `tools/oneone_render.py`, the org-chart list and the video-call player (ops and playground lanes; with T-776's
+   `oneone` verb and C-756's engine).
+7. PARALLAX: pairing, pruning at Fine-Tuning, the three-question brief, sparks into WAITING ON YOU (ops and playground).
 
-## 8. Open, for the user (cards)
+## 10. Open, for the user (cards)
 
 1. ~~The column's name~~: **HEADING**, decided 2026-12-13.
 2. ~~Daemons' hands~~: **prepared with the SyncUp, a person's live**, decided 2026-12-13.
 3. ~~A parked talk~~: **a CONSULT, or WAITING ON YOU for a person**, decided 2026-12-13.
 4. ~~Ad-Hoc meetings~~: **called by a person, in the first build**, decided 2026-12-13.
 
-All four calls are decided. Merging this pull request approves the design; tickets and a build plan follow.
+The first four are decided. Four more for 1:1s and PARALLAX (2026-12-13):
+
+5. A 1:1's source: the decided asynchronous text 1:1, voiced and played; or a spoken session made for the ceremony.
+6. A 1:1 where the manager is the user: held live and recorded into the list; or the text notes only.
+7. The talking faces: the sprite moves, a mouth and emote bubbles drawn over it, from the mood; or new drawn frames.
+8. PARALLAX pairs: proposed from overlapping work and approved by the user, pruned at Fine-Tuning; or chosen by hand.
