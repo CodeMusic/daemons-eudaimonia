@@ -20,6 +20,7 @@
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
+//   GET  /api/company/away  (signed in) PR 30: time away asked for or approved, its place and what the trip cost, for SOCIAL
 //   GET  /api/company/available  (the same) which lanes are on shift now, and the company's working hours (E-88)
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
@@ -715,6 +716,11 @@ export function makeServer(o: Options): Server {
       if (!o.hr) return json(res, { hr: null });
       const a = who && !who.limited ? who.account : null, v = o.hr.view(!!a?.admin && a.kind === "person"), agents = o.accounts.agents();
       return json(res, { hr: { ...v, cadence: { daemon: v.cadence, daemonName: v.cadence == null ? null : o.avatars.daemon(v.cadence)?.name ?? null }, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null }; }) } });
+    }
+    if (path === "/api/company/away" && method === "GET") {   // PR 30: who is away, when and where, for SOCIAL; never why, never pay
+      if (!inside) throw new Refused("Sign in first.", 401);
+      if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
+      return json(res, { away: o.companyLog.away() });
     }
     if (path === "/api/tests" && method === "GET")
       return json(res, o.tests ? { tests: await o.tests.view() } : { tests: null, why: "This site reads no tests." });

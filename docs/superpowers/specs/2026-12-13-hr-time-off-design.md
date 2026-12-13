@@ -202,10 +202,14 @@ Private as `PAY` and `AWAY` are today: a lane reads only its own; the user reads
 | 5 | `GET /api/company/away` for SOCIAL | `src/server.ts` |
 | 6 | DAEMONS `FRM/COMPANY.md` sections 6 to 8 brought in line | DAEMONS |
 
-## 10. Asked (cards in front of the user)
+## 10. Decided (the user, 2026-12-13, by card)
 
-- **A.** Who sees WORK AND PAY.
-- **B.** When a Conductor starts approving its engineers' time off.
-- **C.** What makes a daemon call in sick before T-787.
-- **D.** How many vacation days a daemon year.
-- **E.** What SOCIAL may see of a vacation.
+- **A. Who sees WORK AND PAY**: signed-in only, all of it (wage, bank, days off, sick calls).
+- **B. When a Conductor approves**: once it earns the `approve-time-off` rung; until then its engineers' requests come to the user.
+- **C. Sick before T-787**: real causes, by THE METRONOME (its machine down, or its last two sessions failed).
+- **D. Vacation days**: 10 a daemon year, a dial.
+- **Built ahead of the rest** (the user chose it, for SOCIAL): `SPEND`, `bank()`, `AWAY.where` with `withdrawn` and
+  `recalled`, `away()` and `GET /api/company/away`. There are no pushed trip events: `away()` gives each trip's `now`
+  (ahead, away, over), and SOCIAL watches it move.
+
+Still asked: **E.** what SOCIAL may see of a vacation (built as recommended: signed in, no reason, no pay).
