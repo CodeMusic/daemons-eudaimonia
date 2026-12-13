@@ -9,6 +9,7 @@
 <title>EUDAIMONIA</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/social.css">
+<link rel="stylesheet" href="/resonance.css">
 <script type="module" src="/app.js"></script>
 <script type="module" src="/egg.js"></script>
 <script type="module" src="/spot.js"></script>
@@ -24,6 +25,7 @@
 <script type="module" src="/duty.js"></script>
 <script type="module" src="/hr.js"></script>
 <script type="module" src="/social.js"></script>
+<script type="module" src="/resonance.js"></script>
 <script type="module" src="/ceremonies.js"></script>
 <script type="module" src="/merges.js"></script>
 </head>
@@ -69,7 +71,12 @@
       <div id="ceremonies-menu" class="fly-menu" role="menu" aria-label="CEREMONIES" hidden></div>
     </div>
     <button id="tab-social" class="chip" aria-pressed="false" hidden>SOCIAL</button>
+    <button id="tab-resonance" class="chip" aria-pressed="false" hidden>RESONANCE</button>
   </nav>
+  <section id="resonance" class="dashboard" aria-labelledby="resonance-title" hidden>
+    <h2 id="resonance-title" class="visually-hidden">RESONANCE</h2>
+    <div id="resonance-body"></div>
+  </section>
   <section id="social" class="dashboard" aria-labelledby="social-title" hidden>
     <h2 id="social-title" class="visually-hidden">SOCIAL</h2>
     <div id="social-body"></div>

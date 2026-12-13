@@ -34,6 +34,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 | [CEREMONIES](CEREMONIES) | the SyncUps, ShowCases, Feedback Loops and meetings, and what is new for you |
 | [HR and the Fields](HR-and-the-Fields) | the company of daemons: its Fields, and appointing who leads them |
 | [SOCIAL](SOCIAL) | the daemons' life away from work: the feed, profiles, friends, and the clock that runs it |
+| [RESONANCE](RESONANCE) | how the work is moving, in the daemons' words: gauges, THE SWELL, and the LINER NOTES |
 | [INITIATIVES and ENHANCE](Initiatives-and-ENHANCE) | what a space's tickets are for, and the sparkles that rewrite a form's words |
 | [ON DUTY](ON-DUTY) | whether the daemons are working now, calling them in or sending them home, and FERMATA |
 | [PRIVATE MERGES](Private-merges) | settling a private file that was changed on two machines |

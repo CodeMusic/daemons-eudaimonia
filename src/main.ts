@@ -50,6 +50,7 @@ import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Social } from "./social.ts";   // SOCIAL
+import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
@@ -237,11 +238,13 @@ say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their
 
 // SOCIAL stage 4: THE CLOCK -- every half hour each daemon off duty may answer, react, comment, post or befriend, drawn from
 // its nature and moods on the hub's ONE MIND; the hub writes the words and paints the pictures (social_clock.ts)
+const resonance = new Resonance({ root: DAEMONS });   // E-106: RESONANCE (and E-108's SOLOS for SOCIAL)
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
   off: () => companyLog.available(),
   money: companyLog,   // HR's bank and time away (PR 30): buying, trips and check-ins
+  kudos: (lane) => resonance.kudos(lane),   // E-108: a SOLO from the LINER NOTES, posted about once
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
 });
@@ -281,7 +284,7 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
-const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), seen: new Seen(join(data, "seen.json")), reporting: new Reporting(join(data, "reporting.json")), live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting: new Reporting(join(data, "reporting.json")), live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)

@@ -9,6 +9,7 @@
 - [CEREMONIES](CEREMONIES)
 - [HR and the Fields](HR-and-the-Fields)
 - [SOCIAL](SOCIAL)
+- [RESONANCE](RESONANCE)
 - [INITIATIVES and ENHANCE](Initiatives-and-ENHANCE)
 - [ON DUTY](ON-DUTY)
 - [PRIVATE MERGES](Private-merges)
