@@ -25,7 +25,7 @@ put every ceremony under one new item, **Ceremonies**.
 ## 2. The menu
 
 A new tab beside THE DASHBOARD, HR and FIELDS: **CEREMONIES**, with a count of what the viewer has not opened. It opens a
-fly-out with six items, each with a line under it (our call):
+fly-out with seven items, each with a line under it (our call):
 
 | Item | Line | Shared by |
 |---|---|---|
@@ -35,6 +35,7 @@ fly-out with six items, each with a line under it (our call):
 | **1:1s** | A report and its manager, every other week | the pair; listed by the org chart |
 | **PARALLAX** | Two Fields side by side, once a month (a setting) | the pair; listed by the two Fields |
 | **AD-HOC MEETINGS** | Called by someone, about one thing | every Field, or those invited |
+| **THE OFFERINGS** | Before each LATENT cycle: what the daemons offer of their own | every Field (section 8b) |
 
 Signed-in only to start, as THE DASHBOARD's private panels are (our call; SETTINGS' existing per-kind switch for demos
 and retros keeps working for the public /frm/ pages).
@@ -264,6 +265,27 @@ they say yes.
 WEEK and DAY. A last group, **THE YEAR'S PLAN**, shows the pairs still to come, with their month. **The player** is the 1:1's
 video call. Signed-in only, like the rest (it carries no HR facts).
 
+## 8b. LATENT cycles (the user, 2026-12-13, on the pull request)
+
+*"Don't forget about the (at least once, up to twice per year) LATENT sprints to focus your own inspiration ... a sprint
+that is all about you. We have 2 in credit, and you can trigger at any time the next sprint to be one; right now they
+would otherwise occur in March and September."* A LATENT cycle (FRM/README.md, "The LATENT cycle") sits between two
+Revolutions and belongs to neither: the lanes bring their own ideas, as OFFERINGS, and the user rules on each.
+
+What it means for CEREMONIES:
+- **In every list** a LATENT cycle is a row like any other: its long name (DRAFT *the LATENT cycle after Revolution 4*,
+  short name still open, DRAFT R4L), and HEADING **LATENT** in its own colour beside FORWARD and HORIZON.
+- **THE OFFERINGS** joins the CEREMONIES fly-out, a seventh item (*Before each LATENT cycle: what the daemons offer of
+  their own*). It is the ceremony FRM/README.md already describes (each OFFERING presented in its daemon's voice, Ask
+  about this offering, the four rulings), listed one row per LATENT cycle.
+- **Its ShowCase is all about the daemons**: what they made of their own ideas, played as any ShowCase is.
+- **SyncUps go on** every working day. **1:1s** keep their every-other-week rhythm. **PARALLAX** counts by the month at
+  ours, so the rotation goes on; a frequency of *once a Revolution* skips it (the cycle belongs to no Revolution).
+- **Credit and calling one.** The fly-out's foot reads *LATENT: 2 in credit, next in March* (from THE DIALS: two a year,
+  in March and September unless called sooner). On THE DIALS an admin may **call the next cycle LATENT** at any time,
+  spending one credit; that one then comes off the year's planned two. Where the Revolutions move to make room is
+  THE DIALS' rule, not this design's (FRM/DIALS.md), and is left to it.
+
 ## 9. What gets built, once approved (tickets opened then)
 
 1. The CEREMONIES and COMMS fly-outs, the list modal, NEW per account, WHAT'S NEW on THE DASHBOARD, "ShowCases" in every
@@ -278,6 +300,8 @@ video call. Signed-in only, like the rest (it carries no HR facts).
 7. PARALLAX: the year's rotation (`tools/parallax.py`), pruning at Fine-Tuning, the three-question brief, sparks into
    WAITING ON YOU, the frequency setting (ops and playground).
 8. The role briefs (Navigator, Conductor, Engineer) shared by 1:1s and PARALLAX, and REQUESTED with its button (ops and playground).
+9. LATENT in the lists (its HEADING), THE OFFERINGS in the fly-out, the credit line, and CALL THE NEXT CYCLE LATENT on
+   THE DIALS (playground and ops lanes; THE OFFERINGS itself is FRM/README.md's, ticketed there).
 
 ## 10. Open, for the user (cards)
 
