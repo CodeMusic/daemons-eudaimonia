@@ -192,7 +192,7 @@ down; a Parallax carries it **across**. It is **association**, where projection 
 
 | | 1:1 | PARALLAX |
 |---|---|---|
-| Direction | up the reporting line | across, between neighbouring Fields, no reporting line |
+| Direction | up the reporting line | across, in any direction, no reporting line |
 | When | every other week, the week without a ShowCase | **a setting**: once a month, a Revolution, or a quarterly harvest (two Revolutions) |
 | Its one job | support, alignment, growth, unblocking | perspective, patterns from another world, new ideas |
 | Out of it | decisions and commitments | an insight each carries home |
