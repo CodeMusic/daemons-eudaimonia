@@ -167,7 +167,7 @@ Field and role. The "about" line is one sentence from the notes. CYCLE, HEADING,
 **The player: a video call.** The other daemon fills the frame; a small box at the bottom right shows the one whose seat
 you are in. **Clicking the small box swaps them.** Both play from one timeline, so a swap never loses the place (our
 call: drawn in the browser from the timeline, as the demo page draws its slides, instead of two video files; it looks
-the same and costs nothing to make). The speaking daemon moves as it talks and makes **faces**, and **subtitles** run
+the same and costs nothing to make). The speaking daemon moves as it talks, a small mouth drawn over its sprite, and makes **faces** as bubbles from its mood (decided, the user, 2026-12-13: no new art), and **subtitles** run
 under the frame, the speaker's name in their colour. The whole talk's words are below, as a demo's are.
 
 **Who sees them.** A signed-in admin, as HR's facts are (our call): a 1:1 carries days off, pay and reviews.
@@ -230,5 +230,5 @@ The first four are decided. Four more for 1:1s and PARALLAX (2026-12-13):
 
 5. ~~A 1:1's source~~: **recorded ahead, new each time from current context, in each daemon's own voice**, decided 2026-12-13.
 6. ~~A 1:1 with a person~~: **the opener ready, the rest live, and recorded**, decided 2026-12-13.
-7. The talking faces: the sprite moves, a mouth and emote bubbles drawn over it, from the mood; or new drawn frames.
+7. ~~The talking faces~~: **the sprite we have, animated**: it moves as it talks, a small mouth over it, and face bubbles from its mood (the one mind); no new art. Decided 2026-12-13.
 8. PARALLAX pairs: proposed from overlapping work and approved by the user, pruned at Fine-Tuning; or chosen by hand.
