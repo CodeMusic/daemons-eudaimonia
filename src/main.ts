@@ -49,6 +49,7 @@ import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Social } from "./social.ts";   // SOCIAL
+import { SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
@@ -180,6 +181,7 @@ const notices = new Notices({ log: companyLog, file: join(data, "notices.json") 
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
 sodb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }));
+const SOCIAL_PICTURES = join(data, "social-pictures");
 const exchange = async () => { await takeFromReplica(); await giveToReplica(); };
 void exchange();
 setInterval(() => void exchange(), 60_000);
@@ -224,6 +226,20 @@ const speaker = tickets ? new Speaker({
 }) : null;
 say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their own voices" : "THE DASHBOARD's daemons speak plainly, in words only: no hub");
 
+// SOCIAL stage 4: THE CLOCK -- every half hour each daemon off duty may answer, react, comment, post or befriend, drawn from
+// its nature and moods on the hub's ONE MIND; the hub writes the words and paints the pictures (social_clock.ts)
+const socialClock = new SocialClock({
+  social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
+  daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
+  off: () => companyLog.available(),
+  money: companyLog,   // HR's bank and time away (PR 30): buying, trips and check-ins
+  ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
+    headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
+});
+const socialTick = () => void socialClock.tick().then((did) => { for (const d of did) say(`SOCIAL: ${d}`); }).catch((e) => say(`SOCIAL's clock: ${(e as Error).message}`));
+setInterval(socialTick, socialClock.dials.everyMinutes * 60_000).unref();
+setTimeout(socialTick, 90_000).unref();
+
 // T-661: THE TIINY IN REDMINE -- the house's model, and the Redmine users who may ask it (by their own keys)
 const model = houseModel();
 const tiiny = model ? new Tiiny(model) : null;
@@ -258,7 +274,7 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), ceremonies: new Ceremonies({ root: DAEMONS }), seen: new Seen(join(data, "seen.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, notices, fields, hours: new WorkingHours(join(data, "hours.json")), hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, socialPictures: SOCIAL_PICTURES, notices, fields, hours: new WorkingHours(join(data, "hours.json")), hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

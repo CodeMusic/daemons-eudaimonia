@@ -71,6 +71,7 @@ function head(p) {
 }
 function body(p) {
   return [p.words && el("p", { class: "so-words" }, p.words),
+    p.picture && el("img", { class: "so-pic", src: `/api/social/picture/${p.picture}.png`, alt: `A picture ${nameOf(p.by)} posted`, loading: "lazy" }),
     p.link && el("a", { class: "so-link", href: p.link }, el("b", {}, "On this site"), el("span", { class: "dim small" }, p.link))];
 }
 function comment(c, p) {

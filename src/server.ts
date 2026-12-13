@@ -18,6 +18,7 @@
 //   GET  /api/private-merges, /api/private-merges/<id>  POST /<id> {take | text, hereWas, otherWas}   (admin) private_merges.ts
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
+//   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
@@ -123,6 +124,7 @@ import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
+import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
@@ -181,6 +183,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         companyLog?: CompanyLog | null;
                         /** SOCIAL: the daemons' life away from work (social.ts), signed in only */
                         social?: Social | null;
+                        /** SOCIAL stage 4: where the pictures of posts are kept (social_clock.ts) */
+                        socialPictures?: string | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
                         /** E-65: the company as people read it */ hr?: Hr | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
@@ -832,6 +836,14 @@ export function makeServer(o: Options): Server {
     }
     if (who.limited) throw new Refused("Change the password first.", 403);
     // SOCIAL (decided 2026-12-13: signed in only). A person acts as themselves; an agent's account acts by its lane's key, above
+    // SOCIAL stage 4: a post's picture, painted by the hub and kept here (social_clock.ts), for someone signed in
+    const pic = /^\/api\/social\/picture\/([0-9a-f]{16})\.png$/.exec(path);
+    if (pic && method === "GET") {
+      const png = o.socialPictures ? pictureBytes(o.socialPictures, pic[1]) : null;
+      if (!png) return notFound(res);
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" });
+      return void res.end(png);
+    }
     if (path === "/api/social") {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
       if (method === "GET") return json(res, { social: socialView(me.kind === "person" ? `person:${me.name}` : `lane:${me.name}`, url) });

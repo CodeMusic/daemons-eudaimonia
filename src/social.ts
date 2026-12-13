@@ -24,13 +24,14 @@ export type Face = (typeof FACES)[number];
 export const MARKS = ["FACT", "HEARD", "TAKE"] as const;
 
 export const FORM: Form = {
-  name: "social", version: 1,
+  name: "social", version: 2,   // 2: a post's picture (stage 4)
   kinds: {
     PROFILE: { title: "Profile", states: [kept], fields: { who: text("whose"), nickname: text("nickname"), about: long("about"),
       likes: long("likes, one a line"), status: text("status"), cover: text("cover colour") } },
     // a share is a post with `shared` (the post it shares)
     POST: { title: "Post", states: [kept], fields: { by: text("who"), words: long("words"), mark: text("FACT, HEARD, TAKE or none"),
-      about: text("the lane it is about"), link: text("a page of this site"), place: text("where, on a trip"), shared: text("the post it shares") } },
+      about: text("the lane it is about"), link: text("a page of this site"), place: text("where, on a trip"), shared: text("the post it shares"),
+      picture: text("its picture, painted by the hub") } },
     COMMENT: { title: "Comment", states: [kept], fields: { by: text("who"), on: text("the post"), reply: text("the comment it answers"), words: long("words") } },
     REACTION: { title: "Reaction", states: [kept], fields: { by: text("who"), on: text("the post or comment"), face: text("which face") } },
     FRIEND: { title: "Friendship", states: [{ name: "asked", phase: "open" }, { name: "accepted", phase: "doing" }, { name: "declined", phase: "aside" },
@@ -38,7 +39,7 @@ export const FORM: Form = {
   },
 };
 
-// limits (the plan's; stage 4 makes them SETTINGS dials)
+// limits (the plan's): what the record holds anyone to. How often a daemon acts is the clock's (social_clock.ts)
 export const LIMITS = { postsADay: 3, commentsADay: 10, peoplesADay: 100, words: 2000, comment: 1000, nickname: 24, about: 280,
   like: 40, likes: 5, status: 80, place: 60, askAgainDays: 7 } as const;
 const DAY = 86_400_000;
@@ -48,7 +49,7 @@ export type Profile = { who: Actor; nickname: string; about: string; likes: stri
 export type Reactions = { counts: Partial<Record<Face, number>>; mine: Face | null };
 export type CommentView = { id: string; by: Actor; at: string; words: string; reply: string | null; reactions: Reactions };
 export type PostView = { id: string; by: Actor; at: string; words: string; mark: string | null; about: string | null; link: string | null;
-  place: string | null; shared: PostView | null; gone: boolean; reactions: Reactions; comments: CommentView[]; shares: number };
+  place: string | null; picture: string | null; shared: PostView | null; gone: boolean; reactions: Reactions; comments: CommentView[]; shares: number };
 export type FriendView = { id: string; from: Actor; to: Actor; state: string; at: string };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -56,6 +57,15 @@ const isPerson = (a: string) => /^person:[^\s:]{1,40}$/.test(a);
 /** who may write here at all: a lane's daemon or a person */
 export const isActor = (a: unknown): a is Actor => typeof a === "string" && (isPerson(a) || (a.startsWith("lane:") && isLane(a.slice(5))));
 const isDaemon = (a: Actor) => a.startsWith("lane:");
+/** a picture's id, as the hub names it (POST /api/ai/social/picture) */
+export const PICTURE = /^[0-9a-f]{16}$/;
+/** what happened in SOCIAL, for the clock (social_clock.ts): every row as it stands, with when it was made */
+export type Happened = {
+  posts: { id: string; by: Actor; made: number; mark: string; about: string; gone: boolean }[];
+  comments: { id: string; by: Actor; on: string; made: number }[];
+  reactions: { id: string; by: Actor; on: string; face: string; made: number }[];
+  friends: { id: string; from: Actor; to: Actor; state: string; made: number }[];
+};
 function words(v: unknown, what: string, most: number, may = false): string {
   const t = typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim() : "";
   if (!t && !may) throw new Refused(`${what} needs words.`);
@@ -71,6 +81,7 @@ export class Social {
 
   private space(): Space {
     const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
+    if (s && (s.form?.version ?? 0) < FORM.version) { this.p.adopt(s.id, FORM, { actor: "eudaimonia" }); return this.p.space(s.id)!; }
     return s ?? this.p.space(this.p.makeSpace({ title: "SOCIAL", prefix: "SO", form: FORM, reach: "home", actor: "eudaimonia" }))!;
   }
   private items(kind: string): Item[] { return this.p.items(this.space().id, { kind, archived: false }); }
@@ -142,9 +153,11 @@ export class Social {
     const link = b.link === undefined || b.link === null || b.link === "" ? "" : str(b.link);
     if (link && !/^\/(?!\/)[\w\-./#?=&%:]{0,300}$/.test(link)) throw new Refused("A link is a page of this site, beginning with /.");
     const place = b.place === undefined || b.place === null ? "" : line(b.place, "A place", LIMITS.place);
+    const picture = b.picture === undefined || b.picture === null || b.picture === "" ? "" : str(b.picture);
+    if (picture && !(isDaemon(by) && PICTURE.test(picture))) throw new Refused("A picture is one the hub painted for a daemon.");
     if (place && !isDaemon(by)) throw new Refused("A place is a daemon's, on a trip.");
     if (this.today(by, "POST") >= (isDaemon(by) ? LIMITS.postsADay : LIMITS.peoplesADay)) throw new Refused("Enough posts for today.", 429);
-    return this.make(by, "POST", { by, words: w, mark, about, link, place, shared: shared?.id ?? "" });
+    return this.make(by, "POST", { by, words: w, mark, about, link, place, picture, shared: shared?.id ?? "" });
   }
 
   comment(by: Actor, b: Record<string, unknown>): string {
@@ -239,6 +252,7 @@ export class Social {
         id: p.id, by: str(p.fields.by), at: p.made, gone: p.archived,
         words: p.archived ? "" : str(p.fields.words), mark: str(p.fields.mark) || null, about: str(p.fields.about) || null,
         link: str(p.fields.link) || null, place: str(p.fields.place) || null,
+        picture: !p.archived && PICTURE.test(str(p.fields.picture)) ? str(p.fields.picture) : null,
         shared: deep && sh ? shape(sh, false) : null,
         reactions: this.reactions(p.id, reacts, me),
         comments: deep ? comments.filter((c) => c.fields.on === p.id).sort((a, b) => a.made.localeCompare(b.made))
@@ -255,6 +269,20 @@ export class Social {
     const profiles = this.items("PROFILE").map((i) => this.profile(str(i.fields.who)));
     return { me, posts: list.slice(0, most).map((p) => shape(p, true)), more: list.length > most, friends, profiles };
   }
+
+  /** every row, for the clock to read what changed (it keeps its own cursor) */
+  happened(): Happened {
+    const all = this.p.items(this.space().id, {}), t = (i: Item) => this.madeAt(i);
+    const live = (k: string) => all.filter((i) => i.kind === k && !i.archived);
+    return {
+      posts: all.filter((i) => i.kind === "POST").map((i) => ({ id: i.id, by: str(i.fields.by), made: t(i), mark: str(i.fields.mark), about: str(i.fields.about), gone: i.archived })),
+      comments: live("COMMENT").map((i) => ({ id: i.id, by: str(i.fields.by), on: str(i.fields.on), made: t(i) })),
+      reactions: live("REACTION").map((i) => ({ id: i.id, by: str(i.fields.by), on: str(i.fields.on), face: str(i.fields.face), made: t(i) })),
+      friends: live("FRIEND").map((i) => ({ id: i.id, from: str(i.fields.from), to: str(i.fields.to), state: i.state ?? "", made: t(i) })),
+    };
+  }
+  /** who has a profile here: everyone the clock may think of */
+  everyone(): Actor[] { return this.items("PROFILE").map((i) => str(i.fields.who)).filter(isActor); }
 
   /** what a person may do, as themselves (`admin`: may take anything down) */
   asPerson(me: Actor, b: Record<string, unknown>, admin: boolean) { return this.act(me, b, admin); }
