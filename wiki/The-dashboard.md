@@ -85,6 +85,12 @@ it did before.
 **The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each lane's working memory and THE TRIAL
 before the cut-over -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 34 pages).
 
+**INITIATIVES** sit above a space's tickets: what a group of them is *for*, with its outcome, why it matters, how we will
+know, a status, an owner and a target, numbered on their own (`HOMEI-1`). A space's modal has an INITIATIVES tab; a
+ticket's page chooses the one it serves. On an initiative's form the sparkles ask the house model to make the words
+clearer -- every block at once from the gold one, or one block from its own -- and you choose ORIGINAL, ENHANCED (your
+edits kept) or CANCEL. In a space of your own now; in the four Redmine projects from the cut-over.
+
 ## Answering what waits on you
 
 **A ticket that waits on you is answered in its modal.** That is one that needs your decision, or is blocked on you.

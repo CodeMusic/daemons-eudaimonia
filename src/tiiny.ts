@@ -22,6 +22,10 @@ export type Corpus = { id: string; title: string; status: string; closed: boolea
 export type Inline = { title: string; description?: string; notes?: string[] };
 export type Draft = { summary: string; description: string; acceptance: string[]; questions: string[]; note: string; model: string };
 export type Answer = { answer: string; cited: string[]; read: number; of: number; model: string };
+/** ENHANCE's answer: each block asked for, rewritten (a DRAFT), and the model that wrote it */
+export type Enhanced = { blocks: Record<string, string>; model: string };
+/** what a block may be called, how many a form may send, and how much of each is read */
+const ENHANCE_BLOCK = /^[a-z][a-z_]{0,30}$/, ENHANCE_MOST = 12, ENHANCE_CHARS = 6000;
 
 /** room to think and then answer: the Tiiny's big thinker reasons first (about 1300 tokens on a short ticket) */
 export const FLESH_TOKENS = 12_000, ASK_TOKENS = 10_000;
@@ -133,6 +137,34 @@ export class Tiiny {
       acceptance: list(v?.acceptance, 12), questions: list(v?.questions, 10),
     };
     return { ...draft, note: noteOf(draft, this.model.name), model: this.model.name };
+  }
+
+  /** ENHANCE (INITIATIVES, the user 2026-12-13): the blocks of a form, each rewritten clearer, as a DRAFT the writer
+   *  compares with their own and takes or leaves; nothing is written here. `only` names the one block asked for (its
+   *  sparkle), the rest given as context; without it, every block that has words. */
+  async enhance(what: string, blocks: Record<string, string>, only?: string): Promise<Enhanced> {
+    const named = Object.keys(blocks).filter((k) => ENHANCE_BLOCK.test(k)).slice(0, ENHANCE_MOST);
+    const asked = only ? named.filter((k) => k === only) : named.filter((k) => blocks[k].trim());
+    if (!asked.length) throw new Error("nothing to enhance: write something first");
+    const system = [
+      `You help a small team write a clear ${what}. You are given its blocks, each a key and the words written so far.`,
+      "Rewrite the blocks you are asked for so each says what its writer meant, more clearly and completely.",
+      "Never invent a decision, a number, a date, a name or a promise the words do not hold. Keep the team's own names and terms exactly as written.",
+      "Plain, short sentences. A title stays a title: short, no full stop. Keep a list a list, one line each.",
+      "Answer with JSON only: an object with exactly the keys you were asked for, each a string.",
+    ].join("\n");
+    const user = [
+      `ASKED FOR: ${asked.join(", ")}`, "",
+      ...named.map((k) => `[${k}]\n${clip(String(blocks[k] ?? ""), ENHANCE_CHARS) || "(empty)"}\n`),
+    ].join("\n");
+    const said = await this.chat(system, user, FLESH_TOKENS), v = jsonIn(said);
+    const out: Record<string, string> = {};
+    for (const k of asked) {
+      const t = typeof v?.[k] === "string" ? tame(String(v[k])).trim() : "";
+      if (t) out[k] = k === "title" ? t.replace(/\s+/g, " ").replace(/\.$/, "").slice(0, 200) : t;
+    }
+    if (!Object.keys(out).length) throw new Error("it gave back nothing to use");
+    return { blocks: out, model: this.model.name };
   }
 
   /** ASK THE PROJECT: an answer from the tickets most about the question, naming those it used */

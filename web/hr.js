@@ -154,7 +154,7 @@ async function load() {
 
 const here = () => !$("hr").hidden;
 function turn(to) {
-  $("hr").hidden = !to; $("dashboard").hidden = to;
+  $("hr").hidden = !to; $("dashboard").hidden = to; if (to) { $("social").hidden = true; $("tab-social").setAttribute("aria-pressed", "false"); }   // SOCIAL
   $("tab-hr").setAttribute("aria-pressed", String(to)); $("tab-dashboard").setAttribute("aria-pressed", String(!to));
   if (to) load();
 }
