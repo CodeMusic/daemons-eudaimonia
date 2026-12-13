@@ -705,3 +705,26 @@ dialog#merges.full .full-link { display: inline-block; }
 .heading-forward { color: #e9c46a; }
 .heading-horizon { color: #7fb7d8; }
 .heading-latent { color: #b48ee0; }
+
+/* E-93: THE SYNCUP PLAYER (syncup.js) */
+.day-tile { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--day, var(--raised)); color: #fff; font-size: 11px;
+            letter-spacing: .08em; text-shadow: 0 1px 1px rgba(0, 0, 0, .5); }
+.syncup-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.table-ring { position: relative; width: min(440px, 100%); aspect-ratio: 1; margin: 8px auto; }
+.table-ring::before { content: ""; position: absolute; inset: 24%; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); }
+.table-mid { position: absolute; inset: 30%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; }
+.seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+        width: 96px; text-align: center; font-size: 12px; opacity: .7; transition: opacity .2s; }
+.seat .sprite { width: 48px; height: 48px; border-radius: 8px; background: var(--bg); border: 2px solid transparent; }
+.seat.speaking { opacity: 1; }
+.seat.speaking .sprite { border-color: var(--accent); }
+.seat .hand { position: absolute; top: -6px; right: 14px; }
+.subtitle { min-height: 3em; text-align: center; font-size: 15px; margin: 4px 0 12px; }
+.queue { padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.queue small { display: block; }
+.chip-small { font-size: 10px; letter-spacing: .08em; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin: 0 4px; }
+.parked { font-size: 10px; letter-spacing: .08em; color: var(--bg); background: #b48ee0; border-radius: 999px; padding: 0 6px; }
+.ask-hand { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.ask-hand[hidden] { display: none; }
+.ask-hand input { flex: 1 1 240px; }
+.ask-hand > div { flex-basis: 100%; }

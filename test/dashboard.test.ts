@@ -131,4 +131,7 @@ test("E-89, E-92: THE DASHBOARD's tabs are THE DASHBOARD, COMMS and CEREMONIES, 
   assert.doesNotMatch(page, /THE DEMOS/);
   assert.match(page, /src="\/ceremonies\.js"/);
   assert.equal((await fetch(base + "/ceremonies.js")).status, 200);
+  assert.equal((await fetch(base + "/syncup.js")).status, 200);   // E-93
+  assert.deepEqual((await (await fetch(base + "/week.json")).json()).days.map((d: { colour: string }) => d.colour),
+                   ["#833131", "#734120", "#B4B439", "#41AC41", "#315A62", "#393194", "#7B3194"]);
 });

@@ -35,6 +35,9 @@
 //   GET  /api/ceremonies                          E-90: (signed in) each CEREMONIES item, its rows and how many are NEW to you
 //   GET  /api/ceremonies/:kind                    E-90: (signed in) one item's rows, newest first, each NEW or not to you
 //   POST /api/ceremonies/seen {ids}               E-90: (signed in) you opened them: no longer NEW to you
+//   GET  /api/syncup/:cycle/:field/:wd            E-93: (signed in) one SyncUp, each seat with its daemon
+//   GET  /api/syncup/:cycle/:field/:file.mp3      E-93: (signed in) a seat's or a raised hand's voice
+//   POST /api/syncup/ask {cycle, field, wd, lane, question, history?, voice?}   E-93: (signed in) your raised hand: the seat's daemon answers, live
 //   GET  /api/egg  POST /api/egg {password}   (admin) THE EASTER EGG's password: set or not, and when
 //
 // THE EASTER EGG (C-437, egg.ts), for anyone who finds it -- no sign-in:
@@ -112,7 +115,7 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS } from "./ceremonies.ts";   // E-90
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93
 import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
@@ -144,7 +147,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
-const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|egg\/(open|rom)|play\/.+)$/;
+const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/ask|egg\/(open|rom)|play\/.+)$/;
 const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
@@ -450,7 +453,7 @@ export function makeServer(o: Options): Server {
     const logAt = path === "/api/company/log" || path === "/api/company/available";
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
-                                        ...(o.hours ? { hours: o.hours.now(), caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once
+                                        ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
     if (logAt && req.headers["x-redmine-key"] !== undefined) {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
@@ -1014,6 +1017,34 @@ export function makeServer(o: Options): Server {
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k) });
+    }
+    // E-93: a SyncUp, its voices, and a person's raised hand answered live by the seat's daemon (speak.ts, as /api/frm/ask)
+    if (o.ceremonies && path.startsWith("/api/syncup/")) {
+      const cer = o.ceremonies, agents = o.accounts.agents();
+      if (path === "/api/syncup/ask" && method === "POST") {
+        if (!o.speaker) throw new Refused("The daemons can't answer here.", 503);
+        const s = cer.syncup(body.cycle, body.field, body.wd), seat = s?.seats.find((x) => x.lane === body.lane);
+        if (!s || !seat) throw new Refused("No such seat in that SyncUp.", 404);
+        const ask = String(body.question ?? "").trim();
+        if (!ask) throw new Refused("Ask a question.", 400);
+        if (ask.length > 600) throw new Refused("That is a long question: 600 letters at most.", 400);
+        const id = agents.get(seat.lane), d = id == null ? null : o.avatars.daemon(id);
+        if (!d) throw new Refused(`The ${seat.lane} lane has no daemon here to answer.`, 503);
+        const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
+          .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
+        const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: syncupHow(d.name, seat.lane, s.field), about: syncupAbout(s, seat),
+                                           ask, history, voice: body.voice === true, client });
+        return json(res, { ...r, daemon: d.name, sprite: d.id });   // the question is never logged
+      }
+      if (method !== "GET" && method !== "HEAD") return notFound(res);
+      const [cycle, field, last] = path.slice("/api/syncup/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (last?.endsWith(".mp3")) {
+        const p = cer.audio(cycle, field, last);
+        return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res);
+      }
+      const s = cer.syncup(cycle, field, last);
+      if (!s) return notFound(res);
+      return json(res, { syncup: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
     }
     if (path === "/api/sight" && o.sight) {   // E-80
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

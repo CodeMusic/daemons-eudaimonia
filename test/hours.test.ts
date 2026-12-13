@@ -104,7 +104,7 @@ test("over HTTP: an admin sets them; a lane reads them with who is on; nobody el
     assert.deepEqual((await (await post(me, { hours: { fermata: true, start: "7" } })).json()).hours,
                      { days: [true, true, true, true, true, true, true], start: 7, end: 0, fermata: true, usageCap: 95, creditCap: 95 });
     const r = await (await fetch(base + "/api/company/available", { headers: { "x-redmine-key": GAME } })).json();
-    assert.deepEqual(r.hours, { on: true, why: null, fermata: true });
+    assert.deepEqual(r.hours, { on: true, why: null, fermata: true, days: [true, true, true, true, true, true, true] });   // T-835: the days, for the SyncUps
     assert.deepEqual(r.caps, { usage: 95, credit: 95 });
     assert.equal((await post(me, { hours: { usageCap: 100 } })).status, 400);
     await post(me, { hours: { usageCap: "80", creditCap: 0 } });

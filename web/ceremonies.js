@@ -2,6 +2,7 @@
 // CEREMONIES fly-outs beside THE DASHBOARD, each item's list (NEW until you open a row), and NEW FOR YOU under the
 // dashboard's title. The rows are the server's (src/ceremonies.ts); NEW is kept there, for your account alone. Every word DRAFT.
 import { $, api, el } from "./ui.js";
+import { dayColours, dayTile, player } from "./syncup.js";   // E-93
 
 let items = null;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
@@ -60,9 +61,46 @@ function row(r) {
     el("td", {}, when(r.when)));
 }
 
+// E-93: SyncUps, a Field at a time, each with its WEEK and DAY; a row opens the player here
+let field = null, stopping = null;
+async function syncups(v) {
+  const cs = await dayColours(), fields = [...new Set(v.rows.map((r) => r.field))];
+  if (!fields.includes(field)) field = fields[0] ?? null;
+  const rows = v.rows.filter((r) => r.field === field);
+  $("ceremony-body").replaceChildren(
+    el("div", { class: "filters", role: "group", "aria-label": "Field" }, fields.map((f) => el("button", { class: "chip", "aria-pressed": String(f === field),
+      onclick: () => { field = f; syncups(v); } }, f.toUpperCase()))),
+    rows.length ? el("table", { class: "ceremony-list" },
+      el("thead", {}, el("tr", {}, el("th", { "aria-label": "New" }, ""), el("th", {}, "CYCLE"), el("th", {}, "WEEK"), el("th", {}, "DAY"), el("th", {}, "WHAT"))),
+      el("tbody", {}, rows.map((r) => el("tr", {},
+        el("td", {}, r.fresh ? el("span", { class: "new-bubble" }, "NEW") : ""),
+        el("td", {}, el("a", { href: r.href, onclick: (ev) => { ev.preventDefault(); openSyncup(r); } }, r.long), el("small", { class: "dim" }, r.heading)),
+        el("td", {}, `WEEK ${r.week}`), el("td", {}, dayTile(r.day, cs), el("small", { class: "dim" }, r.dates)), el("td", {}, el("small", { class: "dim" }, r.covers))))))
+    : el("p", { class: "dim" }, `No ${v.many} yet: the first is made at the next working day's first wake.`));
+}
+async function openSyncup(r) {
+  const [cycle, f, wd] = r.href.slice("#syncup=".length).split("/");
+  seen([r.id]).then(load);
+  const s = (await api("GET", `/api/syncup/${encodeURIComponent(cycle)}/${encodeURIComponent(f)}/${encodeURIComponent(wd)}`)).syncup;
+  $("ceremony-title").textContent = `SYNCUP: ${f.toUpperCase()}`;
+  $("ceremony-line").textContent = "Each lane: what it is working on, what it finished, what blocks it.";
+  $("ceremony").dataset.kind = "";   // a redraw does not take the player away
+  stopping?.();
+  stopping = player($("ceremony-body"), s, { cycle, field: f, wd }, () => show("syncups"));
+  if (!$("ceremony").open) $("ceremony").showModal();
+}
+$("ceremony").addEventListener("close", () => { stopping?.(); stopping = null; });
+
 export async function show(kind) {
   shut();
   const v = await api("GET", `/api/ceremonies/${kind}`);
+  if (kind === "syncups") {
+    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony").dataset.kind = kind;
+    await syncups(v);
+    if (!$("ceremony").open) $("ceremony").showModal();
+    return;
+  }
   $("ceremony-title").textContent = v.name;
   $("ceremony-line").textContent = v.line;
   $("ceremony-body").replaceChildren(v.rows.length
@@ -87,6 +125,7 @@ function whatsNew() {
   const line = $("new-for-you"), parts = items.filter((i) => i.fresh.length).map((i) => {
     const n = i.fresh.length, words = `${n} new ${n === 1 ? i.one : i.many}`;
     // one new: straight to it; more: its list, already open
+    if (n === 1 && i.kind === "syncups") return el("a", { href: i.fresh[0].href, onclick: (ev) => { ev.preventDefault(); openSyncup(i.fresh[0]).catch((e) => alert(e.message)); } }, `${words} (${i.fresh[0].field})`);
     return n === 1 ? el("a", { href: i.fresh[0].href, onclick: go(i.fresh[0]) }, words)
       : el("button", { class: "link", onclick: () => show(i.kind).catch((e) => alert(e.message)) }, words);
   });
@@ -104,3 +143,10 @@ async function load() {
 $("ceremony").addEventListener("close", () => { delete $("ceremony").dataset.kind; });
 
 document.addEventListener("me", load);
+// a link to one SyncUp: #syncup=<cycle>/<Field>/W<w>D<d>
+async function fromHash() {
+  const m = /^#syncup=(R\d+C\d+[FHL])\/([A-Za-z]+)\/(W\dD\d)$/.exec(location.hash);
+  if (m) openSyncup({ id: `syncups:${m[1]}-${m[2]}-${m[3]}`, href: m[0] }).catch(() => {});
+}
+addEventListener("hashchange", fromHash);
+document.addEventListener("me", fromHash, { once: true });

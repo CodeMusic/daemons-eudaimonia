@@ -10,6 +10,7 @@ import { Avatars } from "../src/avatars.ts";
 import { Ceremonies, covers } from "../src/ceremonies.ts";
 import { Seen } from "../src/seen.ts";
 import { makeServer } from "../src/server.ts";
+import { Speaker } from "../src/speak.ts";
 
 function daemons() {
   const root = mkdtempSync(join(tmpdir(), "eud-cer-"));
@@ -23,6 +24,16 @@ function daemons() {
   put("FRM/R1C2F Forward/grooming.json", "{}");   // groomed, not yet shown: no row
   put("FRM/R1C10F Forward/demo.html", "<html></html>");
   put("FRM/notes/demo.html", "not a cycle");
+  const seat = (lane: string, conductor = false) => ({ lane, daemon: null, conductor, working: [{ id: "T-1", title: "the pier" }], finished: [], blocked: [],
+                                                       lines: [{ speaker: lane, text: "I'm working on the pier." }] });
+  const sync = (day: number, date: string) => JSON.stringify({ draft: true, field: "Worlds", cycle: "R1C3H", long: "Revolution 1, Cycle 3 (Horizon)", week: 1, day,
+    date, since: "2026-12-14", seats: [seat("game", true), { ...seat("story"), working: [], lines: [{ speaker: "story", text: "I'll pass." }] }],
+    hands: [{ presenter: "game", by: "story", kind: "similar work", about: "T-1", at: 0, why: "x", rounds: [], parked: true }] });
+  put("FRM/R1C3H Horizon/syncups/Worlds/W1D1.json", sync(1, "2026-12-14"));
+  put("FRM/R1C3H Horizon/syncups/Worlds/W1D2.json", sync(2, "2026-12-15"));
+  put("FRM/R1C3H Horizon/syncups/Worlds/W1D2-game.mp3", "ID3");
+  put("FRM/R1C3H Horizon/syncups/Worlds/notes.json", "{}");
+  put("FRM/R1C3H Horizon/syncups/Elsewhere/W1D1.json", sync(1, "2026-12-14"));
   return root;
 }
 
@@ -35,8 +46,20 @@ test("a ShowCase a cycle, newest first, with its HEADING and what it covered; a 
   assert.equal(s[2].covers, "3 tickets: a room, colour by song");
   assert.equal(s[2].href, "/frm/FRM/R1C1F%20Forward/demo.html");
   assert.deepEqual(c.rows("feedback").map((r) => [r.id, r.href]), [["feedback:R1C1F", "/frm/FRM/R1C1F%20Forward/retro.html"]]);
-  for (const k of ["syncups", "oneones", "parallax", "adhoc"] as const) assert.deepEqual(c.rows(k), []);
+  for (const k of ["oneones", "parallax", "adhoc"] as const) assert.deepEqual(c.rows(k), []);
   assert.deepEqual(new Ceremonies({ root: join(tmpdir(), "no-such-daemons") }).rows("showcases"), []);
+});
+
+test("E-93: a SyncUp a Field a working day, newest first, with its WEEK and DAY; only its own files are read", () => {
+  const c = new Ceremonies({ root: daemons() }), s = c.rows("syncups");
+  assert.deepEqual(s.map((r) => [r.id, r.field, r.week, r.day]), [["syncups:R1C3H-Worlds-W1D2", "Worlds", 1, 2], ["syncups:R1C3H-Worlds-W1D1", "Worlds", 1, 1]]);
+  assert.equal(s[0].covers, "1 of 2 lanes reported, 1 hand raised");
+  assert.equal(s[0].href, "#syncup=R1C3H/Worlds/W1D2");
+  assert.equal(c.syncup("R1C3H", "Worlds", "W1D2")?.seats[0].lane, "game");
+  for (const [cy, f, wd] of [["R1C3H", "Elsewhere", "W1D1"], ["R1C3H", "Worlds", "W1D9"], ["R1C9F", "Worlds", "W1D2"], ["../R1C3H", "Worlds", "W1D2"], ["R1C3H", "Worlds", "../W1D2"]])
+    assert.equal(c.syncup(cy, f, wd), null, `${cy} ${f} ${wd}`);
+  assert.ok(c.audio("R1C3H", "Worlds", "W1D2-game.mp3"));
+  for (const n of ["W1D2-story.mp3", "notes.json", "../W1D2-game.mp3", "W1D2-game.wav"]) assert.equal(c.audio("R1C3H", "Worlds", n), null, n);
 });
 
 test("what a ShowCase covered stays one short line", () => {
@@ -98,5 +121,49 @@ test("over HTTP: signed out is refused; NEW is yours alone; a 1:1 is an admin's"
     assert.equal((await me.get("/api/ceremonies/oneones")).status, 200);
     assert.equal((await me.get("/api/ceremonies/nothing")).status, 404);
     assert.equal((await me.post("/api/ceremonies/seen", { ids: "everything" })).status, 400);
+
+    // E-93: a SyncUp, its voices, and a raised hand -- signed in only
+    assert.equal((await fetch(base + "/api/syncup/R1C3H/Worlds/W1D2")).status, 401);
+    const one = (await (await it.get("/api/syncup/R1C3H/Worlds/W1D2")).json()).syncup;
+    assert.deepEqual(one.seats.map((x: { lane: string }) => x.lane), ["game", "story"]);
+    assert.equal(one.hands[0].parked, true);
+    assert.equal(await (await it.get("/api/syncup/R1C3H/Worlds/W1D2-game.mp3")).text(), "ID3");
+    assert.equal((await it.get("/api/syncup/R1C3H/Worlds/W1D2-story.mp3")).status, 404);
+    assert.equal((await it.get("/api/syncup/R1C3H/Worlds/W9D9")).status, 404);
+    assert.equal((await it.post("/api/syncup/ask", { cycle: "R1C3H", field: "Worlds", wd: "W1D2", lane: "game", question: "Which pier?" })).status, 503);   // no speaker here
+  } finally { server.close(); }
+});
+
+test("E-93 over HTTP: your raised hand is answered by the seat's daemon, from its own report", async () => {
+  const root = daemons(), web = mkdtempSync(join(tmpdir(), "eud-hand-"));
+  mkdirSync(join(root, "gfx/daemons"), { recursive: true }); writeFileSync(join(root, "gfx/daemons/bootrom_front.png"), "png");
+  writeFileSync(join(web, "cards.json"), JSON.stringify({ type_colours: {}, cards: { 7: { name: "BOOTROM", number: "007", types: ["A"], category: "x", art: { front: "gfx/daemons/bootrom_front.png" } } } }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  const agent = await accounts.make(admin, "game", "agent", false, 7);
+  const asked: any[] = [];
+  const speaker = new Speaker({ hub: null, lane: async () => null, waiting: async () => [], daemon: () => null,
+    ask: async (_m, path, body) => { asked.push({ path, ...JSON.parse(body) }); return new Response(JSON.stringify({ answer: "The pier, by Friday." })); } });
+  const server = makeServer({ accounts, avatars: new Avatars(join(web, "cards.json"), root), web, ceremonies: new Ceremonies({ root }), speaker, log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (b: object) => fetch(base + "/api/syncup/ask", { method: "POST", headers: { "content-type": "application/json", origin: base, authorization: `Bearer ${agent.secret}` },
+                                                                 body: JSON.stringify({ cycle: "R1C3H", field: "Worlds", wd: "W1D2", ...b }) });
+  try {
+    const r = await post({ lane: "game", question: "When is the pier done?" });
+    assert.equal(r.status, 200);
+    const v = await r.json();
+    assert.equal(v.text, "The pier, by Friday.");
+    assert.equal(v.daemon, "BOOTROM");
+    assert.match(asked[0].about, /Working on: T-1 \(the pier\)/);
+    assert.match(asked[0].how, /game lane, at the Worlds Field's daily SyncUp/);
+    assert.equal((await post({ lane: "story", question: "And you?" })).status, 503);   // no daemon of its own here
+    assert.equal((await post({ lane: "art", question: "?" })).status, 404);            // not at the table
+    assert.equal((await post({ lane: "game", question: "" })).status, 400);
+    assert.equal((await fetch(base + "/api/syncup/ask", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: "{}" })).status, 401);
+    const got = (await (await fetch(base + "/api/syncup/R1C3H/Worlds/W1D2", { headers: { authorization: `Bearer ${agent.secret}` } })).json()).syncup;
+    assert.deepEqual(got.seats.map((x: { daemon: string | null; sprite: number | null }) => [x.daemon, x.sprite]), [["BOOTROM", 7], [null, null]]);
   } finally { server.close(); }
 });
