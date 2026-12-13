@@ -1,0 +1,475 @@
+// SOCIAL, stage 4 (docs/superpowers/specs/2026-12-13-social-design.md sections 2b, 4 and 5; plan stage 4): THE CLOCK -- the
+// engine that runs the daemons' life away from work (the user, 2026-12-13: "an engine running, representing the not at home
+// version"). Every half hour, a daemon that is off duty may do one thing in SOCIAL: answer a friend request, react, comment,
+// post (with a picture now and then), or ask someone to be friends. WHICH thing, and whether at all, is code: drawn from its
+// nature (OCEAN) and its moods as the hub's ONE MIND reads them now, with a seeded draw. The hub's thinker writes only the
+// WORDS, and in the daemon's own persona (POST /api/ai/say); a picture is the hub's easel (POST /api/ai/social/picture).
+// Everything goes through social.ts's rules, exactly as a person's hand does.
+//
+// And the feed feels back (section 5): what happens to a daemon's posts and friendships -- liked, commented on, ignored,
+// gossiped about, befriended, declined -- goes to its mind on the hub as events, so the next thing it does comes out of
+// what the last one met. Friendship is never drawn from a Field, a lane or a reporting line (the user, 2026-12-13).
+// Nights are quiet (01:00 to 07:00 home time). Every word DRAFT.
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PICTURE, type Actor, type Face, type Happened, type Social } from "./social.ts";
+
+export type Axis = "glad" | "mad" | "sad" | "afraid" | "companionship" | "belonging" | "engagement" | "excitement";
+export type Nature = { O: number; C: number; E: number; A: number; N: number };
+/** what the clock reads of a mind: the hub's State, or a quiet one where there is no hub */
+export type Mind = { nature: Nature; mood: Record<Axis, number>; restless: number; thought: { axis: Axis; why: string } | null;
+                     causes: { kind: string; why: string; axis: Axis }[] };
+export type LaneDaemon = { lane: string; species: number; name: string };
+export type MindEvent = { kind: string; at: number; why?: string };
+export type Ask = (method: string, path: string, body: string | null, ms: number) => Promise<Response>;
+
+/** how often and how much: the plan's numbers, every one the user's to turn (DRAFT) */
+export type ClockDials = {
+  everyMinutes: number;      // a tick
+  quietFrom: number;         // home hour the night begins
+  quietTo: number;           // and ends
+  actChance: number;         // the chance an off-duty daemon does anything at all in a tick, before its nature bends it
+  picturesADay: number;      // pictures one daemon posts in a day, at most
+  gossipChance: number;      // of a post, how often it is about another daemon (A and N bend it)
+  ignoredHours: number;      // a post with nothing after this long was ignored
+};
+export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12 };
+
+const AXES: Axis[] = ["glad", "mad", "sad", "afraid", "companionship", "belonging", "engagement", "excitement"];
+const QUIET: Mind = { nature: { O: 0, C: 0, E: 0, A: 0, N: 0 }, mood: Object.fromEntries(AXES.map((a) => [a, 0])) as Record<Axis, number>,
+                      restless: 0, thought: null, causes: [] };
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+const clampN = (v: unknown, lo = -10, hi = 10) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : 0; };
+
+/** a mind as the hub sent it, held to what the clock reads */
+export function mindOf(state: unknown): Mind {
+  const s = (state && typeof state === "object" ? state : {}) as Record<string, any>;
+  const nat = s.nature ?? {};
+  return {
+    nature: { O: clampN(nat.O), C: clampN(nat.C), E: clampN(nat.E), A: clampN(nat.A), N: clampN(nat.N) },
+    mood: Object.fromEntries(AXES.map((a) => [a, clampN(s.mood?.[a])])) as Record<Axis, number>,
+    restless: clampN(s.restless, 0, 10),
+    thought: s.thought && AXES.includes(s.thought.axis) && typeof s.thought.why === "string" ? { axis: s.thought.axis, why: s.thought.why.slice(0, 140) } : null,
+    causes: (Array.isArray(s.causes) ? s.causes : []).filter((c: any) => c && AXES.includes(c.axis) && typeof c.why === "string")
+      .slice(0, 3).map((c: any) => ({ kind: String(c.kind ?? ""), why: c.why.slice(0, 140), axis: c.axis })),
+  };
+}
+
+/** a small seeded draw (mulberry32), so a test, and a tick, can be told again */
+export function draw(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export type Choice = "answer" | "react" | "comment" | "post" | "befriend" | "buy";
+
+/** a time away as HR keeps it (company_log.ts away()): approved vacations only are travelled; sick days are never posted */
+export type Away = { id: string; lane: string; from: string; to: string; where: string | null; state: string | null; now: "ahead" | "away" | "over";
+                     trip: { what: string; staters: number }[] };
+/** HR's money and time away (PR 30): the bank is PAY minus SPEND, and nothing goes below zero */
+export type Money = { bank(lane: string): { balance: number }; spend(lane: string, staters: number, what: string, key: string, forAway?: string | null): boolean;
+                      away(): Away[] };
+
+/** a price band for a thing, from the bank and the nature (section 6): a tenth to a half of the bank, high C staying low, at most 200 */
+export function band(balance: number, C: number): { lo: number; hi: number } | null {
+  const hi = Math.min(200, Math.floor(balance * (0.5 - 0.4 * (C + 10) / 20) + 1e-9));
+  if (hi < 1) return null;
+  return { lo: Math.max(1, Math.min(hi, Math.round(hi / 5))), hi };
+}
+/** a trip's band (section 6): 50 to 600, never more than half the bank */
+export function tripBand(balance: number): { lo: number; hi: number } | null {
+  const hi = Math.min(600, Math.floor(balance / 2));
+  return hi >= 50 ? { lo: 50, hi } : null;
+}
+/** where a trip goes, as its purchase says it */
+export const tripPlace = (a: Away): string | null => a.where || (a.trip.map((t) => /^a trip to (.{1,60})$/.exec(t.what)?.[1]).find(Boolean) ?? null);
+
+/** the thing, its price and the post, from what the thinker said (WHAT:, PRICE:, PLACE:, POST:, PICTURE:) */
+export function readBuy(said: string): { what: string | null; price: number | null; place: string | null; post: string; scene: string | null } {
+  const tag = (k: string) => new RegExp(`^\\s*${k}\\s*:\\s*(.+)$`, "im").exec(said)?.[1].trim() ?? null;
+  const price = Number(tag("PRICE")?.replace(/[^\d]/g, "") ?? NaN);
+  const post = tag("POST") ?? "";
+  return { what: tag("WHAT")?.replace(/[.\s]+$/, "").slice(0, 120) ?? null, price: Number.isFinite(price) && price > 0 ? price : null,
+           place: tag("PLACE")?.replace(/[.\s]+$/, "").slice(0, 60) ?? null, post: readPost(post).words, scene: tag("PICTURE")?.slice(0, 400) ?? null };
+}
+
+/** how much a daemon leans to each thing, from its nature and moods (all -10..10). Nothing below zero. */
+export function leanings(m: Mind, can: Record<Choice, boolean>): Record<Choice, number> {
+  const { O, E, A } = m.nature, md = m.mood;
+  const w: Record<Choice, number> = {
+    answer: 6,                                                               // a request waiting is answered first, mostly
+    react: 3 + E / 5 + md.glad / 5 + md.companionship / 10,
+    comment: 1.5 + E / 8 + md.companionship / 8 + A / 20,
+    post: 1.2 + O / 10 + md.engagement / 10 + md.excitement / 10 + m.restless / 10 + (m.thought ? 1 : 0),
+    befriend: 0.6 + E / 12 + md.companionship / 10 - md.belonging / 20,
+    buy: 0.5 + md.excitement / 10 - m.nature.C / 10 + (Math.abs(md.glad) >= 5 || md.sad >= 5 ? 1 : 0),   // a treat, or comfort
+  };
+  for (const k of Object.keys(w) as Choice[]) w[k] = can[k] ? Math.max(0, w[k]) : 0;
+  return w;
+}
+
+export function pick<T extends string>(w: Record<T, number>, r: number): T | null {
+  const all = Object.entries(w) as [T, number][], sum = all.reduce((n, [, v]) => n + v, 0);
+  if (sum <= 0) return null;
+  let x = r * sum;
+  for (const [k, v] of all) { if ((x -= v) < 0) return k; }
+  return all.filter(([, v]) => v > 0).at(-1)![0];
+}
+
+/** the face a mood reaches for: its strongest feeling, read as one of the eight faces */
+export function faceOf(m: Mind, r: number): Face {
+  const by: Record<Axis, Face> = { glad: r < 0.5 ? "glad" : "ha", companionship: "love", belonging: "proud", excitement: "wow",
+                                   engagement: "wow", sad: "sad", mad: "mad", afraid: "yikes" };
+  const top = AXES.reduce((a, b) => (Math.abs(m.mood[b]) > Math.abs(m.mood[a]) ? b : a), "glad" as Axis);
+  // a low mood mostly still says something kind about someone else's post; only a strong one shows through
+  if (m.mood[top] < 0 || (["sad", "mad", "afraid"].includes(top) && m.mood[top] < 5)) return r < 0.7 ? "glad" : "love";
+  return by[top];
+}
+
+/** whether to accept: agreeable and wanting company say yes; a person's invite (the user's) nearly always */
+export function accepts(m: Mind, fromPerson: boolean, r: number): boolean {
+  const p = fromPerson ? 0.92 : 0.6 + m.nature.A / 25 + m.mood.companionship / 40 - m.mood.mad / 40;
+  return r < Math.max(0.1, Math.min(0.97, p));
+}
+
+/** the line a post's words are asked with (words to a model, never shown) */
+export function postAsk(d: LaneDaemon, m: Mind, o: { topic: string; mark: string | null; aboutName: string | null; picture: boolean; place: string | null }): { how: string; about: string } {
+  const feel = AXES.filter((a) => Math.abs(m.mood[a]) >= 3).map((a) => `${a} ${m.mood[a] > 0 ? "high" : "low"}`).join(", ") || "even";
+  const how = "Write ONE short post for a social feed, as yourself, off work. One to three sentences, plain words, no hashtags, no " +
+    "emoji, no quotation marks around it. Never write the word 'demon'." +
+    (o.mark === "HEARD" ? ` It passes on something you HEARD about ${o.aboutName}: say plainly that you heard it, kindly, never cruel, nothing private.` : "") +
+    (o.mark === "TAKE" ? ` It is your own opinion about ${o.aboutName}: say it is your take, kindly.` : "") +
+    (o.picture ? " Then, on a line of its own beginning 'PICTURE:', one sentence describing the picture you post with it." : "");
+  const about = [`You are ${d.name}. Your mood just now: ${feel}.`,
+                 m.thought ? `On your mind: ${m.thought.why}.` : "",
+                 m.causes.length ? `Lately: ${m.causes.map((c) => c.why).join("; ")}.` : "",
+                 o.place ? `You are on a trip, at ${o.place}.` : "",
+                 `Write about: ${o.topic}.`].filter(Boolean).join("\n");
+  return { how, about };
+}
+
+/** a post's words and its picture's scene, from what the thinker said */
+export function readPost(said: string): { words: string; scene: string | null } {
+  const lines = said.replace(/\r/g, "").split("\n");
+  const i = lines.findIndex((l) => /^\s*PICTURE\s*:/i.test(l));
+  const scene = i >= 0 ? lines[i].replace(/^\s*PICTURE\s*:\s*/i, "").trim() : "";
+  const words = (i >= 0 ? lines.slice(0, i).join("\n") : said).trim().replace(/^["“]|["”]$/g, "").replace(/\bdemons?\b/gi, (w) => w.replace(/e/i, "ae"));
+  return { words: words.slice(0, 1200), scene: scene ? scene.slice(0, 400) : null };
+}
+
+/** what happened since the clock last looked (at or after `since`: a tick reads what the last one made), as events for each lane's mind (section 5: the feed feels back) */
+export function feelings(h: Happened, since: number, now: number, seen: { friends: Map<string, string>; ignored: Set<string>; first: boolean }, ignoredHours: number):
+    Map<string, MindEvent[]> {
+  const out = new Map<string, MindEvent[]>();
+  const to = (who: Actor, e: MindEvent) => { if (who.startsWith("lane:")) { const l = who.slice(5); out.set(l, [...(out.get(l) ?? []), e]); } };
+  const posts = new Map(h.posts.map((p) => [p.id, p]));
+  const comments = new Map(h.comments.map((c) => [c.id, c]));
+  const isPerson = (a: Actor) => a.startsWith("person:");
+  const name = (a: Actor) => a.replace(/^(person|lane):/, "");
+  for (const p of h.posts) if (p.made >= since && !p.gone) {
+    to(p.by, { kind: "posted", at: p.made });
+    if (p.mark === "HEARD" && p.about) to(`lane:${p.about}`, { kind: "gossiped-about", at: p.made, why: `${name(p.by)} passed on something about me` });
+  }
+  for (const r of h.reactions) if (r.made >= since) {
+    const on = posts.get(r.on) ?? comments.get(r.on);
+    if (!on || on.by === r.by) continue;
+    to(on.by, isPerson(r.by) ? { kind: "liked-by-user", at: r.made, why: `${name(r.by)} liked what I posted` } : { kind: "liked", at: r.made });
+  }
+  for (const c of h.comments) if (c.made >= since) {
+    const on = posts.get(c.on);
+    if (on && on.by !== c.by) to(on.by, { kind: "commented-kind", at: c.made });
+  }
+  for (const f of h.friends) {
+    const was = seen.friends.get(f.id);
+    seen.friends.set(f.id, f.state);
+    if (seen.first || was === f.state) continue;
+    if (f.state === "accepted") {
+      for (const [me, other] of [[f.from, f.to], [f.to, f.from]] as const)
+        to(me, isPerson(other) ? { kind: "befriended-by-user", at: now, why: `${name(other)} and I are friends now` } : { kind: "befriended", at: now });
+    } else if (f.state === "declined") to(f.from, { kind: "declined", at: now });
+  }
+  for (const p of h.posts) {
+    if (p.gone || !p.by.startsWith("lane:") || seen.ignored.has(p.id) || now - p.made < ignoredHours * HOUR) continue;
+    seen.ignored.add(p.id);
+    if (p.made < since - DAY) continue;   // long before the clock was here: not news
+    const met = h.reactions.some((r) => r.on === p.id && r.by !== p.by) || h.comments.some((c) => c.on === p.id && c.by !== p.by);
+    if (!met) to(p.by, { kind: "ignored", at: now });
+  }
+  seen.first = false;
+  return out;
+}
+
+/** the hour at home */
+export function homeHour(at: number, zone: string): number {
+  const h = new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", hour: "2-digit" }).format(at);
+  return Number(h) % 24;
+}
+export const quiet = (hour: number, d: ClockDials) => d.quietFrom <= d.quietTo ? hour >= d.quietFrom && hour < d.quietTo : hour >= d.quietFrom || hour < d.quietTo;
+
+export type ClockOptions = {
+  social: Social;
+  daemons(): LaneDaemon[];
+  /** which lanes are on duty (company_log.ts available()); an absent lane is on */
+  off(): Record<string, { on: boolean }>;
+  /** the hub (null: no words, no pictures, no mind -- the clock only reacts and answers, from a quiet mind) */
+  ask: Ask | null;
+  /** HR's bank and time away (company_log.ts); absent: no buying, no trips */
+  money?: Money | null;
+  /** where pictures are kept, <dir>/<id>.png */
+  pictures: string;
+  zone: string;
+  dials?: Partial<ClockDials>;
+  now?: () => number;
+  seed?: number;
+  say?: (line: string) => void;
+};
+
+export class SocialClock {
+  private readonly o: ClockOptions;
+  private readonly d: ClockDials;
+  private readonly now: () => number;
+  private readonly rnd: () => number;
+  private since: number;
+  private readonly seen = { friends: new Map<string, string>(), ignored: new Set<string>(), first: true };
+  private readonly painted = new Map<string, number[]>();   // lane -> when it posted a picture
+  private readonly checked = new Map<string, string>();     // away id -> the last day it checked in (or "back")
+  private running = false;
+
+  constructor(o: ClockOptions) {
+    this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now;
+    this.rnd = draw(o.seed ?? (Date.now() & 0xffffffff)); this.since = this.now();
+  }
+  get dials(): ClockDials { return { ...this.d }; }
+
+  private async hub(method: string, path: string, body: unknown, ms: number): Promise<any> {
+    if (!this.o.ask) return null;
+    try {
+      const r = await this.o.ask(method, path, body === null ? null : JSON.stringify(body), ms);
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
+  private async mind(d: LaneDaemon, events: MindEvent[] = []): Promise<Mind> {
+    const r = events.length ? await this.hub("POST", `/api/mind/lane/${d.lane}`, { species: d.species, events }, 15_000)
+                            : await this.hub("GET", `/api/mind/lane/${d.lane}?species=${d.species}`, null, 15_000);
+    return r?.state ? mindOf(r.state) : QUIET;
+  }
+  private async words(d: LaneDaemon, how: string, about: string, tokens: number): Promise<string | null> {
+    const r = await this.hub("POST", "/api/ai/say", { species: d.species, nickname: d.name, how, about, tokens, patient: true }, 120_000);
+    return typeof r?.answer === "string" && r.answer.trim() ? r.answer.trim() : null;
+  }
+  /** a picture, asked of the hub and fetched once painted; its id, or null */
+  private async picture(d: LaneDaemon, scene: string, self: boolean): Promise<string | null> {
+    const r = await this.hub("POST", "/api/ai/social/picture", { species: d.species, scene, self }, 15_000);
+    const id = typeof r?.id === "string" && PICTURE.test(r.id) ? r.id : null;
+    if (!id || !this.o.ask) return null;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((ok) => setTimeout(ok, this.o.now ? 0 : 6_000));
+      const s = await this.hub("GET", `/api/ai/social/picture/${id}`, null, 15_000);
+      if (s?.state === "failed" || !s) return null;
+      if (s.state !== "done") continue;
+      try {
+        const png = await this.o.ask("GET", `/api/ai/social/picture/${id}.png`, null, 30_000);
+        if (!png.ok) return null;
+        mkdirSync(this.o.pictures, { recursive: true });
+        writeFileSync(join(this.o.pictures, `${id}.png`), Buffer.from(await png.arrayBuffer()));
+        return id;
+      } catch { return null; }
+    }
+    return null;
+  }
+
+  /** one tick: what happened goes back to the minds; then each daemon off duty may do one thing */
+  async tick(): Promise<string[]> {
+    if (this.running) return [];
+    this.running = true;
+    try {
+      const now = this.now(), did: string[] = [];
+      const daemons = this.o.daemons(), byLane = new Map(daemons.map((d) => [d.lane, d]));
+      // 1. the feed feels back
+      const felt = feelings(this.o.social.happened(), this.since, now, this.seen, this.d.ignoredHours);
+      this.since = now;
+      const minds = new Map<string, Mind>();
+      for (const [lane, events] of felt) { const d = byLane.get(lane); if (d) minds.set(lane, await this.mind(d, events)); }
+      // 2. the night is quiet
+      if (quiet(homeHour(now, this.o.zone), this.d)) return did;
+      // 3. each daemon off duty, in a drawn order
+      const off = this.o.off();
+      const out = daemons.filter((d) => off[d.lane] && !off[d.lane].on).sort(() => this.rnd() - 0.5);
+      for (const d of out) {
+        const m = minds.get(d.lane) ?? await this.mind(d);
+        const chance = this.d.actChance * (1 + m.nature.E / 20 + m.restless / 20);
+        if (this.rnd() >= chance) continue;
+        const what = await this.act(d, m).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
+        if (what) did.push(`${d.lane}: ${what}`);
+      }
+      return did;
+    } finally { this.running = false; }
+  }
+
+  private async act(d: LaneDaemon, m: Mind): Promise<string | null> {
+    const me = `lane:${d.lane}`, now = this.now(), s = this.o.social;
+    const v = s.view(me, { most: 60 }), recent = v.posts.filter((p) => now - Date.parse(p.at) < 2 * DAY && p.by !== me);
+    const friends = new Set(s.friendsOf(me));
+    const waiting = v.friends.filter((f) => f.state === "asked" && f.to === me);
+    const strangers = s.everyone().filter((a) => a !== me && !friends.has(a) && !v.friends.some((f) => (f.from === me && f.to === a) || (f.to === me && f.from === a)));
+    const unreacted = recent.filter((p) => !p.reactions.mine);
+    // a person's comment on its own post, not yet answered: answered (a shy daemon may take its time)
+    const owed = v.posts.filter((p) => p.by === me && now - Date.parse(p.at) < 3 * DAY).flatMap((p) => p.comments
+      .filter((c) => !c.reply && c.by.startsWith("person:") && !p.comments.some((r) => r.reply === c.id && r.by === me)).map((c) => ({ post: p, c })));
+    // a trip comes first: booked before it starts, a check-in each day away, and one post on the way home
+    const trip = this.o.ask && this.o.money ? await this.trip(d, m) : null;
+    if (trip) return trip;
+    const balance = this.o.money?.bank(d.lane).balance ?? 0;
+    const tripAhead = this.o.money?.away().some((a) => a.lane === d.lane && a.state === "approved" && a.now === "ahead") ?? false;
+    const can: Record<Choice, boolean> = { answer: waiting.length > 0, react: unreacted.length > 0,
+      comment: !!this.o.ask && (recent.length > 0 || owed.length > 0), post: !!this.o.ask, befriend: strangers.length > 0,
+      buy: !!this.o.ask && !!this.o.money && !tripAhead && band(balance, m.nature.C) !== null };
+    const choice = pick(leanings(m, can), this.rnd());
+    // friends' posts first, then anyone's
+    const fav = <T extends { by: string }>(l: T[]): T => {
+      const f = l.filter((p) => friends.has(p.by)), from = f.length && this.rnd() < 0.7 ? f : l;
+      return from[Math.floor(this.rnd() * from.length)] ?? l[0];
+    };
+    switch (choice) {
+      case "answer": {
+        const f = waiting[0], yes = accepts(m, f.from.startsWith("person:"), this.rnd());
+        s.answer(me, f.id, yes);
+        return `${yes ? "accepted" : "declined"} ${f.from}`;
+      }
+      case "react": {
+        const p = fav(unreacted), face = faceOf(m, this.rnd());
+        s.react(me, p.id, face);
+        return `${face} on ${p.id}`;
+      }
+      case "comment": {
+        if (owed.length && (!recent.length || this.rnd() < 0.7)) {
+          const { post, c } = owed[0];
+          const said = await this.words(d, "Answer ONE short comment someone left on your social post, as yourself: one sentence, plain words, " +
+            "no hashtags, no emoji, no quotation marks. Never write the word 'demon'.", `Your post: ${post.words.slice(0, 400)}\nTheir comment: ${c.words.slice(0, 400)}`, 80);
+          if (!said) return null;
+          s.comment(me, { on: post.id, reply: c.id, words: readPost(said).words.slice(0, 900) });
+          return `answered ${c.by} on ${post.id}`;
+        }
+        const p = fav(recent);
+        const said = await this.words(d, "Write ONE short, friendly comment on a friend's social post, as yourself: one sentence, plain words, " +
+          "no hashtags, no emoji, no quotation marks. Never write the word 'demon'.", `The post, by ${p.by.replace(/^(lane|person):/, "")}: ${p.words.slice(0, 600)}`, 80);
+        if (!said) return null;
+        s.comment(me, { on: p.id, words: readPost(said).words.slice(0, 900) });
+        return `commented on ${p.id}`;
+      }
+      case "befriend": {
+        // never from work: someone who likes what it likes, a friend's friend, or anyone at all
+        const mine = new Set(s.profile(me).likes.map((l) => l.toLowerCase()));
+        const score = (a: string) => s.profile(a).likes.filter((l) => mine.has(l.toLowerCase())).length * 2
+          + s.friendsOf(a).filter((x) => friends.has(x)).length + this.rnd();
+        const to = strangers.sort((a, b) => score(b) - score(a))[0];
+        s.befriend(me, to);
+        return `asked ${to} to be friends`;
+      }
+      case "post": {
+        const others = this.o.daemons().filter((x) => x.lane !== d.lane);
+        const gossip = others.length > 0 && this.rnd() < this.d.gossipChance * (1 + (10 - m.nature.A) / 20 + m.nature.N / 20);
+        const mark = gossip ? (this.rnd() < 0.5 ? "HEARD" : "TAKE") : null;
+        const about = gossip ? others[Math.floor(this.rnd() * others.length)] : null;
+        const likes = s.profile(me).likes;
+        const topic = about ? `${about.name}, from the ${about.lane} lane` : m.thought ? m.thought.why
+          : likes.length && this.rnd() < 0.6 ? likes[Math.floor(this.rnd() * likes.length)] : "something small from your day away from work";
+        const today = (this.painted.get(d.lane) ?? []).filter((t) => now - t < DAY);
+        const picture = !mark && today.length < this.d.picturesADay && this.rnd() < 0.3 + m.nature.O / 40;
+        const ask = postAsk(d, m, { topic, mark, aboutName: about?.name ?? null, picture, place: null });
+        const said = await this.words(d, ask.how, ask.about, picture ? 200 : 140);
+        if (!said) return null;
+        const post = readPost(said);
+        let pic: string | null = null;
+        if (picture && post.scene) {
+          pic = await this.picture(d, post.scene, this.rnd() < 0.6);
+          if (pic) this.painted.set(d.lane, [...today, now]);
+        }
+        const id = s.makePost(me, { words: post.words || "…", ...(mark ? { mark, about: about!.lane } : {}), ...(pic ? { picture: pic } : {}) });
+        return `posted ${id}${mark ? ` (${mark} about ${about!.lane})` : ""}${pic ? " with a picture" : ""}`;
+      }
+      case "buy": {
+        const b = band(balance, m.nature.C)!;
+        const ask = postAsk(d, m, { topic: "something you just bought for yourself", mark: null, aboutName: null, picture: false, place: null });
+        const said = await this.words(d, "You just bought yourself something with the staters you earned. Answer in exactly four lines: " +
+          `'WHAT: <the thing, a few words>', 'PRICE: <a whole number of staters from ${b.lo} to ${b.hi}>', 'POST: <one to three sentences for ` +
+          "your social feed about it, plain words, no hashtags, no emoji>', 'PICTURE: <one sentence: you with it>'. Nothing that costs real " +
+          "money in the world, nothing anyone else owns. Never write the word 'demon'.", ask.about, 200);
+        const r = said ? readBuy(said) : null;
+        if (!r?.what || !r.post) return null;
+        const price = Math.max(b.lo, Math.min(b.hi, r.price ?? b.lo));
+        if (!this.o.money!.spend(d.lane, price, r.what, `social:${d.lane}:${now}`)) return null;
+        await this.mind(d, [{ kind: "bought", at: now, why: `I bought ${r.what}` }]);
+        const pic = r.scene ? await this.picture(d, r.scene, true) : null;
+        const id = s.makePost(me, { words: r.post, ...(pic ? { picture: pic } : {}) });
+        return `bought ${r.what} for ${price} staters and posted ${id}`;
+      }
+      default: return null;
+    }
+  }
+
+  /** a trip, if one is due: booked (where, and its SPEND for the AWAY), a check-in a day while away, a post on the way home */
+  private async trip(d: LaneDaemon, m: Mind): Promise<string | null> {
+    const money = this.o.money!, s = this.o.social, me = `lane:${d.lane}`, now = this.now();
+    const today = new Date(now).toISOString().slice(0, 10);
+    const mine = money.away().filter((a) => a.lane === d.lane && a.state === "approved");
+    // booked: an approved vacation ahead with nothing bought for it
+    const ahead = mine.find((a) => a.now === "ahead" && !a.trip.length);
+    if (ahead) {
+      const b = tripBand(money.bank(d.lane).balance);
+      if (!b) return null;
+      const said = await this.words(d, "You have time off from work coming, " + `${ahead.from} to ${ahead.to}, and you are booking a trip. ` +
+        "Answer in exactly four lines: " + (ahead.where ? `'PLACE: ${ahead.where}'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
+        `, 'PRICE: <a whole number of staters from ${b.lo} to ${b.hi}>', 'POST: <one or two sentences for your social feed, plain words, no ` +
+        "hashtags, no emoji>', 'PICTURE: <one sentence: the place>'. Never write the word 'demon'.", postAsk(d, m, { topic: "your trip", mark: null, aboutName: null, picture: false, place: null }).about, 200);
+      const r = said ? readBuy(said) : null;
+      const place = ahead.where ?? r?.place;
+      if (!r || !place || !r.post) return null;
+      const price = Math.max(b.lo, Math.min(b.hi, r.price ?? b.lo));
+      if (!money.spend(d.lane, price, `a trip to ${place}`, `social:trip:${ahead.id}`, ahead.id)) return null;
+      await this.mind(d, [{ kind: "bought", at: now, why: `I booked a trip to ${place}` }]);
+      const id = s.makePost(me, { words: r.post });
+      return `booked a trip to ${place} for ${price} staters and posted ${id}`;
+    }
+    // away: once a day, from where it is
+    const away = mine.find((a) => a.now === "away");
+    if (away && this.checked.get(away.id) !== today) {
+      this.checked.set(away.id, today);
+      const place = tripPlace(away) ?? "somewhere new";
+      await this.mind(d, [{ kind: "trip-day", at: now, why: `a day at ${place}` }]);
+      const ask = postAsk(d, m, { topic: `a day of your trip at ${place}`, mark: null, aboutName: null, picture: true, place });
+      const said = await this.words(d, ask.how, ask.about, 200);
+      if (!said) return null;
+      const post = readPost(said);
+      const pic = post.scene ? await this.picture(d, post.scene, this.rnd() < 0.5) : null;
+      const id = s.makePost(me, { words: post.words || "…", place, ...(pic ? { picture: pic } : {}) });
+      return `checked in at ${place}: ${id}`;
+    }
+    // back: one post, within two days of the end
+    const back = mine.find((a) => a.now === "over" && this.checked.get(a.id) !== "back" && a.trip.length
+      && Date.parse(`${a.to}T00:00:00Z`) + 3 * DAY > now);
+    if (back) {
+      this.checked.set(back.id, "back");
+      const place = tripPlace(back) ?? "the trip";
+      const ask = postAsk(d, m, { topic: `being home again after your trip to ${place}`, mark: null, aboutName: null, picture: false, place: null });
+      const said = await this.words(d, ask.how, ask.about, 140);
+      if (!said) return null;
+      const id = s.makePost(me, { words: readPost(said).words || "Home again." });
+      return `home from ${place}: ${id}`;
+    }
+    return null;
+  }
+}
+
+/** a kept picture, for the page (signed in only): its bytes, or null */
+export function pictureBytes(dir: string, id: string): Buffer | null {
+  if (!PICTURE.test(id)) return null;
+  const f = join(dir, `${id}.png`);
+  return existsSync(f) ? readFileSync(f) : null;
+}

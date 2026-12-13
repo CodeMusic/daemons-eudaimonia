@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EUDAIMONIA</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/social.css">
 <script type="module" src="/app.js"></script>
 <script type="module" src="/egg.js"></script>
 <script type="module" src="/spot.js"></script>
@@ -22,6 +23,7 @@
 <script type="module" src="/notices.js"></script>
 <script type="module" src="/duty.js"></script>
 <script type="module" src="/hr.js"></script>
+<script type="module" src="/social.js"></script>
 <script type="module" src="/ceremonies.js"></script>
 <script type="module" src="/merges.js"></script>
 </head>
@@ -65,7 +67,12 @@
       <button id="ceremonies-open" class="chip" aria-haspopup="menu" aria-expanded="false" aria-controls="ceremonies-menu">CEREMONIES <span id="ceremonies-count" class="count" hidden></span> ▾</button>
       <div id="ceremonies-menu" class="fly-menu" role="menu" aria-label="CEREMONIES" hidden></div>
     </div>
+    <button id="tab-social" class="chip" aria-pressed="false" hidden>SOCIAL</button>
   </nav>
+  <section id="social" class="dashboard" aria-labelledby="social-title" hidden>
+    <h2 id="social-title" class="visually-hidden">SOCIAL</h2>
+    <div id="social-body"></div>
+  </section>
   <section id="hr" class="dashboard" aria-labelledby="hr-title" hidden>
     <h2 id="hr-title">HR</h2>
     <p class="dim">The company of daemons: who they are, and what they have done.</p>

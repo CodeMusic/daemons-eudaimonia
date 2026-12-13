@@ -10,10 +10,15 @@ import { Fields } from "./company.ts";
 import type { CompanyLog, Entry } from "./company_log.ts";
 
 export const SALARIED = ["engineer", "resolution-conductor", "cadence-conductor", "navigator"] as const;
-export type Settings = { year: number; letters: number; raise: number; salaries: Record<(typeof SALARIED)[number], number> };
-const FIRST: Settings = { year: 4, letters: 5, raise: 5, salaries: { engineer: 50, "resolution-conductor": 65, "cadence-conductor": 65, navigator: 80 } };
+// HR's time off design (2026-12-13): pto, vacation days a daemon year (card D: 10); notice, working days asked ahead; most,
+// working days in one request; share, the per cent of a Field kept on
+export type Settings = { year: number; letters: number; raise: number; pto: number; notice: number; most: number; share: number;
+                         salaries: Record<(typeof SALARIED)[number], number> };
+const FIRST: Settings = { year: 4, letters: 5, raise: 5, pto: 10, notice: 2, most: 5, share: 50, salaries: { engineer: 50, "resolution-conductor": 65, "cadence-conductor": 65, navigator: 80 } };
 /** each dial's least and most: Revolutions in a daemon's year, letters a week to the user, a raise's step in per cent, staters a week */
-export const DIALS = { year: [1, 12], letters: [0, 50], raise: [5, 10], salary: [0, 1000] } as const;
+export const DIALS = { year: [1, 12], letters: [0, 50], raise: [5, 10], pto: [0, 60], notice: [0, 30], most: [1, 60], share: [0, 100], salary: [0, 1000] } as const;
+type Plain = Exclude<keyof typeof DIALS, "salary">;
+const PLAIN = Object.keys(DIALS).filter((k): k is Plain => k !== "salary");
 const whole = (v: unknown, [least, most]: readonly [number, number]) => typeof v === "number" && Number.isInteger(v) && v >= least && v <= most;
 
 export class HrSettings {
@@ -22,14 +27,14 @@ export class HrSettings {
   view(): Settings {
     let v: Partial<Settings> = {};
     try { v = JSON.parse(readFileSync(this.file, "utf8")) ?? {}; } catch { /* the first ones */ }
-    const dial = (k: "year" | "letters" | "raise") => (whole(v[k], DIALS[k]) ? v[k]! : FIRST[k]);
-    return { year: dial("year"), letters: dial("letters"), raise: dial("raise"),
+    const dial = (k: Plain) => (whole(v[k], DIALS[k]) ? v[k]! : FIRST[k]);
+    return { ...Object.fromEntries(PLAIN.map((k) => [k, dial(k)])) as Record<Plain, number>,
              salaries: Object.fromEntries(SALARIED.map((r) => [r, whole(v.salaries?.[r], DIALS.salary) ? v.salaries![r] : FIRST.salaries[r]])) as Settings["salaries"] };
   }
   /** one dial, {dial: year | letters | raise | salary, role?, to} */
   set(b: Record<string, unknown>): Settings {
     const v = this.view(), d = b.dial as keyof typeof DIALS;
-    if (typeof d !== "string" || !Object.hasOwn(DIALS, d)) throw new Refused("A dial is year, letters, raise or salary.");
+    if (typeof d !== "string" || !Object.hasOwn(DIALS, d)) throw new Refused(`A dial is ${Object.keys(DIALS).join(", ")}.`);
     if (!whole(b.to, DIALS[d])) throw new Refused(`That goes from ${DIALS[d][0]} to ${DIALS[d][1]}.`);
     if (d === "salary") {
       const r = SALARIED.find((x) => x === b.role);
@@ -66,6 +71,7 @@ export class Hr {
   view(admin: boolean) {
     const v = this.o.log.view("user"), of = (lane: string, kind: string) => v.entries.filter((e) => e.kind === kind && e.fields.lane === lane);
     const words = (es: Entry[]) => es.map((e) => ({ at: e.at, words: str(e.fields.words), state: e.state })).sort((a, b) => b.at.localeCompare(a.at));
+    const s = this.o.settings.view(), log = this.o.log;
     const people = v.daemons.map((d) => ({
       lane: d.lane, role: d.role, field: d.field, shift: d.shift,
       rungs: d.rungs.filter((r) => r.held).map((r) => r.rung),
@@ -75,12 +81,20 @@ export class Hr {
         oneOnOnes: v.entries.filter((e) => e.kind === "ONEONE" && (e.fields.lane === d.lane || e.fields.with === d.lane))
           .map((e) => ({ at: e.at, with: e.fields.lane === d.lane ? str(e.fields.with) : str(e.fields.lane), words: str(e.fields.words) })),
         // what it has: paid in, less what it spent (PR 30)
+        // WORK AND PAY (HR's time off design, card A: signed-in only): its wage, its bank, its days off and sick calls
+        work: { wage: (s.salaries as Record<string, number>)[d.role] ?? null, bank: log.bank(d.lane), ...log.daysOff(d.lane) },
         staters: of(d.lane, "PAY").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0) - of(d.lane, "SPEND").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0),
       },
     }));
     const fields = (this.o.fields ?? new Fields()).view().map((f) => ({ ...f, conductor: people.find((p) => p.field === f.id && p.role === "resolution-conductor")?.lane ?? null }));
     const released = this.o.releases().filter((r) => r.date && !r.sealed).map((r): Feed => ({ at: r.date!, lane: null, what: `${r.name} was released` }));
     const feed = [...v.entries.flatMap(told), ...released].sort((a, b) => b.at.localeCompare(a.at)).slice(0, FEED_MOST);
-    return { people, fields, cadence: v.cadence, feed, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };
+    // TIME OFF, for an admin: every request and sick day, newest first; who rules on each now
+    const timeOff = !admin ? null : v.entries.filter((e) => e.kind === "AWAY" || e.kind === "SICK").map((e) => ({
+      id: e.id, kind: e.kind === "SICK" ? "sick" : "vacation", lane: str(e.fields.lane), state: e.state,
+      from: str(e.fields.from ?? e.fields.day), to: str(e.fields.to ?? e.fields.day), why: str(e.fields.why ?? e.fields.cause), where: str(e.fields.where) || null,
+      at: e.at, by: e.history.at(-1)?.by ?? null, ruler: e.kind === "AWAY" ? log.ruler(str(e.fields.lane)) : null,
+    })).sort((a, b) => b.from.localeCompare(a.from));
+    return { people, fields, cadence: v.cadence, feed, timeOff, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };
   }
 }

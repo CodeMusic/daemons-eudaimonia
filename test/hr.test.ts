@@ -88,3 +88,20 @@ test("over HTTP: read by anyone, its private half and its dials by an admin", as
     assert.deepEqual([now.fields[0].conductor, now.cadence], ["game", { daemon: 25, daemonName: null }]);
   } finally { server.close(); server.closeAllConnections(); }
 });
+
+test("WORK AND PAY and TIME OFF are an admin's alone (card A): wage, bank, days off, sick calls", () => {
+  const { log, hr } = make();
+  log.pay("game", 100, "salary R1C1F"); log.spend("game", 30, "a gold necklace", "n1");
+  const a = log.askTimeOff("game", "2099-01-05", "2099-01-06", "SECRET why", "the coast");
+  log.callInSick("art", "machine-down");
+  const open = hr.view(false), mine = hr.view(true), game = mine.people.find((p) => p.lane === "game")!;
+  assert.equal(open.timeOff, null);
+  assert.equal(JSON.stringify(open).includes("SECRET"), false);
+  assert.equal(open.people.some((p) => p.private !== null), false);
+  assert.deepEqual(game.private!.work.bank, { paid: 100, spent: 30, balance: 70 });
+  assert.equal(game.private!.work.wage, 50);
+  assert.equal(game.private!.staters, 70);
+  assert.equal(mine.people.find((p) => p.lane === "art")!.private!.work.sick, 1);
+  assert.deepEqual(mine.timeOff!.map((t) => [t.kind, t.lane]).sort(), [["sick", "art"], ["vacation", "game"]]);
+  assert.equal(mine.timeOff!.find((t) => t.id === a)!.where, "the coast");
+});
