@@ -39,6 +39,37 @@ fly-out with six items, each with a line under it (our call):
 Signed-in only to start, as THE DASHBOARD's private panels are (our call; SETTINGS' existing per-kind switch for demos
 and retros keeps working for the public /frm/ pages).
 
+### The top of THE DASHBOARD (the user, 2026-12-13)
+
+**Two fly-outs.** The tabs today are THE DASHBOARD, HR, FIELDS and D-MAIL. They become three:
+
+```
+[ THE DASHBOARD ]  [ COMMS v ]  [ CEREMONIES v ]
+                     HR           SYNCUPS, SHOWCASES, FEEDBACK LOOPS, 1:1s, PARALLAX, AD-HOC MEETINGS
+                     FIELDS
+                     D-MAIL
+```
+
+**COMMS** holds HR, FIELDS and D-MAIL, each opening where it does today (FIELDS and D-MAIL stay signed-in only, as now).
+
+**"Demos" are ShowCases everywhere** a person reads it: the tab, the dashboard, the /frm/ pages' words, the wiki's
+THE DEMOS page (renamed SHOWCASES, the old name redirecting). File names and addresses (`demo.html`, `/frm/`,
+`demoaudio.py`) keep theirs, so no link breaks (our call).
+
+**WHAT'S NEW replaces "THE DEMOS: what each cycle did"** under the dashboard's title. One line, for this viewer, from the
+same NEW marks the lists keep:
+
+```
+THE DASHBOARD
+The work under way, drawn as the daemons doing it.
+NEW FOR YOU:  1 new ShowCase  ·  3 new 1:1s  ·  new Parallax context  ·  2 new SyncUps (Worlds)
+```
+
+Each phrase is a link straight to that place (the list it names, already open, or the one item when there is one), so
+the fly-outs are not needed to get there. A kind with nothing new is left out; with nothing new at all the line says
+*Nothing new since you last looked.* "New context" means a planned Parallax whose briefs were refreshed (our reading).
+Signed out, the line is not shown.
+
 ## 3. The list modal
 
 Each item opens a modal like the site's others (`dialog.wide`), titled with the item (**SHOWCASES**). One row a cycle,
@@ -235,7 +266,8 @@ video call. Signed-in only, like the rest (it carries no HR facts).
 
 ## 9. What gets built, once approved (tickets opened then)
 
-1. The CEREMONIES tab, fly-out and list modal, NEW per account, reading FRM's demos and retros (playground lane, E-).
+1. The CEREMONIES and COMMS fly-outs, the list modal, NEW per account, WHAT'S NEW on THE DASHBOARD, "ShowCases" in every
+   word a person reads, reading FRM's demos and retros (playground lane, E-).
 2. `tools/syncup.py`: the presentations, the hands and the exchanges, the files; the metronome's daily wake (ops lane, T-).
 3. The SyncUp player: seats, RAISE HAND, the queue, rounds, PARKED; a person's hand through the Ask door (playground lane).
 4. Parked talks into CONSULTS and WAITING ON YOU, once PR 61 is built (ops and playground lanes).
