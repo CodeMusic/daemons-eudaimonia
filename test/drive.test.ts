@@ -95,3 +95,30 @@ test("without MANIFOLD's key there is no DRIVE, said plainly", async () => {
   assert.equal(drive.kept, false);
   await assert.rejects(drive.put(person("rowan"), { name: "x" }, Buffer.from("x")), /HOARD_MANIFOLD_KEY/);
 });
+
+test("4.3: what a daemon made lands in its DRIVE once, read where it was made, with no HOARD and no key", async () => {
+  const db = new DatabaseSync(":memory:");
+  const docs = new Docs(new px.Praxis(db as unknown as Db, { actor: "eudaimonia" }));
+  const there = new Map([["picture:0123456789abcdef", Buffer.from("PNG")]]);
+  const d = new Drive(docs, { hoard: null, made: (s) => (there.has(s) ? { bytes: there.get(s)!, mime: "image/png" } : null) });
+  const everyone = { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] };
+  const made = [{ source: "picture:0123456789abcdef", maker: "agent:game", name: "SOCIAL 2026-12-14 the pier.png", mime: "image/png", folder: "", share: everyone }];
+  assert.equal(d.gather(made), 1);
+  assert.equal(d.gather(made), 0, "once each");
+  const game = daemon("game", "WORLDS"), rowan = person("rowan");
+  const row = d.list(game, "MY DRIVE").files[0];
+  assert.equal(row.kept, true);
+  assert.equal(row.mine, true);
+  assert.deepEqual(d.list(rowan, "SHARED WITH ME").files.map((f) => f.name), ["SOCIAL 2026-12-14 the pier.png"]);
+  const got = await d.open(rowan, row.handle);
+  assert.equal(Buffer.from(await new Response(got.body).arrayBuffer()).toString(), "PNG");
+  assert.deepEqual(await d.versions(game, row.handle), []);
+  await d.remove(game, row.handle);
+  assert.equal(d.gather(made), 0, "put away is not put back");
+  await d.restore(game, row.handle);
+  there.clear();
+  await assert.rejects(d.open(game, row.handle), /no longer has it/);
+  const mine = { ...made[0], source: "certificate:CS-0001", maker: "person:rowan", folder: "CALLOW SCHOOL", share: { ...everyone, everyone: false } };
+  d.gather([mine]);
+  assert.equal(d.list(game, "CALLOW SCHOOL").files.length, 0, "a certificate is its holder's own");
+});

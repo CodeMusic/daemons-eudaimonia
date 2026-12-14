@@ -3,13 +3,19 @@ import { $, api, ago, el, plural } from "./ui.js";
 import { route as docs } from "./docs.js";
 import { route as drive } from "./drive.js";
 import { route as calendar } from "./calendar.js";
+import { route as sheets } from "./sheets.js";
+import { route as decks } from "./decks.js";
+import { route as commons } from "./commons.js";
 
-// which page of the workspace the address names: HOME, DOCS, DRIVE or CALENDAR
+// which page of the workspace the address names: HOME, DOCS, SHEETS, DECKS, THE COMMONS, DRIVE or CALENDAR
 async function route() {
-  const h = location.hash, page = h === "#docs" || h.startsWith("#doc=") ? "docs" : h.startsWith("#drive") ? "drive" : h.startsWith("#calendar") ? "calendar" : "home";
-  for (const [id, p] of [["ws-home", "home"], ["ws-docs", "docs"], ["ws-drive", "drive"], ["ws-cal", "calendar"]]) $(id).hidden = p !== page;
+  const h = location.hash, page = h === "#docs" || h.startsWith("#doc=") ? "docs" : h === "#sheets" || h.startsWith("#sheet=") ? "sheets" : h === "#decks" || h.startsWith("#deck=") ? "decks" : h.startsWith("#commons") ? "commons" : h.startsWith("#drive") ? "drive" : h.startsWith("#calendar") ? "calendar" : "home";
+  for (const [id, p] of [["ws-home", "home"], ["ws-docs", "docs"], ["ws-sheets", "sheets"], ["ws-decks", "decks"], ["ws-commons", "commons"], ["ws-drive", "drive"], ["ws-cal", "calendar"]]) $(id).hidden = p !== page;
   for (const a of $("ws-tabs").querySelectorAll("a")) a.classList.toggle("on", a.dataset.tab === page);
   await docs();
+  if (page === "sheets") await sheets();
+  if (page === "decks") await decks();
+  if (page === "commons") await commons();
   if (page === "drive") await drive();
   if (page === "calendar") await calendar();
 }
@@ -25,10 +31,12 @@ async function load() {
   const v = await api("GET", "/api/workspace/home");
   $("ws-tabs").replaceChildren(el("a", { class: "chip on", href: "#", "data-tab": "home" }, "HOME"),
     ...v.tabs.map((t) => el("a", { class: "chip", href: t.open, title: t.line, "data-tab": t.id }, t.name)));
+  if (v.address) { $("ws-name").title = v.address; $("ws-addr").textContent = v.address; }
   const h = v.home;
   $("ws-today").replaceChildren(...(h.today.length ? h.today.map(row) : [none("Nothing on today.")]));
   $("ws-fresh").replaceChildren(...(h.fresh.length ? h.fresh.map(row) : [none("Nothing new since you last looked.")]));
   $("ws-waiting").textContent = h.waiting == null ? "This site keeps no PRAXIS." : h.waiting ? plural(h.waiting, "decision") : "Nothing waits on you.";
+  if (v.commons) $("ws-waiting").append(el("a", { class: "ws-sub", href: "#commons" }, ` + ${plural(v.commons, "line")} in THE COMMONS`));
   $("ws-recent").replaceChildren(...(v.docs?.length ? v.docs.map((d) => el("li", {}, el("a", { href: `#doc=${d.handle}` }, el("strong", {}, d.title)), " ", el("span", { class: "dim" }, ago(d.made))))
                                                      : [none("No docs yet.")]));
   $("ws-recent-card").hidden = !v.tabs.some((t) => t.id === "docs");

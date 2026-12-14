@@ -10,12 +10,13 @@
 <link rel="stylesheet" href="/workspace.css">
 <script type="module" src="/workspace.js"></script>
 <script type="module" src="/spot.js"></script>
+<script type="module" src="/duty.js"></script>
 </head>
 <body class="workspace">
 <header class="top">
   <div><h1>MANIFOLD WORKSPACE</h1><p class="sub">The company's work, in one place</p></div>
   <form id="ws-find" class="ws-find" role="search"><input id="ws-q" type="search" placeholder="Search everything you can open" aria-label="Search" autocomplete="off"></form>
-  <p class="ws-who"><span id="ws-name"></span> <a href="/home">HOME</a></p>
+  <p class="ws-who"><button id="duty" class="duty" role="switch" aria-checked="false" hidden></button><span id="ws-name"></span> <span id="ws-addr" class="dim ws-addr"></span> <a href="/home">HOME</a></p>
 </header>
 <nav id="ws-tabs" class="ws-tabs" aria-label="The workspace's apps"></nav>
 <main class="ws-main">
@@ -28,6 +29,9 @@
     <article class="panel" id="ws-mail-card" hidden><h2><a href="/fields/dmail.html">D-MAIL</a></h2><p id="ws-mail" class="ws-big"></p></article>
   </section>
   <section id="ws-docs" class="ws-docs" hidden></section>
+  <section id="ws-sheets" class="ws-sheets" hidden></section>
+  <section id="ws-decks" class="ws-decks" hidden></section>
+  <section id="ws-commons" class="ws-commons" hidden></section>
   <section id="ws-drive" class="ws-drive" hidden></section>
   <section id="ws-cal" class="ws-cal" hidden></section>
 </main>

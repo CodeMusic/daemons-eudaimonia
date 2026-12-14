@@ -1,7 +1,6 @@
 // The DUTY toggle (the user, 2026-12-13; src/hours.ts): beside the bell, whether the daemons are working now. An admin flips
 // it to call them in outside the hours, or send them home inside them, until the schedule's own next turn. Every word DRAFT.
 import { $, api, el } from "./ui.js";
-import { whoami } from "./app.js";
 
 const EVERY_MS = 60_000, DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 let v = null, busy = false;
@@ -31,8 +30,8 @@ function draw() {
 }
 
 async function load() {
-  const me = whoami();
-  try { v = me && !me.mustChange ? await api("GET", "/api/duty") : null; } catch { v = null; }
+  // its own question, so any page can carry the toggle (the workspace's header too): signed out, the answer is a refusal
+  try { v = await api("GET", "/api/duty"); } catch { v = null; }
   draw();
 }
 
