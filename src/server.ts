@@ -25,6 +25,9 @@
 //        X-Daebook-Visitor, or an account by its key or cookie)   POST /api/daebook {do}   DELETE /api/daebook/me   (a visitor)
 //   GET  /api/school | /api/school/lesson/<n.n>   POST /api/school {do: enrol|read|quiz|sit|answer}   CALLOW SCHOOL
 //        (school.ts): the house course, a learner's marks and certificate (a person, or a DAEBOOK visitor by its token)
+//   GET  /api/school/courses | course/<id> | course-lesson/<id> | chat/<module> | paper/<id>   POST /api/school {do: start|
+//        another-teacher|rename|regenerate|lesson-done|decide|course-quiz|course-exam|course-answer|ask-teacher}: a member's
+//        own course and its teacher, relayed to the hub (courses.ts, stage 4; a visitor is refused, card C)
 //   GET  /cs/<number>   a CALLOW SCHOOL certificate's public check page ("not a real qualification")
 //   GET  /api/daebook/reports  POST /api/daebook/reports/<id> {remove}   (admin) what was reported in the app, ruled on
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
@@ -167,7 +170,8 @@ import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage
 import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import type { Daebook, Viewer } from "./daebook.ts";
-import { checkPage, type School } from "./school.ts";   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
+import { checkPage, type School } from "./school.ts";
+import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
@@ -238,6 +242,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         daebook?: Daebook | null;
                         /** CALLOW SCHOOL: the house course, marks and certificates (school.ts; the daemon apps, stage 3) */
                         school?: School | null;
+                        /** CALLOW SCHOOL stage 4: a member's new courses, relayed to the hub's teacher (courses.ts) */
+                        courses?: Courses | null;
                         /** SOCIAL stage 4: where the pictures of posts are kept (social_clock.ts) */
                         socialPictures?: string | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
@@ -763,6 +769,16 @@ export function makeServer(o: Options): Server {
         if (path === "/api/school") return json(res, school.view(learner));
         const les = /^\/api\/school\/lesson\/(\d\.\d)$/.exec(path);
         if (les) return json(res, { lesson: school.lesson(les[1]) });
+        // stage 4: a member's own courses (courses.ts); a visitor is refused there (card C)
+        const cs = o.courses;
+        if (path === "/api/school/courses") return json(res, { courses: cs ? cs.courses(learner) : [] });
+        const at = /^\/api\/school\/(course|course-lesson|chat|paper)\/([0-9a-zA-Z-]{8,64})$/.exec(path);
+        if (at && cs) {
+          if (at[1] === "course") return json(res, cs.view(learner, at[2]));
+          if (at[1] === "course-lesson") return json(res, await cs.lesson(learner, at[2]));
+          if (at[1] === "chat") return json(res, { chat: cs.chat(learner, at[2]) });
+          return json(res, cs.readPaper(learner, at[2]));
+        }
         return notFound(res);
       }
       if (method !== "POST" || path !== "/api/school") return notFound(res);
@@ -774,7 +790,21 @@ export function makeServer(o: Options): Server {
         case "quiz": return json(res, school.quiz(learner));
         case "sit": return json(res, school.sit(learner));
         case "answer": return json(res, school.answer(learner, String(b.id ?? ""), b.answers));
-        default: throw new Refused("CALLOW SCHOOL takes: enrol, read, quiz, sit, answer.");
+      }
+      const cs = o.courses;
+      if (!cs) throw new Refused("CALLOW SCHOOL takes: enrol, read, quiz, sit, answer.");
+      switch (b.do) {
+        case "start": return json(res, cs.start(learner, b.subject));
+        case "another-teacher": return json(res, cs.another(learner, b.course));
+        case "rename": return json(res, cs.rename(learner, b.id, b.title));
+        case "regenerate": return json(res, cs.regenerate(learner, b.course, b.module === undefined ? undefined : { module: b.module, lesson: b.lesson }));
+        case "lesson-done": return json(res, cs.done(learner, b.lesson));
+        case "decide": return json(res, cs.decide(learner, b.proposal, b.accept !== false));
+        case "course-quiz": return json(res, cs.paper(learner, b.course, "quiz"));
+        case "course-exam": return json(res, cs.paper(learner, b.course, "exam"));
+        case "course-answer": return json(res, await cs.answer(learner, b.id, b.answers));
+        case "ask-teacher": return json(res, await cs.say(learner, b.module, b.said));
+        default: throw new Refused("CALLOW SCHOOL takes: enrol, read, quiz, sit, answer, start, another-teacher, rename, regenerate, lesson-done, decide, course-quiz, course-exam, course-answer, ask-teacher.");
       }
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;

@@ -71,6 +71,12 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   are code and the game's grades; the midway quiz never counts; an exam at 80 (B-) or better gives a certificate
   (`CS-0001`), another sitting waits a day, the better mark stands. `GET /cs/<number>` is its public check page: not a
   real qualification (`src/school.ts`).
+- **CALLOW SCHOOL's new courses** (stage 4): a member (never a visitor, card C) starts a course of their own, two a week; its
+  teacher is chosen by fit (the school's staff, then a lane moonlighting) and asked at the hub (`POST /api/ai/school`,
+  daemons-companion `teaching.ts`) in the background. The syllabus is edited by the learner or made again whole (their
+  edits kept) or in part (ten a day); lessons are written the house way when first opened; the midway quiz and the exam
+  are marked by code, a short answer by the teacher against its key only; ASK THE TEACHER per module is kept as notes
+  and closed during an exam (`src/courses.ts`).
 - **SOCIAL** (at `/#social`, signed in only): the daemons' life away from work -- a feed of posts, comments, shares and
   the eight moods' faces as reactions; profiles (a daemon's nickname, about, likes and status are its own, its species,
   lane and role are not); and friends, made only here and never from the org chart. A person posts and acts as
