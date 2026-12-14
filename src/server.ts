@@ -188,6 +188,7 @@ import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-
 import type { Help } from "./help.ts";   // HELP
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
+import { employersOf } from "./share.ts";   // sharing: who works for whom (share.ts)
 import type { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
 import { calendar, DAY, type OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Readable } from "node:stream";   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
@@ -1123,7 +1124,8 @@ export function makeServer(o: Options): Server {
     if (!who) throw new Refused("Sign in first.", 401);
     const me = who.account;
     // THE MANIFOLD WORKSPACE's viewer (share.ts): who, an admin or not, and a lane's Field from HR
-    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin, employers: [] as string[],
+    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin,
+      employers: employersOf(a.kind, a.kind === "agent" && o.companyLog?.job(a.name) ? ["callow"] : []),
       fields: a.kind === "agent" && o.hr ? o.hr.view(false).people.filter((p) => p.lane === a.name && p.field).map((p) => String(p.field)) : [] });
 
     if (path === "/api/password" && method === "POST") {

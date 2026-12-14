@@ -50,3 +50,13 @@ test("a share as asked for is made safe", () => {
                    { everyone: false, public: false, actors: ["person:sam"], fields: [], employers: [], editors: [] });
   assert.deepEqual(shareOf(null), ONLY_ME);
 });
+
+test("employersOf: every lane's daemon is MANIFOLD's, CALLOW SCHOOL's too with a job there; a person works for none here", async () => {
+  const { employersOf } = await import("../src/share.ts");
+  assert.deepEqual(employersOf("agent"), ["manifold"]);
+  assert.deepEqual(employersOf("agent", ["callow"]), ["manifold", "callow"]);
+  assert.deepEqual(employersOf("person", ["callow"]), []);
+  const t = { maker: "person:rowan", share: shareOf({ employers: ["callow"] }) };
+  assert.equal(mayOpen({ actor: "agent:game", admin: false, fields: [], employers: employersOf("agent") }, t), false);
+  assert.equal(mayOpen({ actor: "agent:game", admin: false, fields: [], employers: employersOf("agent", ["callow"]) }, t), true);
+});
