@@ -25,6 +25,7 @@ async function load() {
   const v = await api("GET", "/api/workspace/home");
   $("ws-tabs").replaceChildren(el("a", { class: "chip on", href: "#", "data-tab": "home" }, "HOME"),
     ...v.tabs.map((t) => el("a", { class: "chip", href: t.open, title: t.line, "data-tab": t.id }, t.name)));
+  if (v.address) { $("ws-name").title = v.address; $("ws-addr").textContent = v.address; }
   const h = v.home;
   $("ws-today").replaceChildren(...(h.today.length ? h.today.map(row) : [none("Nothing on today.")]));
   $("ws-fresh").replaceChildren(...(h.fresh.length ? h.fresh.map(row) : [none("Nothing new since you last looked.")]));
