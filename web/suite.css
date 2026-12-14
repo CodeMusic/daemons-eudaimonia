@@ -1,0 +1,27 @@
+/* THE d-SUITE's button and panel (suite.js). Its own file, as spot.js styles its own: some pages load no style.css. */
+.suite-open { display: inline-grid; grid-template-columns: repeat(3, 5px); gap: 4px; place-content: center; width: 40px; height: 40px;
+  padding: 0; border-radius: 10px; border: 1px solid #2be66e88; background: #07140c; cursor: pointer; box-shadow: 0 0 10px #2be66e33; }
+.suite-open i { width: 5px; height: 5px; border-radius: 1px; background: #8ff0b4; }
+.suite-open i:nth-child(5) { border-radius: 50%; background: #c8ffdc; box-shadow: 0 0 6px #2be66e; }
+.suite-open:hover, .suite-open:focus-visible, .suite-open[aria-expanded="true"] { box-shadow: 0 0 18px #2be66e99; outline: none; border-color: #c8ffdc; }
+.suite-open.corner { position: fixed; top: 10px; right: 12px; z-index: 50; }
+.suite-panel { position: fixed; z-index: 60; width: min(380px, calc(100vw - 16px)); box-sizing: border-box; padding: 16px; border-radius: 16px;
+  background: #11161d; color: #ece7da; border: 1px solid #3a4150; box-shadow: 0 18px 50px #000a; font: 14px/1.35 system-ui, sans-serif; }
+.suite-panel[hidden] { display: none; }
+.suite-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; letter-spacing: .12em; }
+.suite-head a, .suite-foot a { color: #8ff0b4; text-decoration: none; }
+.suite-who { color: #a8a49a; font-size: 12px; letter-spacing: .04em; }
+.suite-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.suite-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 10px; background: #1b222c;
+  color: inherit; text-decoration: none; text-align: center; min-height: 44px; }
+a.suite-tile:hover, a.suite-tile:focus-visible { background: #24303c; outline: 2px solid #2be66e66; }
+.suite-tile img { image-rendering: pixelated; border-radius: 8px; background: #0b0f14; }
+.suite-tile b { font-size: 12px; letter-spacing: .06em; }
+.suite-tile span { font-size: 11px; color: #a8a49a; }
+.suite-tile.locked img, .suite-tile.soon img { opacity: .55; filter: grayscale(.6); }
+.suite-tile.locked b::after { content: " \1F512"; font-size: 10px; }
+.suite-orb { position: relative; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; border: 2px solid #2be66e;
+  background: radial-gradient(circle at 50% 40%, #0f3a22, #010603 72%); box-shadow: 0 0 14px #2be66e99; }
+.suite-orb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.suite-foot { display: flex; gap: 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #3a4150; font-size: 13px; }
+.suite-note { margin: 10px 0 0; font-size: 11px; color: #8d897f; }
