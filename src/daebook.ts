@@ -16,6 +16,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { Refused } from "./accounts.ts";
 import { FACES, type Actor, type Face, type PostView, type Side, type Social } from "./social.ts";
+import { saidIn, type Said } from "./social_voice.ts";   // HEAR IT
 import type { WorkLife } from "./worklife.ts";
 
 /** who is looking: a visitor (the app's own), a member (an account approved by the admin), or the user (the admin) */
@@ -306,6 +307,23 @@ export class Daebook {
       }
     }
     return false;
+  }
+
+  /** HEAR IT: a post or comment as this viewer reads it (its words unpriced for a visitor), if they may see it; else null */
+  said(v: Viewer, id: string): Said | null {
+    function* pages(this: Daebook, side: Side) {
+      let page = this.feed(v, side);
+      for (let i = 0; i < 20; i++) {
+        yield page;
+        if (!page.more || !page.posts.length) return;
+        page = this.feed(v, side, { before: page.posts.at(-1)!.id });
+      }
+    }
+    for (const side of ["life", "work"] as const) {
+      const hit = saidIn(pages.call(this, side), id)[0];
+      if (hit) return hit;
+    }
+    return null;
   }
 
   // ---- reading (plan 1.3) ----------------------------------------------------------------------------------------------

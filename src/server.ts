@@ -19,6 +19,8 @@
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
+//   GET  /api/social/voice/<id>.mp3  (signed in) and /api/daebook/voice/<id>.mp3 (whoever may read it)   HEAR IT: a post or
+//        comment in its speaker's voice, kept or made now (social_voice.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
 //   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | picture/<id>.png   (a visitor's
@@ -171,6 +173,7 @@ import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
+import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
 import type { Daebook, Viewer } from "./daebook.ts";
 import { experiment, type ExperimentSource } from "./experiment.ts";
 import { checkPage, type School } from "./school.ts";
@@ -257,6 +260,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         courses?: Courses | null;
                         /** SOCIAL stage 4: where the pictures of posts are kept (social_clock.ts) */
                         socialPictures?: string | null;
+                        /** HEAR IT: the voices of posts and comments, kept beside the pictures (social_voice.ts) */
+                        socialVoices?: SocialVoices | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
                         /** E-65: the company as people read it */ hr?: Hr | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
@@ -765,6 +770,12 @@ export function makeServer(o: Options): Server {
             return json(res, { profile: db.profile(viewer, prof[1]), card: laneCards().find((c) => c.lane === prof[1]) ?? null,
                                address: viewer.kind === "visitor" ? null : addressOf(addressBook(), `agent:${prof[1]}`) });
           }
+          // HEAR IT: a post or comment said in its speaker's voice, to a viewer who may read it, as they read it
+          const hear = /^\/api\/daebook\/voice\/([0-9a-f-]{36})\.mp3$/.exec(path);
+          if (hear) {
+            const said = o.socialVoices ? db.said(viewer, hear[1]) : null;
+            return said ? sendVoice(res, o.socialVoices!, said) : notFound(res);
+          }
           const pic = /^\/api\/daebook\/picture\/([0-9a-f]{16})\.png$/.exec(path);
           if (pic) {
             const png = o.socialPictures && db.pictureVisible(viewer, pic[1]) ? pictureBytes(o.socialPictures, pic[1]) : null;
@@ -1218,6 +1229,13 @@ export function makeServer(o: Options): Server {
     }
     if (who.limited) throw new Refused("Change the password first.", 403);
     // SOCIAL (decided 2026-12-13: signed in only). A person acts as themselves; an agent's account acts by its lane's key, above
+    // HEAR IT: a post or comment of SOCIAL said in its speaker's voice, for someone signed in
+    const hear = /^\/api\/social\/voice\/([0-9a-f-]{36})\.mp3$/.exec(path);
+    if (hear && method === "GET") {
+      const social = o.social, said = social && o.socialVoices ? (["life", "work"] as const).map((side) =>
+        saidIn(socialPages((before) => social.view("visitor:", { side, most: 100, before })), hear[1])[0]).find(Boolean) : null;
+      return said ? sendVoice(res, o.socialVoices!, said) : notFound(res);
+    }
     // SOCIAL stage 4: a post's picture, painted by the hub and kept here (social_clock.ts), for someone signed in
     const pic = /^\/api\/social\/picture\/([0-9a-f]{16})\.png$/.exec(path);
     if (pic && method === "GET") {
@@ -1971,4 +1989,22 @@ function ranged(req: IncomingMessage, res: ServerResponse, p: string, type: stri
 
 function notFound(res: ServerResponse) {
   res.writeHead(404, { "Content-Type": "text/plain", ...HEADERS }).end("nothing here\n");
+}
+
+// HEAR IT: the pages of a feed, newest first, twenty at most
+export function* socialPages<P extends { posts: { id: string }[]; more: boolean }>(view: (before?: string) => P): Generator<P> {
+  let page = view();
+  for (let i = 0; i < 20; i++) {
+    yield page;
+    if (!page.more || !page.posts.length) return;
+    page = view(page.posts.at(-1)!.id);
+  }
+}
+// HEAR IT: a voice, kept or made now; a fallback one is sent but not kept, and not cached by the reader either
+async function sendVoice(res: ServerResponse, voices: SocialVoices, said: Said) {
+  const v = await voices.voice(said);
+  if (!v) return void json(res, { error: "No voice in the house can say it right now." }, 503);   // DRAFT
+  res.writeHead(200, { "content-type": "audio/mpeg", "content-length": v.mp3.length, "x-content-type-options": "nosniff",
+                       "cache-control": v.final ? "private, max-age=86400" : "no-store" });
+  res.end(v.mp3);
 }

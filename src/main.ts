@@ -58,7 +58,8 @@ import { Decks } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
 import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
-import { SocialClock, pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { SocialClock, homeHour, pictureBytes, quiet } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { SocialVoices, saidIn } from "./social_voice.ts";   // HEAR IT: posts and comments in their speakers' voices
 import { DaemonStudy } from "./daemon_study.ts";   // the daemon apps 5.3: the daemons learn, in their own time
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
@@ -347,9 +348,10 @@ const courses = new Courses(schoolPx, {
     return r.ok ? r.json() : null;
   } : null,
 });
+const socialDaemons = () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; });
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
-  daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
+  daemons: socialDaemons,
   off: () => companyLog.available(),
   company: () => hours.now().on,             // THE COMPANY's hours and the DUTY toggle count as off duty too (impulses design, section 2)
   presence: (lane) => presence.of(lane).state,   // at a task it focuses; between tasks it may look
@@ -376,6 +378,19 @@ setTimeout(gatherMade, 60_000).unref();
 const socialTick = () => void socialClock.tick().then((did) => { for (const d of did) say(`SOCIAL: ${d}`); }).catch((e) => say(`SOCIAL's clock: ${(e as Error).message}`));
 setInterval(socialTick, socialClock.dials.everyMinutes * 60_000).unref();
 setTimeout(socialTick, 90_000).unref();
+// HEAR IT (card A, the user 2026-12-14: "ahead, and on a tap"): every ten minutes, out of the quiet hours, the newest words
+// of SOCIAL are voiced ahead, a few a round, so most taps play at once
+const socialVoices = new SocialVoices({ dir: join(data, "social-voices"), say, daemons: socialDaemons,
+  ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
+    headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null });
+const voiceAhead = () => {
+  if (quiet(homeHour(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone), socialClock.dials)) return;
+  const newest = (["life", "work"] as const).flatMap((side) => saidIn([social.view("visitor:", { side, most: 10 })]))
+    .sort((a, b) => b.id.localeCompare(a.id));
+  void socialVoices.ahead(newest).catch((e) => say(`HEAR IT: ${(e as Error).message}`));
+};
+setInterval(voiceAhead, 10 * 60_000).unref();
+setTimeout(voiceAhead, 3 * 60_000).unref();
 
 // T-661: THE TIINY IN REDMINE -- the house's model, and the Redmine users who may ask it (by their own keys)
 const model = houseModel();
@@ -430,7 +445,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
