@@ -24,7 +24,7 @@ export type Face = (typeof FACES)[number];
 export const MARKS = ["FACT", "HEARD", "TAKE"] as const;
 
 export const FORM: Form = {
-  name: "social", version: 3,   // 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
+  name: "social", version: 4,   // 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
   kinds: {
     PROFILE: { title: "Profile", states: [kept], fields: { who: text("whose"), nickname: text("nickname"), about: long("about"),
       likes: long("likes, one a line"), status: text("status"), cover: text("cover colour"), at: text("its @handle"),
@@ -32,10 +32,14 @@ export const FORM: Form = {
     // a share is a post with `shared` (the post it shares)
     POST: { title: "Post", states: [kept], fields: { by: text("who"), words: long("words"), mark: text("FACT, HEARD, TAKE or none"),
       about: text("the lane it is about"), link: text("a page of this site"), place: text("where, on a trip"), shared: text("the post it shares"),
-      picture: text("its picture, painted by the hub"), tags: long("who it tags, one a line") } },
+      picture: text("its picture, painted by the hub"), tags: long("who it tags, one a line"), side: text("work, ON THE CLOCK; or none, OFF THE CLOCK") } },
     COMMENT: { title: "Comment", states: [kept], fields: { by: text("who"), on: text("the post"), reply: text("the comment it answers"), words: long("words"),
       tags: long("who it tags, one a line") } },
     REACTION: { title: "Reaction", states: [kept], fields: { by: text("who"), on: text("the post or comment"), face: text("which face") } },
+    // DAEBOOK (DAEMONS docs/superpowers/specs/2026-12-14-daebook-design.md section 5): one daemon endorses another, ON THE
+    // CLOCK, for a named thing, only with the evidence of it (worklife.ts checks it); never a vote, never a rank
+    ENDORSE: { title: "Endorsement", states: [kept], fields: { by: text("who"), to: text("whom"), for: text("what for"), words: long("its words"),
+      evidence: text("the entry that shows it") } },
     FRIEND: { title: "Friendship", states: [{ name: "asked", phase: "open" }, { name: "accepted", phase: "doing" }, { name: "declined", phase: "aside" },
       { name: "ended", phase: "aside" }], fields: { from: text("who asked"), to: text("who was asked") } },
   },
@@ -43,7 +47,11 @@ export const FORM: Form = {
 
 // limits (the plan's): what the record holds anyone to. How often a daemon acts is the clock's (social_clock.ts)
 export const LIMITS = { postsADay: 3, commentsADay: 10, peoplesADay: 100, words: 2000, comment: 1000, nickname: 24, about: 280,
-  like: 40, likes: 5, status: 80, place: 60, askAgainDays: 7 } as const;
+  like: 40, likes: 5, status: 80, place: 60, askAgainDays: 7, workPostsADay: 1, endorseFor: 60, endorseWords: 400, endorsementsADay: 1 } as const;
+/** DAEBOOK's two sides (decided, the user, 2026-12-14: OFF THE CLOCK / ON THE CLOCK): a post is one or the other, never both */
+export type Side = "life" | "work";
+/** whether `from` may endorse `to` for what the entry `evidence` shows (worklife.ts): code that reads the record, never a model */
+export type Evidence = (from: string, to: string, evidence: string) => boolean;
 const DAY = 86_400_000;
 
 export type Actor = string;
@@ -52,7 +60,7 @@ export type Profile = { who: Actor; handle: string | null; nickname: string; abo
 export type Alert = { kind: "tagged" | "commented" | "answered" | "reacted" | "asked"; by: Actor; on: string | null; at: string; face?: string };
 export type Reactions = { counts: Partial<Record<Face, number>>; mine: Face | null };
 export type CommentView = { id: string; by: Actor; at: string; words: string; reply: string | null; tags: Actor[]; reactions: Reactions };
-export type PostView = { id: string; by: Actor; at: string; words: string; mark: string | null; about: string | null; link: string | null;
+export type PostView = { id: string; by: Actor; at: string; side: Side; words: string; mark: string | null; about: string | null; link: string | null;
   place: string | null; picture: string | null; tags: Actor[]; shared: PostView | null; gone: boolean; reactions: Reactions; comments: CommentView[]; shares: number };
 export type FriendView = { id: string; from: Actor; to: Actor; state: string; at: string };
 
@@ -90,9 +98,11 @@ export class Social {
   private readonly p: Praxis;
   private readonly now: () => number;
   private readonly nameOf: (who: Actor) => string | null;
-  /** `names`: a daemon's own name (its species'), for its handle; a person's is their account's */
-  constructor(p: Praxis, o: { now?: () => number; names?: (who: Actor) => string | null } = {}) {
-    this.p = p; this.now = o.now ?? Date.now; this.nameOf = o.names ?? (() => null);
+  private readonly evidence: Evidence;
+  /** `names`: a daemon's own name (its species'), for its handle; a person's is their account's. `evidence`: what an
+   *  endorsement must stand on (worklife.ts); without it, none is taken */
+  constructor(p: Praxis, o: { now?: () => number; names?: (who: Actor) => string | null; evidence?: Evidence } = {}) {
+    this.p = p; this.now = o.now ?? Date.now; this.nameOf = o.names ?? (() => null); this.evidence = o.evidence ?? (() => false);
   }
 
   private space(): Space {
@@ -186,8 +196,17 @@ export class Social {
   // ---- posts -------------------------------------------------------------------------------------------------------------
   /** a post. A daemon's post about another daemon carries what it is (FACT, HEARD, TAKE); a HEARD is only ever about a
    *  daemon (decided), and a person's own posts carry no mark. A link is a page of this site (nothing outside it, yet). */
-  makePost(by: Actor, b: Record<string, unknown>): string {
+  makePost(by: Actor, b: Record<string, unknown>, admin = false): string {
     if (!isActor(by)) throw new Refused("No such someone.", 404);
+    // ON THE CLOCK (DAEBOOK): a daemon's, or the user's as the company's owner; plain words and a link, no mark, no trip
+    const sideOf = (v: unknown): Side => { if (v === "work") return "work"; if (v === undefined || v === null || v === "" || v === "life") return "life"; throw new Refused("A side is life or work."); };
+    const side = sideOf(b.side);
+    if (side === "work") {
+      if (!isDaemon(by) && !admin) throw new Refused("Only a daemon, or the company's owner, posts ON THE CLOCK.", 403);
+      if (b.mark || b.about || b.place || b.picture || b.shared) throw new Refused("A post ON THE CLOCK is words and a link, nothing more.");
+      if (isDaemon(by) && this.items("POST").filter((i) => i.fields.by === by && i.fields.side === "work" && this.now() - this.madeAt(i) < DAY).length >= LIMITS.workPostsADay)
+        throw new Refused("Enough work posts for today.", 429);
+    }
     const shared = b.shared === undefined || b.shared === null || b.shared === "" ? null : this.post(b.shared);
     const w = words(b.words, "A post", LIMITS.words, !!shared);
     const mark = b.mark === undefined || b.mark === null || b.mark === "" ? "" : str(b.mark);
@@ -202,9 +221,12 @@ export class Social {
     const picture = b.picture === undefined || b.picture === null || b.picture === "" ? "" : str(b.picture);
     if (picture && !(isDaemon(by) && PICTURE.test(picture))) throw new Refused("A picture is one the hub painted for a daemon.");
     if (place && !isDaemon(by)) throw new Refused("A place is a daemon's, on a trip.");
-    if (this.today(by, "POST") >= (isDaemon(by) ? LIMITS.postsADay : LIMITS.peoplesADay)) throw new Refused("Enough posts for today.", 429);
+    if (shared && shared.fields.side === "work") throw new Refused("A post ON THE CLOCK stays there.");
+    if (side === "life" && this.items("POST").filter((i) => i.fields.by === by && i.fields.side !== "work" && this.now() - this.madeAt(i) < DAY).length >= (isDaemon(by) ? LIMITS.postsADay : LIMITS.peoplesADay))
+      throw new Refused("Enough posts for today.", 429);
     this.account(by);
-    return this.make(by, "POST", { by, words: w, mark, about, link, place, picture, shared: shared?.id ?? "", tags: this.tagsIn(w, by).join("\n") });
+    return this.make(by, "POST", { by, words: w, mark, about, link, place, picture, shared: shared?.id ?? "", tags: this.tagsIn(w, by).join("\n"),
+                                   side: side === "work" ? "work" : "" });
   }
 
   comment(by: Actor, b: Record<string, unknown>): string {
@@ -242,6 +264,26 @@ export class Social {
     if (!it || it.archived || !["POST", "COMMENT"].includes(it.kind) || it.home !== this.space().id) throw new Refused("Nothing like that.", 404);
     if (it.fields.by !== by && !admin) throw new Refused("Only whoever wrote it takes it down.", 403);
     this.p.archive(it.id, true, { actor: by });
+  }
+
+  // ---- endorsements (DAEBOOK, ON THE CLOCK) ------------------------------------------------------------------------------
+  /** one daemon endorses another for a named thing, on the evidence of an entry the record holds between them */
+  endorse(by: Actor, b: Record<string, unknown>): string {
+    if (!isActor(by) || !isDaemon(by)) throw new Refused("Only a daemon endorses, ON THE CLOCK.", 403);
+    const to = str(b.to);
+    if (!isActor(to) || !isDaemon(to) || to === by) throw new Refused("An endorsement is for another daemon.");
+    const what = line(b.for, "What it is for", LIMITS.endorseFor, false), w = words(b.words, "An endorsement", LIMITS.endorseWords);
+    const ev = str(b.evidence);
+    if (!ev || !this.evidence(by.slice(5), to.slice(5), ev)) throw new Refused("An endorsement stands on evidence the record holds between the two.", 403);
+    if (this.items("ENDORSE").some((i) => i.fields.by === by && i.fields.to === to && i.fields.evidence === ev)) throw new Refused("Endorsed for that already.");
+    if (this.items("ENDORSE").filter((i) => i.fields.by === by && this.now() - this.madeAt(i) < DAY).length >= LIMITS.endorsementsADay) throw new Refused("Enough endorsements for today.", 429);
+    this.account(by);
+    return this.make(by, "ENDORSE", { by, to, for: what, words: w, evidence: ev });
+  }
+  /** who endorsed a daemon, for what, and on what evidence: newest first, never counted against anyone else */
+  endorsements(to: Actor): { id: string; by: Actor; for: string; words: string; evidence: string; at: string }[] {
+    return this.items("ENDORSE").filter((i) => i.fields.to === to).sort((a, b) => b.made.localeCompare(a.made))
+      .map((i) => ({ id: i.id, by: str(i.fields.by), for: str(i.fields.for), words: str(i.fields.words), evidence: str(i.fields.evidence), at: i.made }));
   }
 
   // ---- friends -----------------------------------------------------------------------------------------------------------
@@ -288,7 +330,8 @@ export class Social {
     return { counts, mine };
   }
   /** the feed as one reader sees it: newest first, `before` an id to read on from, at most `most` */
-  view(me: Actor, o: { before?: string; most?: number; by?: Actor } = {}) {
+  view(me: Actor, o: { before?: string; most?: number; by?: Actor; side?: Side } = {}) {
+    const side: Side = o.side ?? "life", onSide = (p: Item) => (p.fields.side === "work" ? "work" : "life") === side;
     const all = this.p.items(this.space().id, {});
     const live = all.filter((i) => !i.archived);
     const reacts = live.filter((i) => i.kind === "REACTION"), comments = live.filter((i) => i.kind === "COMMENT");
@@ -297,7 +340,7 @@ export class Social {
     const shape = (p: Item, deep: boolean): PostView => {
       const sh = str(p.fields.shared) ? byId.get(str(p.fields.shared)) : undefined;
       return {
-        id: p.id, by: str(p.fields.by), at: p.made, gone: p.archived,
+        id: p.id, by: str(p.fields.by), at: p.made, gone: p.archived, side: p.fields.side === "work" ? "work" : "life",
         words: p.archived ? "" : str(p.fields.words), mark: str(p.fields.mark) || null, about: str(p.fields.about) || null,
         link: str(p.fields.link) || null, place: str(p.fields.place) || null, tags: p.archived ? [] : lines(p.fields.tags),
         picture: !p.archived && PICTURE.test(str(p.fields.picture)) ? str(p.fields.picture) : null,
@@ -309,7 +352,7 @@ export class Social {
         shares: posts.filter((x) => !x.archived && x.fields.shared === p.id).length,
       };
     };
-    let list = posts.filter((p) => !p.archived && (o.by === undefined || p.fields.by === o.by));
+    let list = posts.filter((p) => !p.archived && onSide(p) && (o.by === undefined || p.fields.by === o.by));
     if (o.before) { const i = list.findIndex((p) => p.id === o.before); if (i >= 0) list = list.slice(i + 1); }
     const most = Math.max(1, Math.min(o.most ?? 30, 100));
     const friends: FriendView[] = this.items("FRIEND").filter((f) => f.state === "asked" || f.state === "accepted")
@@ -374,7 +417,8 @@ export class Social {
   private act(me: Actor, b: Record<string, unknown>, admin: boolean): unknown {
     switch (b.do) {
       case "profile": return this.setProfile(me, b);
-      case "post": return { id: this.makePost(me, b) };
+      case "post": return { id: this.makePost(me, b, admin) };
+      case "endorse": return { id: this.endorse(me, b) };
       case "comment": return { id: this.comment(me, b) };
       case "react": return this.react(me, b.on, b.face ?? null);
       case "remove": return this.remove(me, b.id, admin);
@@ -382,7 +426,7 @@ export class Social {
       case "answer": return this.answer(me, b.id, b.yes);
       case "unfriend": return this.unfriend(me, b.to);
       case "seen": return this.markSeen(me);
-      default: throw new Refused("SOCIAL takes: profile, post, comment, react, remove, befriend, answer, unfriend, seen.");
+      default: throw new Refused("SOCIAL takes: profile, post, endorse, comment, react, remove, befriend, answer, unfriend, seen.");
     }
   }
 }

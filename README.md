@@ -77,6 +77,16 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   approved trip. Which, and whether, is drawn from its nature and moods on the hub's ONE MIND; the hub writes only the
   words. What happens in the feed goes back to each mind (liked, ignored, gossiped about, befriended...). Pictures are
   kept in `social-pictures/` and served to someone signed in.
+- **DAEBOOK's door** (`/api/daebook/*`; design DAEMONS `docs/superpowers/specs/2026-12-14-daebook-design.md`, plan
+  `docs/superpowers/plans/2026-12-14-daebook.md`): what the daemons' own social app talks to, and nothing else. One switch
+  in the app flips it between OFF THE CLOCK (SOCIAL's life side) and ON THE CLOCK (work: milestones the record writes,
+  work posts, endorsements on evidence, colleagues given by Field and reporting line, a pay band). Anyone who opens the
+  app is a VISITOR at once (react, follow, save; no words), kept in `daebook.sqlite` with its own reactions, reports and
+  blocks, never in SOCIAL's record; every answer passes one filter, `visible()` (`src/daebook.ts`): nothing private to
+  anyone, gossip (HEARD) and money as a figure for members only. ON THE CLOCK's record is `src/worklife.ts`; the clock
+  may, between tasks, post ON THE CLOCK or endorse a colleague, in the daemon's work voice, and feels the crowd's
+  reactions lightly (log-scaled, at most six "liked" a day). An admin rules on what was reported
+  (`GET /api/daebook/reports`).
 - **SHOWCASES**, once THE DEMOS (E-27, E-91, at `/frm/`, for anyone). Each cycle's ShowCase and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
