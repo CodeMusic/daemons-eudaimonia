@@ -369,7 +369,12 @@ export class Daebook {
     // who everyone is, as SOCIAL already shows it: never anyone's alerts, friends' requests waiting, or inbox
     const profiles = raw.profiles.map((p) => ({ who: p.who, handle: p.handle, nickname: p.nickname, about: p.about, likes: p.likes, status: p.status, cover: p.cover }));
     const friends = raw.friends.filter((f) => f.state === "accepted").map((f) => ({ from: f.from, to: f.to }));
-    return { side, posts, more: raw.more, profiles, friends, faces: side === "work" ? WORK_MARKS : FACES };
+    // the daemons befriending each other, as moments in the feed (the user, 2026-12-14: "sending requests to each other"):
+    // daemon to daemon only, OFF THE CLOCK, on the first page (they are few: one a pair). A decline is never shown.
+    const moments = side === "life" && !o.before && !o.by ? raw.friends
+      .filter((f) => f.from.startsWith("lane:") && f.to.startsWith("lane:") && !blocked.has(f.from) && !blocked.has(f.to))
+      .map((f) => ({ id: f.id, from: f.from, to: f.to, at: f.at, state: f.state === "accepted" ? "friends" as const : "asked" as const })) : [];
+    return { side, posts, more: raw.more, profiles, friends, moments, faces: side === "work" ? WORK_MARKS : FACES };
   }
   /** ON THE CLOCK, as the app shows it (plan 2.4): the record's milestones and the daemons' work posts, newest first */
   workFeed(v: Viewer, o: { before?: string } = {}) {

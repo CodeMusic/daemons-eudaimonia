@@ -304,3 +304,19 @@ test("the daemon apps, stage 5: CALLOW SCHOOL's milestones, the work profile's e
   assert.deepEqual(hub.staffRoom.slice().sort(), ["game"]);
   assert.equal(work.profile("app", false).certificates[0].number, "CS-0003");
 });
+
+test("daemons befriending each other are moments in the life feed: asked, then friends; a decline and a person never shown", () => {
+  const { social, book } = world();
+  const v = book.who(book.visitor(null).token)!;
+  social.befriend("lane:hub", "lane:app");
+  social.befriend("lane:game", "lane:docs");
+  social.befriend("lane:story", "lane:art");
+  social.befriend("person:mira", "lane:app");
+  const asks = social.happened().friends;
+  social.answer("lane:app", asks[0].id, true);
+  social.answer("lane:art", asks[2].id, false);
+  book.fresh();
+  const m = book.feed(v, "life").moments;
+  assert.deepEqual(m.map((x) => [x.from, x.to, x.state]).sort(), [["lane:game", "lane:docs", "asked"], ["lane:hub", "lane:app", "friends"]]);
+  assert.deepEqual(book.feed(v, "work").moments, [], "never on the clock");
+});
