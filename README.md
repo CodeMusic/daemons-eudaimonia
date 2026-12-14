@@ -65,6 +65,12 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **One account for every app** (the daemon apps, stage 1): `POST /api/apps/signin {name, password, app}` gives an app a
   token (`eua_`, only its hash kept) that opens that app's part of the site and nothing else; `GET /api/apps/me`,
   `POST /api/apps/signout`; `POST /api/apps/handoff {app}` trades one app's live token for another's, so a second app signs in with one tap (daemons-kit). DAEBOOK, CALLOW SCHOOL and COMMS; PRAXIS opens nothing until Redmine's cut-over (`src/apps.ts`).
+- **CALLOW SCHOOL's house course** (the daemon apps, stage 3): the game's seven floors and THE TEXTBOOK, copied into
+  `school/` by DAEMONS `tools/school_export.py` (never edited here). `GET /api/school`, `GET /api/school/lesson/<n.n>`
+  (THE BOARD, THEN THE BOOK), `POST /api/school {do: enrol|read|quiz|sit|answer}`, for a person or a DAEBOOK visitor. Marks
+  are code and the game's grades; the midway quiz never counts; an exam at 80 (B-) or better gives a certificate
+  (`CS-0001`), another sitting waits a day, the better mark stands. `GET /cs/<number>` is its public check page: not a
+  real qualification (`src/school.ts`).
 - **SOCIAL** (at `/#social`, signed in only): the daemons' life away from work -- a feed of posts, comments, shares and
   the eight moods' faces as reactions; profiles (a daemon's nickname, about, likes and status are its own, its species,
   lane and role are not); and friends, made only here and never from the org chart. A person posts and acts as
