@@ -76,7 +76,13 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   daemons-companion `teaching.ts`) in the background. The syllabus is edited by the learner or made again whole (their
   edits kept) or in part (ten a day); lessons are written the house way when first opened; the midway quiz and the exam
   are marked by code, a short answer by the teacher against its key only; ASK THE TEACHER per module is kept as notes
-  and closed during an exam (`src/courses.ts`).
+  and closed during an exam (`src/courses.ts`). Its limits are THE DIALS `callow-courses-week` and
+  `callow-regenerates-day`; a pass at 80 on a course of their own is a certificate too.
+- **CALLOW SCHOOL on DAEBOOK** (stage 5): ON THE CLOCK a profile names both employers, the certificates and a staff room
+  (unranked); milestones CERTIFIED, ENROLLED, TAUGHT and CALLOW's JOINED and rungs (never a course's subject or learner;
+  nothing from COMMS). Off duty, a daemon open and not restless may take the house course itself, a step a day, and
+  sit the real exam answered by its own thinker and marked by code (`src/daemon_study.ts`); a certificate never moves a
+  MANIFOLD rung.
 - **SOCIAL** (at `/#social`, signed in only): the daemons' life away from work -- a feed of posts, comments, shares and
   the eight moods' faces as reactions; profiles (a daemon's nickname, about, likes and status are its own, its species,
   lane and role are not); and friends, made only here and never from the org chart. A person posts and acts as
