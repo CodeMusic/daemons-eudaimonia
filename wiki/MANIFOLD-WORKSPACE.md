@@ -6,7 +6,7 @@ changes none of it. Every word of it is a DRAFT.
 ## Open it
 
 - the **MANIFOLD WORKSPACE** chip on HOME, in the DASHBOARD panel;
-- its tile in THE d-SUITE (the nine dots);
+- its tile in THE d-SUITE (the hexagon);
 - or go to `/workspace/`.
 
 ## HOME

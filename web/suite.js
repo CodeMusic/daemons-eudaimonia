@@ -1,5 +1,5 @@
-// THE d-SUITE (the user, 2026-12-14): the launcher, on every page of the site. A button of nine dots opens a panel of every
-// app of the house, read from /apps.json (suite_model.js decides what this viewer may open), with PRAXIS's orb at its
+// THE d-SUITE (the user, 2026-12-14): the launcher, on every page of the site. A hexagon button opens THE HIVE, every app of
+// the house as a hexagon cell (the user, 2026-12-14), read from /apps.json (suite_model.js decides what this viewer may open), with PRAXIS's orb at its
 // middle, as on HOME. spot.js brings it, so it is everywhere the egg is. Every word DRAFT.
 import { more, tiles } from "./suite_model.js";
 import { sky } from "./orb.js";
@@ -12,7 +12,7 @@ const button = document.createElement("button");
 button.id = "suite-open"; button.type = "button"; button.className = "suite-open";
 button.setAttribute("aria-label", "THE d-SUITE: every app"); button.setAttribute("aria-expanded", "false");
 button.setAttribute("aria-controls", "suite-panel"); button.title = "THE d-SUITE";
-for (let i = 0; i < 9; i++) button.append(document.createElement("i"));
+button.append(document.createElement("i"), document.createElement("b"));
 
 const panel = document.createElement("div");
 panel.id = "suite-panel"; panel.className = "suite-panel"; panel.hidden = true;
@@ -31,7 +31,7 @@ function tile(t) {
     sky(c, 9);
   } else {
     const img = document.createElement("img");
-    img.src = t.face; img.alt = ""; img.width = 48; img.height = 48; img.loading = "lazy";
+    img.src = t.face; img.alt = ""; img.loading = "lazy";
     e.append(img);
   }
   e.append(make("b", null, t.name), make("span", null, t.line));

@@ -1,7 +1,7 @@
 # THE d-SUITE
 
-**Every DAEMONS app and site, one click away from any of them.** The nine dots in the corner of every page open THE
-d-SUITE: a grid of the apps, with PRAXIS's orb at its middle. Every word of it is a DRAFT.
+**Every DAEMONS app and site, one click away from any of them.** The hexagon in the corner of every page opens THE
+d-SUITE as THE HIVE: each app a hexagon cell, with PRAXIS's orb glowing in the cell at its heart. Every word of it is a DRAFT.
 
 ## What is in it
 
