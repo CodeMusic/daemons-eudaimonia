@@ -3,13 +3,15 @@ import { $, api, ago, el, plural } from "./ui.js";
 import { route as docs } from "./docs.js";
 import { route as drive } from "./drive.js";
 import { route as calendar } from "./calendar.js";
+import { route as sheets } from "./sheets.js";
 
-// which page of the workspace the address names: HOME, DOCS, DRIVE or CALENDAR
+// which page of the workspace the address names: HOME, DOCS, SHEETS, DRIVE or CALENDAR
 async function route() {
-  const h = location.hash, page = h === "#docs" || h.startsWith("#doc=") ? "docs" : h.startsWith("#drive") ? "drive" : h.startsWith("#calendar") ? "calendar" : "home";
-  for (const [id, p] of [["ws-home", "home"], ["ws-docs", "docs"], ["ws-drive", "drive"], ["ws-cal", "calendar"]]) $(id).hidden = p !== page;
+  const h = location.hash, page = h === "#docs" || h.startsWith("#doc=") ? "docs" : h === "#sheets" || h.startsWith("#sheet=") ? "sheets" : h.startsWith("#drive") ? "drive" : h.startsWith("#calendar") ? "calendar" : "home";
+  for (const [id, p] of [["ws-home", "home"], ["ws-docs", "docs"], ["ws-sheets", "sheets"], ["ws-drive", "drive"], ["ws-cal", "calendar"]]) $(id).hidden = p !== page;
   for (const a of $("ws-tabs").querySelectorAll("a")) a.classList.toggle("on", a.dataset.tab === page);
   await docs();
+  if (page === "sheets") await sheets();
   if (page === "drive") await drive();
   if (page === "calendar") await calendar();
 }

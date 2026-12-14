@@ -15,7 +15,7 @@ export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "pictur
 export type BlockType = (typeof BLOCKS)[number];
 
 export const FORM: Form = {
-  name: "workspace", version: 3,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3)
+  name: "workspace", version: 4,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3); 4: SHEET and CELL (7.1)
   kinds: {
     DOC: { title: "Doc", prefix: "DOC", states: [{ name: "open", phase: "open" }],
            fields: { share: { type: "long" }, folder: { type: "text" } } },
@@ -26,6 +26,11 @@ export const FORM: Form = {
             fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" },
                       // 4.3: what a daemon made, kept where it was made ("picture:<id>", "certificate:CS-0001"): no bytes on THE HOARD
                       source: { type: "text" } } },
+    // d-Suite 7.1: a sheet (sheets.ts) and its cells, one item a cell under it; its live ranges and charts as JSON
+    SHEET: { title: "Sheet", prefix: "SHEET", states: [{ name: "open", phase: "open" }],
+             fields: { share: { type: "long" }, folder: { type: "text" }, live: { type: "long" }, charts: { type: "long" } } },
+    CELL: { title: "Cell", prefix: "CELL", states: [{ name: "open", phase: "open" }],
+            fields: { ref: { type: "text" }, raw: { type: "long" } } },
     // d-Suite 4.4: a person's own event on the CALENDAR (calendar.ts)
     EVENT: { title: "Event", prefix: "EVENT", states: [{ name: "open", phase: "open" }],
              fields: { day: { type: "text" }, time: { type: "text" }, share: { type: "long" } } },

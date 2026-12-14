@@ -188,6 +188,7 @@ import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-
 import type { Help } from "./help.ts";   // HELP
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
+import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
 import { employersOf } from "./share.ts";
 import { addressOf, directory, DOMAIN, MemberAddresses, resolve as resolveAddress } from "./addresses.ts";   // d-Suite stage 5   // sharing: who works for whom (share.ts)
 import type { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
@@ -278,6 +279,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         latent?: Latent | null;   // E-102
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
                         /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
+                        /** SHEETS (d-Suite stage 7, sheets.ts) */ sheets?: Sheets | null;
                         /** DRIVE and CALENDAR (d-Suite stage 4) */ drive?: Drive | null; events?: OwnEvents | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
@@ -1474,6 +1476,13 @@ export function makeServer(o: Options): Server {
       const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), body, url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
+    // SHEETS (d-Suite stage 7, sheets.ts): as DOCS, through share.ts; formulas worked by formula.ts
+    if (path === "/api/workspace/sheets" || path.startsWith("/api/workspace/sheets/")) {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.sheets) throw new Refused("This site keeps no SHEETS.", 503);
+      const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), body, url.searchParams);
+      return r ? json(res, r) : notFound(res);
+    }
     // DRIVE (d-Suite 4.2, drive.ts): the folders, a folder's files and docs, a file's bytes and versions; mayOpen on each
     if (path === "/api/workspace/drive" || path.startsWith("/api/workspace/drive/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
@@ -1541,7 +1550,7 @@ export function makeServer(o: Options): Server {
           if (r && r.status === 200) { try { mail = unread(JSON.parse(String(r.data))); } catch { mail = null; } }
         }
         const fresh = items().map((i) => ({ ...i, fresh: i.rows.filter((r) => !seen.has(r.id)) }));
-        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, drive: !!o.drive, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, sheets: !!o.sheets, drive: !!o.drive, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
                            address: addressOf(addressBook(), actorOf(me)),
                            docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
       }

@@ -13,7 +13,7 @@ export const TABS: readonly Tab[] = [
   { id: "meet", name: "MEET", line: "CEREMONIES: SyncUps, ShowCases, 1:1s, PARALLAX", open: "/dashboard#ceremonies", built: true },
   { id: "calendar", name: "CALENDAR", line: "Shifts, ceremonies, time away, paydays and cycles", open: "/workspace/#calendar", built: false },
   { id: "docs", name: "DOCS", line: "Documents, written together", open: "/workspace/#docs", built: false },
-  { id: "sheets", name: "SHEETS", line: "Tables that count", built: false },
+  { id: "sheets", name: "SHEETS", line: "Tables that count", open: "/workspace/#sheets", built: false },
   { id: "decks", name: "DECKS", line: "Slides to show", built: false },
   { id: "drive", name: "DRIVE", line: "THE HOARD's MANIFOLD share", open: "/workspace/#drive", built: false },
   { id: "praxis", name: "PRAXIS", line: "Every ticket, in its spaces", open: "/dashboard#praxis", built: true },

@@ -52,6 +52,7 @@ import { CompanyLog } from "./company_log.ts";   // E-61
 import { Social } from "./social.ts";   // SOCIAL
 import { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { Drive, type Made } from "./drive.ts";
+import { Sheets } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
 import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
 import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
@@ -376,8 +377,19 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
+// SHEETS (d-Suite 7): tables a live range may read, from the record, read-only; never pay, never a ranking
+const hr = new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() });
+const sheets = new Sheets(docs, { tables: {
+  company: { name: "THE COMPANY", rows: () => [["LANE", "ROLE", "FIELD", "TRUSTED TO", "FEATS"],
+    ...hr.view(false).people.map((p) => [p.lane, p.role, p.field ?? "", p.rungs.length, p.feats.length])] },
+  revolution: { name: "RESONANCE: the Revolution", rows: () => {
+    const rev = resonance.view().revolution, fs = [...new Set(rev.flatMap((c) => Object.keys(c.fields)))].sort();
+    return [["CYCLE", ...fs.map((f) => `${f} PHRASE`)], ...rev.map((c) => [c.cycle, ...fs.map((f) => c.fields[f]?.phrase ?? null)])];
+  } },
+} });
+
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, school, courses, docs, drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, school, courses, docs, sheets, drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
