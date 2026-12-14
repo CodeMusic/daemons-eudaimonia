@@ -23,6 +23,9 @@
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
 //   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | picture/<id>.png   (a visitor's token in
 //        X-Daebook-Visitor, or an account by its key or cookie)   POST /api/daebook {do}   DELETE /api/daebook/me   (a visitor)
+//   GET  /api/school | /api/school/lesson/<n.n>   POST /api/school {do: enrol|read|quiz|sit|answer}   CALLOW SCHOOL
+//        (school.ts): the house course, a learner's marks and certificate (a person, or a DAEBOOK visitor by its token)
+//   GET  /cs/<number>   a CALLOW SCHOOL certificate's public check page ("not a real qualification")
 //   GET  /api/daebook/reports  POST /api/daebook/reports/<id> {remove}   (admin) what was reported in the app, ruled on
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
@@ -163,7 +166,8 @@ import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
-import type { Daebook, Viewer } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door
+import type { Daebook, Viewer } from "./daebook.ts";
+import { checkPage, type School } from "./school.ts";   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
@@ -232,6 +236,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         social?: Social | null;
                         /** DAEBOOK: the filter and the door the app talks to (daebook.ts) */
                         daebook?: Daebook | null;
+                        /** CALLOW SCHOOL: the house course, marks and certificates (school.ts; the daemon apps, stage 3) */
+                        school?: School | null;
                         /** SOCIAL stage 4: where the pictures of posts are kept (social_clock.ts) */
                         socialPictures?: string | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
@@ -514,6 +520,14 @@ export function makeServer(o: Options): Server {
       }
     }
 
+    // CALLOW SCHOOL: a certificate's public check page, for anyone (school.ts)
+    const csAt = /^\/cs\/([A-Za-z0-9-]{1,12})$/.exec(path);
+    if (csAt && (method === "GET" || method === "HEAD")) {
+      if (!o.school) return notFound(res);
+      const c = o.school.check(csAt[1]);
+      res.writeHead(c ? 200 : 404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...HEADERS });
+      return void res.end(checkPage(c, csAt[1]));
+    }
     if (!path.startsWith("/api/")) return notFound(res);
     // E-12: a lane's working memory, by the lane itself -- its Redmine key proves which, never an account's
     const mindAt = /^\/api\/mind\/([a-z0-9-]{1,20})$/.exec(path);
@@ -729,6 +743,38 @@ export function makeServer(o: Options): Server {
           default: throw new Refused("DAEBOOK takes: react, follow, unfollow, save, unsave, report, block, unblock, rename, avatar.");
         }
         return json(res, { ok: true });
+      }
+    }
+    // CALLOW SCHOOL (school.ts; the daemon apps, stage 3): the school's door the CALLOW SCHOOL app talks to. A learner is a person (by the app's token, a key or the cookie) or a DAEBOOK visitor (its
+    // token in X-Daebook-Visitor): card C, the house course is open to both.
+    if (path === "/api/school" || path.startsWith("/api/school/")) {
+      const early = /^Bearer (eua_\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+      const app = early ? o.accounts.who(null, early)?.app : undefined;
+      if (app && !appMay(app, path)) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
+      const school = o.school;
+      if (!school) throw new Refused("This site keeps no school.", 503);
+      const token = req.headers["x-daebook-visitor"];
+      const visitor = token !== undefined ? o.daebook?.who(String(token)) ?? null : null;
+      const acct = token === undefined ? o.accounts.who(cookie(req, COOKIE), /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null) : null;
+      const learner = visitor?.kind === "visitor" ? { who: `visitor:${visitor.handle}` }
+        : acct && !acct.limited && acct.account.kind === "person" && !acct.account.host ? { who: `person:${acct.account.name}` } : null;
+      if (!learner) throw new Refused("Sign in, or open DAEBOOK first: a visitor takes the house course too.", 401);
+      if (method === "GET" || method === "HEAD") {
+        if (path === "/api/school") return json(res, school.view(learner));
+        const les = /^\/api\/school\/lesson\/(\d\.\d)$/.exec(path);
+        if (les) return json(res, { lesson: school.lesson(les[1]) });
+        return notFound(res);
+      }
+      if (method !== "POST" || path !== "/api/school") return notFound(res);
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
+      const b = await read(req);
+      switch (b.do) {
+        case "enrol": return json(res, school.enrol(learner));
+        case "read": return json(res, school.read(learner, String(b.lesson ?? "")));
+        case "quiz": return json(res, school.quiz(learner));
+        case "sit": return json(res, school.sit(learner));
+        case "answer": return json(res, school.answer(learner, String(b.id ?? ""), b.answers));
+        default: throw new Refused("CALLOW SCHOOL takes: enrol, read, quiz, sit, answer.");
       }
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
