@@ -35,6 +35,7 @@ function person(p) {
       el("small", { class: "dim" }, [`${ROLES[p.role] ?? p.role}, ${p.lane}`, field(p.field)?.name, shift(p.shift), school(p.lane)].filter(Boolean).join(" · ")))),
     el("p", { class: "small" }, el("span", { class: "dim" }, "TRUSTED TO "), p.rungs.length ? p.rungs.map((r) => r.replace(/-/g, " ")).join(", ") : "nothing alone yet"),
     el("p", { class: "small" }, el("span", { class: "dim" }, "FEATS "), p.feats.length ? p.feats.join("; ") : "none yet"),
+    p.address ? el("p", { class: "small" }, el("span", { class: "dim" }, "ADDRESS "), p.address) : "",
     x && work(x.work),
     el("div", { class: "actions" }, el("button", { class: "link", onclick: () => { location.hash = `lane=${p.lane}`; } }, "Its page"),
       x && el("button", { class: "link", "aria-expanded": String(isOpen), onclick: () => { open = isOpen ? null : p.lane; draw(); } }, isOpen ? "Less" : "Its record")),

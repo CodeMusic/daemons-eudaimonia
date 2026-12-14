@@ -191,6 +191,11 @@ import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-
 import type { Help } from "./help.ts";   // HELP
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
+import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
+import { type Commons, commonsAnswer } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
+import { type Decks, decksAnswer } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
+import { employersOf } from "./share.ts";
+import { addressOf, directory, DOMAIN, MemberAddresses, resolve as resolveAddress } from "./addresses.ts";   // d-Suite stage 5   // sharing: who works for whom (share.ts)
 import type { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
 import { calendar, DAY, type OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Readable } from "node:stream";   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
@@ -219,6 +224,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-26: the machines' latest samples, and the key another machine reports with (machines.ts) */
                         machines?: Machines | null; machinesKey?: string | null;
                         fields?: Fields;   // E-59
+                        addresses?: MemberAddresses | null;   // d-Suite stage 5: the members' addresses (addresses.ts)
                         /** E-88: the company's working hours, and FERMATA */
                         hours?: WorkingHours | null;
                         /** E-24: the private files in conflict (null: none kept here) */ merges?: PrivateMerges | null;
@@ -280,6 +286,9 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         latent?: Latent | null;   // E-102
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
                         /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
+                        /** SHEETS (d-Suite stage 7, sheets.ts) */ sheets?: Sheets | null;
+                        /** THE COMMONS (d-Suite stage 6, commons.ts) */ commons?: Commons | null;
+                        /** DECKS (d-Suite stage 7.4, decks.ts) */ decks?: Decks | null;
                         /** DRIVE and CALENDAR (d-Suite stage 4) */ drive?: Drive | null; events?: OwnEvents | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
@@ -345,6 +354,16 @@ export function makeServer(o: Options): Server {
   // SOCIAL's feed for one reader, with who everyone is: a lane's daemon by its species (fixed), lane, Field and role, read
   // where they are kept; a person by their name and avatar. Never pay, never why anyone is away.
   const ROLE_NAMES: Record<string, string> = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor" };
+  // d-Suite stage 5: the house's addresses, made from the record each time (addresses.ts)
+  const addressBook = () => {
+    const hr = o.hr?.view(false), head = o.companyLog?.staff().find((x) => x.rungs.some((r) => r.rung === "head-of-floor" && r.held));
+    return directory({
+      lanes: laneCards().map((c) => ({ lane: c.lane, daemon: c.species })),
+      fields: (hr?.fields ?? []).map((f) => ({ name: f.name, conductor: f.conductor })),
+      schoolHead: head ? (head.lane ?? (head.daemon != null ? `daemon:${head.daemon}` : null)) : null,
+      members: o.addresses?.view() ?? {},
+    });
+  };
   const laneCards = () => {
     const agents = o.accounts.agents(), fieldNames = new Map((o.fields?.view() ?? FIELDS).map((f) => [f.id, f.name]));
     return LANES.map((l) => {
@@ -600,6 +619,16 @@ export function makeServer(o: Options): Server {
       if (method === "POST") log(`${lane} in DOCS: ${String(b.do ?? "new")}`);   // never the words
       return r ? json(res, r) : notFound(res);
     }
+    // THE COMMONS, for a lane's daemon (DAEMONS tools/commons.py): it proposes, and runs THE CALL and THE LOOK BACK
+    if (path === "/api/commons" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.commons || !o.laneOf) throw new Refused("This site keeps no COMMONS.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no lane's.", 403);
+      const b = method === "POST" ? await read(req) : {};
+      const r = commonsAnswer(o.commons, { actor: `agent:${lane}`, admin: false, lane }, method, b);
+      if (method === "POST") log(`${lane} in THE COMMONS: ${String(b.do)}`);   // never the words
+      return json(res, r);
+    }
     // SOCIAL, for a lane's daemon: its Redmine key says which, and it does only what a person's hand may (social.ts)
     if (path === "/api/social" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.social || !o.laneOf) throw new Refused("This site keeps no SOCIAL.", 503);
@@ -732,7 +761,9 @@ export function makeServer(o: Options): Server {
           const prof = /^\/api\/daebook\/profile\/([a-z0-9-]{1,30})$/.exec(path);
           if (prof) {
             if (!(LANES as readonly string[]).includes(prof[1])) return notFound(res);
-            return json(res, { profile: db.profile(viewer, prof[1]), card: laneCards().find((c) => c.lane === prof[1]) ?? null });
+            // d-Suite 5.3: its address on the work side, to members only, never a visitor
+            return json(res, { profile: db.profile(viewer, prof[1]), card: laneCards().find((c) => c.lane === prof[1]) ?? null,
+                               address: viewer.kind === "visitor" ? null : addressOf(addressBook(), `agent:${prof[1]}`) });
           }
           const pic = /^\/api\/daebook\/picture\/([0-9a-f]{16})\.png$/.exec(path);
           if (pic) {
@@ -1074,12 +1105,20 @@ export function makeServer(o: Options): Server {
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
       if (!o.hr) return json(res, { hr: null });
       const a = who && !who.limited ? who.account : null, v = o.hr.view(!!a?.admin && a.kind === "person"), agents = o.accounts.agents();
-      return json(res, { hr: { ...v, cadence: { daemon: v.cadence, daemonName: v.cadence == null ? null : o.avatars.daemon(v.cadence)?.name ?? null }, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null }; }) } });
+      const book = a ? addressBook() : null;
+      return json(res, { hr: { ...v, cadence: { daemon: v.cadence, daemonName: v.cadence == null ? null : o.avatars.daemon(v.cadence)?.name ?? null }, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null,
+        // d-Suite 5.3: its address, to the signed in only
+        address: a ? addressOf(book!, `agent:${p.lane}`) : null }; }) } });
     }
     if (path === "/api/company/away" && method === "GET") {   // PR 30: who is away, when and where, for SOCIAL; never why, never pay
       if (!inside) throw new Refused("Sign in first.", 401);
       if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
       return json(res, { away: o.companyLog.away() });
+    }
+    // THE LINEAGE (d-Suite 6.9, commons.ts): every line of every culture and what became of it, for anyone; never who said what
+    if (path === "/api/commons/lineage" && method === "GET") {
+      if (!o.commons) throw new Refused("This site keeps no COMMONS.", 503);
+      return json(res, o.commons.lineage());
     }
     if (path === "/api/help" && method === "GET")   // HELP: every entry, for anyone (help.ts)
       return json(res, o.help ? { entries: o.help.entries() } : { entries: [], why: "This site keeps no help." });
@@ -1147,8 +1186,28 @@ export function makeServer(o: Options): Server {
     if (!who) throw new Refused("Sign in first.", 401);
     const me = who.account;
     // THE MANIFOLD WORKSPACE's viewer (share.ts): who, an admin or not, and a lane's Field from HR
-    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin, employers: [] as string[],
+    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin,
+      employers: employersOf(a.kind, a.kind === "agent" && o.companyLog?.job(a.name) ? ["callow"] : []),
       fields: a.kind === "agent" && o.hr ? o.hr.view(false).people.filter((p) => p.lane === a.name && p.field).map((p) => String(p.field)) : [] });
+
+    // d-Suite stage 5: the house's addresses, to anyone signed in; an admin gives a member theirs (addresses.ts)
+    if (path === "/api/addresses" && method === "GET") {
+      const book = addressBook();
+      return json(res, { domain: DOMAIN, me: addressOf(book, actorOf(me)), addresses: book });
+    }
+    if (path === "/api/addresses" && method === "POST") {
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin gives an address.", 403);
+      if (!o.addresses) throw new Refused("This site keeps no addresses.", 503);
+      const person = String(body.person ?? "");
+      if (!o.accounts.list().some((a) => a.kind === "person" && a.name === person)) throw new Refused("No such member.", 404);
+      const given = o.addresses.give(person, body.local ?? "", addressBook());
+      log(`${addr} ${me.name} ${given ? `gave ${person} the address ${given}` : `took back ${person}'s address`}`);
+      return json(res, { address: given });
+    }
+    if (path === "/api/addresses/resolve" && method === "GET") {
+      const a = resolveAddress(addressBook(), url.searchParams.get("address") ?? "");
+      return a ? json(res, { address: a }) : notFound(res);
+    }
 
     if (path === "/api/password" && method === "POST") {
       checking(client);
@@ -1464,6 +1523,26 @@ export function makeServer(o: Options): Server {
       const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), body, url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
+    // SHEETS (d-Suite stage 7, sheets.ts): as DOCS, through share.ts; formulas worked by formula.ts
+    if (path === "/api/workspace/sheets" || path.startsWith("/api/workspace/sheets/")) {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.sheets) throw new Refused("This site keeps no SHEETS.", 503);
+      const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), body, url.searchParams);
+      return r ? json(res, r) : notFound(res);
+    }
+    // DECKS (d-Suite stage 7.4, decks.ts): as DOCS, through share.ts
+    if (path === "/api/workspace/decks" || path.startsWith("/api/workspace/decks/")) {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.decks) throw new Refused("This site keeps no DECKS.", 503);
+      const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), body, url.searchParams);
+      return r ? json(res, r) : notFound(res);
+    }
+    // THE COMMONS (d-Suite stage 6, commons.ts): each Field's culture; anyone signed in reads and proposes, the user rules
+    if (path === "/api/commons") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.commons) throw new Refused("This site keeps no COMMONS.", 503);
+      return json(res, commonsAnswer(o.commons, { actor: actorOf(me), admin: !!me.admin, lane: null }, method, body));
+    }
     // DRIVE (d-Suite 4.2, drive.ts): the folders, a folder's files and docs, a file's bytes and versions; mayOpen on each
     if (path === "/api/workspace/drive" || path.startsWith("/api/workspace/drive/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
@@ -1531,7 +1610,9 @@ export function makeServer(o: Options): Server {
           if (r && r.status === 200) { try { mail = unread(JSON.parse(String(r.data))); } catch { mail = null; } }
         }
         const fresh = items().map((i) => ({ ...i, fresh: i.rows.filter((r) => !seen.has(r.id)) }));
-        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, drive: !!o.drive, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+                           commons: me.admin && o.commons ? o.commons.waiting() : null,
+                           address: addressOf(addressBook(), actorOf(me)),
                            docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
       }
       if (path === "/api/workspace/search") {

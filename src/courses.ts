@@ -3,8 +3,8 @@
 // (daemons-companion lifemanagement/teaching.ts, POST /api/ai/school); the course, its edits and every mark that code can
 // give are kept here, in the learner's own LEARNING space beside the house course (school.ts).
 //
-// CARD C: a member starts a course; a visitor takes the house course only, and is refused here. THE DIALS: two new courses
-// a week, ten regenerates a day (each held here, and turned in SETTINGS once FRM/dials.json names them). A course's teacher is chosen by fit (4.6): the school's own staff first, then a lane
+// CARD C: a member starts a course; a visitor takes the house course only, and is refused here. THE DIALS: new courses a
+// week (two) and regenerates a day (ten), turned in SETTINGS (DAEMONS FRM/dials.json: callow-courses-week, callow-regenerates-day). A course's teacher is chosen by fit (4.6): the school's own staff first, then a lane
 // daemon moonlighting, by a type the subject names, then an open and careful nature; the learner may ask for another.
 //
 // What the teacher is asked runs in the background: the app sees "asking", then the course. The teacher is closed while an
@@ -16,6 +16,9 @@ import { LEARNING, type Learner } from "./school.ts";
 export type Nature = { O: number; C: number; E: number; A: number; N: number };
 export type Teacher = { id: number; name: string; types: string[]; nature: Nature | null; staff: boolean };
 export type Hub = (method: string, path: string, body: unknown, ms: number) => Promise<any>;
+export type Cert = { number: string; learner: string; course: string; mark: number; letter: string; teacher: string; day: string };
+/** the school's certificates (school.ts), one series for every course */
+export type Certify = { make: (l: Learner, course: string, mark: number, teacher: string) => Cert; of: (l: Learner, course: string) => Cert | null };
 export type PlanModule = { title: string; edited?: boolean; lessons: { title: string; edited?: boolean }[] };
 type Paper = ({ kind: "choice"; text: string; choices: string[]; answer: number } | { kind: "short"; text: string; key: string })[];
 type ChatLine = { who: "learner" | "teacher"; said: string };
@@ -40,10 +43,12 @@ export function papersAt(n: number) { return { midway: n >= 3 ? Math.floor((n - 
 export class Courses {
   private readonly busy = new Set<Promise<unknown>>();
   private readonly p: Praxis;
-  private readonly o: { hub: Hub | null; teachers: () => Teacher[]; now?: () => number; dials?: Partial<typeof DIALS>; house: string };
+  private readonly o: { hub: Hub | null; teachers: () => Teacher[]; now?: () => number; house: string; certify?: Certify;
+                        /** THE DIALS, read each time they are needed (SETTINGS turns them: callow-courses-week, callow-regenerates-day) */
+                        dials?: () => Partial<typeof DIALS> };
   constructor(p: Praxis, o: Courses["o"]) { this.p = p; this.o = o; }
   private now() { return this.o.now?.() ?? Date.now(); }
-  private dial<K extends keyof typeof DIALS>(k: K) { return this.o.dials?.[k] ?? DIALS[k]; }
+  private dial<K extends keyof typeof DIALS>(k: K) { return this.o.dials?.()[k] ?? DIALS[k]; }
   /** for the tests: every ask in the background answered */
   async settled() { while (this.busy.size) await Promise.all([...this.busy]); }
   private later(work: () => Promise<void>) { const t = work().catch(() => undefined).finally(() => this.busy.delete(t)); this.busy.add(t); }
@@ -79,6 +84,12 @@ export class Courses {
   }
   private asking(c: Item) { return /:(asking)$/.test(String(c.fields.tutor ?? "")); }
 
+  /** every member's course and its teacher, for the teacher's TAUGHT milestone (stage 5.1): no learner, no subject */
+  taught(): { teacher: number; at: string; id: string }[] {
+    return this.p.spaces().filter((x) => x.form?.name === LEARNING.name).flatMap((x) => this.p.items(x.id, { kind: "course", archived: false }))
+      .filter((c) => c.fields.subject !== this.o.house && this.kids(c.id, "module").length)
+      .map((c) => ({ teacher: this.teacherOf(c).id, at: c.made, id: c.id }));
+  }
   // ---- reading -------------------------------------------------------------------------------------------------------
   courses(l: Learner) {
     if (!isMember(l)) return [];
@@ -99,6 +110,7 @@ export class Courses {
         lessons: this.kids(m.id, "lesson").map((x) => ({ id: x.id, title: x.title, edited: this.edited(l, x), written: !!x.fields.body, done: x.phase === "done" })) })),
       proposals: open.map((pr) => ({ id: pr.id, title: String((pr.value as { title?: string })?.title ?? ""), module: String((pr.value as { parent?: string })?.parent ?? "") })),
       quiz: paper(QUIZ), exam: paper(EXAM),
+      certificate: this.o.certify?.of(l, String(c.fields.subject)) ?? null,
     };
   }
 
@@ -109,7 +121,7 @@ export class Courses {
     if (!sub) throw new Refused("Name what you would like to learn.");
     const s = this.spaceOf(l), since = this.now() - WEEK;
     const made = this.p.items(s.id, { kind: "course" }).filter((c) => c.fields.subject !== this.o.house && Date.parse(c.made) > since).length;
-    if (made >= this.dial("coursesAWeek")) throw new Refused(`Two new courses a week: the next one can start later this week.`, 429);   // DRAFT
+    if (made >= this.dial("coursesAWeek")) throw new Refused(`${this.dial("coursesAWeek")} new courses a week: the next one can start later this week.`, 429);   // DRAFT
     const t = teacherFor(sub, this.o.teachers(), not);
     if (!t) throw new Refused("No teacher is free to take a new course.", 503);
     const id = this.p.make(s.id, "course", { title: sub, subject: sub, tutor: `${t.id}:${t.name}:asking`, error: "" }, { actor: l.who });
@@ -183,7 +195,7 @@ export class Courses {
     if (this.asking(c)) throw new Refused("The teacher is still at it.", 409);
     const s = this.spaceOf(l), since = this.now() - DAY;
     const today = this.p.items(s.id, { kind: "course" }).flatMap((x) => this.p.notes(x.id)).filter((n) => n.text === REGENERATED && Date.parse(n.at ?? "") > since).length;
-    if (today >= this.dial("regeneratesADay")) throw new Refused("Ten regenerates a day: ask again tomorrow.", 429);   // DRAFT
+    if (today >= this.dial("regeneratesADay")) throw new Refused(`${this.dial("regeneratesADay")} regenerates a day: ask again tomorrow.`, 429);   // DRAFT
     const mods = this.kids(c.id, "module");
     let at: { module: number; lesson?: number } | undefined;
     if (part?.module !== undefined) {
@@ -278,7 +290,9 @@ export class Courses {
       this.p.set(q.id, "marks", JSON.stringify({ mark, right, unmarked, at: new Date(this.now()).toISOString() }), { actor: "code" });
       if (passed) { this.p.state(q.id, "passed", { actor: "code" }); if (c.phase !== "done") this.p.state(c.id, "done", { actor: "code" }); }
     });
-    return { mark, passed, right, unmarked, key: paper.map((x) => (x.kind === "choice" ? x.answer : x.key)) };
+    // a pass at 80 is certified like the house course's (card D), numbered in the same series; the better mark stands
+    const certificate = passed && this.o.certify ? this.o.certify.make(l, String(c.fields.subject), mark, this.teacherOf(c).name) : null;
+    return { mark, passed, right, unmarked, key: paper.map((x) => (x.kind === "choice" ? x.answer : x.key)), certificate };
   }
 
   // ---- ASK THE TEACHER, per module (4.4): kept as notes on the Module ------------------------------------------------

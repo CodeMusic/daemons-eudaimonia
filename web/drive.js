@@ -30,7 +30,7 @@ async function folder(name) {
     ...v.docs.map((d) => el("li", {}, "📄 ", el("a", { href: `#doc=${d.handle}` }, el("strong", {}, d.title)), " ", el("span", { class: "dim" }, `${d.handle} · ${who(d.maker)} · ${ago(d.made)}`))),
     ...v.files.map((f) => el("li", {}, "🗂️ ",
       deleted ? el("strong", {}, f.name) : el("a", { href: `/api/workspace/drive/${f.handle}/open` }, el("strong", {}, f.name)), " ",
-      el("span", { class: "dim" }, `${size(f.size)} · ${who(f.maker)} · ${ago(f.made)}`), " ",
+      el("span", { class: "dim" }, `${f.kept ? "MADE" : size(f.size)} · ${who(f.maker)} · ${ago(f.made)}`), " ",
       f.mine && !deleted ? el("button", { class: "link", onclick: () => confirm(`Put ${f.name} in RECENTLY DELETED?`) && api("POST", `/api/workspace/drive/${f.handle}`, { do: "remove" }).then(route).catch((e) => alert(e.message)) }, "REMOVE") : "",
       deleted ? el("button", { class: "link", onclick: () => api("POST", `/api/workspace/drive/${f.handle}`, { do: "restore" }).then(route).catch((e) => alert(e.message)) }, "RESTORE") : "")),
   ];

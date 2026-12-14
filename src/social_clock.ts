@@ -13,6 +13,7 @@
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PICTURE, type Actor, type Face, type Happened, type Social } from "./social.ts";
+import { drawnToStudy, type DaemonStudy } from "./daemon_study.ts";
 
 export type Axis = "glad" | "mad" | "sad" | "afraid" | "companionship" | "belonging" | "engagement" | "excitement";
 export type Nature = { O: number; C: number; E: number; A: number; N: number };
@@ -36,9 +37,10 @@ export type ClockDials = {
   mostChance: number;        // the most a tick's chance can be, however strong the impulse
   workChance: number;        // DAEBOOK: between tasks, of a tick it acts, how often it is ON THE CLOCK (a work post or an endorsement)
   crowdMost: number;         // DAEBOOK card E: the crowd's "liked" a lane may feel in a day, at most (each glad +0.5, belonging +0.5)
+  studyChance: number;       // the daemon apps 5.3: off duty, of a tick it acts, how often a daemon drawn to study does
 };
 export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12,
-                                   betweenTasks: 0.5, mostChance: 0.9, workChance: 0.3, crowdMost: 6 };
+                                   betweenTasks: 0.5, mostChance: 0.9, workChance: 0.3, crowdMost: 6, studyChance: 0.25 };
 
 /** where a lane's daemon is, for SOCIAL (impulses design, section 2): at work it focuses, between tasks or off duty it may look */
 export type Duty = "work" | "between" | "off";
@@ -272,6 +274,8 @@ export type ClockOptions = {
   work?: WorkRecord | null;
   /** DAEBOOK card E: the crowd's reactions (visitors in the app) to each lane's things since a time, felt lightly */
   crowd?: ((since: number) => Map<string, number>) | null;
+  /** the daemon apps 5.3: CALLOW SCHOOL's house course, taken off duty by a daemon drawn to it (daemon_study.ts) */
+  study?: DaemonStudy | null;
   now?: () => number;
   seed?: number;
   say?: (line: string) => void;
@@ -372,12 +376,29 @@ export class SocialClock {
         if (this.rnd() >= chanceOf(this.d, m, unread, duty(d))) continue;
         if (unread) this.o.social.markSeen(`lane:${d.lane}`);   // it looked: its alerts are read
         // DAEBOOK: between tasks it may be ON THE CLOCK instead (a work post, or an endorsement on evidence); never off duty
+        // the daemon apps 5.3: off duty, a daemon drawn to study may study instead (and post OFF THE CLOCK how it went)
+        if (duty(d) === "off" && this.o.study && this.o.ask && drawnToStudy(m) && this.rnd() < this.d.studyChance) {
+          const studied = await this.studied(d).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not study (${(e as Error).message})`); return null; });
+          if (studied) { did.push(`${d.lane}: ${studied}`); continue; }
+        }
         const atWork = duty(d) === "between" && !!this.o.work && !!this.o.ask && this.rnd() < this.d.workChance;
         const what = await (atWork ? this.workAct(d, m) : this.act(d, m)).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
         if (what) did.push(`${d.lane}: ${what}`);
       }
       return did;
     } finally { this.running = false; }
+  }
+
+  /** a step of CALLOW SCHOOL's house course; the exam is answered by the daemon's own thinker, and news is posted */
+  private async studied(d: LaneDaemon): Promise<string | null> {
+    const step = await this.o.study!.step(d.lane, (how, about) => this.words(d, how, about, 400));
+    if (!step) return null;
+    if (step.news) {
+      const said = await this.words(d, "Write ONE short social post about this, as yourself, off work: one or two sentences, plain words, " +
+        "no hashtags, no emoji, no quotation marks. Never write the word 'demon'.", step.news, 100);
+      if (said) this.o.social.makePost(`lane:${d.lane}`, { words: readPost(said).words.slice(0, 900) || "…" });
+    }
+    return step.did;
   }
 
   private async act(d: LaneDaemon, m: Mind): Promise<string | null> {

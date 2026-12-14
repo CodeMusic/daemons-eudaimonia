@@ -123,3 +123,29 @@ test("ASK THE TEACHER: kept as notes, handed the module's lessons, a proposed le
   await assert.rejects(c.say(rowan, mods[0].id, "Hint?"), { status: 409 });
   await c.settled();
 });
+
+test("the dials are read each time; an exam passed at 80 is certified in the school's one series", async () => {
+  const { School, readHouse } = await import("../src/school.ts");
+  const { join } = await import("node:path");
+  const sp = new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" });
+  const school = new School(sp, readHouse(join(import.meta.dirname, "../school/house.json")));
+  let week = 1;
+  const c = new Courses(sp, { house: "THE HOUSE COURSE", teachers: () => staff, dials: () => ({ coursesAWeek: week }),
+    certify: { make: (l, course, mark, teacher) => school.certifyCourse(l, course, mark, teacher), of: (l, course) => school.certificateFor(l, course) },
+    hub: async (_m, _p, b: any) => b.ask === "syllabus" ? { plan: [{ title: "One", lessons: [{ title: "a" }] }] }
+      : b.ask === "paper" ? { questions: [{ kind: "choice", text: "Q", choices: ["w", "x", "y", "z"], answer: 1 }] } : { right: true } });
+  const id = c.start(rowan, "flow").id;
+  assert.throws(() => c.start(rowan, "more"), /1 new courses a week/);
+  week = 2;
+  assert.ok(c.start(rowan, "more").id);
+  await c.settled();
+  for (const m of c.view(rowan, id).modules) for (const x of m.lessons) c.done(rowan, x.id);
+  const p = c.paper(rowan, id, "exam");
+  await c.settled();
+  const r = await c.answer(rowan, p.id, { 0: 1 });
+  assert.equal(r.certificate?.number, "CS-0001");
+  assert.equal(r.certificate?.course, "flow");
+  assert.equal(r.certificate?.teacher, "PACKET");
+  assert.equal(c.view(rowan, id).certificate?.number, "CS-0001");
+  assert.deepEqual(school.certificatesOf(rowan).map((x) => x.course), ["flow"]);
+});

@@ -131,7 +131,7 @@ export class School {
     const c = this.course(l);
     const outline = this.house.floors.map((f) => ({ floor: f.floor, subject: f.subject, title: f.title, topics: f.topics.map((t) => ({ n: t.n, topic: t.topic, title: t.title })) }));
     const base = { course: { title: this.house.title, school: this.house.school, teacher: HOUSE_TEACHER, pass_mark: this.house.pass_mark, floors: outline } };
-    if (!c) return { ...base, enrolled: false as const };
+    if (!c) return { ...base, enrolled: false as const, certificates: this.certificatesOf(l) };
     const read = this.readOf(c.space, c.course);
     const sat = (title: string) => this.quizzes(c.space, c.course, title).map((q) => ({ id: q.id, at: q.made, marks: this.marksOf(q) }));
     const exams = sat(EXAM), done = exams.filter((e) => e.marks).map((e) => e.marks!);
@@ -142,7 +142,7 @@ export class School {
       quiz: { open: this.midwayOpen(read), sittings: sat(QUIZ).map((q) => ({ id: q.id, mark: q.marks?.mark ?? null })) },
       exam: { open: read.size === this.house.floors.length * 5, best: best && { mark: best.mark, letter: best.letter, passed: best.passed },
               sittings: exams.length, next: last ? new Date(Date.parse(last) + RETAKE_MS).toISOString() : null },
-      certificate: this.certificateOf(l),
+      certificate: this.certificateOf(l), certificates: this.certificatesOf(l),
     };
   }
   private readOf(space: Space, course: Item): Set<string> {
@@ -261,12 +261,33 @@ export class School {
     const it = this.certs().find((x) => x.fields.learner === l.who && x.fields.course === this.house.title);
     return it ? this.shownCert(it) : null;
   }
-  private certify(l: Learner, mark: number) {
+  private certify(l: Learner, mark: number) { return this.certifyCourse(l, this.house.title, mark, HOUSE_TEACHER.name); }
+  /** a course passed at the pass mark: its certificate, made once; a better mark later stands (the house course's, and a
+   *  member's own course's, stage 4: courses.ts hands its passes here, so every certificate is numbered in one series) */
+  certifyCourse(l: Learner, course: string, mark: number, teacher: string) {
+    const had = this.certs().find((x) => x.fields.learner === l.who && x.fields.course === course);
+    if (had) return mark > Number(had.fields.mark) ? this.better(this.shownCert(had), mark) : this.shownCert(had);
     const id = this.p.make(this.certSpace().id, "cert", {
-      title: `${this.house.title}, ${handleOf(l.who)}`, learner: l.who, course: this.house.title, mark, letter: this.letter(mark),
-      teacher: HOUSE_TEACHER.name, day: new Date(this.now()).toISOString().slice(0, 10),
+      title: `${course}, ${handleOf(l.who)}`, learner: l.who, course, mark, letter: this.letter(mark),
+      teacher, day: new Date(this.now()).toISOString().slice(0, 10),
     }, { actor: "code" });
     return this.shownCert(this.p.item(id)!);
+  }
+  /** every certificate a learner holds, the house course's and their own courses' */
+  certificatesOf(l: Learner) { return this.certs().filter((x) => x.fields.learner === l.who).map((x) => this.shownCert(x)); }
+  /** a lane's daemon's certificates, always shown on its work side (stage 5.1) */
+  daemonCertificates() {
+    return this.certs().filter((x) => String(x.fields.learner).startsWith("daemon:")).map((x) => ({ lane: String(x.fields.learner).slice(7), ...this.shownCert(x) }));
+  }
+  /** the courses lanes' daemons enrolled in, and when */
+  daemonEnrolments() {
+    return this.p.spaces().filter((x) => x.form?.name === LEARNING.name && x.title.startsWith("CALLOW SCHOOL: daemon:"))
+      .flatMap((x) => this.p.items(x.id, { kind: "course", archived: false }).map((c) => ({ lane: x.title.slice("CALLOW SCHOOL: daemon:".length), course: c.title, at: c.made })));
+  }
+  /** a course's certificate, by its title */
+  certificateFor(l: Learner, course: string) {
+    const it = this.certs().find((x) => x.fields.learner === l.who && x.fields.course === course);
+    return it ? this.shownCert(it) : null;
   }
   private better(was: ReturnType<School["shownCert"]>, mark: number) {
     const it = this.certs().find((x) => certNumber(x.number ?? 0) === was.number)!;
@@ -276,6 +297,8 @@ export class School {
     });
     return this.shownCert(this.p.item(it.id)!);
   }
+  /** every certificate given, with whose it is (DRIVE keeps a copy in its holder's, d-Suite 4.3) */
+  certificates() { return this.certs().map((it) => ({ ...this.shownCert(it), who: String(it.fields.learner) })); }
   /** a certificate by its number, for the public check page: what it says and nothing else */
   check(number: string) {
     const m = /^CS-?(\d{1,6})$/i.exec(number.trim());

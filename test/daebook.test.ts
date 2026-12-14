@@ -273,3 +273,34 @@ test("the feed is kept a minute: a crowd reads one record; anything written thro
   book.write(MEMBER, { do: "post", words: "Three, from a member." });
   assert.equal(book.feed(v, "life").posts.length, 3, "a member's write clears it");
 });
+
+test("the daemon apps, stage 5: CALLOW SCHOOL's milestones, the work profile's employers, certificates and staff room; nothing from COMMS", () => {
+  const school: NonNullable<WorkSource["school"]> = {
+    certificates: () => [{ lane: "app", number: "CS-0003", course: "THE HOUSE COURSE", mark: 84, letter: "B", day: "2026-12-14" }],
+    enrolled: () => [{ lane: "app", course: "THE HOUSE COURSE", at: "2026-12-13T09:00:00Z" }],
+    taught: () => [{ lane: "hub", at: "2026-12-14T08:00:00Z", id: "course-1" }],
+    jobs: (l) => (l === "hub" ? [{ employer: "CALLOW SCHOOL", post: "teacher" }] : []),
+    staffRoom: (l) => (l === "hub" ? ["hub", "game"] : []),
+  };
+  const base = source();
+  const work = new WorkLife(source({ school, entries: () => [
+    ...base.entries(),
+    { id: "s1", kind: "ROLE", title: "hub at CALLOW SCHOOL", state: "held", at: "2026-12-14T07:00:00Z", fields: { lane: "hub", role: "teacher", employer: "callow" }, history: [] },
+    { id: "s2", kind: "RUNG", title: "hub: teacher", state: "granted", at: "2026-12-14T07:30:00Z", fields: { lane: "hub", rung: "student-teacher", employer: "callow" }, history: [{ to: "granted", at: "2026-12-14T07:30:00Z" }] },
+    // COMMS's kinds, were they ever in the record: never a milestone (5.4)
+    { id: "c1", kind: "D-MAIL", title: "a letter", state: "sent", at: "2026-12-14T09:00:00Z", fields: { lane: "app", words: "private" }, history: [] },
+    { id: "c2", kind: "FIELD MESSAGE", title: "hi", state: "sent", at: "2026-12-14T09:00:00Z", fields: { lane: "hub" }, history: [] },
+  ] }));
+  const ms = work.milestones();
+  const kinds = (lane: string) => ms.filter((m) => m.lane === lane).map((m) => `${m.kind}: ${m.words}`);
+  assert.ok(kinds("app").includes("CERTIFIED: passed THE HOUSE COURSE with 84 (B), certificate CS-0003"));
+  assert.ok(kinds("app").includes("ENROLLED: enrolled in THE HOUSE COURSE at CALLOW SCHOOL"));
+  assert.ok(kinds("hub").includes("TAUGHT: taught a course at CALLOW SCHOOL"));
+  assert.ok(kinds("hub").includes("JOINED: joined CALLOW SCHOOL as a teacher"));
+  assert.ok(kinds("hub").includes("PROMOTED: earned a rung on CALLOW SCHOOL's teaching ladder: student teacher"));
+  assert.ok(!ms.some((m) => m.evidence === "c1" || m.evidence === "c2"), "nothing from COMMS reaches the feed");
+  const hub = work.profile("hub", false);
+  assert.deepEqual(hub.employers, [{ employer: "MANIFOLD", post: "Engineer" }, { employer: "CALLOW SCHOOL", post: "teacher" }]);
+  assert.deepEqual(hub.staffRoom.slice().sort(), ["game"]);
+  assert.equal(work.profile("app", false).certificates[0].number, "CS-0003");
+});

@@ -54,3 +54,10 @@ export function refuseShare(v: Viewer, t: Thing, next: Share): string | null {
   if (next.public && !t.share.public && !isPerson(v!.actor) && !v!.admin) return "A public link is a person's to give.";
   return null;
 }
+
+/** the employers a viewer works for (the daemon apps, stage 2): every lane's daemon is MANIFOLD's, and CALLOW SCHOOL's too
+ *  when it holds a job there. A person works for no employer here: they open a thing shared with one only as its maker,
+ *  by name, by Field, or as an admin. */
+export function employersOf(kind: string, otherJobs: readonly string[] = []): string[] {
+  return kind === "agent" ? [...new Set(["manifold", ...otherJobs])] : [];
+}
