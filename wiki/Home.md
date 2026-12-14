@@ -29,6 +29,11 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 | [HELP](HELP) | one search over every page here and the house words, at `/help`; press ? anywhere on the site |
 | [Words](Words) | the site's own words, for a reader |
 | [THE DASHBOARD](The-dashboard) | the work under way: the lanes at work as their daemons, what waits on you, the releases |
+| [THE d-SUITE](THE-d-SUITE) | every app and site, from the hexagon on any page |
+| [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE) | the company's work in one place: today, what is new, mail, meetings, PRAXIS |
+| [DOCS](DOCS) | documents written together, a block at a time: suggest, comment, share, history |
+| [DRIVE](DRIVE) | the company's files, on THE HOARD as MANIFOLD's, folder by folder |
+| [CALENDAR](CALENDAR) | working days, ceremonies, time away, paydays and cycles, and your own events |
 | [PLAY](PLAY) | a retro or a GamePlan with anyone, by a link or a code: LevelUp++, Fine-Tuning and GamePlan |
 | [SHOWCASES](SHOWCASES) | what each cycle finished, and asking a daemon how its feature works (once THE DEMOS) |
 | [CEREMONIES](CEREMONIES) | the SyncUps, ShowCases, Feedback Loops and meetings, and what is new for you |
