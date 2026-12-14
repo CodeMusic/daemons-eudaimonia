@@ -16,7 +16,7 @@ import { makeServer } from "../src/server.ts";
 
 let server: Server, base = "";
 const PW = "a long enough password";
-const house = readHouse(join(import.meta.dirname, "../data/school/house.json"));
+const house = readHouse(join(import.meta.dirname, "../school/house.json"));
 
 before(async () => {
   const dir = mkdtempSync(join(tmpdir(), "eudaimonia-school-"));

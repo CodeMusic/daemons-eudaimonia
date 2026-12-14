@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { px, type Db } from "../src/praxis.ts";
 import { CERTIFICATES, EXAM_SIZE, LEARNING, RETAKE_MS, School, checkPage, readHouse } from "../src/school.ts";
 
-const house = readHouse(join(import.meta.dirname, "../data/school/house.json"));
+const house = readHouse(join(import.meta.dirname, "../school/house.json"));
 const praxis = () => new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" });
 let clock = Date.parse("2026-12-14T09:00:00Z");
 const school = () => new School(praxis(), house, { now: () => clock, random: (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })() });

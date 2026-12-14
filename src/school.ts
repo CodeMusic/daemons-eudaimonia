@@ -3,7 +3,7 @@
 // past it: the teacher's chat (stage 4) is relayed to the hub from here, never reached by an app.
 //
 // THE HOUSE COURSE is the game's seven floors and THE TEXTBOOK, as DAEMONS tools/school_export.py writes them into
-// data/school/house.json: never edited here. A learner's course is a LEARNING space (the companion's form, C-433, as it
+// school/house.json: never edited here. A learner's course is a LEARNING space (the companion's form, C-433, as it
 // is: Course, Module = floor, Lesson = topic, Quiz), one space a learner, in the site's own database (main.ts). A
 // certificate is one item, numbered CS- by this site as the space's keeper, with a public check page.
 //

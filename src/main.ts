@@ -281,10 +281,10 @@ const dbdb = new DatabaseSync(join(data, "daebook.sqlite"));
 dbdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const daebook = new Daebook({ db: dbdb, social, work: workLife });
 // CALLOW SCHOOL (the daemon apps, stage 3): learners' courses and the certificates, in a database of their own, given to
-// no replica; the house course is DAEMONS tools/school_export.py's data/school/house.json
+// no replica; the house course is DAEMONS tools/school_export.py's school/house.json
 const scdb = new DatabaseSync(join(data, "school.sqlite"));
 scdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
-const school = new School(new px.Praxis(scdb as unknown as Db, { actor: "eudaimonia" }), readHouse(new URL("../data/school/house.json", import.meta.url).pathname));
+const school = new School(new px.Praxis(scdb as unknown as Db, { actor: "eudaimonia" }), readHouse(new URL("../school/house.json", import.meta.url).pathname));
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
