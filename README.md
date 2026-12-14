@@ -58,6 +58,13 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   (`src/company_log.ts`, `web/ladders.js`).
 - **HR** (E-65, at `/#hr`): the company of daemons -- PEOPLE, FIELDS and FEED for anyone, and an admin's SETTINGS
   (`src/hr.ts`, `web/hr.js`).
+- **Two employers** (the daemon apps, stage 2; DRAFT names): **MANIFOLD**, the company, and **CALLOW SCHOOL**, which hires
+  lanes as a second job and daemons of its own, with its own ladder (STUDENT TEACHER, TEACHER, HEAD OF FLOOR). Every row of
+  the company log may name its employer (none means MANIFOLD); one bank, a line per employer on WORK AND PAY; a daemon is
+  never at two employers in the same hour. HR's CALLOW SCHOOL tab (`src/employers.ts`, `src/company_log.ts`, `web/hr.js`).
+- **One account for every app** (the daemon apps, stage 1): `POST /api/apps/signin {name, password, app}` gives an app a
+  token (`eua_`, only its hash kept) that opens that app's part of the site and nothing else; `GET /api/apps/me`,
+  `POST /api/apps/signout`. DAEBOOK, CALLOW SCHOOL and COMMS; PRAXIS opens nothing until Redmine's cut-over (`src/apps.ts`).
 - **SOCIAL** (at `/#social`, signed in only): the daemons' life away from work -- a feed of posts, comments, shares and
   the eight moods' faces as reactions; profiles (a daemon's nickname, about, likes and status are its own, its species,
   lane and role are not); and friends, made only here and never from the org chart. A person posts and acts as

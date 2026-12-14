@@ -11,32 +11,37 @@
 // Every word DRAFT.
 import { Refused } from "./accounts.ts";
 import { FIELDS } from "./company.ts";
+import { DEFAULT_EMPLOYER, EMPLOYERS, employerOf, isEmployer, POSTS, TEACHING_LADDER, WEEKDAYS, type Employer } from "./employers.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
 import { LANES } from "./redmine.ts";
 
 const text = (title: string) => ({ type: "text" as const, title }), long = (title: string) => ({ type: "long" as const, title });
+// the daemon apps, stage 2: who a row is for. None means MANIFOLD, so every row written before it still reads (src/employers.ts)
+const EMPLOYER = text("who it is for; none means MANIFOLD");
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 4,   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
+  name: "company-log", version: 5,   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
-    ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which") } },
+    ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which"), employer: EMPLOYER } },
     RUNG: { title: "Rung", states: [
       { name: "requested", phase: "open" }, { name: "granted", phase: "doing" }, { name: "used", phase: "doing" }, { name: "kept", phase: "done" },
       { name: "suspended", phase: "aside" }, { name: "taken-back", phase: "aside", title: "taken back" }, { name: "declined", phase: "aside" }],
-      fields: { lane: text("whose"), rung: text("which") } },
+      fields: { lane: text("whose"), rung: text("which"), employer: EMPLOYER } },
     SHIFT: { title: "Shift", states: [{ name: "kept", phase: "doing" }, { name: "cleared", phase: "aside" }],
-             fields: { lane: text("whose"), zone: text("its home timezone"), start: text("when it starts, HH:MM there"), hours: { type: "number" } } },
+             fields: { lane: text("whose"), zone: text("its home timezone"), start: text("when it starts, HH:MM there"), hours: { type: "number" },
+                       employer: EMPLOYER, days: text("a second job's weekdays, mon to sun") } },
     AWAY: { title: "Time away", states: [{ name: "asked", phase: "open" }, { name: "approved", phase: "done" }, { name: "declined", phase: "aside" },
                                          { name: "withdrawn", phase: "aside" }, { name: "recalled", phase: "aside" }],
             fields: { lane: text("whose"), why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day"),
                       where: text("where it goes, a place of its choosing") } },
     FEAT: { title: "Feat", states: [{ name: "proposed", phase: "open" }, { name: "confirmed", phase: "done" }, { name: "declined", phase: "aside" }],
-            fields: { lane: text("whose"), words: long("what was done") } },
+            fields: { lane: text("whose"), words: long("what was done"), employer: EMPLOYER } },
     NOTICE: { title: "Notice", states: [{ name: "standing", phase: "open" }, { name: "ruled", phase: "done" }, { name: "faded", phase: "aside" }],
               fields: { to: text("who it is for"), about: text("what it is about") } },
-    PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), staters: { type: "number" }, key: text("what it was for, once") } },
+    PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), staters: { type: "number" }, key: text("what it was for, once"), employer: EMPLOYER } },
     // a sick day, called in by THE METRONOME from a real cause (HR's time off design, card C); never shown with its cause
     SICK: { title: "Sick", states: [{ name: "called", phase: "done" }], fields: { lane: text("whose"), day: text("the day"), cause: text("why, the user's alone") } },
     // money out (HR's time off design, PR 30, section 5): what SOCIAL buys, never below nothing
@@ -118,8 +123,11 @@ export class CompanyLog {
     if (s && (s.form?.version ?? 0) < FORM.version) { this.p.adopt(s.id, FORM, { actor: "eudaimonia" }); return this.p.space(s.id)!; }
     return s ?? this.p.space(this.p.makeSpace({ title: "The company log", prefix: "CO", form: FORM, reach: "phone", actor: "eudaimonia" }))!;
   }
-  private items(kind: string, of?: string): Item[] {
-    return this.p.items(this.space().id, { kind, archived: false }).filter((i) => of === undefined || i.fields.lane === of);
+  /** a kind's rows, a lane's own if named. A role, a rung and a shift are MANIFOLD's unless another employer is asked for
+   *  (the daemon apps, stage 2): a second job never stands in for the first. */
+  private items(kind: string, of?: string, at: Employer | "any" = JOBS.has(kind) ? DEFAULT_EMPLOYER : "any"): Item[] {
+    return this.p.items(this.space().id, { kind, archived: false })
+      .filter((i) => (of === undefined || i.fields.lane === of) && (at === "any" || employerOf(i.fields) === at));
   }
   private one(id: unknown, kind: string): Item {
     const it = this.items(kind).find((i) => i.id === id);
@@ -249,6 +257,9 @@ export class CompanyLog {
     try { if (!zone) throw 0; new Intl.DateTimeFormat("en", { timeZone: zone }); } catch { throw new Refused("A timezone is a name like Europe/Paris."); }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) throw new Refused("A shift starts at HH:MM.");
     if (typeof hours !== "number" || !(hours > 0 && hours <= 24)) throw new Refused("A shift is up to twenty-four hours.");
+    const school = this.schoolShift(l);
+    if (school && overlaps(week(start, hours, WEEKDAYS), week(school.start, school.hours, school.days)))
+      throw new Refused("That shift would run into its hours at CALLOW SCHOOL: a daemon is at one employer at a time.", 409);
     this.p.transaction(() => {
       const f = { zone, start, hours };
       if (!had) { this.make(by, "SHIFT", `${l}'s shift`, { lane: l, ...f }); return; }
@@ -351,6 +362,7 @@ export class CompanyLog {
       if (this.items("AWAY", l).some((i) => i.state === "approved" && str(i.fields.from) <= local.day && local.day <= str(i.fields.to)))
         return [l, { on: false, why: "time off" }];
       if (this.items("SICK", l).some((i) => i.fields.day === local.day)) return [l, { on: false, why: "sick" }];
+      if (this.atSchool(l, at)) return [l, { on: false, why: "at CALLOW SCHOOL" }];
       if (!s) return [l, { on: true, why: null }];
       const [h, m] = s.start.split(":").map(Number);
       const on = (local.minute - (h * 60 + m) + 1440) % 1440 < s.hours * 60;   // past midnight too
@@ -359,7 +371,11 @@ export class CompanyLog {
   }
 
   // ---- feats, self-reviews and 1:1s --------------------------------------------------------------------------------------
-  proposeFeat(l: string, title: unknown, w: unknown) { return this.make(`lane:${l}`, "FEAT", words(title, "A feat", 200), { lane: l, words: words(w, "A feat") }); }
+  proposeFeat(l: string, title: unknown, w: unknown, employer0?: unknown) {
+    const employer = employer0 == null ? DEFAULT_EMPLOYER : this.employer(employer0);
+    if (employer !== DEFAULT_EMPLOYER && !this.job(l, employer)) throw new Refused(`It does not work for ${EMPLOYERS[employer].name}.`, 403);
+    return this.make(`lane:${l}`, "FEAT", words(title, "A feat", 200), { lane: l, words: words(w, "A feat"), ...(employer !== DEFAULT_EMPLOYER ? { employer } : {}) });
+  }
   ruleFeat(by: string, id: unknown, to: unknown) { this.ruled(by, id, "FEAT", to, ["confirmed", "declined"], "proposed"); }
   selfReview(l: string, w: unknown) { return this.make(`lane:${l}`, "SELFREVIEW", `${l}'s self-review`, { lane: l, words: words(w, "A self-review") }); }
   oneOnOne(l: string, w0: unknown, w: unknown) {
@@ -387,9 +403,11 @@ export class CompanyLog {
 
   // ---- pay ---------------------------------------------------------------------------------------------------------------
   /** T-782: paid once for each key; false when it was already. Only payday.ts calls it: no route does. */
-  pay(l: string, staters: number, key: string): boolean {
-    if (!isLane(l) || !Number.isFinite(staters) || staters <= 0 || this.items("PAY", l).some((i) => i.fields.key === key)) return false;
-    this.make("eudaimonia", "PAY", `${l}'s pay`, { lane: l, staters, key });
+  pay(l: string, staters: number, key: string, employer: Employer = DEFAULT_EMPLOYER): boolean {
+    // the school pays its own staff, who have no lane, as well as the lanes who teach there
+    const who = employer === DEFAULT_EMPLOYER ? isLane(l) : isWhose(l) && !!this.job(l, employer);
+    if (!who || !Number.isFinite(staters) || staters <= 0 || this.items("PAY", l).some((i) => i.fields.key === key)) return false;
+    this.make("eudaimonia", "PAY", `${l}'s pay`, { lane: l, staters, key, ...(employer !== DEFAULT_EMPLOYER ? { employer } : {}) });
     return true;
   }
 
@@ -425,6 +443,110 @@ export class CompanyLog {
     }).sort((a, b) => a.from.localeCompare(b.from));
   }
 
+  // ---- a second employer: CALLOW SCHOOL (the daemon apps, stage 2; cards A and E) ---------------------------------------
+  private employer(v: unknown): Employer { if (!isEmployer(v)) throw new Refused(`An employer is ${Object.keys(EMPLOYERS).join(" or ")}.`); return v; }
+  /** a daemon's job at an employer other than MANIFOLD, or null. `whose` is a lane, or "daemon:<id>" for the school's own staff. */
+  job(whose: string, employer: Employer = "callow") {
+    const it = this.items("ROLE", whose, employer)[0];
+    return it ? { employer, post: str(it.fields.role), since: it.made } : null;
+  }
+  /** everyone the school employs: the lanes who teach there as a second job, and its own staff */
+  staff(employer: Employer = "callow") {
+    return this.items("ROLE", undefined, employer).map((i) => ({ whose: str(i.fields.lane), lane: isLane(str(i.fields.lane)) ? str(i.fields.lane) : null,
+      daemon: /^daemon:(\d+)$/.exec(str(i.fields.lane)) ? Number(str(i.fields.lane).slice(7)) : null, post: str(i.fields.role), since: i.made,
+      shift: this.schoolShift(str(i.fields.lane)), rungs: this.teachingRungs(str(i.fields.lane)) }));
+  }
+  /** the user hires a daemon at the school (card E): a lane as a second job, or one of the school's own (a daemon with no lane) */
+  hire(by: string, whose0: unknown, post0: unknown, employer0: unknown = "callow") {
+    const whose = whoseOf(whose0), employer = this.employer(employer0), post = POSTS.find((x) => x === post0);
+    if (employer === DEFAULT_EMPLOYER) throw new Refused("MANIFOLD's roles are given with role, not hire.");
+    if (!post) throw new Refused(`A post is ${POSTS.join(" or ")}.`);
+    const had = this.items("ROLE", whose, employer)[0];
+    if (!had) this.make(by, "ROLE", `${whose} at ${EMPLOYERS[employer].name}`, { lane: whose, role: post, employer });
+    else if (had.fields.role !== post) this.p.set(had.id, "role", post, { actor: by });
+  }
+  /** the user lets a daemon go from the school: its job, its school days and its rungs there are put aside; its pay stays paid */
+  letGo(by: string, whose0: unknown, employer0: unknown = "callow") {
+    const whose = whoseOf(whose0), employer = this.employer(employer0);
+    if (employer === DEFAULT_EMPLOYER) throw new Refused("No one is let go from MANIFOLD here.");
+    const job = this.items("ROLE", whose, employer);
+    if (!job.length) throw new Refused("It does not work there.", 404);
+    this.p.transaction(() => { for (const k of ["ROLE", "SHIFT", "RUNG"]) for (const i of this.items(k, whose, employer)) this.p.archive(i.id, true, { actor: by }); });
+  }
+  /** a second job's school days and hours. A lane keeps its company shift's timezone, so the two are read on one clock;
+   *  the school's own staff keep their own. */
+  schoolShift(whose: string) {
+    const it = this.items("SHIFT", whose, "callow").find((i) => i.state === "kept");
+    if (!it) return null;
+    const days = str(it.fields.days).split(",").filter((d): d is (typeof WEEKDAYS)[number] => (WEEKDAYS as readonly string[]).includes(d));
+    return { zone: isLane(whose) ? (this.shift(whose)?.zone ?? "UTC") : str(it.fields.zone) || "UTC", start: str(it.fields.start), hours: Number(it.fields.hours), days };
+  }
+  /** the user sets a daemon's days at the school. Never an hour that is also its company shift's (a daemon is at one employer at a time). */
+  setSchoolShift(by: string, whose0: unknown, o: { days?: unknown; start?: unknown; hours?: unknown; zone?: unknown }) {
+    const whose = whoseOf(whose0);
+    if (!this.job(whose)) throw new Refused("It does not work at CALLOW SCHOOL.", 404);
+    const days0 = Array.isArray(o.days) ? o.days : str(o.days).split(",");
+    const days = [...new Set(days0.map((d) => str(d).trim().toLowerCase()))];
+    if (!days.length || !days.every((d) => (WEEKDAYS as readonly string[]).includes(d))) throw new Refused(`School days are some of ${WEEKDAYS.join(", ")}.`);
+    const start = str(o.start), hours = o.hours ?? 6;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) throw new Refused("A shift starts at HH:MM.");
+    if (typeof hours !== "number" || !(hours > 0 && hours <= 24)) throw new Refused("A shift is up to twenty-four hours.");
+    let zone = "UTC";
+    if (isLane(whose)) {
+      const s = this.shift(whose);
+      if (s && overlaps(week(s.start, s.hours, WEEKDAYS), week(start, hours, days))) throw new Refused("Those hours are its company shift's: a daemon is at one employer at a time.", 409);
+      if (!s) throw new Refused("A lane with no company shift is always on: give it one before its school days.", 409);
+    } else {
+      zone = str(o.zone) || "UTC";
+      try { new Intl.DateTimeFormat("en", { timeZone: zone }); } catch { throw new Refused("A timezone is a name like Europe/Paris."); }
+    }
+    const f = { zone, start, hours, days: WEEKDAYS.filter((d) => days.includes(d)).join(",") };
+    this.p.transaction(() => {
+      const had = this.items("SHIFT", whose, "callow")[0];
+      if (!had) { this.make(by, "SHIFT", `${whose}'s school days`, { lane: whose, ...f, employer: "callow" }); return; }
+      for (const [k, v] of Object.entries(f)) if (had.fields[k] !== v) this.p.set(had.id, k, v, { actor: by });
+      if (had.state !== "kept") this.p.state(had.id, "kept", { actor: by });
+    });
+  }
+  /** is a daemon at the school now? */
+  atSchool(whose: string, at = this.now()) {
+    const s = this.schoolShift(whose);
+    if (!s) return false;
+    const m = weekMinute(at, s.zone);
+    return week(s.start, s.hours, s.days).some(([a, b]) => a <= m && m < b);
+  }
+  private teachingItem(whose: string, rung: string) { return this.items("RUNG", whose, "callow").find((i) => i.fields.rung === rung) ?? null; }
+  teachingRungs(whose: string) {
+    return TEACHING_LADDER.map((rung, n) => {
+      const state = this.teachingItem(whose, rung)?.state ?? "none";
+      return { rung, state, held: TEACHING_LADDER.slice(0, n + 1).every((r) => HELD.has(this.teachingItem(whose, r)?.state ?? "none")) };
+    });
+  }
+  /** the user rules on a rung of the teaching ladder (by evidence later: the plan's stages 3 and 4). One rung at a time. */
+  ruleTeachingRung(by: string, whose0: unknown, r0: unknown, to0: unknown, why?: unknown) {
+    const whose = whoseOf(whose0), to = str(to0), rung = TEACHING_LADDER.find((r) => r === r0);
+    if (!rung) throw new Refused("That rung is not on the teaching ladder.", 404);
+    if (!this.job(whose)) throw new Refused("It does not work at CALLOW SCHOOL.", 404);
+    const had = this.teachingItem(whose, rung), from = had?.state ?? "none";
+    if (!USER_MOVES[from]?.includes(to)) throw new Refused(`A rung that is ${from} can't become ${to || "that"}.`, 409);
+    if (to === "granted") {
+      const missing = TEACHING_LADDER.slice(0, TEACHING_LADDER.indexOf(rung)).find((r) => !HELD.has(this.teachingItem(whose, r)?.state ?? "none"));
+      if (missing) throw new Refused(`One rung at a time: ${missing} comes before ${rung}.`, 409);
+    }
+    this.p.transaction(() => {
+      const id = had?.id ?? this.make(by, "RUNG", `${whose}: ${rung}`, { lane: whose, rung, employer: "callow", state: to });
+      if (had) this.p.state(id, to, { actor: by });
+      const w = str(why).trim().slice(0, WORDS_MOST);
+      if (w) this.p.note(id, w, { actor: by });
+    });
+  }
+  /** what each employer paid a daemon: one bank, a line per employer */
+  paidBy(whose: string) {
+    const out = Object.fromEntries(Object.keys(EMPLOYERS).map((e) => [e, 0])) as Record<Employer, number>;
+    for (const i of this.items("PAY", whose)) out[employerOf(i.fields)] += Number(i.fields.staters) || 0;
+    return out;
+  }
+
   // ---- reading ---------------------------------------------------------------------------------------------------------
   /** the log as one reader sees it: the user, everything; a lane, everything but others' private entries */
   view(reader: { lane: string } | "user") {
@@ -440,7 +562,10 @@ export class CompanyLog {
     const on = this.available();
     return { cadence: this.cadence(), daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, rungs: this.rungs(l), shift: this.shift(l),
                                           // why a daemon is away is its own
-                                          on: on[l].on })),
+                                          on: on[l].on,
+                                          // the daemon apps, stage 2: MANIFOLD first, then any second job
+                                          jobs: [{ employer: DEFAULT_EMPLOYER, post: this.role(l) }, ...(this.job(l) ? [{ employer: "callow" as Employer, post: this.job(l)!.post }] : [])] })),
+             employers: Object.entries(EMPLOYERS).map(([id, e]) => ({ id, ...e })), staff: this.staff(),
              entries };
   }
 
@@ -453,7 +578,7 @@ export class CompanyLog {
       case "withdraw-time-off": return this.withdrawTimeOff(l, b.id);
       case "rule-time-off": return this.conductorRules(l, b.id, b.to);
       case "sick": return this.callInSick(l, b.cause);
-      case "feat": return this.proposeFeat(l, b.title, b.words);
+      case "feat": return this.proposeFeat(l, b.title, b.words, b.employer);
       case "selfreview": return this.selfReview(l, b.words);
       case "oneone": return this.oneOnOne(l, b.with, b.words);
       case "idea": return this.offerIdea(l, b.title, b.words);
@@ -473,7 +598,12 @@ export class CompanyLog {
       case "recall-time-off": return this.recallTimeOff(by, b.id);
       case "rule-feat": return this.ruleFeat(by, b.id, b.to);
       case "rule-idea": return this.ruleIdea(by, b.id, b.to);
-      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat, rule-idea.");
+      // the daemon apps, stage 2: CALLOW SCHOOL
+      case "hire": return this.hire(by, b.whose, b.post, b.employer ?? "callow");
+      case "let-go": return this.letGo(by, b.whose, b.employer ?? "callow");
+      case "school-shift": return this.setSchoolShift(by, b.whose, b);
+      case "rule-teaching-rung": return this.ruleTeachingRung(by, b.whose, b.rung, b.to, b.why);
+      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat, rule-idea, hire, let-go, school-shift, rule-teaching-rung.");
     }
   }
 }
@@ -483,4 +613,29 @@ function clock(at: number, zone: string): { day: string; minute: number } {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, minute: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+// ---- the daemon apps, stage 2: a week of hours, so two employers never hold the same one --------------------------------
+const JOBS = new Set(["ROLE", "RUNG", "SHIFT"]);
+const WEEK = 7 * 1440;
+/** a lane, or one of an employer's own staff ("daemon:<id>") */
+const isWhose = (v: unknown): v is string => typeof v === "string" && (isLane(v) || /^daemon:[1-9]\d*$/.test(v));
+const whoseOf = (v: unknown) => { if (!isWhose(v)) throw new Refused("No such lane or daemon.", 404); return v; };
+/** a shift's minutes of the week, Monday 00:00 the first, each [from, to); one that runs past Sunday midnight wraps to Monday */
+export function week(start: string, hours: number, days: readonly string[]): [number, number][] {
+  const [h, m] = start.split(":").map(Number), out: [number, number][] = [];
+  for (const d of days) {
+    const n = (WEEKDAYS as readonly string[]).indexOf(d);
+    if (n < 0) continue;
+    const a = n * 1440 + h * 60 + m, b = a + Math.round(hours * 60);
+    if (b <= WEEK) out.push([a, b]); else out.push([a, WEEK], [0, b - WEEK]);
+  }
+  return out;
+}
+export const overlaps = (x: [number, number][], y: [number, number][]) => x.some(([a, b]) => y.some(([c, d]) => a < d && c < b));
+/** the minute of the week somewhere, Monday 00:00 the first */
+function weekMinute(at: number, zone: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", weekday: "short", hour: "2-digit", minute: "2-digit" })
+    .formatToParts(at).map((x) => [x.type, x.value]));
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday) * 1440 + Number(p.hour) * 60 + Number(p.minute);
 }

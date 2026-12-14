@@ -1,7 +1,10 @@
 // E-65: HR, the tab beside THE DASHBOARD (src/hr.ts): PEOPLE, FIELDS, FEED and, for an admin, SETTINGS. At /#hr. Every word DRAFT.
 import { $, ago, api, day, el } from "./ui.js";
 
-const TABS = [["people", "PEOPLE"], ["timeoff", "TIME OFF"], ["fields", "FIELDS"], ["feed", "FEED"], ["settings", "SETTINGS"]];
+const TABS = [["people", "PEOPLE"], ["timeoff", "TIME OFF"], ["fields", "FIELDS"], ["school", "CALLOW SCHOOL"], ["feed", "FEED"], ["settings", "SETTINGS"]];
+// the daemon apps, stage 2: a second employer (MANIFOLD and CALLOW SCHOOL, DRAFT names) and its posts and ladder
+const POSTS = { teacher: "Teacher", marker: "Marker" };
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const ROLES = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor", "cadence-conductor": "Cadence Conductor", navigator: "Navigator" };
 let v = null, why = "", tab = "people", open = null, daemons = null, solos = {};   // E-108: each lane's SOLOS
 
@@ -21,13 +24,15 @@ function work(w) {
     row("WAGE", w.wage == null ? "none" : `${w.wage} staters a week`, "its role's salary"),
     row("BANK", `${w.bank.balance} staters`, `paid ${w.bank.paid}, spent ${w.bank.spent}`),
     row("TIME OFF", w.allowance == null ? `${w.taken} days this year` : `${w.taken} of ${w.allowance} days this year`, w.next ? `next: ${span(w.next.from, w.next.to)}` : ""),
-    row("SICK", `${w.sick} ${w.sick === 1 ? "call" : "calls"} this year`, w.lastSick ? `last: ${day(w.lastSick)}` : ""));
+    row("SICK", `${w.sick} ${w.sick === 1 ? "call" : "calls"} this year`, w.lastSick ? `last: ${day(w.lastSick)}` : ""),
+    // a line per employer, one bank (the daemon apps, stage 2)
+    ...(w.jobs ?? []).map((j) => row(`AT ${j.name}`, ROLES[j.post] ?? POSTS[j.post] ?? j.post, `paid ${j.paid} staters`)));
 }
 
 function person(p) {
   const x = p.private, isOpen = open === p.lane;
   return el("article", { class: "person" }, el("div", { class: "person-head" }, face(p), el("div", { class: "grow" }, el("b", {}, name(p)),
-      el("small", { class: "dim" }, [`${ROLES[p.role] ?? p.role}, ${p.lane}`, field(p.field)?.name, shift(p.shift)].filter(Boolean).join(" · ")))),
+      el("small", { class: "dim" }, [`${ROLES[p.role] ?? p.role}, ${p.lane}`, field(p.field)?.name, shift(p.shift), school(p.lane)].filter(Boolean).join(" · ")))),
     el("p", { class: "small" }, el("span", { class: "dim" }, "TRUSTED TO "), p.rungs.length ? p.rungs.map((r) => r.replace(/-/g, " ")).join(", ") : "nothing alone yet"),
     el("p", { class: "small" }, el("span", { class: "dim" }, "FEATS "), p.feats.length ? p.feats.join("; ") : "none yet"),
     x && work(x.work),
@@ -109,7 +114,48 @@ function askFor(error) {
       el("button", { class: "link", onclick: () => { asking = false; draw(); } }, "Cancel")));
 }
 
+// CALLOW SCHOOL: who teaches there (its own staff, and lanes on a second job), their days and their ladder; an admin hires,
+// sets school days, rules on the ladder and lets go (the daemon apps, stage 2, card E)
+const staffOf = (lane) => (v.school ?? []).find((x) => x.lane === lane);
+const days = (s) => s && `at school ${s.days.join(", ")} from ${s.start}, ${s.hours} h`;
+function school(lane) { const x = staffOf(lane); return x && `also ${POSTS[x.post] ?? x.post} at CALLOW SCHOOL`; }
+function schoolTab() {
+  const error = el("p", { class: "error", role: "alert" }), admin = !!v.settings;
+  const who = (x) => (x.lane ? `${name(of(x.lane))} (${x.lane}, a second job)` : `DAEMON ${x.daemon} (the school's own)`);
+  const one = (x) => {
+    const top = x.rungs.filter((r) => r.held).at(-1);
+    const next = x.rungs.find((r) => !r.held);
+    return el("li", { class: "pull" }, x.lane ? face(of(x.lane), 32) : el("img", { class: "sprite", src: `/sprite/${x.daemon}.png`, width: 32, height: 32, alt: "" }),
+      el("span", { class: "pull-body" }, el("span", {}, el("b", {}, `${who(x)} `), POSTS[x.post] ?? x.post),
+        el("small", { class: "dim" }, [days(x.shift) ?? "no school days yet", top ? top.rung.replace(/-/g, " ") : "not on the ladder yet",
+          x.paid != null ? `paid ${x.paid} staters here` : null].filter(Boolean).join(" · ")),
+        admin && el("div", { class: "actions" },
+          next && el("button", { class: "link", onclick: () => send({ do: "rule-teaching-rung", whose: x.whose, rung: next.rung, to: "granted" }, error) }, `Grant ${next.rung.replace(/-/g, " ")}`),
+          el("button", { class: "link", onclick: () => { if (confirm("Let this daemon go from CALLOW SCHOOL? Its pay stays paid.")) send({ do: "let-go", whose: x.whose }, error); } }, "Let go"),
+          daysForm(x, error))));
+  };
+  return [el("p", { class: "dim" }, "CALLOW SCHOOL is the second employer. A daemon there is never at MANIFOLD in the same hour."),
+    admin && hireForm(error), error, v.school?.length ? el("ul", { class: "pulls" }, v.school.map(one)) : el("p", { class: "dim" }, "Nobody teaches there yet.")];
+}
+function hireForm(error) {
+  const whose = el("select", { "aria-label": "Who" }, v.people.map((p) => el("option", { value: p.lane }, `${name(p)} (${p.lane}), a second job`)),
+    el("option", { value: "daemon" }, "a daemon of the school's own…"));
+  const id = el("input", { type: "number", min: 1, placeholder: "its daemon number", "aria-label": "Its daemon number", hidden: true });
+  whose.addEventListener("change", () => { id.hidden = whose.value !== "daemon"; });
+  const post = el("select", { "aria-label": "Post" }, Object.entries(POSTS).map(([k, t]) => el("option", { value: k }, t)));
+  return el("div", { class: "actions" }, whose, id, post,
+    el("button", { onclick: () => send({ do: "hire", whose: whose.value === "daemon" ? `daemon:${id.value}` : whose.value, post: post.value }, error) }, "HIRE"));
+}
+function daysForm(x, error) {
+  const boxes = DAYS.map((d) => el("label", { class: "small" }, el("input", { type: "checkbox", value: d, ...(x.shift?.days.includes(d) ? { checked: true } : {}) }), ` ${d}`));
+  const start = el("input", { type: "time", value: x.shift?.start ?? "18:00", "aria-label": "Starts" });
+  const hours = el("input", { type: "number", min: 1, max: 24, value: x.shift?.hours ?? 4, "aria-label": "Hours" });
+  return el("span", {}, ...boxes, start, hours, el("button", { class: "link", onclick: () => send({ do: "school-shift", whose: x.whose,
+    days: boxes.map((b) => b.querySelector("input")).filter((i) => i.checked).map((i) => i.value), start: start.value, hours: hours.valueAsNumber }, error) }, "Set school days"));
+}
+
 const DRAW = {
+  school: schoolTab,
   timeoff: timeOff,
   people: () => [el("div", { class: "people" }, v.people.map(person))],
   fields: () => [...cadence(), ...v.fields.map((f) => el("article", { class: "panel" }, el("h3", {}, f.name.toUpperCase()), el("p", { class: "dim" }, f.about),
