@@ -1,0 +1,41 @@
+// THE MANIFOLD WORKSPACE (d-Suite stage 2, src/workspace.ts): its tabs, HOME and one search. Nothing here writes.
+import { $, api, ago, el, plural } from "./ui.js";
+
+const r = await api("GET", "/api/me").catch(() => null);
+if (!r?.account || r.limited) location.replace("/");
+$("ws-name").textContent = r?.account?.name ?? "";
+
+const row = (x) => el("li", {}, el("a", { href: x.href }, el("strong", {}, x.what), " ", x.title), " ", el("span", { class: "dim" }, ago(x.when)));
+const none = (words) => el("li", { class: "dim" }, words);
+
+async function load() {
+  const v = await api("GET", "/api/workspace/home");
+  $("ws-tabs").replaceChildren(el("a", { class: "chip on", href: "/workspace/", "aria-current": "page" }, "HOME"),
+    ...v.tabs.map((t) => el("a", { class: "chip", href: t.open, title: t.line }, t.name)));
+  const h = v.home;
+  $("ws-today").replaceChildren(...(h.today.length ? h.today.map(row) : [none("Nothing on today.")]));
+  $("ws-fresh").replaceChildren(...(h.fresh.length ? h.fresh.map(row) : [none("Nothing new since you last looked.")]));
+  $("ws-waiting").textContent = h.waiting == null ? "This site keeps no PRAXIS." : h.waiting ? plural(h.waiting, "decision") : "Nothing waits on you.";
+  $("ws-mail-card").hidden = h.mail == null;
+  if (h.mail != null) $("ws-mail").textContent = h.mail ? plural(h.mail, "letter") + " waiting" : "No letters waiting.";
+}
+
+// one search: what HELP knows and what you may open, as you type
+let timer = 0;
+$("ws-find").addEventListener("submit", (ev) => ev.preventDefault());
+$("ws-q").addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const q = $("ws-q").value.trim();
+    $("ws-hits").hidden = !q; $("ws-home").hidden = !!q;
+    if (!q) return;
+    const { hits } = await api("GET", "/api/workspace/search?q=" + encodeURIComponent(q));
+    $("ws-hits").replaceChildren(el("h2", {}, hits.length ? plural(hits.length, "thing") + " found" : "Nothing found."),
+      ...hits.map((x) => el("a", { class: "ws-hit", href: x.href }, el("small", { class: "dim" }, x.group), el("strong", {}, x.title), el("span", {}, x.text))));
+  }, 200);
+});
+
+if (r?.account && !r.limited) {
+  await load().catch((e) => document.body.prepend(el("p", { class: "error", role: "alert" }, e.message)));
+  setInterval(() => { if (document.visibilityState === "visible") load().catch(() => {}); }, 60_000);
+}

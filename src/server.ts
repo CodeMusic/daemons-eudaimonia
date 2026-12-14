@@ -32,6 +32,7 @@
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
+//   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: every page of the wiki and the house words, searched, for anyone (help.ts)
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
@@ -171,6 +172,7 @@ import type { Play } from "./play_server.ts";   // E-66
 import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
+import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
@@ -448,6 +450,13 @@ export function makeServer(o: Options): Server {
         res.writeHead(302, { Location: front ? "/home" : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
       if (path === "/home") return file(res, join(o.web, "home.html"), "no-cache");
+      // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): signed in only; anyone else is sent to the front door
+      if (path === "/workspace") { res.writeHead(308, { Location: "/workspace/", ...HEADERS }).end(); return; }
+      if (path === "/workspace/") {
+        const w = o.accounts.who(cookie(req, COOKIE), null);
+        if (!w || w.limited || w.account.host) { res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
+        return file(res, join(o.web, "workspace.html"), "no-cache");
+      }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
@@ -1179,6 +1188,33 @@ export function makeServer(o: Options): Server {
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k) });
+    }
+    // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
+    // already keeps -- nothing here is written. Signed in, and not a HOST.
+    if (path.startsWith("/api/workspace/") && method === "GET") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      const viewer = { admin: !!me.admin, fields: !!o.fieldsUrl };
+      const seen = o.seen?.of(me.id) ?? new Set<string>();
+      const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
+      const items = () => (o.ceremonies ? CEREMONIES.filter(may).map((k) => ({ kind: k, ...ITEMS[k], rows: o.ceremonies!.rows(k) })) : []);
+      if (path === "/api/workspace/home") {
+        const answers = new Set(o.accounts.list().filter((a) => !a.disabled && (a.level === "admin" || a.level === "contributor")).map(actorOf));
+        const waiting = o.spaces ? o.spaces.waiting().filter((r) => changes && (r.maker === mine || (me.admin && !answers.has(r.maker)))).length : null;
+        let mail: number | null = null;
+        if (viewer.admin && o.fieldsUrl) {
+          const r = await askFields(o.fieldsUrl, "GET", "/api/dmail", `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE) ?? "")}`).catch(() => null);
+          if (r && r.status === 200) { try { mail = unread(JSON.parse(String(r.data))); } catch { mail = null; } }
+        }
+        const fresh = items().map((i) => ({ ...i, fresh: i.rows.filter((r) => !seen.has(r.id)) }));
+        return json(res, { tabs: tabsFor(viewer), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }) });
+      }
+      if (path === "/api/workspace/search") {
+        const q = (url.searchParams.get("q") ?? "").slice(0, 200);
+        const more = items().flatMap((i) => i.rows.map((r) => ({ group: ITEMS[i.kind].name, title: [r.field, r.covers || r.long].filter(Boolean).join(" · ") || ITEMS[i.kind].one,
+                                                               text: `${ITEMS[i.kind].one}, ${r.long}`, href: r.href.startsWith("#") ? `/dashboard${r.href}` : r.href })));
+        return json(res, { hits: search(q, o.help?.entries() ?? [], more) });
+      }
+      return notFound(res);
     }
     // E-93: a SyncUp, its voices, and a person's raised hand answered live by the seat's daemon (speak.ts, as /api/frm/ask)
     if (o.ceremonies && path.startsWith("/api/syncup/")) {

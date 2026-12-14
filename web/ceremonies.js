@@ -206,6 +206,8 @@ async function load() {
   $("ceremonies-fly").hidden = $("new-for-you").hidden = !items;
   if (!items) return;
   menu(); whatsNew();
+  // THE MANIFOLD WORKSPACE's MEET tab lands here: the fly-out already open
+  if (location.hash === "#ceremonies" && $("ceremonies-menu").hidden) $("ceremonies-open").click();
   if ($("ceremony").open) { const k = $("ceremony").dataset.kind; if (k) show(k).catch(() => {}); }
 }
 $("ceremony").addEventListener("close", () => { delete $("ceremony").dataset.kind; });
