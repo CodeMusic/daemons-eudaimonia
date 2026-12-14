@@ -190,7 +190,10 @@ const notices = new Notices({ log: companyLog, file: join(data, "notices.json") 
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
 sodb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
-const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }));
+const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }), {
+  // a lane's daemon's own name, for its @handle (impulses design, section 5)
+  names: (who) => { const id = who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) : null; return id == null ? null : avatars.daemon(id)?.name ?? null; },
+});
 const SOCIAL_PICTURES = join(data, "social-pictures");
 const exchange = async () => { await takeFromReplica(); await giveToReplica(); };
 void exchange();
@@ -243,6 +246,8 @@ const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
   off: () => companyLog.available(),
+  company: () => hours.now().on,             // THE COMPANY's hours and the DUTY toggle count as off duty too (impulses design, section 2)
+  presence: (lane) => presence.of(lane).state,   // at a task it focuses; between tasks it may look
   money: companyLog,   // HR's bank and time away (PR 30): buying, trips and check-ins
   kudos: (lane) => resonance.kudos(lane),   // E-108: a SOLO from the LINER NOTES, posted about once
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),

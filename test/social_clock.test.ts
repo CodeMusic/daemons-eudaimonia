@@ -101,11 +101,11 @@ test("the clock: one thing each, off duty only, through the record's rules; word
   };
   const clock = new SocialClock({ social: s, pictures: dir, zone: "UTC", now: () => t, seed: 3, ask, dials: { actChance: 5 },
     daemons: () => [{ lane: "game", species: 1, name: "ROVERCUB" }, { lane: "art", species: 4, name: "X" }, { lane: "audio", species: 7, name: "Y" }],
-    off: () => ({ game: { on: false }, art: { on: false }, audio: { on: true } }) });
+    off: () => ({ game: { on: false }, art: { on: false }, audio: { on: true } }), presence: (l) => (l === "audio" ? "working" : null) });
   let did: string[] = [];
   for (let i = 0; i < 8; i++) { did = did.concat(await clock.tick()); t += 30 * 60_000; }
   assert.ok(did.length >= 8, did.join("\n"));
-  assert.ok(did.every((d) => !d.startsWith("audio:")), "a daemon on duty does nothing here");
+  assert.ok(did.every((d) => !d.startsWith("audio:")), "a daemon at work does nothing here");
   assert.ok(did.some((d) => d.startsWith("art: accepted person:admin")), "the user's invite is answered");
   const posts = s.view("person:admin").posts;
   assert.ok(posts.length > 0 && posts.every((p) => p.by !== "lane:audio"));

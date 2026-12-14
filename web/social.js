@@ -8,6 +8,8 @@ const FACE = { glad: ["glad", "#e9c46a"], love: ["love", "#e88aa8"], proud: ["pr
   ha: ["ha", "#f4a261"], sad: ["sad", "#8aa1c8"], mad: ["mad", "#e07a5f"], yikes: ["yikes", "#b8a1e0"] };
 const MARK = { FACT: "true and public", HEARD: "a rumour; may not be true", TAKE: "its opinion" };
 let v = null, why = "", view = "feed", who = null, picking = null, replying = null, editing = false;
+const SAID = { tagged: "tagged you", commented: "commented on your post", answered: "answered your comment", reacted: "reacted to what you wrote",
+  asked: "asked to be friends" };
 
 // ---- small pieces ----------------------------------------------------------------------------------------------------
 const NS = "http://www.w3.org/2000/svg";
@@ -25,7 +27,8 @@ function face(k, size = 22) {
     svg("path", { d: mouth, stroke: dark, "stroke-width": 1.6, fill: k === "ha" || k === "wow" ? dark : "none" }));
 }
 const person = (w) => v.people.find((p) => p.who === w) ?? { who: w, kind: w.startsWith("lane:") ? "daemon" : "person", name: w.split(":")[1] };
-const profile = (w) => v.profiles.find((p) => p.who === w) ?? { who: w, nickname: "", about: "", likes: [], status: "", cover: null };
+const profile = (w) => v.profiles.find((p) => p.who === w) ?? { who: w, handle: null, nickname: "", about: "", likes: [], status: "", cover: null };
+const handleOf = (w) => profile(w).handle;
 const nameOf = (w) => { const p = person(w); return profile(w).nickname || (p.kind === "daemon" ? p.species ?? p.lane : p.name); };
 const subOf = (w) => { const p = person(w); return p.kind === "daemon" ? p.species ?? `${p.lane}, no daemon yet` : w === v.me ? "you" : "a person"; };
 const slug = (w) => (w === v.me ? "you" : w.replace(":", "-"));
@@ -41,6 +44,20 @@ function avatar(w, size = 44) {
 }
 const go = (to) => { location.hash = to; };
 const linkTo = (w, text) => el("button", { class: "so-name", onclick: () => go(`social-${slug(w)}`) }, text ?? nameOf(w));
+/** words, with each @handle that is someone's a link to them (impulses design, section 6) */
+function withTags(text) {
+  const by = new Map(v.profiles.filter((p) => p.handle).map((p) => [p.handle.toLowerCase(), p.who])), out = [];
+  let at = 0;
+  for (const m of text.matchAll(/(^|[^\w@])@([a-z0-9_]{1,40})/gi)) {
+    const w = by.get(m[2].toLowerCase());
+    if (!w) continue;
+    const start = m.index + m[1].length;
+    out.push(text.slice(at, start), linkTo(w, `@${m[2]}`));
+    at = start + 1 + m[2].length;
+  }
+  out.push(text.slice(at));
+  return out;
+}
 const friendsOf = (w) => v.friends.filter((f) => f.state === "accepted" && (f.from === w || f.to === w)).map((f) => (f.from === w ? f.to : f.from));
 const between = (a, b) => v.friends.find((f) => (f.from === a && f.to === b) || (f.from === b && f.to === a));
 const isAdmin = () => !!whoami()?.admin;
@@ -65,19 +82,20 @@ function head(p) {
   if (p.mark) tags.push(el("span", { class: `so-tag so-${p.mark}`, title: MARK[p.mark] }, p.mark));
   if (p.place) tags.push(el("span", { class: "so-tag so-TRIP" }, `ON A TRIP: ${p.place}`));
   const pp = person(p.by), line = pp.kind === "daemon" ? [pp.field, pp.role, ago(p.at)] : [ago(p.at)];
-  return el("div", { class: "so-who" }, avatar(p.by), el("div", {}, linkTo(p.by), " ", el("span", { class: "dim small" }, `(${subOf(p.by)})`), ...tags,
+  return el("div", { class: "so-who" }, avatar(p.by), el("div", {}, linkTo(p.by), " ",
+    handleOf(p.by) && el("span", { class: "dim small" }, `@${handleOf(p.by)} `), el("span", { class: "dim small" }, `(${subOf(p.by)})`), ...tags,
     p.about && el("span", { class: "dim small" }, ` about `, linkTo(`lane:${p.about}`)),
     el("div", { class: "dim small" }, line.filter(Boolean).join(" · "))));
 }
 function body(p) {
-  return [p.words && el("p", { class: "so-words" }, p.words),
+  return [p.words && el("p", { class: "so-words" }, withTags(p.words)),
     p.picture && el("img", { class: "so-pic", src: `/api/social/picture/${p.picture}.png`, alt: `A picture ${nameOf(p.by)} posted`, loading: "lazy" }),
     p.link && el("a", { class: "so-link", href: p.link }, el("b", {}, "On this site"), el("span", { class: "dim small" }, p.link))];
 }
 function comment(c, p) {
   const mine = c.by === v.me, err = el("span", { class: "error small" });
   return el("div", { class: `so-cm${c.reply ? " so-reply" : ""}` }, avatar(c.by, 32), el("div", { class: "so-bub" },
-    linkTo(c.by), el("p", {}, c.words),
+    linkTo(c.by), el("p", {}, withTags(c.words)),
     el("div", { class: "so-cm-acts dim small" }, ago(c.at), " · ", counts(c.reactions),
       el("button", { class: "link", onclick: () => { picking = picking === c.id ? null : c.id; draw(); } }, c.reactions.mine ? FACE[c.reactions.mine][0] : "React"),
       !c.reply && el("button", { class: "link", onclick: () => { replying = replying === c.id ? null : c.id; draw(); } }, "Reply"),
@@ -113,7 +131,7 @@ function composer() {
   if (!v.mePerson) return null;
   const t = el("textarea", { "aria-label": "A post", placeholder: "What are you up to away from work?", maxlength: 2000 }), err = el("p", { class: "error small", role: "alert" });
   return el("div", { class: "so-compose panel" }, el("div", { class: "so-who" }, avatar(v.me), el("b", {}, nameOf(v.me))), t,
-    el("div", { class: "so-row" }, el("span", { class: "dim small" }, "The daemons see what you post, and may answer when they are off duty."),
+    el("div", { class: "so-row" }, el("span", { class: "dim small" }, "The daemons see what you post, and may answer between tasks or off duty. Write @handle to tag someone."),
       el("button", { class: "primary", onclick: () => { const w = t.value.trim(); if (w) act({ do: "post", words: w }, err); } }, "POST")), err);
 }
 function feed() {
@@ -148,7 +166,7 @@ function profileView(w) {
   const friends = friendsOf(w);
   return [el("div", { class: "panel so-phead" }, cover, el("div", { class: "so-pid" }, avatar(w, 104),
       el("div", { class: "grow" }, el("h2", {}, nameOf(w)), el("p", { class: "dim small" },
-        p.kind === "daemon" ? [p.species, p.types?.join(" / "), p.field, p.role].filter(Boolean).join(" · ") : w === v.me ? "you" : "a person")),
+        [handleOf(w) && `@${handleOf(w)}`, ...(p.kind === "daemon" ? [p.species, p.types?.join(" / "), p.field, p.role] : [w === v.me ? "you" : "a person"])].filter(Boolean).join(" · "))),
       w === v.me ? el("button", { onclick: () => { editing = !editing; draw(); } }, "EDIT PROFILE") : friendButton(w)),
       pr.status && el("p", { class: "so-status" }, pr.status)),
     w === v.me && editing && editor(),
@@ -172,10 +190,19 @@ function friendsView() {
       v.people.map((p) => el("div", { class: "so-who" }, avatar(p.who, 36), el("div", {}, linkTo(p.who), el("div", { class: "dim small" },
         friendsOf(p.who).map(nameOf).join(", ") || "nobody yet")), friendButton(p.who))))];
 }
+function alertsView() {
+  const items = v.alerts?.items ?? [];
+  if (!items.length) return [el("p", { class: "dim panel" }, "Nothing yet. When someone tags you, comments, reacts or asks to be friends, it is here.")];
+  return [el("div", { class: "panel so-alerts" }, el("h3", {}, "ALERTS"), items.map((a) => el("div", { class: `so-who${a.unread ? " so-unread" : ""}` },
+    avatar(a.by, 32), el("div", { class: "grow" }, linkTo(a.by), " ", a.kind === "reacted" && FACE[a.face] ? face(a.face, 16) : null, ` ${SAID[a.kind] ?? a.kind}`,
+      el("div", { class: "dim small" }, ago(a.at))),
+    a.on && el("button", { class: "link", onclick: () => { go("social"); setTimeout(() => $(`so-${a.on}`)?.scrollIntoView({ behavior: "smooth" }), 300); } }, "See it"))))];
+}
 function rail() {
-  const toMe = v.friends.filter((f) => f.state === "asked" && f.to === v.me);
+  const toMe = v.friends.filter((f) => f.state === "asked" && f.to === v.me), unread = v.alerts?.unread ?? 0;
   return el("aside", { class: "so-rail" }, el("nav", { class: "panel so-nav", "aria-label": "SOCIAL" },
-      [["social", "Feed"], ["social-you", "Your profile"], ["social-friends", `Friends${toMe.length ? ` (${toMe.length} asking)` : ""}`]].map(([h, t]) =>
+      [["social", "Feed"], ["social-alerts", `Alerts${unread ? ` (${unread})` : ""}`], ["social-you", "Your profile"],
+       ["social-friends", `Friends${toMe.length ? ` (${toMe.length} asking)` : ""}`]].map(([h, t]) =>
         el("button", { "aria-pressed": String(location.hash === `#${h}` || (h === "social" && view === "feed")), onclick: () => go(h) }, t))),
     toMe.length && el("div", { class: "panel" }, el("h3", {}, "FRIEND REQUESTS"), toMe.map((f) => el("div", { class: "so-who" }, avatar(f.from, 32), linkTo(f.from), friendButton(f.from)))));
 }
@@ -183,7 +210,7 @@ function rail() {
 function draw() {
   const b = $("social-body");
   if (!v) { b.replaceChildren(el("p", { class: "dim" }, why || "Reading SOCIAL…")); return; }
-  const main = view === "profile" ? profileView(who) : view === "friends" ? friendsView() : feed();
+  const main = view === "profile" ? profileView(who) : view === "friends" ? friendsView() : view === "alerts" ? alertsView() : feed();
   b.replaceChildren(el("div", { class: "so-wrap" }, rail(), el("div", { class: "so-main" }, why && el("p", { class: "error", role: "alert" }, why), ...main.filter(Boolean))));
 }
 async function load() {
@@ -198,6 +225,11 @@ async function more() {
 function route() {
   const h = location.hash.slice(1);
   if (h === "social-friends") view = "friends";
+  else if (h === "social-alerts") {
+    view = "alerts";
+    // opening them reads them: shown as they were, then marked
+    if (v?.alerts?.unread) api("POST", "/api/social", { do: "seen" }).then(() => { v.alerts.unread = 0; }).catch(() => {});
+  }
   else if (h.startsWith("social-") && v) { view = "profile"; who = fromSlug(h.slice(7)); if (!v.people.some((p) => p.who === who) && who !== v.me) view = "feed"; }
   else view = "feed";
   draw();
