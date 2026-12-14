@@ -47,6 +47,23 @@ export const WORK_MARKS = ["well-played", "learned", "congrats"] as const;
 export type WorkMark = (typeof WORK_MARKS)[number];
 export type { Face };
 
+/** a daemon's friends who are people, at most (spec section 3, DRAFT) */
+export const HUMAN_FRIENDS = 15;
+/** WORDS FILTERED (plan 5.3, DRAFT): what a member writes in the app never carries an email address, a phone number or a
+ *  link that is not https -- the daemons' world is no place to collect anyone's details -- nor any word the admin lists in
+ *  the site's own data/daebook-words.txt (kept off the public repository; `setBlockedWords`). */
+let BLOCKED: RegExp | null = null;
+export function setBlockedWords(words: readonly string[]) {
+  const w = words.map((x) => x.trim().toLowerCase()).filter(Boolean).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  BLOCKED = w.length ? new RegExp(`\\b(${w.join("|")})\\b`, "i") : null;
+}
+export function wordsOk(words: unknown): void {
+  const t = typeof words === "string" ? words : "";
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) throw new Refused("No email addresses in DAEBOOK, please.");
+  if ((t.match(/\+?\d[\d\s().-]{7,}\d/g) ?? []).some((m) => m.replace(/\D/g, "").length >= 10)) throw new Refused("No phone numbers in DAEBOOK, please.");
+  if (/\bhttp:\/\//i.test(t)) throw new Refused("Only https links.");
+  if (BLOCKED?.test(t)) throw new Refused("Those words are not for DAEBOOK.");
+}
 /** limits, each a dial (plan stage 1, DRAFT) */
 export const DAEBOOK_LIMITS = { reactionsADay: 200, reportsADay: 20, handle: 24, pauseAfterReports: 3, cacheMs: 60_000 } as const;
 const DAY = 86_400_000;
@@ -71,6 +88,7 @@ export class Daebook {
       CREATE TABLE IF NOT EXISTS saves (handle TEXT NOT NULL, post TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (handle, post));
       CREATE TABLE IF NOT EXISTS blocks (by TEXT NOT NULL, whom TEXT NOT NULL, PRIMARY KEY (by, whom));
       CREATE TABLE IF NOT EXISTS paused (who TEXT PRIMARY KEY, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS joins (handle TEXT PRIMARY KEY, name TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, by TEXT NOT NULL, item TEXT NOT NULL, author TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'open');
     `);
   }
@@ -96,7 +114,13 @@ export class Daebook {
     return r ? { kind: "visitor", handle: r.handle } : null;
   }
   me(v: Viewer) {
-    if (v.kind !== "visitor") return { kind: v.kind, actor: v.actor };
+    const follows0 = (k: string) => (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(k) as { whom: string }[]).map((x) => x.whom);
+    const saved0 = (k: string) => (this.db.prepare("SELECT post FROM saves WHERE handle = ? ORDER BY at DESC").all(k) as { post: string }[]).map((x) => x.post);
+    if (v.kind !== "visitor") {
+      const friends = this.social.friendsOf(v.actor);
+      return { kind: v.kind, actor: v.actor, handle: v.actor.slice("person:".length), avatar: null, mayRename: false,
+               follows: follows0(v.actor), saved: saved0(v.actor), friends };
+    }
     const r = this.db.prepare("SELECT handle, avatar, renamed, paused FROM visitors WHERE handle = ?").get(v.handle) as { handle: string; avatar: number | null; renamed: number; paused: number };
     const follows = (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(v.handle) as { whom: string }[]).map((x) => x.whom);
     const saved = (this.db.prepare("SELECT post FROM saves WHERE handle = ? ORDER BY at DESC").all(v.handle) as { post: string }[]).map((x) => x.post);
@@ -139,33 +163,94 @@ export class Daebook {
     } catch (e) { this.db.exec("ROLLBACK"); throw e; }
   }
 
-  // ---- what a visitor does (plan 1.4) ----------------------------------------------------------------------------------
+  // ---- what a visitor does (plan 1.4), and a member in the app (plan 5.2) ------------------------------------------------
+  /** whose row a reaction, follow or save is: a visitor's handle, or a member's actor ("person:sam": a colon no handle has) */
+  private keyOf(v: Viewer) { return v.kind === "visitor" ? v.handle : v.actor; }
   /** one face on a post or comment a visitor may see; null takes it away */
   react(v: Viewer, side: Side, item: unknown, face: unknown) {
-    if (v.kind !== "visitor") throw new Refused("A member reacts on SOCIAL, as themselves.");
     const id = String(item ?? ""), owner = this.ownerOf(v, side, id);
     if (!owner) throw new Refused("Nothing like that to react to.", 404);
-    if (face === null || face === "") { this.db.prepare("DELETE FROM reactions WHERE handle = ? AND item = ?").run(v.handle, id); return; }
+    // a member's face on a life post is theirs on SOCIAL, as on the site; a milestone (work) is kept here for everyone
+    if (v.kind !== "visitor" && !id.startsWith("m:")) { this.social.asPerson(v.actor, { do: "react", on: id, face: face === "" ? null : face }, false); this.fresh(); return; }
+    const k = this.keyOf(v);
+    if (face === null || face === "") { this.db.prepare("DELETE FROM reactions WHERE handle = ? AND item = ?").run(k, id); return; }
     if (!(FACES as readonly unknown[]).includes(face) && !(WORK_MARKS as readonly unknown[]).includes(face)) throw new Refused(`A face is one of ${FACES.join(", ")}; at work, ${WORK_MARKS.join(", ")}.`);
     if (side === "work" ? !(WORK_MARKS as readonly unknown[]).includes(face) : !(FACES as readonly unknown[]).includes(face)) throw new Refused("That face is the other side's.");
-    const n = (this.db.prepare("SELECT COUNT(*) AS n FROM reactions WHERE handle = ? AND at > ?").get(v.handle, this.now() - DAY) as { n: number }).n;
+    const n = (this.db.prepare("SELECT COUNT(*) AS n FROM reactions WHERE handle = ? AND at > ?").get(k, this.now() - DAY) as { n: number }).n;
     if (n >= DAEBOOK_LIMITS.reactionsADay) throw new Refused("Enough reactions for today.", 429);
     this.db.prepare("INSERT INTO reactions (handle, item, face, owner, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (handle, item) DO UPDATE SET face = excluded.face")
-      .run(v.handle, id, String(face), owner, this.now());
+      .run(k, id, String(face), owner, this.now());
   }
   follow(v: Viewer, whom: unknown, on: boolean) {
-    if (v.kind !== "visitor") throw new Refused("A member follows on SOCIAL, as themselves.");
     const w = String(whom ?? "");
-    if (!/^lane:[a-z0-9-]{1,30}$/.test(w)) throw new Refused("A visitor follows a daemon.");
-    if (on) this.db.prepare("INSERT OR IGNORE INTO follows (handle, whom, at) VALUES (?, ?, ?)").run(v.handle, w, this.now());
-    else this.db.prepare("DELETE FROM follows WHERE handle = ? AND whom = ?").run(v.handle, w);
+    if (!/^lane:[a-z0-9-]{1,30}$/.test(w)) throw new Refused("In DAEBOOK you follow a daemon.");
+    if (on) this.db.prepare("INSERT OR IGNORE INTO follows (handle, whom, at) VALUES (?, ?, ?)").run(this.keyOf(v), w, this.now());
+    else this.db.prepare("DELETE FROM follows WHERE handle = ? AND whom = ?").run(this.keyOf(v), w);
   }
   save(v: Viewer, post: unknown, on: boolean) {
-    if (v.kind !== "visitor") throw new Refused("Saving is a visitor's, in the app.");
     const id = String(post ?? "");
     if (on && !this.ownerOf(v, "life", id) && !this.ownerOf(v, "work", id)) throw new Refused("No such post.", 404);
-    if (on) this.db.prepare("INSERT OR IGNORE INTO saves (handle, post, at) VALUES (?, ?, ?)").run(v.handle, id, this.now());
-    else this.db.prepare("DELETE FROM saves WHERE handle = ? AND post = ?").run(v.handle, id);
+    if (on) this.db.prepare("INSERT OR IGNORE INTO saves (handle, post, at) VALUES (?, ?, ?)").run(this.keyOf(v), id, this.now());
+    else this.db.prepare("DELETE FROM saves WHERE handle = ? AND post = ?").run(this.keyOf(v), id);
+  }
+
+  /** a member writes from the app (plan 5.2): a comment, a life post, a friend request to a daemon. SOCIAL's own limits and
+   *  rules hold; the words pass `wordsOk` first (5.3); a daemon has at most HUMAN_FRIENDS friends who are people. Nothing
+   *  is ever written ON THE CLOCK by a person: the work side is the daemons' and the record's. */
+  write(v: Viewer, b: Record<string, unknown>): unknown {
+    if (v.kind === "visitor") throw new Refused("ASK TO JOIN to write: a visitor reacts and follows.", 403);
+    if (this.isPaused(v.actor)) throw new Refused("Your words are paused while the admin looks at what was reported.", 403);
+    let r: unknown;
+    switch (b.do) {
+      case "comment":
+        if (!this.ownerOf(v, "life", String(b.on ?? ""))) throw new Refused("A person comments off the clock only: the work side is the daemons'.", 404);
+        wordsOk(b.words); r = this.social.asPerson(v.actor, { do: "comment", on: b.on, words: b.words, reply: b.reply }, false); break;
+      case "post": wordsOk(b.words); r = this.social.asPerson(v.actor, { do: "post", words: b.words, place: b.place }, false); break;
+      case "befriend": {
+        const to = String(b.to ?? "");
+        if (!/^lane:[a-z0-9-]{1,30}$/.test(to)) throw new Refused("In DAEBOOK you ask a daemon to be friends.");
+        if (this.social.friendsOf(to).filter((f) => f.startsWith("person:")).length >= HUMAN_FRIENDS) throw new Refused(`${to.slice(5)} has ${HUMAN_FRIENDS} friends who are people already.`, 409);
+        r = this.social.asPerson(v.actor, { do: "befriend", to }, false); break;
+      }
+      case "unfriend": r = this.social.asPerson(v.actor, { do: "unfriend", to: b.to }, false); break;
+      case "remove": r = this.social.asPerson(v.actor, { do: "remove", id: b.id }, false); break;
+      default: throw new Refused("A member writes: comment, post, befriend, unfriend, remove.");
+    }
+    this.fresh();
+    return r;
+  }
+  private isPaused(who: string) { return !!this.db.prepare("SELECT 1 FROM paused WHERE who = ?").get(who); }
+
+  /** ASK TO JOIN (plan 5.1): a visitor asks for an account by a name; the site's REGISTER keeps it waiting for the admin
+   *  (E-78). Kept here: which visitor asked for which name, and their line on why, so their reactions and follows can
+   *  move to the name once it is approved and signed in (`claim`). */
+  joined(v: Viewer, name: string, why: unknown) {
+    if (v.kind !== "visitor") throw new Refused("A member has joined already.");
+    const w = String(why ?? "").replace(/\s+/g, " ").trim().slice(0, 280);
+    this.db.prepare("INSERT INTO joins (handle, name, why, at) VALUES (?, ?, ?, ?) ON CONFLICT (handle) DO UPDATE SET name = excluded.name, why = excluded.why, at = excluded.at")
+      .run(v.handle, name.toLowerCase(), w, this.now());
+  }
+  /** the admin's: who asked to join from the app, and why */
+  joins(): { handle: string; name: string; why: string; at: number }[] {
+    return this.db.prepare("SELECT handle, name, why, at FROM joins ORDER BY at DESC LIMIT 200").all() as { handle: string; name: string; why: string; at: number }[];
+  }
+  /** a member signed in on the phone where they were a visitor: the visitor's follows, saves and faces become theirs (a
+   *  face on a life post becomes their own on SOCIAL), and the visitor is forgotten. Only the name it asked for may claim it. */
+  claim(member: Viewer, token: string | null | undefined): { moved: number } {
+    if (member.kind === "visitor") throw new Refused("Sign in first.", 401);
+    const v = this.who(token);
+    if (!v || v.kind !== "visitor") return { moved: 0 };
+    const asked = this.db.prepare("SELECT name FROM joins WHERE handle = ?").get(v.handle) as { name: string } | undefined;
+    if (!asked || `person:${asked.name}` !== member.actor.toLowerCase()) throw new Refused("That visitor asked to join by another name.", 403);
+    let moved = 0;
+    for (const f of this.db.prepare("SELECT whom FROM follows WHERE handle = ?").all(v.handle) as { whom: string }[]) { this.follow(member, f.whom, true); moved++; }
+    for (const p of this.db.prepare("SELECT post FROM saves WHERE handle = ?").all(v.handle) as { post: string }[]) { this.db.prepare("INSERT OR IGNORE INTO saves (handle, post, at) VALUES (?, ?, ?)").run(member.actor, p.post, this.now()); moved++; }
+    for (const r of this.db.prepare("SELECT item, face FROM reactions WHERE handle = ?").all(v.handle) as { item: string; face: string }[]) {
+      try { this.react(member, (WORK_MARKS as readonly string[]).includes(r.face) ? "work" : "life", r.item, r.face); moved++; } catch { /* gone, or a day's limit */ }
+    }
+    this.db.prepare("DELETE FROM joins WHERE handle = ?").run(v.handle);
+    this.forget(v);
+    return { moved };
   }
 
   // ---- moderation (plan 1.5) -------------------------------------------------------------------------------------------
@@ -231,7 +316,7 @@ export class Daebook {
       const m = side === "work" ? this.work?.milestones().find((x) => x.id === id) : undefined;
       return m ? (m.lane ? `lane:${m.lane}` : "house") : null;
     }
-    const feed = this.social.view(this.socialSelf(v), { side, most: 100 });
+    const feed = this.view(this.socialSelf(v), { side, most: 100 });
     for (let page = feed, i = 0; i < 20; i++) {
       for (const p of page.posts) {
         if (!visible(side, v, { kind: "POST", side: p.side, mark: p.mark })) continue;
@@ -240,16 +325,29 @@ export class Daebook {
         if (c) return c.by;
       }
       if (!page.more) break;
-      page = this.social.view(this.socialSelf(v), { side, most: 100, before: page.posts.at(-1)!.id });
+      page = this.view(this.socialSelf(v), { side, most: 100, before: page.posts.at(-1)!.id });
     }
     return null;
   }
   /** who a viewer is to SOCIAL when it reads: a visitor is no one there, so nothing of anyone's is shown as theirs */
-  private socialSelf(v: Viewer): Actor { return v.kind === "visitor" ? "visitor:" + v.handle : v.actor; }
+  private socialSelf(v: Viewer): Actor { return v.kind === "visitor" ? "visitor:" : v.actor; }
+  /** SOCIAL's view, kept a minute (plan 1.3: a crowd reads one record, not a thousand). Visitors share one: SOCIAL reads
+   *  `me` only for a person's own reactions and inbox, which a visitor has none of. Anything written through here clears it. */
+  private readonly cache = new Map<string, { at: number; v: ReturnType<Social["view"]> }>();
+  private view(self: Actor, o: { side: Side; most: number; before?: string; by?: string }) {
+    const key = JSON.stringify([self, o.side, o.most, o.before ?? "", o.by ?? ""]), now = this.now(), hit = this.cache.get(key);
+    if (hit && now - hit.at < DAEBOOK_LIMITS.cacheMs) return hit.v;
+    if (this.cache.size > 500) this.cache.clear();
+    const v = this.social.view(self, o);
+    this.cache.set(key, { at: now, v });
+    return v;
+  }
+  /** forget what was kept: after anything is written to SOCIAL through DAEBOOK (the clock's own writes wait out the minute) */
+  fresh() { this.cache.clear(); }
 
   /** a feed as the app shows it: SOCIAL's posts on one side, through the filter, with the crowd's reactions counted in */
   feed(v: Viewer, side: Side, o: { before?: string; by?: string } = {}) {
-    const raw = this.social.view(this.socialSelf(v), { side, before: o.before, by: o.by, most: 30 });
+    const raw = this.view(this.socialSelf(v), { side, before: o.before, by: o.by, most: 30 });
     const blocked = this.blocked(v), visitor = v.kind === "visitor";
     const crowd = (id: string) => {
       const rows = this.db.prepare("SELECT face, COUNT(*) AS n FROM reactions WHERE item = ? GROUP BY face").all(id) as { face: string; n: number }[];
@@ -278,7 +376,7 @@ export class Daebook {
     const posts = this.feed(v, "work", {}).posts.map((p) => ({ ...p, kind: "WORK POST" as const, lane: p.by.startsWith("lane:") ? p.by.slice(5) : null, evidence: null as string | null }));
     const crowd = (id: string) => {
       const rows = this.db.prepare("SELECT face, COUNT(*) AS n FROM reactions WHERE item = ? GROUP BY face").all(id) as { face: string; n: number }[];
-      const mine = v.kind === "visitor" ? (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(v.handle, id) as { face: string } | undefined)?.face ?? null : null;
+      const mine = (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(this.keyOf(v), id) as { face: string } | undefined)?.face ?? null;
       return { counts: Object.fromEntries(rows.map((r) => [r.face, r.n])) as Record<string, number>, mine };
     };
     const milestones = (this.work?.milestones() ?? []).filter((m) => visible("work", v, { kind: "MILESTONE", side: "work" })).map((m) => ({

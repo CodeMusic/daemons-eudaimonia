@@ -65,7 +65,8 @@ import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields, Reporting, lines } from "./company.ts";
-import { Daebook } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
+import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
+import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
 import { Courses, type Teacher } from "./courses.ts";   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
 import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
@@ -292,6 +293,7 @@ const workLife = new WorkLife({
   wage: (r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? null,
   wages: () => SALARIED.map((r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? 0),
   daysOff: (l) => { const d = companyLog.daysOff(l); return { taken: d.taken, allowance: d.allowance }; },
+  pairs: () => consultPairs,   // colleagues by the record: two lanes that consulted each other (AGENTS TALKING)
   // the daemon apps, stage 5: CALLOW SCHOOL's record on the work side (read when asked, so the school, made below, is there)
   school: {
     certificates: () => school.daemonCertificates(),
@@ -302,6 +304,16 @@ const workLife = new WorkLife({
     staffRoom: (l) => { const all = companyLog.staff("callow").flatMap((x) => (x.lane ? [x.lane] : [])); return all.includes(l) ? all : []; },
   },
 });
+// a consult answered is two colleagues working together; read from the tickets every ten minutes, never per request
+let consultPairs: { a: string; b: string; id: string; what: string }[] = [];
+const readPairs = () => (tickets?.talk ? tickets.talk() : Promise.resolve([])).then((all) => {
+  consultPairs = all.filter((t) => t.from && t.answer).map((t) => ({ a: t.from as string, b: t.to, id: t.key, what: t.title }));
+}).catch(() => {});
+void readPairs();
+setInterval(readPairs, 10 * 60_000).unref();
+// words DAEBOOK refuses from members, kept beside the data and never in this public repository (one a line, # comments)
+const blockedFile = join(data, "daebook-words.txt");
+if (existsSync(blockedFile)) setBlockedWords(readFileSync(blockedFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
 const dbdb = new DatabaseSync(join(data, "daebook.sqlite"));
 dbdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const daebook = new Daebook({ db: dbdb, social, work: workLife });
@@ -394,6 +406,15 @@ const pay = async () => {
 void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
+// DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
+const experiment: ExperimentSource = {
+  lanes: LANES,
+  happened: () => social.happened(),
+  fieldOf: (l) => { const f = companyLog.field(l); return f ? fields.view().find((x) => x.id === f.id)?.name ?? f.name : null; },
+  moods: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, m.mood] as const)),
+  trips: () => companyLog.away().filter((a) => a.state === "approved").map((a) => ({ lane: a.lane, from: a.from, to: a.to, where: a.where })),
+  bank: (l) => companyLog.bank(l),
+};
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
@@ -409,7 +430,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

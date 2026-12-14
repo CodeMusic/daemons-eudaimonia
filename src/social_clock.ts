@@ -293,6 +293,8 @@ export class SocialClock {
   private running = false;
   private readonly told = new Set<string>();                // E-108: the SOLOS already posted about
   private readonly crowdFelt = new Map<string, number[]>(); // DAEBOOK card E: lane -> when each crowd "liked" was felt
+  /** DAEBOOK's EXPERIMENT: each lane's mind as the clock last read it from the hub (its moods, for the mood weather) */
+  readonly lastMinds = new Map<string, Mind>();
 
   constructor(o: ClockOptions) {
     this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now;
@@ -310,7 +312,10 @@ export class SocialClock {
   private async mind(d: LaneDaemon, events: MindEvent[] = []): Promise<Mind> {
     const r = events.length ? await this.hub("POST", `/api/mind/lane/${d.lane}`, { species: d.species, events }, 15_000)
                             : await this.hub("GET", `/api/mind/lane/${d.lane}?species=${d.species}`, null, 15_000);
-    return r?.state ? mindOf(r.state) : QUIET;
+    if (!r?.state) return QUIET;
+    const m = mindOf(r.state);
+    this.lastMinds.set(d.lane, m);
+    return m;
   }
   private async words(d: LaneDaemon, how: string, about: string, tokens: number, side: "life" | "work" = "life"): Promise<string | null> {
     // ON THE CLOCK the hub puts on the daemon's work mask (companion psyche/mask.ts): the same mind, leaning to its C and A

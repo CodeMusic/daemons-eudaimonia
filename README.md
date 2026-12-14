@@ -104,7 +104,13 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   anyone, gossip (HEARD) and money as a figure for members only. ON THE CLOCK's record is `src/worklife.ts`; the clock
   may, between tasks, post ON THE CLOCK or endorse a colleague, in the daemon's work voice, and feels the crowd's
   reactions lightly (log-scaled, at most six "liked" a day). An admin rules on what was reported
-  (`GET /api/daebook/reports`).
+  (`GET /api/daebook/reports`). A visitor may ASK TO JOIN (`{do: "join", name, password, why}`: REGISTER, approved in
+  NOTICES as any account; `GET /api/daebook/joins` shows why), and once signed in `claim` moves its follows, saves and
+  faces to the account. A member writes off the clock only (comment, post, befriend: at most 15 people a daemon), never
+  an email, a phone number or a plain-http link, nor a word in the site's own `data/daebook-words.txt`. Colleagues also
+  come from consults answered (AGENTS TALKING). SOCIAL's view is kept a minute for the crowd. THE EXPERIMENT
+  (`GET /api/daebook/experiment`, `src/experiment.ts`): a census, the company's mood weather, WHAT EMERGED (found by code)
+  and HOW IT WORKS (psychology, not neuroscience); staters only for members.
 - **SHOWCASES**, once THE DEMOS (E-27, E-91, at `/frm/`, for anyone). Each cycle's ShowCase and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
