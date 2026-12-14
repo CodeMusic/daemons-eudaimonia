@@ -8,8 +8,8 @@
 
 /** each app, its name (DRAFT) and the paths its token opens. /api/apps/ is every app's own (me, sign out). */
 export const APPS = {
-  daebook: { name: "DAEBOOK", paths: [/^\/api\/daebook\//] },
-  callow: { name: "CALLOW SCHOOL", paths: [/^\/api\/school\//] },
+  daebook: { name: "DAEBOOK", paths: [/^\/api\/daebook(\/|$)/] },
+  callow: { name: "CALLOW SCHOOL", paths: [/^\/api\/school(\/|$)/] },
   // the site's relay to Fields' server (E-78, fields.ts); D-MAIL stays an admin's, as Fields decides
   comms: { name: "COMMS", paths: [/^\/fields\/api\//] },
   // card F: the PRAXIS app is built after Redmine's cut-over, and opens nothing until then
@@ -22,7 +22,7 @@ export const APP_TOKEN = "eua_";
 
 /** may this app's token open this path? */
 export function appMay(app: string, path: string): boolean {
-  if (path === "/api/apps/me" || path === "/api/apps/signout") return true;
+  if (path === "/api/apps/me" || path === "/api/apps/signout" || path === "/api/apps/handoff") return true;
   return isApp(app) && APPS[app].paths.some((r) => r.test(path));
 }
 

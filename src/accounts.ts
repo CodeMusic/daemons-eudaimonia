@@ -150,6 +150,20 @@ export class Accounts {
     this.save();
     return { token: t, account: r.account, app };
   }
+  /** One sign-in (daemons-kit 1.4): an app that found another app's token in the shared keychain, and asked the person
+   *  "Sign in as @name?", trades it for a token of its own. The token shown must be alive; it stays alive (signing out
+   *  of every app is the kit's, a sign out for each token). The new token opens only its own app's routes. */
+  handOffApp(bearer: string | null, app: string) {
+    if (!isApp(app)) throw new Refused("No such app.", 404);
+    const was = this.who(null, bearer);
+    if (!was?.app) throw new Refused("Sign in from an app.", 401);
+    const a = was.account, t = token(APP_TOKEN), own = this.data.sessions.filter((s) => s.account === a.id && s.app === app);
+    const old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    this.data.sessions = this.data.sessions.filter((s) => !old.has(s));
+    this.data.sessions.push({ hash: sha(t), account: a.id, limited: false, app, until: new Date(this.now() + SESSION_MS).toISOString() });
+    this.save();
+    return { token: t, app };
+  }
   /** an app signs out: its token, and only it, ends */
   signOutApp(bearer: string | null) {
     if (!bearer?.startsWith(APP_TOKEN)) return;

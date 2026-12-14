@@ -630,6 +630,11 @@ export function makeServer(o: Options): Server {
     // DAEBOOK (daebook.ts): the app talks to these and nothing else. A visitor carries its token in X-Daebook-Visitor and is
     // no account; an account (a member, or the user) reads by its key or cookie. Everything given passes the filter.
     if (path === "/api/daebook" || path.startsWith("/api/daebook/")) {
+      // the daemon apps (apps.ts): DAEBOOK answers before the app gate below, so it keeps it here too; an app token
+      // opens DAEBOOK only if it is DAEBOOK's
+      const early = /^Bearer (eua_\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+      const app = early ? o.accounts.who(null, early)?.app : undefined;
+      if (app && !appMay(app, path)) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
       const db = o.daebook;
       if (!db) throw new Refused("This site keeps no DAEBOOK.", 503);
       if (path === "/api/daebook/reports" || path.startsWith("/api/daebook/reports/")) {}   // the admin's: below, signed in
@@ -770,6 +775,10 @@ export function makeServer(o: Options): Server {
     if (path === "/api/apps/me" && method === "GET") {
       if (!signed?.app) throw new Refused("Sign in from an app.", 401);
       return json(res, { account: shown(signed.account), app: signed.app, apps: appList() });
+    }
+    if (path === "/api/apps/handoff" && method === "POST") {   // daemons-kit 1.4: one sign-in, a token for each app
+      const r = o.accounts.handOffApp(bearer, String(body.app ?? ""));
+      return json(res, { token: r.token, app: r.app, account: shown(o.accounts.who(null, r.token)!.account) });
     }
     if (path === "/api/apps/signout" && method === "POST") {
       o.accounts.signOutApp(bearer);

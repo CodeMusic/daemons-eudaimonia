@@ -90,3 +90,29 @@ test("signing out ends that token, and only it", async () => {
   assert.equal((await call("GET", "/api/apps/me", undefined, a)).status, 401);
   assert.equal((await call("GET", "/api/apps/me", undefined, b)).status, 200);
 });
+
+test("a second app trades the first app's token for its own (one sign-in), and only with a live app token", async () => {
+  const a = (await call("POST", "/api/apps/signin", { name: "rowan", password: PW, app: "daebook" })).body.token;
+  const r = await call("POST", "/api/apps/handoff", { app: "callow" }, a);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.app, "callow");
+  assert.notEqual(r.body.token, a);
+  const me = await call("GET", "/api/apps/me", undefined, r.body.token);
+  assert.equal(me.body.app, "callow");
+  assert.equal(me.body.account.name, "rowan");
+  assert.equal((await call("GET", "/api/apps/me", undefined, a)).body.app, "daebook", "the first token stays its own app's");
+  assert.equal((await call("POST", "/api/apps/handoff", { app: "solitaire" }, a)).status, 404);
+  // no token: a browser's POST without the site's Origin is refused first (403), and with no account it would be 401
+  assert.ok([401, 403].includes((await call("POST", "/api/apps/handoff", { app: "callow" })).status), "no token, no hand-off");
+  await call("POST", "/api/apps/signout", {}, a);
+  assert.equal((await call("POST", "/api/apps/handoff", { app: "comms" }, a)).status, 401, "a dead token hands nothing on");
+});
+
+test("DAEBOOK's own token reaches DAEBOOK, the bare /api/daebook included; another app's does not", async () => {
+  const d = (await call("POST", "/api/apps/signin", { name: "rowan", password: PW, app: "daebook" })).body.token;
+  const c = (await call("POST", "/api/apps/signin", { name: "rowan", password: PW, app: "callow" })).body.token;
+  for (const path of ["/api/daebook", "/api/daebook/feed"]) {
+    assert.notEqual((await call("GET", path, undefined, d)).status, 403, `${path}: DAEBOOK's token is let through`);
+    assert.equal((await call("GET", path, undefined, c)).status, 403, `${path}: CALLOW's token is not`);
+  }
+});
