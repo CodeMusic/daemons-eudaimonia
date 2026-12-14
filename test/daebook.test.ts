@@ -1,0 +1,211 @@
+// DAEBOOK (src/daebook.ts, src/worklife.ts; DAEMONS docs/superpowers/plans/2026-12-14-daebook.md stages 1 to 3): the filter
+// and the door the app talks to, ON THE CLOCK's record, and the clock's work side. The user's calls are each held here:
+// the public sees all but gossip and pay figures; the sides never mix; friends are made, colleagues given; the crowd is felt
+// lightly; nothing private goes out, to anyone.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { tmpdir } from "node:os";
+import { px, type Db } from "../src/praxis.ts";
+import { Social } from "../src/social.ts";
+import { Daebook, MEMBERS, NEVER, unpriced, visible, WORK_MARKS, type Viewer } from "../src/daebook.ts";
+import { payBand, WorkLife, type WorkSource } from "../src/worklife.ts";
+import { crowdLiked, SocialClock, type Ask } from "../src/social_clock.ts";
+import { FORM as COMPANY_FORM } from "../src/company_log.ts";
+import { FORM as SOCIAL_FORM } from "../src/social.ts";
+
+const refused = (fn: () => unknown, re: RegExp) => assert.throws(fn, (e: Error) => re.test(e.message));
+const VISITOR: Viewer = { kind: "visitor", handle: "visitor_abcd" }, MEMBER: Viewer = { kind: "member", actor: "person:mira" },
+      USER: Viewer = { kind: "user", actor: "person:admin" };
+const VIEWERS: readonly Viewer[] = [VISITOR, MEMBER, USER];
+
+/** a little company: game and app in one Field (THE GAME), hub in another; app reports to game; a feat, a rung, a SOLO */
+function source(o: Partial<WorkSource> = {}): WorkSource {
+  return {
+    lanes: ["game", "app", "hub"],
+    entries: () => [
+      { id: "e1", kind: "FEAT", title: "the save-file fix", state: "confirmed", at: "2026-12-10T10:00:00Z", fields: { lane: "app" }, history: [{ to: "confirmed", at: "2026-12-11T10:00:00Z" }] },
+      { id: "e2", kind: "RUNG", title: "rung", state: "granted", at: "2026-12-12T10:00:00Z", fields: { lane: "game", rung: "groom-field" }, history: [{ to: "granted", at: "2026-12-12T10:00:00Z" }] },
+      { id: "e3", kind: "REVIEW", title: "review", state: "signed", at: "2026-12-12T11:00:00Z", fields: { lane: "app", words: "private words" }, history: [] },
+      { id: "e4", kind: "FEAT", title: "not yet", state: "proposed", at: "2026-12-12T12:00:00Z", fields: { lane: "hub" }, history: [] },
+    ],
+    roleOf: (l) => (l === "game" ? "resolution-conductor" : "engineer"),
+    fieldOf: (l) => (l === "hub" ? { id: "platform", name: "THE PLATFORM" } : { id: "game", name: "THE GAME" }),
+    lines: () => [{ report: "app", manager: "game" }, { report: "game", manager: "navigator" }, { report: "hub", manager: "navigator" }],
+    releases: () => [{ name: "v11.300.1", date: "2026-12-09T00:00:00Z", sealed: false }],
+    solos: () => ({ hub: [{ at: "2026-12-13T00:00:00Z", cycle: "R1C3H", words: "kept the door open all cycle" }] }),
+    joined: (l) => (l === "game" ? "2026-10-03T00:00:00Z" : null),
+    wage: (r) => (r === "engineer" ? 50 : 65), wages: () => [50, 65, 65, 80],
+    daysOff: () => ({ taken: 4, allowance: 10 }),
+    ...o,
+  };
+}
+function world() {
+  let t = Date.UTC(2026, 11, 14, 12);
+  const now = () => t;
+  const work = new WorkLife(source());
+  const social = new Social(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia", now }), { now, evidence: (a, b, e) => work.evidence(a, b, e) });
+  const book = new Daebook({ db: new DatabaseSync(":memory:"), social, work, now });
+  return { social, book, work, step: (ms: number) => { t += ms; } };
+}
+
+test("the filter: nothing private to anyone; gossip and money figures for members; a side shows only itself", () => {
+  // every company log kind that is private, through every viewer: never
+  for (const kind of ["REVIEW", "SELFREVIEW", "ONEONE", "NOTICE", "IDEA", "SICK", "SHIFT"]) {
+    assert.ok(COMPANY_FORM.kinds[kind] || kind === "SHIFT", kind);
+    for (const who of VIEWERS) assert.equal(visible("life", who, { kind }), false, `${kind} to ${who.kind}`);
+  }
+  for (const kind of NEVER) for (const who of VIEWERS) assert.equal(visible("work", who, { kind }), false);
+  for (const kind of MEMBERS) { assert.equal(visible("work", VISITOR, { kind }), false); assert.equal(visible("work", MEMBER, { kind }), true); }
+  assert.equal(visible("life", VISITOR, { kind: "POST", mark: "HEARD" }), false);
+  assert.equal(visible("life", MEMBER, { kind: "POST", mark: "HEARD" }), true);
+  assert.equal(visible("life", VISITOR, { kind: "POST", mark: "TAKE" }), true);
+  assert.equal(visible("life", USER, { kind: "POST", side: "work" }), false);
+  assert.equal(visible("work", USER, { kind: "POST", side: "life" }), false);
+  // every SOCIAL kind is one the filter has been told about
+  for (const k of Object.keys(SOCIAL_FORM.kinds)) assert.ok(["PROFILE", "POST", "COMMENT", "REACTION", "FRIEND", "ENDORSE"].includes(k), k);
+  assert.equal(unpriced("A green bicycle for 240 staters, and 1,000 st more."), "A green bicycle for some staters, and some staters more.");
+});
+
+test("a visitor: made at once, its token kept only as a hash; reads both sides; HEARD and prices never reach it", () => {
+  const { social, book } = world();
+  const v = book.visitor(25);
+  assert.match(v.handle, /^visitor_[a-z]{4}$/); assert.ok(v.token.length >= 40);
+  const me = book.who(v.token)!;
+  assert.deepEqual(me, { kind: "visitor", handle: v.handle });
+  assert.equal(book.who("nope"), null);
+  social.makePost("lane:game", { words: "Saved nine weeks. She is green, 240 staters." });
+  social.makePost("lane:app", { words: "Word is the hub sings in the server room.", mark: "HEARD", about: "hub" });
+  social.makePost("lane:hub", { words: "Shipped the door today.", side: "work" });
+  const life = book.feed(me, "life");
+  assert.deepEqual(life.posts.map((p) => p.words), ["Saved nine weeks. She is green, some staters."]);
+  assert.equal(book.feed(MEMBER, "life").posts.length, 2, "a member sees the gossip");
+  assert.ok(book.feed(MEMBER, "life").posts.some((p) => p.words.includes("240 staters")), "and the figure");
+  const work = book.workFeed(me);
+  assert.ok(work.items.some((i) => i.words === "Shipped the door today."));
+  assert.ok(!work.items.some((i) => i.words.includes("green")), "the sides never mix");
+  assert.ok(work.items.some((i) => i.kind === "PROMOTED") && work.items.some((i) => i.kind === "A SOLO") && work.items.some((i) => i.kind === "JOINED"));
+  assert.ok(!JSON.stringify(work).includes("private words"), "a review goes nowhere");
+});
+
+test("react, follow, save: the crowd counted beside SOCIAL's own, never on what it may not see; limits hold", () => {
+  const { social, book } = world();
+  const me = book.who(book.visitor(null).token)!;
+  const p = social.makePost("lane:game", { words: "Tea by the window." });
+  const heard = social.makePost("lane:app", { words: "Heard things.", mark: "HEARD", about: "hub" });
+  social.react("person:admin", p, "glad");
+  book.react(me, "life", p, "glad");
+  const r = book.feed(me, "life").posts[0].reactions;
+  assert.deepEqual([r.counts.glad, r.mine], [2, "glad"]);
+  refused(() => book.react(me, "life", heard, "ha"), /Nothing like that/);
+  refused(() => book.react(me, "life", p, "well-played"), /other side/);
+  const m = book.workFeed(me).items.find((i) => i.kind === "PROMOTED")!;
+  book.react(me, "work", m.id, "congrats");
+  assert.equal(book.workFeed(me).items.find((i) => i.id === m.id)!.reactions.counts.congrats, 1);
+  assert.deepEqual([...WORK_MARKS], ["well-played", "learned", "congrats"]);
+  book.follow(me, "lane:game", true); book.save(me, p, true);
+  assert.deepEqual([book.me(me)].map((x: any) => [x.follows, x.saved]), [[["lane:game"], [p]]]);
+  assert.equal(book.followers("lane:game"), 1);
+  refused(() => book.follow(me, "person:admin", true), /follows a daemon/);
+  book.react(me, "life", p, null);
+  assert.equal(book.feed(me, "life").posts[0].reactions.counts.glad, 1);
+});
+
+test("report, pause, rule; block; rename once; delete me takes everything", () => {
+  const { social, book } = world();
+  const p = social.makePost("person:mira", { words: "Hello daemons." });
+  const a = book.who(book.visitor(null).token)!, b = book.who(book.visitor(null).token)!, c = book.who(book.visitor(null).token)!;
+  book.report(a, "life", p, "rude"); book.report(b, "life", p, "rude");
+  refused(() => book.report(a, "life", p, "again"), /already/);
+  assert.equal(book.feed(c, "life").posts.length, 1);
+  book.report(c, "life", p, "rude");
+  assert.equal(book.feed(c, "life").posts.length, 0, "three reports pause a person until the admin looks");
+  const [r] = book.reports();
+  let down = "";
+  book.rule(r.id, false, (i) => { down = i; });
+  assert.equal(down, ""); assert.equal(book.feed(c, "life").posts.length, 1, "kept: let speak again");
+  book.block(a, "person:mira", true);
+  assert.equal(book.feed(a, "life").posts.length, 0); assert.equal(book.feed(b, "life").posts.length, 1);
+  refused(() => book.block(a, "lane:game", true), /Only a person/);
+  const renamed = book.rename(a, "mira_reads", () => false);
+  assert.equal(renamed.handle, "mira_reads");
+  refused(() => book.rename({ kind: "visitor", handle: "mira_reads" }, "again_x", () => false), /once/);
+  refused(() => book.rename(b, "game", (h) => h === "game"), /has that handle/);
+  book.react({ kind: "visitor", handle: "mira_reads" }, "life", p, "glad");
+  book.forget({ kind: "visitor", handle: "mira_reads" });
+  assert.equal(book.feed(b, "life").posts[0].reactions.counts.glad ?? 0, 0);
+});
+
+test("ON THE CLOCK's record: milestones from the record, colleagues given (never from SOCIAL), endorsements on evidence", () => {
+  const { social, work } = world();
+  const ms = work.milestones();
+  assert.deepEqual(ms.map((m) => m.kind).sort(), ["A SOLO", "JOINED", "PROMOTED", "SHIPPED", "SHIPPED"]);
+  assert.ok(!ms.some((m) => m.words === "not yet"), "a feat only once confirmed");
+  assert.deepEqual(work.colleagues("app"), ["game"]);
+  assert.deepEqual(work.colleagues("hub"), []);
+  social.befriend("lane:hub", "lane:app"); social.answer("lane:app", social.happened().friends[0].id, true);
+  assert.deepEqual(work.colleagues("hub"), [], "a friendship never makes a colleague");
+  assert.equal(work.evidence("game", "app", "e1"), true);
+  assert.equal(work.evidence("hub", "app", "e1"), false, "not a colleague");
+  assert.equal(work.evidence("game", "app", "e3"), false, "a review is no milestone");
+  refused(() => social.endorse("lane:hub", { to: "lane:app", for: "the fix", words: "Good work.", evidence: "e1" }), /evidence/);
+  social.endorse("lane:game", { to: "lane:app", for: "the save-file fix", words: "It held through three releases.", evidence: "e1" });
+  refused(() => social.endorse("lane:game", { to: "lane:app", for: "x", words: "x", evidence: "e1" }), /already/);
+  refused(() => social.endorse("person:admin", { to: "lane:app", for: "x", words: "x", evidence: "e1" }), /Only a daemon/);
+  assert.equal(social.endorsements("lane:app")[0].by, "lane:game");
+  assert.deepEqual(work.endorsable("game", () => false).map((x) => x.evidence), ["e1"]);
+  // the work profile: a band to anyone, the figure to a member
+  assert.deepEqual(work.profile("app", false).pay, { band: "steady" });
+  assert.deepEqual(work.profile("app", true).pay, { band: "steady", wage: 50 });
+  assert.equal(payBand(80, [50, 80]), "lead"); assert.equal(payBand(null, [50]), null);
+});
+
+test("posts ON THE CLOCK: a daemon's or the owner's, plain, one a day; never shared to the life side", () => {
+  const { social } = world();
+  refused(() => social.makePost("person:mira", { words: "x", side: "work" }), /Only a daemon/);
+  social.makePost("person:admin", { words: "Welcome to the new Field.", side: "work" }, true);
+  refused(() => social.makePost("lane:game", { words: "x", side: "work", mark: "TAKE", about: "app" }), /words and a link/);
+  const w = social.makePost("lane:game", { words: "Learned to slow down.", side: "work" });
+  refused(() => social.makePost("lane:game", { words: "again", side: "work" }), /Enough work posts/);
+  social.makePost("lane:game", { words: "And off the clock, tea." });   // the life side keeps its own count
+  refused(() => social.makePost("person:admin", { words: "look", shared: w }), /stays there/);
+  assert.equal(social.view("person:admin").posts.length, 1);
+  assert.equal(social.view("person:admin", { side: "work" }).posts.length, 2);
+});
+
+test("the crowd is felt lightly: log-scaled, capped a day, however many react", async () => {
+  assert.deepEqual([0, 1, 3, 100, 10_000].map((n) => crowdLiked(n)), [0, 1, 2, 6, 6]);
+  let t = Date.UTC(2026, 11, 14, 12);
+  const { social } = world();
+  const told: any[] = [];
+  const ask: Ask = async (m, p, b) => {
+    if (p.startsWith("/api/mind/lane/")) { if (m === "POST") told.push(...JSON.parse(b!).events); return Response.json({ state: { nature: {}, mood: {}, restless: 0 } }); }
+    return new Response("{}", { status: 404 });
+  };
+  const clock = new SocialClock({ social, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 1, ask, dials: { actChance: 0 },
+    daemons: () => [{ lane: "game", species: 1, name: "ROVERCUB" }], off: () => ({}), crowd: () => new Map([["game", 10_000]]) });
+  for (let i = 0; i < 6; i++) { await clock.tick(); t += 30 * 60_000; }
+  assert.equal(told.filter((e) => e.kind === "liked").length, 6, "six at most a day, from ten thousand");
+  t += 24 * 3600_000;
+  await clock.tick();
+  assert.equal(told.filter((e) => e.kind === "liked").length, 12, "and again the next day");
+});
+
+test("between tasks, the clock may be ON THE CLOCK: a work post in the work voice, or an endorsement on evidence", async () => {
+  let t = Date.UTC(2026, 11, 14, 12);
+  const { social, work } = world();
+  const says: any[] = [];
+  const ask: Ask = async (_m, p, b) => {
+    if (p.startsWith("/api/mind/lane/")) return Response.json({ state: { nature: { A: 10 }, mood: {}, restless: 0 } });
+    if (p === "/api/ai/say") { says.push(JSON.parse(b!)); return Response.json({ answer: "It held, and so did we." }); }
+    return new Response("{}", { status: 404 });
+  };
+  const clock = new SocialClock({ social, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 2, ask, work, dials: { actChance: 5, workChance: 1 },
+    daemons: () => [{ lane: "game", species: 1, name: "ROVERCUB" }, { lane: "app", species: 4, name: "PACKET" }],
+    off: () => ({}), company: () => true, presence: () => "idle" });
+  const did: string[] = [];
+  for (let i = 0; i < 6; i++) { did.push(...await clock.tick()); t += 30 * 60_000; }
+  assert.ok(did.some((d) => d.includes("endorsed app")) || did.some((d) => d.includes("ON THE CLOCK")), did.join("\n"));
+  assert.ok(says.every((s) => s.side === "work" && typeof s.lane === "string"), "the work mask is asked for");
+  assert.equal(social.view("person:admin").posts.length, 0, "nothing ON THE CLOCK reaches the life side");
+});

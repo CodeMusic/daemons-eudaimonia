@@ -34,9 +34,11 @@ export type ClockDials = {
   ignoredHours: number;      // a post with nothing after this long was ignored
   betweenTasks: number;      // the chance's share between tasks (on duty, not at work), against off duty's whole
   mostChance: number;        // the most a tick's chance can be, however strong the impulse
+  workChance: number;        // DAEBOOK: between tasks, of a tick it acts, how often it is ON THE CLOCK (a work post or an endorsement)
+  crowdMost: number;         // DAEBOOK card E: the crowd's "liked" a lane may feel in a day, at most (each glad +0.5, belonging +0.5)
 };
 export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12,
-                                   betweenTasks: 0.5, mostChance: 0.9 };
+                                   betweenTasks: 0.5, mostChance: 0.9, workChance: 0.3, crowdMost: 6 };
 
 /** where a lane's daemon is, for SOCIAL (impulses design, section 2): at work it focuses, between tasks or off duty it may look */
 export type Duty = "work" | "between" | "off";
@@ -238,6 +240,15 @@ export function homeHour(at: number, zone: string): number {
 }
 export const quiet = (hour: number, d: ClockDials) => d.quietFrom <= d.quietTo ? hour >= d.quietFrom && hour < d.quietTo : hour >= d.quietFrom || hour < d.quietTo;
 
+/** what the clock reads of ON THE CLOCK's record (worklife.ts) */
+export type WorkRecord = {
+  colleagues(lane: string): string[];
+  endorsable(from: string, already: (to: string, evidence: string) => boolean): { to: string; evidence: string; what: string }[];
+  milestones(): { lane: string | null; at: string; words: string; kind: string }[];
+};
+/** the crowd's reactions over a day as "liked" events (card E: log-scaled, capped): `log2(1 + n)`, at most `most` */
+export const crowdLiked = (n: number, most = 6) => (n <= 0 ? 0 : Math.min(most, Math.floor(Math.log2(1 + n))));
+
 export type ClockOptions = {
   social: Social;
   daemons(): LaneDaemon[];
@@ -257,6 +268,10 @@ export type ClockOptions = {
   dials?: Partial<ClockDials>;
   /** E-108: a kind word a lane's daemon got at work lately (RESONANCE's SOLOS), which it may post about once */
   kudos?: ((lane: string) => string | null) | null;
+  /** DAEBOOK stage 3: ON THE CLOCK's record (worklife.ts): what a daemon may post about at work, and endorse a colleague for */
+  work?: WorkRecord | null;
+  /** DAEBOOK card E: the crowd's reactions (visitors in the app) to each lane's things since a time, felt lightly */
+  crowd?: ((since: number) => Map<string, number>) | null;
   now?: () => number;
   seed?: number;
   say?: (line: string) => void;
@@ -273,6 +288,7 @@ export class SocialClock {
   private readonly checked = new Map<string, string>();     // away id -> the last day it checked in (or "back")
   private running = false;
   private readonly told = new Set<string>();                // E-108: the SOLOS already posted about
+  private readonly crowdFelt = new Map<string, number[]>(); // DAEBOOK card E: lane -> when each crowd "liked" was felt
 
   constructor(o: ClockOptions) {
     this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now;
@@ -292,8 +308,10 @@ export class SocialClock {
                             : await this.hub("GET", `/api/mind/lane/${d.lane}?species=${d.species}`, null, 15_000);
     return r?.state ? mindOf(r.state) : QUIET;
   }
-  private async words(d: LaneDaemon, how: string, about: string, tokens: number): Promise<string | null> {
-    const r = await this.hub("POST", "/api/ai/say", { species: d.species, nickname: d.name, how, about, tokens, patient: true }, 120_000);
+  private async words(d: LaneDaemon, how: string, about: string, tokens: number, side: "life" | "work" = "life"): Promise<string | null> {
+    // ON THE CLOCK the hub puts on the daemon's work mask (companion psyche/mask.ts): the same mind, leaning to its C and A
+    const r = await this.hub("POST", "/api/ai/say", { species: d.species, nickname: d.name, how, about, tokens, patient: true,
+                                                      ...(side === "work" ? { side, lane: d.lane } : {}) }, 120_000);
     return typeof r?.answer === "string" && r.answer.trim() ? r.answer.trim() : null;
   }
   /** a picture, asked of the hub and fetched once painted; its id, or null */
@@ -327,6 +345,14 @@ export class SocialClock {
       // 1. the feed feels back
       const felt = feelings(this.o.social.happened(), this.since, now, this.seen, this.d.ignoredHours);
       this.since = now;
+      // DAEBOOK card E: the crowd outside the house, felt lightly -- a day's reactions as log2(1 + n) "liked", capped a day
+      if (this.o.crowd) for (const [lane, n] of this.o.crowd(now - DAY)) {
+        const had = (this.crowdFelt.get(lane) ?? []).filter((t) => now - t < DAY), owed = crowdLiked(n, this.d.crowdMost) - had.length;
+        if (owed <= 0) continue;
+        const events = Array.from({ length: owed }, () => ({ kind: "liked", at: now, why: "people outside the house liked what I posted" }));
+        felt.set(lane, [...(felt.get(lane) ?? []), ...events]);
+        this.crowdFelt.set(lane, [...had, ...events.map(() => now)]);
+      }
       const minds = new Map<string, Mind>();
       for (const [lane, events] of felt) { const d = byLane.get(lane); if (d) minds.set(lane, await this.mind(d, events)); }
       // 2. the night is quiet
@@ -340,7 +366,9 @@ export class SocialClock {
         const unread = this.o.social.inbox(`lane:${d.lane}`).unread;
         if (this.rnd() >= chanceOf(this.d, m, unread, duty(d))) continue;
         if (unread) this.o.social.markSeen(`lane:${d.lane}`);   // it looked: its alerts are read
-        const what = await this.act(d, m).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
+        // DAEBOOK: between tasks it may be ON THE CLOCK instead (a work post, or an endorsement on evidence); never off duty
+        const atWork = duty(d) === "between" && !!this.o.work && !!this.o.ask && this.rnd() < this.d.workChance;
+        const what = await (atWork ? this.workAct(d, m) : this.act(d, m)).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
         if (what) did.push(`${d.lane}: ${what}`);
       }
       return did;
@@ -454,6 +482,33 @@ export class SocialClock {
       }
       default: return null;
     }
+  }
+
+  /** ON THE CLOCK (DAEBOOK stage 3): an endorsement of a colleague, on evidence the record holds, or one work post a day.
+   *  What it is about and what it stands on are code's; the words are the daemon's, in its work mask */
+  private async workAct(d: LaneDaemon, m: Mind): Promise<string | null> {
+    const me = `lane:${d.lane}`, s = this.o.social, w = this.o.work!, now = this.now();
+    const already = (to: string, ev: string) => s.endorsements(`lane:${to}`).some((e) => e.by === me && e.evidence === ev);
+    const can = w.endorsable(d.lane, already).filter((x) => this.o.daemons().some((y) => y.lane === x.to));
+    const NO = "Plain words, no hashtags, no emoji, no quotation marks. Never write the word 'demon'.";
+    if (can.length && this.rnd() < 0.35 + m.nature.A / 40) {
+      const x = can[Math.floor(this.rnd() * Math.min(can.length, 5))], name = this.o.daemons().find((y) => y.lane === x.to)!.name;
+      const said = await this.words(d, `You are at work. Write ONE or two sentences endorsing a colleague, ${name}, for what they did. Say what it ` +
+        `meant to you or the team, in your own way. ${NO}`, `What they did: ${x.what.slice(0, 400)}`, 100, "work");
+      if (!said) return null;
+      const id = s.endorse(me, { to: `lane:${x.to}`, for: x.what.replace(/\s+/g, " ").slice(0, 60), words: readPost(said).words.slice(0, 400), evidence: x.evidence });
+      return `endorsed ${x.to} (${id})`;
+    }
+    const mine = w.milestones().filter((x) => x.lane === d.lane && now - Date.parse(x.at) < 7 * DAY);
+    const mates = w.colleagues(d.lane).flatMap((l) => { const h = s.profile(`lane:${l}`).handle; return h ? [`@${h}`] : []; });
+    const topic = mine.length && this.rnd() < 0.6 ? `something you did at work this week: ${mine[0].words}`
+      : mates.length && this.rnd() < 0.5 ? `thanks to a colleague (${mates[Math.floor(this.rnd() * mates.length)]}) for something they helped with`
+      : "one thing you learned at work this week";
+    const said = await this.words(d, `You are at work, between tasks, writing a short post for your colleagues: one to three sentences about ${topic}. ` +
+      `If you thank a colleague, write their @handle as given. Nothing private: no pay, no reviews, nobody's time off. ${NO}`, `Your colleagues: ${mates.join(" ") || "none yet"}`, 120, "work");
+    if (!said) return null;
+    const id = s.makePost(me, { words: readPost(said).words.slice(0, 1200) || "Back to it.", side: "work" });
+    return `posted ON THE CLOCK ${id}`;
   }
 
   /** a trip, if one is due: booked (where, and its SPEND for the AWAY), a check-in a day while away, a post on the way home */
