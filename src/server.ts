@@ -172,7 +172,8 @@ import type { Play } from "./play_server.ts";   // E-66
 import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
-import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
+import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
+import type { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
@@ -250,6 +251,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         adhocPy?: RunOneOne | null;   // E-101
                         latent?: Latent | null;   // E-102
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
+                        /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -899,6 +901,9 @@ export function makeServer(o: Options): Server {
     if (path === "/api/private-merges/count" && method === "GET") return json(res, { count: o.merges?.count() ?? 0 });   // E-24: anyone, how many
     if (!who) throw new Refused("Sign in first.", 401);
     const me = who.account;
+    // THE MANIFOLD WORKSPACE's viewer (share.ts): who, an admin or not, and a lane's Field from HR
+    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin, employers: [] as string[],
+      fields: a.kind === "agent" && o.hr ? o.hr.view(false).people.filter((p) => p.lane === a.name && p.field).map((p) => String(p.field)) : [] });
 
     if (path === "/api/password" && method === "POST") {
       checking(client);
@@ -1191,6 +1196,37 @@ export function makeServer(o: Options): Server {
     }
     // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
     // already keeps -- nothing here is written. Signed in, and not a HOST.
+    // DOCS (d-Suite stage 3, docs.ts): every route asks share.ts's mayOpen through docs.ts; a lane's agent by its key too
+    if (path === "/api/workspace/docs" || path.startsWith("/api/workspace/docs/")) {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.docs) throw new Refused("This site keeps no DOCS.", 503);
+      const v = viewerOf(me), rest = path.slice("/api/workspace/docs".length);
+      if (rest === "" && method === "GET") return json(res, { docs: o.docs.list(v, url.searchParams.get("folder") ?? undefined) });
+      if (rest === "" && method === "POST") return json(res, { handle: o.docs.make(v, body) });
+      const m = /^\/(DOC-\d+)(\/history)?$/.exec(rest);
+      if (!m) return notFound(res);
+      const h = m[1], d = o.docs;
+      if (m[2]) return method === "GET" ? json(res, { history: d.history(v, h) }) : notFound(res);
+      if (method === "GET") return json(res, { doc: d.read(v, h) });
+      if (method !== "POST") return notFound(res);
+      const block = String(body.block ?? "");
+      switch (body.do) {
+        case "hold": return json(res, d.hold(v, h, block));
+        case "release": d.release(v, block); break;
+        case "edit": return json(res, { ...d.edit(v, h, block, body), doc: d.read(v, h) });
+        case "add": d.add(v, h, body); break;
+        case "remove": d.remove(v, h, block); break;
+        case "move": d.move(v, h, block, body.after); break;
+        case "suggest": d.suggest(v, h, block, String(body.text ?? "")); break;
+        case "accept": case "decline": d.decide(v, h, String(body.suggestion ?? ""), body.do === "accept"); break;
+        case "comment": d.comment(v, h, block, body.text); break;
+        case "rename": d.rename(v, h, body); break;
+        case "share": d.share(v, h, body.share); break;
+        case "archive": d.archive(v, h); return json(res, { archived: h });
+        default: throw new Refused("Do one of: hold, release, edit, add, remove, move, suggest, accept, decline, comment, rename, share, archive.");
+      }
+      return json(res, { doc: d.read(v, h) });
+    }
     if (path.startsWith("/api/workspace/") && method === "GET") {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       const viewer = { admin: !!me.admin, fields: !!o.fieldsUrl };
@@ -1206,13 +1242,15 @@ export function makeServer(o: Options): Server {
           if (r && r.status === 200) { try { mail = unread(JSON.parse(String(r.data))); } catch { mail = null; } }
         }
         const fresh = items().map((i) => ({ ...i, fresh: i.rows.filter((r) => !seen.has(r.id)) }));
-        return json(res, { tabs: tabsFor(viewer), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }) });
+        return json(res, { tabs: tabsFor(viewer, o.docs ? { docs: true } : {}), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+                           docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
       }
       if (path === "/api/workspace/search") {
         const q = (url.searchParams.get("q") ?? "").slice(0, 200);
         const more = items().flatMap((i) => i.rows.map((r) => ({ group: ITEMS[i.kind].name, title: [r.field, r.covers || r.long].filter(Boolean).join(" · ") || ITEMS[i.kind].one,
                                                                text: `${ITEMS[i.kind].one}, ${r.long}`, href: r.href.startsWith("#") ? `/dashboard${r.href}` : r.href })));
-        return json(res, { hits: search(q, o.help?.entries() ?? [], more) });
+        const docs = (o.docs?.list(viewerOf(me)) ?? []).map((x) => ({ group: "DOCS", title: x.title, text: `${x.handle}${x.folder ? `, in ${x.folder}` : ""}`, href: `/workspace/#doc=${x.handle}` }));
+        return json(res, { hits: search(q, o.help?.entries() ?? [], [...docs, ...more]) });
       }
       return notFound(res);
     }

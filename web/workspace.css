@@ -14,3 +14,20 @@
 .ws-hit:hover { border-color: var(--dim); }
 .ws-tabs .chip { display: inline-block; border: 1px solid var(--line); background: var(--raised); color: var(--text); text-decoration: none; font-size: 13px; padding: 6px 12px; }
 .ws-tabs .chip:hover { border-color: var(--dim); }
+/* DOCS (d-Suite stage 3) */
+.ws-docs { max-width: 820px; margin: 0 auto; }
+.ws-new { display: flex; gap: 8px; margin-bottom: 16px; }
+.ws-new input { flex: 1; }
+.ws-title { margin-bottom: 4px; }
+.ws-b { margin: 10px 0 14px; }
+.ws-block { width: 100%; resize: vertical; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 10px; font: inherit; }
+.ws-block:focus { border-color: var(--accent); outline: none; }
+.ws-heading { font-size: 22px; font-weight: 700; }
+.ws-quote { border-left: 3px solid var(--accent); font-style: italic; }
+.ws-table, .ws-list.ws-block { font-family: ui-monospace, monospace; }
+.ws-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0; font-size: 13px; }
+.ws-tools select { width: auto; font-size: 12px; padding: 2px 6px; }
+.ws-sug { border: 1px dashed var(--accent); border-radius: 8px; padding: 8px 12px; margin: 6px 0; }
+.ws-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ws-comment { margin: 4px 0 4px 12px; font-size: 14px; }
+.ws-dialog { min-width: 360px; }

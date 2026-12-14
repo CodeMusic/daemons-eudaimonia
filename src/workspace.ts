@@ -12,7 +12,7 @@ export const TABS: readonly Tab[] = [
   { id: "chat", name: "CHAT", line: "The Fields: one daemon, a team, or all of them", open: "/fields/", built: true, fields: true },
   { id: "meet", name: "MEET", line: "CEREMONIES: SyncUps, ShowCases, 1:1s, PARALLAX", open: "/dashboard#ceremonies", built: true },
   { id: "calendar", name: "CALENDAR", line: "Shifts, ceremonies, time away, paydays and cycles", built: false },
-  { id: "docs", name: "DOCS", line: "Documents, written together", built: false },
+  { id: "docs", name: "DOCS", line: "Documents, written together", open: "/workspace/#docs", built: false },
   { id: "sheets", name: "SHEETS", line: "Tables that count", built: false },
   { id: "decks", name: "DECKS", line: "Slides to show", built: false },
   { id: "drive", name: "DRIVE", line: "THE HOARD's MANIFOLD share", built: false },
@@ -22,9 +22,10 @@ export const TABS: readonly Tab[] = [
 
 export type Viewer = { admin: boolean; fields: boolean };
 
-/** the tabs this viewer has: built ones, the admin's to an admin, the Fields' only where this site has Fields */
-export function tabsFor(v: Viewer, tabs: readonly Tab[] = TABS): Tab[] {
-  return tabs.filter((t) => t.built && (!t.admin || v.admin) && (!t.fields || v.fields));
+/** the tabs this viewer has: built ones (and those this site keeps: `kept`), the admin's to an admin, the Fields' only
+ *  where this site has Fields */
+export function tabsFor(v: Viewer, kept: Record<string, boolean> = {}, tabs: readonly Tab[] = TABS): Tab[] {
+  return tabs.filter((t) => (t.built || kept[t.id]) && (!t.admin || v.admin) && (!t.fields || v.fields));
 }
 
 export type CeremonyItem = { kind: string; name: string; one: string; fresh: { id: string; cycle: string; long: string; covers: string; when: string; href: string; field?: string }[] };
