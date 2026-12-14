@@ -275,6 +275,15 @@ export class School {
   }
   /** every certificate a learner holds, the house course's and their own courses' */
   certificatesOf(l: Learner) { return this.certs().filter((x) => x.fields.learner === l.who).map((x) => this.shownCert(x)); }
+  /** a lane's daemon's certificates, always shown on its work side (stage 5.1) */
+  daemonCertificates() {
+    return this.certs().filter((x) => String(x.fields.learner).startsWith("daemon:")).map((x) => ({ lane: String(x.fields.learner).slice(7), ...this.shownCert(x) }));
+  }
+  /** the courses lanes' daemons enrolled in, and when */
+  daemonEnrolments() {
+    return this.p.spaces().filter((x) => x.form?.name === LEARNING.name && x.title.startsWith("CALLOW SCHOOL: daemon:"))
+      .flatMap((x) => this.p.items(x.id, { kind: "course", archived: false }).map((c) => ({ lane: x.title.slice("CALLOW SCHOOL: daemon:".length), course: c.title, at: c.made })));
+  }
   /** a course's certificate, by its title */
   certificateFor(l: Learner, course: string) {
     const it = this.certs().find((x) => x.fields.learner === l.who && x.fields.course === course);

@@ -9,11 +9,17 @@
 //   * EVIDENCE: an endorsement (social.ts ENDORSE) stands on one milestone of the one endorsed, seen by a colleague, or on a
 //     review or consult between the two. Never a vote, never a count compared (RESONANCE's anti-goal: no rank).
 //   * PAY is a band word to anyone (card D: the figure is a member's), read from HR's salaries.
+//   * CALLOW SCHOOL (the daemon apps, stage 5): CERTIFIED (a daemon's, always), ENROLLED, TAUGHT (no learner and no subject named: a learner's subject is theirs), JOINED
+//     CALLOW SCHOOL and a rung on its teaching ladder; the profile's EMPLOYERS, CERTIFICATES and STAFF ROOM. Only the company
+//     log's RUNG, ROLE and FEAT are ever read: nothing from COMMS reaches the feed.
 //
 // Code only, no model. Every word DRAFT.
 import { unranked } from "./resonance.ts";
 
-export type Milestone = { id: string; kind: "PROMOTED" | "NEW ROLE" | "SHIPPED" | "A SOLO" | "JOINED"; lane: string | null; at: string; words: string; evidence: string };
+export type Milestone = { id: string; kind: "PROMOTED" | "NEW ROLE" | "SHIPPED" | "A SOLO" | "JOINED" | "CERTIFIED" | "ENROLLED" | "TAUGHT";
+                          lane: string | null; at: string; words: string; evidence: string };
+/** the company log's kinds a milestone is ever read from: nothing else reaches the feed, COMMS's least of all (stage 5.4) */
+export const MILESTONE_KINDS = ["RUNG", "ROLE", "FEAT"] as const;
 /** what the record holds, as worklife reads it: each a function, so a test hands in its own */
 export type WorkSource = {
   lanes: readonly string[];
@@ -35,6 +41,15 @@ export type WorkSource = {
   daysOff(lane: string): { taken: number; allowance: number | null };
   /** reviews and consults between two lanes, with the entry that shows each (later: PRAXIS's Code Review and consults) */
   pairs?(): { a: string; b: string; id: string; what: string }[];
+  /** CALLOW SCHOOL (the daemon apps, stage 5): a lane's daemon's certificates (always shown), the courses it enrolled in,
+   *  the courses it taught (no learner named), and its jobs at each employer; absent: none */
+  school?: {
+    certificates(): { lane: string; number: string; course: string; mark: number; letter: string; day: string }[];
+    enrolled(): { lane: string; course: string; at: string }[];
+    taught(): { lane: string; at: string; id: string }[];
+    jobs(lane: string): { employer: string; post: string }[];
+    staffRoom(lane: string): string[];
+  };
 };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const ROLE_NAMES: Record<string, string> = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor", "cadence-conductor": "Cadence Conductor", navigator: "Navigator" };
@@ -57,8 +72,13 @@ export class WorkLife {
     const out: Milestone[] = [];
     for (const e of this.s.entries()) {
       const lane = str(e.fields.lane) || null, when = (to: string) => e.history.filter((h) => h.to === to).map((h) => h.at);
+      if (!(MILESTONE_KINDS as readonly string[]).includes(e.kind)) continue;
+      const school = e.fields.employer === "callow";
       if (e.kind === "RUNG" && ["granted", "used", "kept"].includes(e.state ?? "")) {
-        out.push({ id: `m:${e.id}`, kind: "PROMOTED", lane, at: when("granted")[0] ?? e.at, words: `earned a rung: ${str(e.fields.rung).replace(/-/g, " ")}`, evidence: e.id });
+        out.push({ id: `m:${e.id}`, kind: "PROMOTED", lane, at: when("granted")[0] ?? e.at,
+                   words: `earned a rung${school ? " on CALLOW SCHOOL's teaching ladder" : ""}: ${str(e.fields.rung).replace(/-/g, " ")}`, evidence: e.id });
+      } else if (e.kind === "ROLE" && school) {
+        out.push({ id: `m:${e.id}`, kind: "JOINED", lane, at: e.at, words: `joined CALLOW SCHOOL as ${str(e.fields.role) === "marker" ? "a marker" : "a teacher"}`, evidence: e.id });
       } else if (e.kind === "ROLE" && e.state === "held") {
         out.push({ id: `m:${e.id}`, kind: "NEW ROLE", lane, at: e.at, words: `became ${roleName(str(e.fields.role))}`, evidence: e.id });
       } else if (e.kind === "FEAT" && e.state === "confirmed") {
@@ -71,6 +91,16 @@ export class WorkLife {
       for (const s of solos) out.push({ id: `m:solo:${lane}:${s.cycle}`, kind: "A SOLO", lane, at: s.at, words: s.words, evidence: `solo:${lane}:${s.cycle}` });
     }
     for (const lane of this.s.lanes) { const at = this.s.joined(lane); if (at) out.push({ id: `m:joined:${lane}`, kind: "JOINED", lane, at, words: "joined the company", evidence: `joined:${lane}` }); }
+    // CALLOW SCHOOL (stage 5.1): a daemon's certificate always, its enrolment, and a course it taught (no learner named)
+    const sc = this.s.school;
+    if (sc) {
+      for (const c of sc.certificates()) if (this.s.lanes.includes(c.lane))
+        out.push({ id: `m:cert:${c.number}`, kind: "CERTIFIED", lane: c.lane, at: c.day, words: `passed ${c.course} with ${c.mark} (${c.letter}), certificate ${c.number}`, evidence: `cert:${c.number}` });
+      for (const e of sc.enrolled()) if (this.s.lanes.includes(e.lane))
+        out.push({ id: `m:enrolled:${e.lane}:${e.course}`, kind: "ENROLLED", lane: e.lane, at: e.at, words: `enrolled in ${e.course} at CALLOW SCHOOL`, evidence: `enrolled:${e.lane}:${e.course}` });
+      for (const t of sc.taught()) if (this.s.lanes.includes(t.lane))
+        out.push({ id: `m:taught:${t.id}`, kind: "TAUGHT", lane: t.lane, at: t.at, words: "taught a course at CALLOW SCHOOL", evidence: `taught:${t.id}` });
+    }
     return out.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   }
 
@@ -114,6 +144,10 @@ export class WorkLife {
       pay: { band: payBand(wage, this.s.wages()), ...(member ? { wage } : {}) },
       timeOff: { taken: off.taken, allowance: off.allowance },
       milestones: ms.slice(0, 20),
+      // stage 5.2: a badge for each employer, the certificates, and the school's staff room as a second circle, given
+      employers: [{ employer: "MANIFOLD", post: roleName(role) }, ...(this.s.school?.jobs(lane) ?? []).filter((j) => j.employer !== "MANIFOLD")],
+      certificates: (this.s.school?.certificates() ?? []).filter((c) => c.lane === lane).map(({ lane: _, ...c }) => c),
+      staffRoom: unranked((this.s.school?.staffRoom(lane) ?? []).filter((l) => l !== lane)),
     };
   }
 }

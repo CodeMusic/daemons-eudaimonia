@@ -84,6 +84,12 @@ export class Courses {
   }
   private asking(c: Item) { return /:(asking)$/.test(String(c.fields.tutor ?? "")); }
 
+  /** every member's course and its teacher, for the teacher's TAUGHT milestone (stage 5.1): no learner, no subject */
+  taught(): { teacher: number; at: string; id: string }[] {
+    return this.p.spaces().filter((x) => x.form?.name === LEARNING.name).flatMap((x) => this.p.items(x.id, { kind: "course", archived: false }))
+      .filter((c) => c.fields.subject !== this.o.house && this.kids(c.id, "module").length)
+      .map((c) => ({ teacher: this.teacherOf(c).id, at: c.made, id: c.id }));
+  }
   // ---- reading -------------------------------------------------------------------------------------------------------
   courses(l: Learner) {
     if (!isMember(l)) return [];

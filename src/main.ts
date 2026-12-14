@@ -55,6 +55,7 @@ import { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
 import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { DaemonStudy } from "./daemon_study.ts";   // the daemon apps 5.3: the daemons learn, in their own time
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
@@ -277,6 +278,15 @@ const workLife = new WorkLife({
   wage: (r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? null,
   wages: () => SALARIED.map((r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? 0),
   daysOff: (l) => { const d = companyLog.daysOff(l); return { taken: d.taken, allowance: d.allowance }; },
+  // the daemon apps, stage 5: CALLOW SCHOOL's record on the work side (read when asked, so the school, made below, is there)
+  school: {
+    certificates: () => school.daemonCertificates(),
+    enrolled: () => school.daemonEnrolments(),
+    taught: () => { const byId = new Map([...accounts.agents()].flatMap(([lane, id]) => (id == null ? [] : [[id, lane] as const])));
+                    return courses.taught().flatMap((t) => { const lane = byId.get(t.teacher); return lane ? [{ lane, at: t.at, id: t.id }] : []; }); },
+    jobs: (l) => { const j = companyLog.job(l); return j ? [{ employer: "CALLOW SCHOOL", post: j.post }] : []; },
+    staffRoom: (l) => { const all = companyLog.staff("callow").flatMap((x) => (x.lane ? [x.lane] : [])); return all.includes(l) ? all : []; },
+  },
 });
 const dbdb = new DatabaseSync(join(data, "daebook.sqlite"));
 dbdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
@@ -321,6 +331,7 @@ const socialClock = new SocialClock({
   kudos: (lane) => resonance.kudos(lane),   // E-108: a SOLO from the LINER NOTES, posted about once
   work: workLife,   // DAEBOOK stage 3: ON THE CLOCK between tasks, and endorsements on evidence
   crowd: (since) => daebook.crowdSince(since),   // DAEBOOK card E: the crowd's reactions, felt lightly
+  study: new DaemonStudy(school),   // the daemon apps 5.3: off duty, a daemon drawn to it takes CALLOW SCHOOL's house course
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
 });
