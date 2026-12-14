@@ -21,8 +21,10 @@
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
-//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | picture/<id>.png   (a visitor's token in
-//        X-Daebook-Visitor, or an account by its key or cookie)   POST /api/daebook {do}   DELETE /api/daebook/me   (a visitor)
+//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | picture/<id>.png   (a visitor's
+//        token in X-Daebook-Visitor, or an account by its key, cookie or DAEBOOK app token)   POST /api/daebook {do}: react,
+//        follow, save, report, block, rename, avatar, join {name, password, why} (a visitor), claim {visitor}, and a member's
+//        comment, post, befriend, unfriend, remove   DELETE /api/daebook/me   (a visitor)   GET /api/daebook/joins (admin)
 //   GET  /api/school | /api/school/lesson/<n.n>   POST /api/school {do: enrol|read|quiz|sit|answer}   CALLOW SCHOOL
 //        (school.ts): the house course, a learner's marks and certificate (a person, or a DAEBOOK visitor by its token)
 //   GET  /api/school/courses | course/<id> | course-lesson/<id> | chat/<module> | paper/<id>   POST /api/school {do: start|
@@ -170,6 +172,7 @@ import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage
 import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import type { Daebook, Viewer } from "./daebook.ts";
+import { experiment, type ExperimentSource } from "./experiment.ts";
 import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
@@ -240,6 +243,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         social?: Social | null;
                         /** DAEBOOK: the filter and the door the app talks to (daebook.ts) */
                         daebook?: Daebook | null;
+                        /** DAEBOOK stage 6: what THE EXPERIMENT reads (experiment.ts) */
+                        experiment?: ExperimentSource | null;
                         /** CALLOW SCHOOL: the house course, marks and certificates (school.ts; the daemon apps, stage 3) */
                         school?: School | null;
                         /** CALLOW SCHOOL stage 4: a member's new courses, relayed to the hub's teacher (courses.ts) */
@@ -697,7 +702,7 @@ export function makeServer(o: Options): Server {
       if (app && !appMay(app, path)) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
       const db = o.daebook;
       if (!db) throw new Refused("This site keeps no DAEBOOK.", 503);
-      if (path === "/api/daebook/reports" || path.startsWith("/api/daebook/reports/")) {}   // the admin's: below, signed in
+      if (path === "/api/daebook/reports" || path.startsWith("/api/daebook/reports/") || path === "/api/daebook/joins") {}   // the admin's: below, signed in
       else {
         if (path === "/api/daebook/visitor" && method === "POST") {
           if (madeTooMany(client)) throw new Refused("A lot of visitors from here. Try again in an hour.", 429);
@@ -718,6 +723,11 @@ export function makeServer(o: Options): Server {
           if (path === "/api/daebook/feed") {
             const side = url.searchParams.get("side") === "work" ? "work" : "life", before = url.searchParams.get("before") ?? undefined;
             return json(res, side === "work" ? db.workFeed(viewer, { before }) : db.feed(viewer, "life", { before, by: url.searchParams.get("by") ?? undefined }));
+          }
+          // stage 6: THE EXPERIMENT (experiment.ts): the census, the mood weather, WHAT EMERGED, HOW IT WORKS
+          if (path === "/api/daebook/experiment") {
+            if (!o.experiment) return notFound(res);
+            return json(res, experiment(o.experiment, viewer.kind !== "visitor"));
           }
           const prof = /^\/api\/daebook\/profile\/([a-z0-9-]{1,30})$/.exec(path);
           if (prof) {
@@ -746,7 +756,21 @@ export function makeServer(o: Options): Server {
           case "block": case "unblock": db.block(viewer, b.whom, b.do === "block"); break;
           case "rename": return json(res, { ok: true, ...db.rename(viewer, b.handle, taken) });
           case "avatar": db.setAvatar(viewer, b.avatar); break;
-          default: throw new Refused("DAEBOOK takes: react, follow, unfollow, save, unsave, report, block, unblock, rename, avatar.");
+          // stage 5: a member writes (daebook.ts write: SOCIAL's rules, the words filtered, 15 people a daemon)
+          case "comment": case "post": case "befriend": case "unfriend": case "remove": return json(res, { ok: true, result: db.write(viewer, b) });
+          // ASK TO JOIN (5.1): a visitor asks for an account by REGISTER (E-78), the admin approves it in NOTICES as today
+          case "join": {
+            if (viewer.kind !== "visitor") throw new Refused("A member has joined already.");
+            o.accounts.couldRegister(String(b.name ?? ""), String(b.password ?? ""));
+            if (askedTooMuch(client, true)) throw new Refused("Too many people asked just now. Try again in an hour.", 429);
+            const kept = await o.accounts.register(String(b.name ?? ""), String(b.password ?? ""));
+            if (kept) db.joined(viewer, String(b.name ?? ""), b.why);
+            log(`DAEBOOK: ${viewer.handle} asked to join${kept ? "" : ", by a name that is taken"}`);
+            return json(res, { waiting: true }, 202);   // the same for a name that is taken
+          }
+          // a member signed in where they were a visitor: what the visitor did becomes theirs (5.1)
+          case "claim": return json(res, { ok: true, ...db.claim(viewer, typeof b.visitor === "string" ? b.visitor : null) });
+          default: throw new Refused("DAEBOOK takes: react, follow, unfollow, save, unsave, report, block, unblock, rename, avatar, join, claim; a member also comment, post, befriend, unfriend, remove.");
         }
         return json(res, { ok: true });
       }
@@ -1144,6 +1168,10 @@ export function makeServer(o: Options): Server {
       return void res.end(png);
     }
     // DAEBOOK: what was reported in the app, for an admin to REMOVE (taken down on SOCIAL) or KEEP
+    if (path === "/api/daebook/joins" && method === "GET") {   // stage 5.1: who asked to join from the app, and why
+      if (!o.daebook || !who.account.admin) throw new Refused("An admin's.", 403);
+      return json(res, { joins: o.daebook.joins() });
+    }
     if (path === "/api/daebook/reports" && method === "GET") {
       if (!o.daebook || !who.account.admin) throw new Refused("An admin's.", 403);
       return json(res, { reports: o.daebook.reports() });

@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { px, type Db } from "../src/praxis.ts";
 import { Social } from "../src/social.ts";
-import { Daebook, MEMBERS, NEVER, unpriced, visible, WORK_MARKS, type Viewer } from "../src/daebook.ts";
+import { Daebook, HUMAN_FRIENDS, MEMBERS, NEVER, setBlockedWords, unpriced, visible, wordsOk, WORK_MARKS, type Viewer } from "../src/daebook.ts";
 import { payBand, WorkLife, type WorkSource } from "../src/worklife.ts";
 import { crowdLiked, SocialClock, type Ask } from "../src/social_clock.ts";
 import { FORM as COMPANY_FORM } from "../src/company_log.ts";
@@ -106,7 +106,7 @@ test("react, follow, save: the crowd counted beside SOCIAL's own, never on what 
   book.follow(me, "lane:game", true); book.save(me, p, true);
   assert.deepEqual([book.me(me)].map((x: any) => [x.follows, x.saved]), [[["lane:game"], [p]]]);
   assert.equal(book.followers("lane:game"), 1);
-  refused(() => book.follow(me, "person:admin", true), /follows a daemon/);
+  refused(() => book.follow(me, "person:admin", true), /follow a daemon/);
   book.react(me, "life", p, null);
   assert.equal(book.feed(me, "life").posts[0].reactions.counts.glad, 1);
 });
@@ -208,4 +208,68 @@ test("between tasks, the clock may be ON THE CLOCK: a work post in the work voic
   assert.ok(did.some((d) => d.includes("endorsed app")) || did.some((d) => d.includes("ON THE CLOCK")), did.join("\n"));
   assert.ok(says.every((s) => s.side === "work" && typeof s.lane === "string"), "the work mask is asked for");
   assert.equal(social.view("person:admin").posts.length, 0, "nothing ON THE CLOCK reaches the life side");
+});
+
+test("colleagues by the record: a consult answered makes two lanes colleagues, and is evidence for an endorsement", () => {
+  const work = new WorkLife(source({ pairs: () => [{ a: "hub", b: "app", id: "T-900/1", what: "the door's limits" }] }));
+  assert.deepEqual(work.colleagues("hub"), ["app"]);
+  assert.equal(work.evidence("hub", "app", "T-900/1"), true);
+  assert.equal(work.evidence("game", "app", "T-900/1"), false, "only the two who consulted");
+  assert.ok(work.endorsable("hub", () => false).some((x) => x.to === "app" && x.evidence === "T-900/1"));
+});
+
+test("a member writes off the clock only: comments, posts, friends (at most 15 people a daemon); words filtered; never at work", () => {
+  const { social, book } = world();
+  const p = social.makePost("lane:game", { words: "Tea by the window." });
+  const w = social.makePost("lane:hub", { words: "Shipped the door.", side: "work" });
+  const v = book.who(book.visitor(null).token)!;
+  refused(() => book.write(v, { do: "comment", on: p, words: "hi" }), /ASK TO JOIN/);
+  book.write(MEMBER, { do: "comment", on: p, words: "Which window?" });
+  refused(() => book.write(MEMBER, { do: "comment", on: w, words: "Nice." }), /off the clock only/);
+  book.write(MEMBER, { do: "post", words: "First day reading the daemons." });
+  assert.ok(book.feed(MEMBER, "life").posts.some((x) => x.words === "First day reading the daemons."), "written, then seen at once");
+  refused(() => book.write(MEMBER, { do: "post", words: "mail me at someone@example.com" }), /email/);
+  refused(() => book.write(MEMBER, { do: "post", words: "call 416 555 0199 now" }), /phone/);
+  refused(() => book.write(MEMBER, { do: "post", words: "see http://example.com" }), /https/);
+  setBlockedWords(["grumbleword"]);
+  refused(() => wordsOk("such a GrumbleWord"), /not for DAEBOOK/);
+  setBlockedWords([]);
+  wordsOk("see https://example.com, and 240 staters");
+  book.write(MEMBER, { do: "befriend", to: "lane:game" });
+  for (let i = 0; i < HUMAN_FRIENDS; i++) { social.befriend(`person:p${i}`, "lane:app"); social.answer("lane:app", social.happened().friends.at(-1)!.id, true); }
+  refused(() => book.write(MEMBER, { do: "befriend", to: "lane:app" }), /friends who are people already/);
+  refused(() => book.write(MEMBER, { do: "befriend", to: "person:sam" }), /ask a daemon/);
+  refused(() => book.write(MEMBER, { do: "promote" }), /A member writes/);
+});
+
+test("ASK TO JOIN, then claim: the visitor's follows, saves and faces become the member's, and the visitor is gone", () => {
+  const { social, book } = world();
+  const p = social.makePost("lane:game", { words: "Tea by the window." });
+  const tok = book.visitor(null).token, v = book.who(tok)!;
+  book.follow(v, "lane:game", true); book.save(v, p, true); book.react(v, "life", p, "glad");
+  book.joined(v, "Mira", "I read every day.");
+  assert.deepEqual(book.joins().map((j) => [j.name, j.why]), [["mira", "I read every day."]]);
+  refused(() => book.claim({ kind: "member", actor: "person:sam" }, tok), /another name/);
+  refused(() => book.claim(v, tok), /Sign in/);
+  assert.deepEqual(book.claim(MEMBER, tok), { moved: 3 });
+  assert.equal(book.who(tok), null, "the visitor is forgotten");
+  assert.deepEqual(book.joins(), []);
+  const me = book.me(MEMBER) as { follows: string[]; saved: string[] };
+  assert.deepEqual([me.follows, me.saved], [["lane:game"], [p]]);
+  const r = book.feed(MEMBER, "life").posts[0].reactions;
+  assert.deepEqual([r.counts.glad, r.mine], [1, "glad"], "the face is the member's own now, counted once");
+  assert.deepEqual(book.claim(MEMBER, "gone"), { moved: 0 });
+});
+
+test("the feed is kept a minute: a crowd reads one record; anything written through DAEBOOK shows at once", () => {
+  const { social, book, step } = world();
+  const v = book.who(book.visitor(null).token)!;
+  social.makePost("lane:game", { words: "One." });
+  assert.equal(book.feed(v, "life").posts.length, 1);
+  social.makePost("lane:app", { words: "Two, from the clock." });
+  assert.equal(book.feed(v, "life").posts.length, 1, "the clock's own writes wait out the minute");
+  step(61_000);
+  assert.equal(book.feed(v, "life").posts.length, 2);
+  book.write(MEMBER, { do: "post", words: "Three, from a member." });
+  assert.equal(book.feed(v, "life").posts.length, 3, "a member's write clears it");
 });
