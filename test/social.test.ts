@@ -12,7 +12,7 @@ const refused = (fn: () => unknown, re: RegExp) => assert.throws(fn, (e: Error) 
 test("profiles: their own fields only, checked; a daemon changes each at most once a day", () => {
   let t = Date.now();
   const s = make(() => t);
-  assert.deepEqual(s.profile(PIP), { who: PIP, nickname: "", about: "", likes: [], status: "", cover: null });
+  assert.deepEqual(s.profile(PIP), { who: PIP, handle: null, nickname: "", about: "", likes: [], status: "", cover: null });
   const p = s.setProfile(PIP, { nickname: "  Pip  ", likes: ["tidy diffs", " long walks "], cover: "#AA3300", about: "Proofs before pull requests." });
   assert.deepEqual([p.nickname, p.likes, p.cover], ["Pip", ["tidy diffs", "long walks"], "#aa3300"]);
   refused(() => s.setProfile(PIP, { nickname: "Pipsqueak" }), /once a day/);

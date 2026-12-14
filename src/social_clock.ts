@@ -32,8 +32,27 @@ export type ClockDials = {
   picturesADay: number;      // pictures one daemon posts in a day, at most
   gossipChance: number;      // of a post, how often it is about another daemon (A and N bend it)
   ignoredHours: number;      // a post with nothing after this long was ignored
+  betweenTasks: number;      // the chance's share between tasks (on duty, not at work), against off duty's whole
+  mostChance: number;        // the most a tick's chance can be, however strong the impulse
 };
-export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12 };
+export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12,
+                                   betweenTasks: 0.5, mostChance: 0.9 };
+
+/** where a lane's daemon is, for SOCIAL (impulses design, section 2): at work it focuses, between tasks or off duty it may look */
+export type Duty = "work" | "between" | "off";
+export function dutyOf(hrOn: boolean, companyOn: boolean, presence: string | null): Duty {
+  if (!hrOn || !companyOn) return "off";
+  return presence === "working" ? "work" : "between";
+}
+/** the pull to look (section 3): outgoing, restless, lonely, and alerts waiting */
+export function impulse(m: Mind, unread: number): number {
+  return Math.max(0, 1 + m.nature.E / 20 + m.restless / 20 + Math.max(0, -m.mood.companionship) / 20 + Math.min(unread, 5) / 10);
+}
+/** a tick's chance that a daemon acts */
+export function chanceOf(d: ClockDials, m: Mind, unread: number, duty: Duty): number {
+  if (duty === "work") return 0;
+  return Math.min(d.mostChance, d.actChance * impulse(m, unread) * (duty === "between" ? d.betweenTasks : 1));
+}
 
 const AXES: Axis[] = ["glad", "mad", "sad", "afraid", "companionship", "belonging", "engagement", "excitement"];
 const QUIET: Mind = { nature: { O: 0, C: 0, E: 0, A: 0, N: 0 }, mood: Object.fromEntries(AXES.map((a) => [a, 0])) as Record<Axis, number>,
@@ -139,17 +158,20 @@ export function accepts(m: Mind, fromPerson: boolean, r: number): boolean {
 }
 
 /** the line a post's words are asked with (words to a model, never shown) */
-export function postAsk(d: LaneDaemon, m: Mind, o: { topic: string; mark: string | null; aboutName: string | null; picture: boolean; place: string | null }): { how: string; about: string } {
+export function postAsk(d: LaneDaemon, m: Mind, o: { topic: string; mark: string | null; aboutName: string | null; picture: boolean; place: string | null;
+                                                     friends?: { handle: string; name: string }[] }): { how: string; about: string } {
   const feel = AXES.filter((a) => Math.abs(m.mood[a]) >= 3).map((a) => `${a} ${m.mood[a] > 0 ? "high" : "low"}`).join(", ") || "even";
   const how = "Write ONE short post for a social feed, as yourself, off work. One to three sentences, plain words, no hashtags, no " +
     "emoji, no quotation marks around it. Never write the word 'demon'." +
     (o.mark === "HEARD" ? ` It passes on something you HEARD about ${o.aboutName}: say plainly that you heard it, kindly, never cruel, nothing private.` : "") +
     (o.mark === "TAKE" ? ` It is your own opinion about ${o.aboutName}: say it is your take, kindly.` : "") +
+    (o.friends?.length && !o.mark ? " If a friend belongs in it, you may name them by their handle, written exactly as given (like @name)." : "") +
     (o.picture ? " Then, on a line of its own beginning 'PICTURE:', one sentence describing the picture you post with it." : "");
   const about = [`You are ${d.name}. Your mood just now: ${feel}.`,
                  m.thought ? `On your mind: ${m.thought.why}.` : "",
                  m.causes.length ? `Lately: ${m.causes.map((c) => c.why).join("; ")}.` : "",
                  o.place ? `You are on a trip, at ${o.place}.` : "",
+                 o.friends?.length && !o.mark ? `Your friends here: ${o.friends.slice(0, 6).map((f) => `@${f.handle} (${f.name})`).join(", ")}.` : "",
                  `Write about: ${o.topic}.`].filter(Boolean).join("\n");
   return { how, about };
 }
@@ -183,8 +205,12 @@ export function feelings(h: Happened, since: number, now: number, seen: { friend
   }
   for (const c of h.comments) if (c.made >= since) {
     const on = posts.get(c.on);
-    if (on && on.by !== c.by) to(on.by, { kind: "commented-kind", at: c.made });
+    if (on && on.by !== c.by && !c.tags.includes(on.by)) to(on.by, { kind: "commented-kind", at: c.made });
   }
+  // a tag (impulses design, section 6): a person's is felt as their liking, a daemon's as a kind word, each with who
+  for (const t of [...h.posts.filter((p) => !p.gone), ...h.comments]) if (t.made >= since)
+    for (const who of t.tags) if (who !== t.by)
+      to(who, isPerson(t.by) ? { kind: "liked-by-user", at: t.made, why: `@${name(t.by)} tagged me` } : { kind: "commented-kind", at: t.made, why: `@${name(t.by)} tagged me` });
   for (const f of h.friends) {
     const was = seen.friends.get(f.id);
     seen.friends.set(f.id, f.state);
@@ -217,6 +243,10 @@ export type ClockOptions = {
   daemons(): LaneDaemon[];
   /** which lanes are on duty (company_log.ts available()); an absent lane is on */
   off(): Record<string, { on: boolean }>;
+  /** whether THE COMPANY is at work now: its working hours and the DUTY toggle (hours.ts); absent: always */
+  company?: () => boolean;
+  /** where a lane's agent is (presence.ts): "working" is at a task; absent: never at work */
+  presence?: (lane: string) => string | null;
   /** the hub (null: no words, no pictures, no mind -- the clock only reacts and answers, from a quiet mind) */
   ask: Ask | null;
   /** HR's bank and time away (company_log.ts); absent: no buying, no trips */
@@ -298,13 +328,15 @@ export class SocialClock {
       for (const [lane, events] of felt) { const d = byLane.get(lane); if (d) minds.set(lane, await this.mind(d, events)); }
       // 2. the night is quiet
       if (quiet(homeHour(now, this.o.zone), this.d)) return did;
-      // 3. each daemon off duty, in a drawn order
-      const off = this.o.off();
-      const out = daemons.filter((d) => off[d.lane] && !off[d.lane].on).sort(() => this.rnd() - 0.5);
+      // 3. each daemon not at work (between tasks, or off duty), in a drawn order (impulses design, sections 2 and 3)
+      const off = this.o.off(), companyOn = this.o.company?.() ?? true;
+      const duty = (d: LaneDaemon) => dutyOf(off[d.lane]?.on ?? true, companyOn, this.o.presence?.(d.lane) ?? null);
+      const out = daemons.filter((d) => duty(d) !== "work").sort(() => this.rnd() - 0.5);
       for (const d of out) {
         const m = minds.get(d.lane) ?? await this.mind(d);
-        const chance = this.d.actChance * (1 + m.nature.E / 20 + m.restless / 20);
-        if (this.rnd() >= chance) continue;
+        const unread = this.o.social.inbox(`lane:${d.lane}`).unread;
+        if (this.rnd() >= chanceOf(this.d, m, unread, duty(d))) continue;
+        if (unread) this.o.social.markSeen(`lane:${d.lane}`);   // it looked: its alerts are read
         const what = await this.act(d, m).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
         if (what) did.push(`${d.lane}: ${what}`);
       }
@@ -382,7 +414,11 @@ export class SocialClock {
           : likes.length && this.rnd() < 0.6 ? likes[Math.floor(this.rnd() * likes.length)] : "something small from your day away from work";
         const today = (this.painted.get(d.lane) ?? []).filter((t) => now - t < DAY);
         const picture = !mark && today.length < this.d.picturesADay && this.rnd() < 0.3 + m.nature.O / 40;
-        const ask = postAsk(d, m, { topic, mark, aboutName: about?.name ?? null, picture, place: null });
+        const handles = [...friends].filter((a) => a.startsWith("lane:")).flatMap((a) => {
+          const h = s.profile(a).handle, x = this.o.daemons().find((y) => `lane:${y.lane}` === a);
+          return h && x ? [{ handle: h, name: x.name }] : [];
+        });
+        const ask = postAsk(d, m, { topic, mark, aboutName: about?.name ?? null, picture, place: null, friends: handles });
         const said = await this.words(d, ask.how, ask.about, picture ? 200 : 140);
         if (!said) return null;
         const post = readPost(said);

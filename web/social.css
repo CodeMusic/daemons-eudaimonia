@@ -65,3 +65,6 @@
 .so-mod { display: block; margin: 6px 0 0 auto; }
 .so-edit label input[type=color] { width: 64px; }
 #social { scroll-margin-top: 120px; }
+/* impulses design: the alerts, the unread ones marked */
+.so-alerts .so-who { padding: 6px 8px; border-radius: 8px; }
+.so-unread { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
