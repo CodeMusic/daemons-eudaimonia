@@ -51,17 +51,17 @@ import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Social } from "./social.ts";   // SOCIAL
 import { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)
-import { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
+import { Drive, type Made } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
 import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
-import { SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { SocialClock, pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields, Reporting, lines } from "./company.ts";
 import { Daebook } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
-import { HOUSE_TEACHER, School, readHouse } from "./school.ts";
+import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
 import { Courses, type Teacher } from "./courses.ts";   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
 import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
 import { SALARIED } from "./hr.ts";
@@ -211,7 +211,14 @@ const docs = new Docs(new px.Praxis(wsdb as unknown as Db, { actor: "eudaimonia"
 // DRIVE: THE HOARD's MANIFOLD files on the hub, by MANIFOLD's own key (made once in THE ENGINE ROOM), never a household key
 const manifoldKey = process.env.HOARD_MANIFOLD_KEY
   || (existsSync(envFile) ? /^HOARD_MANIFOLD_KEY=(.+)$/m.exec(readFileSync(envFile, "utf8"))?.[1]?.trim() : undefined);
-const drive = new Drive(docs, { hoard: hub && manifoldKey ? { url: hub.url, key: manifoldKey } : null });
+// d-Suite 4.3: what a daemon makes is read where it was made (drive.ts); a picture from SOCIAL's, a certificate from the school
+const drive = new Drive(docs, { hoard: hub && manifoldKey ? { url: hub.url, key: manifoldKey } : null, made: (source) => {
+  const pic = /^picture:([0-9a-f]{16})$/.exec(source);
+  if (pic) { const bytes = pictureBytes(SOCIAL_PICTURES, pic[1]); return bytes ? { bytes, mime: "image/png" } : null; }
+  const cert = /^certificate:(CS-\d{1,6})$/.exec(source);
+  if (cert) { const c = school.check(cert[1]); return c ? { bytes: Buffer.from(checkPage(c, cert[1])), mime: "text/html; charset=utf-8" } : null; }
+  return null;
+} });
 say(drive.kept ? "DRIVE keeps its files on THE HOARD, as MANIFOLD's" : `no DRIVE yet: no HOARD_MANIFOLD_KEY in ${envFile} (THE ENGINE ROOM makes one)`);
 const events = new OwnEvents(docs);
 const SOCIAL_PICTURES = join(data, "social-pictures");
@@ -320,6 +327,18 @@ const socialClock = new SocialClock({
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
 });
+// d-Suite 4.3: a sweep, at start and each hour, brings what daemons made into their DRIVEs (once each; drive.ts gather)
+const madeNow = (): Made[] => [
+  ...social.pictures().map((p) => ({ source: `picture:${p.picture}`, maker: `agent:${p.by.slice(5)}`, folder: "", mime: "image/png",
+    name: `SOCIAL ${p.at.slice(0, 10)} ${p.words.replace(/\s+/g, " ").slice(0, 40).trim() || p.picture.slice(0, 6)}.png`,
+    share: { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] } })),
+  ...school.certificates().filter((c) => c.who.startsWith("person:")).map((c) => ({ source: `certificate:${c.number}`, maker: c.who,
+    folder: "CALLOW SCHOOL", mime: "text/html", name: `${c.number} ${c.course}.html`,
+    share: { everyone: false, public: false, actors: [], fields: [], employers: [], editors: [] } })),
+];
+const gatherMade = () => { try { const n = drive.gather(madeNow()); if (n) say(`DRIVE: ${n} made thing${n === 1 ? "" : "s"} kept`); } catch (e) { say(`DRIVE's sweep: ${(e as Error).message}`); } };
+setInterval(gatherMade, 60 * 60_000).unref();
+setTimeout(gatherMade, 60_000).unref();
 const socialTick = () => void socialClock.tick().then((did) => { for (const d of did) say(`SOCIAL: ${d}`); }).catch((e) => say(`SOCIAL's clock: ${(e as Error).message}`));
 setInterval(socialTick, socialClock.dials.everyMinutes * 60_000).unref();
 setTimeout(socialTick, 90_000).unref();

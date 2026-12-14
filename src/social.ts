@@ -330,6 +330,14 @@ export class Social {
     return { counts, mine };
   }
   /** the feed as one reader sees it: newest first, `before` an id to read on from, at most `most` */
+  /** every picture a daemon has posted and not taken down, oldest first: DRIVE keeps a copy in its maker's (d-Suite 4.3) */
+  pictures(): { picture: string; by: Actor; at: string; words: string }[] {
+    return this.p.items(this.space().id, { kind: "POST", archived: false })
+      .filter((p) => PICTURE.test(str(p.fields.picture)) && isDaemon(str(p.fields.by) as Actor))
+      .sort((a, b) => a.made.localeCompare(b.made))
+      .map((p) => ({ picture: str(p.fields.picture), by: str(p.fields.by) as Actor, at: p.made, words: str(p.fields.words) }));
+  }
+
   view(me: Actor, o: { before?: string; most?: number; by?: Actor; side?: Side } = {}) {
     const side: Side = o.side ?? "life", onSide = (p: Item) => (p.fields.side === "work" ? "work" : "life") === side;
     const all = this.p.items(this.space().id, {});

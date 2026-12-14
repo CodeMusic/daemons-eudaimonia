@@ -15,7 +15,7 @@ export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "pictur
 export type BlockType = (typeof BLOCKS)[number];
 
 export const FORM: Form = {
-  name: "workspace", version: 2,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4
+  name: "workspace", version: 3,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3)
   kinds: {
     DOC: { title: "Doc", prefix: "DOC", states: [{ name: "open", phase: "open" }],
            fields: { share: { type: "long" }, folder: { type: "text" } } },
@@ -23,7 +23,9 @@ export const FORM: Form = {
              fields: { type: { type: "choice", choices: [...BLOCKS] }, text: { type: "long" } } },
     // d-Suite 4.2: a file in DRIVE -- its bytes on THE HOARD, MANIFOLD's (drive.ts); here who may open it, and where it is
     FILE: { title: "File", prefix: "FILE", states: [{ name: "open", phase: "open" }],
-            fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" } } },
+            fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" },
+                      // 4.3: what a daemon made, kept where it was made ("picture:<id>", "certificate:CS-0001"): no bytes on THE HOARD
+                      source: { type: "text" } } },
     // d-Suite 4.4: a person's own event on the CALENDAR (calendar.ts)
     EVENT: { title: "Event", prefix: "EVENT", states: [{ name: "open", phase: "open" }],
              fields: { day: { type: "text" }, time: { type: "text" }, share: { type: "long" } } },

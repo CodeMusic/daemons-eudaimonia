@@ -5,7 +5,12 @@
 // itself is never asked who may: it hands MANIFOLD's files to the site, and the site hands each only to whom it may.
 //
 // Folders: MY DRIVE (yours), SHARED WITH ME (others' you may open), each Field's, MANIFOLD, CALLOW SCHOOL, THE COMMONS, and
-// RECENTLY DELETED (yours, put away). DOCS are listed beside the files of a folder. Every word DRAFT.
+// RECENTLY DELETED (yours, put away). DOCS are listed beside the files of a folder.
+//
+// d-Suite 4.3: what a daemon makes lands in its DRIVE -- a picture it posted on SOCIAL, a CALLOW SCHOOL certificate. Such a
+// row names its SOURCE where it was made, and its bytes are read from there when opened: the original stays, and nothing
+// is copied onto THE HOARD (so it needs no key). `gather` adds the rows a sweep finds, once each, even after one is put
+// away. Every word DRAFT.
 import type { Readable } from "node:stream";
 import type { Item, Praxis } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
@@ -16,7 +21,12 @@ import { mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, type Thin
 export const FOLDERS = ["MANIFOLD", "CALLOW SCHOOL", "THE COMMONS"] as const;
 export const MOST_BYTES = 200 * 1024 * 1024;
 export type HoardDoor = { url: string; key: string };
-export type FileRow = { handle: string; name: string; folder: string; maker: string; made: string; mime: string; size: number; shared: boolean; mine: boolean };
+export type FileRow = { handle: string; name: string; folder: string; maker: string; made: string; mime: string; size: number; shared: boolean; mine: boolean;
+                        /** made by a daemon, read where it was made (4.3) */ kept: boolean };
+/** something a daemon made, as a sweep finds it (4.3): its source names it, once and for always */
+export type Made = { source: string; maker: string; name: string; mime: string; folder: string; share: Share };
+/** a made thing's bytes, read where it was made, or null when it is gone */
+export type MadeReader = (source: string) => { bytes: Buffer; mime?: string } | null;
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const cleanName = (n: unknown) => text(n).replace(/[\u0000-\u001f\u007f]/g, "").split(/[\\/]/).pop()!.trim().slice(0, 160);
@@ -27,8 +37,9 @@ export class Drive {
   private readonly docs: Docs;
   private readonly hoard: HoardDoor | null;
   private readonly fetch: typeof fetch;
-  constructor(docs: Docs, o: { hoard?: HoardDoor | null; fetch?: typeof fetch } = {}) {
-    this.docs = docs; this.p = docs.p; this.hoard = o.hoard ?? null; this.fetch = o.fetch ?? fetch;
+  private readonly made: MadeReader | null;
+  constructor(docs: Docs, o: { hoard?: HoardDoor | null; fetch?: typeof fetch; made?: MadeReader | null } = {}) {
+    this.docs = docs; this.p = docs.p; this.hoard = o.hoard ?? null; this.fetch = o.fetch ?? fetch; this.made = o.made ?? null;
   }
   /** is THE HOARD reachable from here at all (a key given)? */
   get kept() { return !!this.hoard; }
@@ -41,7 +52,7 @@ export class Drive {
   private rowOf(f: Item, v: Viewer): FileRow {
     const t = this.thing(f);
     return { handle: f.handle, name: f.title, folder: text(f.fields.folder), maker: f.maker, made: f.made, mime: text(f.fields.mime) || "application/octet-stream",
-             size: Number(f.fields.size) || 0, mine: v?.actor === f.maker,
+             size: Number(f.fields.size) || 0, mine: v?.actor === f.maker, kept: !!text(f.fields.source),
              shared: t.share.everyone || t.share.public || t.share.actors.length + t.share.fields.length + t.share.employers.length > 0 };
   }
   private files(archived: boolean): Item[] { return this.p.items(this.docs.space().id, { kind: "FILE", archived }); }
@@ -99,7 +110,7 @@ export class Drive {
     const name = cleanName(o.name), folder = cleanFolder(o.folder);
     if (!name) throw new Refused("A file needs a name.");
     if ((o.size ?? 0) > MOST_BYTES) throw new Refused("That file is too big for DRIVE.", 413);
-    const same = this.files(false).find((f) => f.maker === v.actor && f.title === name && text(f.fields.folder) === folder);
+    const same = this.files(false).find((f) => !text(f.fields.source) && f.maker === v.actor && f.title === name && text(f.fields.folder) === folder);
     const share = same ? this.thing(same).share : o.share === undefined ? ONLY_ME : shareOf(o.share);
     const bad = same ? null : refuseShare(v, { maker: v.actor, share: ONLY_ME }, share);
     if (bad) throw new Refused(bad, 403);
@@ -117,7 +128,12 @@ export class Drive {
 
   /** a file's bytes, for one who may open it: THE HOARD's door for it, read and handed on */
   async open(v: Viewer, handle: string): Promise<{ name: string; mime: string; body: ReadableStream<Uint8Array> | null; size: number }> {
-    const { f } = this.file(v, handle), id = text(f.fields.hoard);
+    const { f } = this.file(v, handle), id = text(f.fields.hoard), source = text(f.fields.source);
+    if (source) {
+      const got = this.made?.(source);
+      if (!got) throw new Refused("Where it was made no longer has it.", 404);
+      return { name: f.title, mime: got.mime || text(f.fields.mime) || "application/octet-stream", body: new Blob([new Uint8Array(got.bytes)]).stream(), size: got.bytes.length };
+    }
     if (!id) throw new Refused("That file has no bytes yet.", 404);
     const files = ((await (await this.ask("GET", "/api/hoard/files?doors=1")).json()) as { files: { id: string; door: string | null }[] }).files;
     const door = files.find((x) => x.id === id)?.door;
@@ -157,5 +173,20 @@ export class Drive {
     const { f, t } = this.file(v, handle);
     if (!mayShare(v, t)) throw new Refused("Only its maker or an admin moves a file.", 403);
     this.p.set(f.id, "folder", cleanFolder(folder), { actor: v!.actor });
+  }
+
+  /** what daemons made, into their DRIVEs (4.3): a row for each source not yet kept, put away or not. How many were added. */
+  gather(made: readonly Made[]): number {
+    const kept = new Set([...this.files(false), ...this.files(true)].map((f) => text(f.fields.source)).filter(Boolean));
+    let added = 0;
+    for (const m of made) {
+      if (!m.source || kept.has(m.source)) continue;
+      const name = cleanName(m.name);
+      if (!name) continue;
+      this.p.make(this.docs.space().id, "FILE", { title: name, folder: cleanFolder(m.folder), share: JSON.stringify(shareOf(m.share)),
+        mime: text(m.mime).slice(0, 100) || "application/octet-stream", size: 0, source: m.source.slice(0, 200) }, { actor: m.maker });
+      kept.add(m.source); added++;
+    }
+    return added;
   }
 }
