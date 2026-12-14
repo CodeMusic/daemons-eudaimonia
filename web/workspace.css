@@ -83,3 +83,11 @@
 .deck-show { position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--text); font-size: 16px; outline: none; cursor: pointer; }
 .deck-count { position: absolute; right: 16px; bottom: 10px; margin: 0; font-size: 13px; }
 @media (max-width: 760px) { .deck-pair { grid-template-columns: 1fr; } }
+/* THE COMMONS (d-Suite stage 6) */
+.cm-cultures { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+.cm-kind { display: inline-block; font-size: 11px; letter-spacing: .08em; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); }
+.cm-dial { color: var(--accent); } .cm-tool { color: #6bbf8a; } .cm-ritual { color: #c99be0; } .cm-word { color: #e0b46b; }
+.cm-lines li { margin: 6px 0; } .cm-why, .cm-obj { margin: 2px 0 0 0; font-size: 13px; }
+.cm-acts { display: inline-flex; gap: 6px; margin-left: 8px; } .cm-acts button { font-size: 12px; }
+.cm-new { flex-wrap: wrap; } .cm-new input[aria-label="Line"] { flex: 1 1 280px; }
+.cm-lineage { font-size: 14px; } .cm-lineage li { margin: 3px 0; }

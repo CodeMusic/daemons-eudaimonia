@@ -189,6 +189,7 @@ import type { Help } from "./help.ts";   // HELP
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
+import { type Commons, commonsAnswer } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
 import { type Decks, decksAnswer } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { employersOf } from "./share.ts";
 import { addressOf, directory, DOMAIN, MemberAddresses, resolve as resolveAddress } from "./addresses.ts";   // d-Suite stage 5   // sharing: who works for whom (share.ts)
@@ -281,6 +282,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
                         /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
                         /** SHEETS (d-Suite stage 7, sheets.ts) */ sheets?: Sheets | null;
+                        /** THE COMMONS (d-Suite stage 6, commons.ts) */ commons?: Commons | null;
                         /** DECKS (d-Suite stage 7.4, decks.ts) */ decks?: Decks | null;
                         /** DRIVE and CALENDAR (d-Suite stage 4) */ drive?: Drive | null; events?: OwnEvents | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
@@ -611,6 +613,16 @@ export function makeServer(o: Options): Server {
       const r = docsAnswer(o.docs, { actor: `agent:${lane}`, admin: false, fields, employers: [] }, method, path.slice("/api/workspace/docs".length), b, url.searchParams);
       if (method === "POST") log(`${lane} in DOCS: ${String(b.do ?? "new")}`);   // never the words
       return r ? json(res, r) : notFound(res);
+    }
+    // THE COMMONS, for a lane's daemon (DAEMONS tools/commons.py): it proposes, and runs THE CALL and THE LOOK BACK
+    if (path === "/api/commons" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.commons || !o.laneOf) throw new Refused("This site keeps no COMMONS.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no lane's.", 403);
+      const b = method === "POST" ? await read(req) : {};
+      const r = commonsAnswer(o.commons, { actor: `agent:${lane}`, admin: false, lane }, method, b);
+      if (method === "POST") log(`${lane} in THE COMMONS: ${String(b.do)}`);   // never the words
+      return json(res, r);
     }
     // SOCIAL, for a lane's daemon: its Redmine key says which, and it does only what a person's hand may (social.ts)
     if (path === "/api/social" && req.headers["x-redmine-key"] !== undefined) {
@@ -1079,6 +1091,11 @@ export function makeServer(o: Options): Server {
       if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
       return json(res, { away: o.companyLog.away() });
     }
+    // THE LINEAGE (d-Suite 6.9, commons.ts): every line of every culture and what became of it, for anyone; never who said what
+    if (path === "/api/commons/lineage" && method === "GET") {
+      if (!o.commons) throw new Refused("This site keeps no COMMONS.", 503);
+      return json(res, o.commons.lineage());
+    }
     if (path === "/api/help" && method === "GET")   // HELP: every entry, for anyone (help.ts)
       return json(res, o.help ? { entries: o.help.entries() } : { entries: [], why: "This site keeps no help." });
     if (path === "/api/tests" && method === "GET")
@@ -1492,6 +1509,12 @@ export function makeServer(o: Options): Server {
       const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), body, url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
+    // THE COMMONS (d-Suite stage 6, commons.ts): each Field's culture; anyone signed in reads and proposes, the user rules
+    if (path === "/api/commons") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.commons) throw new Refused("This site keeps no COMMONS.", 503);
+      return json(res, commonsAnswer(o.commons, { actor: actorOf(me), admin: !!me.admin, lane: null }, method, body));
+    }
     // DRIVE (d-Suite 4.2, drive.ts): the folders, a folder's files and docs, a file's bytes and versions; mayOpen on each
     if (path === "/api/workspace/drive" || path.startsWith("/api/workspace/drive/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
@@ -1559,7 +1582,8 @@ export function makeServer(o: Options): Server {
           if (r && r.status === 200) { try { mail = unread(JSON.parse(String(r.data))); } catch { mail = null; } }
         }
         const fresh = items().map((i) => ({ ...i, fresh: i.rows.filter((r) => !seen.has(r.id)) }));
-        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+                           commons: me.admin && o.commons ? o.commons.waiting() : null,
                            address: addressOf(addressBook(), actorOf(me)),
                            docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
       }

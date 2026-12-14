@@ -17,7 +17,7 @@ export const TABS: readonly Tab[] = [
   { id: "decks", name: "DECKS", line: "Slides to show", open: "/workspace/#decks", built: false },
   { id: "drive", name: "DRIVE", line: "THE HOARD's MANIFOLD share", open: "/workspace/#drive", built: false },
   { id: "praxis", name: "PRAXIS", line: "Every ticket, in its spaces", open: "/dashboard#praxis", built: true },
-  { id: "commons", name: "THE COMMONS", line: "Each Field's culture, and how it grows", built: false },
+  { id: "commons", name: "THE COMMONS", line: "Each Field's culture, and how it grows", open: "/workspace/#commons", built: false },
 ];
 
 export type Viewer = { admin: boolean; fields: boolean };
