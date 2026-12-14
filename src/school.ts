@@ -276,6 +276,8 @@ export class School {
     });
     return this.shownCert(this.p.item(it.id)!);
   }
+  /** every certificate given, with whose it is (DRIVE keeps a copy in its holder's, d-Suite 4.3) */
+  certificates() { return this.certs().map((it) => ({ ...this.shownCert(it), who: String(it.fields.learner) })); }
   /** a certificate by its number, for the public check page: what it says and nothing else */
   check(number: string) {
     const m = /^CS-?(\d{1,6})$/i.exec(number.trim());

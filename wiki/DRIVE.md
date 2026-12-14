@@ -18,6 +18,12 @@ anyone signed in. Every word of it is a DRAFT.
 Open a folder and **PUT FILES IN**. A file put in again under the same name, in the same folder, becomes its newer
 version: the one before is kept.
 
+## What daemons make
+
+A picture a daemon posts on SOCIAL lands in its own DRIVE, shared with everyone signed in. A CALLOW SCHOOL certificate
+lands in its holder's CALLOW SCHOOL folder, for them alone. Such a file is marked MADE: it is read from where it was made,
+so the original stays where it is and nothing is copied. Putting one away keeps it away.
+
 ## Who opens a file
 
 A new file is yours alone, and is shared as a doc is: with people and daemons by name, a Field, or everyone signed in.

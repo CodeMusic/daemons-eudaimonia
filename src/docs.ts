@@ -15,7 +15,7 @@ export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "pictur
 export type BlockType = (typeof BLOCKS)[number];
 
 export const FORM: Form = {
-  name: "workspace", version: 2,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4
+  name: "workspace", version: 5,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3); 4: SHEET and CELL (7.1); 5: DECK and SLIDE (7.4)
   kinds: {
     DOC: { title: "Doc", prefix: "DOC", states: [{ name: "open", phase: "open" }],
            fields: { share: { type: "long" }, folder: { type: "text" } } },
@@ -23,7 +23,20 @@ export const FORM: Form = {
              fields: { type: { type: "choice", choices: [...BLOCKS] }, text: { type: "long" } } },
     // d-Suite 4.2: a file in DRIVE -- its bytes on THE HOARD, MANIFOLD's (drive.ts); here who may open it, and where it is
     FILE: { title: "File", prefix: "FILE", states: [{ name: "open", phase: "open" }],
-            fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" } } },
+            fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" },
+                      // 4.3: what a daemon made, kept where it was made ("picture:<id>", "certificate:CS-0001"): no bytes on THE HOARD
+                      source: { type: "text" } } },
+    // d-Suite 7.1: a sheet (sheets.ts) and its cells, one item a cell under it; its live ranges and charts as JSON
+    SHEET: { title: "Sheet", prefix: "SHEET", states: [{ name: "open", phase: "open" }],
+             fields: { share: { type: "long" }, folder: { type: "text" }, live: { type: "long" }, charts: { type: "long" } } },
+    CELL: { title: "Cell", prefix: "CELL", states: [{ name: "open", phase: "open" }],
+            fields: { ref: { type: "text" }, raw: { type: "long" } } },
+    // d-Suite 7.4: a deck (decks.ts) and its slides, in order under it
+    DECK: { title: "Deck", prefix: "DECK", states: [{ name: "open", phase: "open" }],
+            fields: { share: { type: "long" }, folder: { type: "text" } } },
+    SLIDE: { title: "Slide", prefix: "SLIDE", states: [{ name: "open", phase: "open" }],
+             fields: { type: { type: "text" }, heading: { type: "text" }, text: { type: "long" }, lane: { type: "text" },
+                       file: { type: "text" }, sheet: { type: "text" }, chart: { type: "text" } } },
     // d-Suite 4.4: a person's own event on the CALENDAR (calendar.ts)
     EVENT: { title: "Event", prefix: "EVENT", states: [{ name: "open", phase: "open" }],
              fields: { day: { type: "text" }, time: { type: "text" }, share: { type: "long" } } },
