@@ -12,6 +12,7 @@ import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { px, type Db } from "../src/praxis.ts";
 import { School, readHouse } from "../src/school.ts";
+import { Courses } from "../src/courses.ts";
 import { makeServer } from "../src/server.ts";
 
 let server: Server, base = "";
@@ -25,8 +26,11 @@ before(async () => {
   await accounts.open();
   assert.equal(await accounts.register("rowan", PW), true);
   accounts.approve(accounts.byName("admin")!, accounts.waiting()[0].id, "contributor");
-  const school = new School(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), house);
-  server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: join(import.meta.dirname, "..", "web"), log: () => {}, school });
+  const sp = new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" });
+  const school = new School(sp, house);
+  const courses = new Courses(sp, { house: house.title, hub: async () => ({ plan: [{ title: "One", lessons: [{ title: "a" }] }] }),
+                                    teachers: () => [{ id: 255, name: "PERIHELION", types: [], nature: null, staff: true }] });
+  server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: join(import.meta.dirname, "..", "web"), log: () => {}, school, courses });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -62,4 +66,16 @@ test("the check page is public, and says it is not a real qualification", async 
   const r = await call("GET", "/cs/CS-0042");
   assert.equal(r.status, 404);
   assert.match(String(r.body), /not a real qualification/);
+});
+
+test("stage 4: a member starts a course of their own through the app's token, and reads it back", async () => {
+  const t = await signIn("callow");
+  const c = await call("POST", "/api/school", { do: "start", subject: "trees" }, t);
+  assert.equal(c.status, 200);
+  assert.equal(c.body.teacher.name, "PERIHELION");
+  await new Promise((r) => setTimeout(r, 20));
+  const v = await call("GET", `/api/school/course/${c.body.id}`, undefined, t);
+  assert.deepEqual(v.body.modules.map((m: { title: string }) => m.title), ["One"]);
+  assert.equal((await call("GET", "/api/school/courses", undefined, t)).body.courses.length, 1);
+  assert.equal((await call("POST", "/api/school", { do: "start" }, t)).status, 400);
 });
