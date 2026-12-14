@@ -127,6 +127,7 @@ import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage } from "./fields.ts";   // E-78
 import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, shown } from "./accounts.ts";
+import { appList, appMay } from "./apps.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -260,7 +261,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         metronome?: MetronomeChoices | null;
                         /** T-786: THE DIALS */ dials?: Dials | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
-type Who = { account: Account; limited: boolean } | null;
+type Who = { account: Account; limited: boolean; app?: string } | null;
 
 export function makeServer(o: Options): Server {
   const say = o.log ?? ((l: string) => console.log("eudaimonia: " + l)), log = (l: string) => say(l.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, " "));   // one line, whatever is in it
@@ -611,7 +612,9 @@ export function makeServer(o: Options): Server {
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     // C-767: the project lead, by text
     const textKey = req.headers["x-text-key"], texter = textKey === undefined ? null : byText(o.textKey, String(textKey), addr, req.headers, o.accounts);
-    if (method !== "GET" && method !== "HEAD" && !bearer && !texter) {
+    // the daemon apps, stage 1: an app signs in with JSON and gets its token in the answer, never a cookie
+    const appSignIn = path === "/api/apps/signin" && method === "POST";
+    if (method !== "GET" && method !== "HEAD" && !bearer && !texter && !appSignIn) {
       // a browser's POST: from this site's own page, as JSON
       const origin = req.headers.origin;
       if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
@@ -628,6 +631,8 @@ export function makeServer(o: Options): Server {
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
+    // the daemon apps, stage 1: an app's token opens its own part of the site, and nothing else (apps.ts)
+    if (signed?.app && !appMay(signed.app, path)) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
     const observer = !!signed?.account.observer;   // E-78
     if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
     const inside = !!who && !who.limited;
@@ -667,6 +672,31 @@ export function makeServer(o: Options): Server {
         if (e instanceof Refused) log(`${addr} sign-in refused for ${JSON.stringify(String(body.name ?? "").slice(0, 32))}: ${e.message}`);
         throw e;
       }
+    }
+
+    // the daemon apps, stage 1 (apps.ts): one account for every app
+    if (appSignIn) {
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
+      if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+      checking(client);
+      const at = failed(client);
+      try {
+        const r = await o.accounts.signInApp(String(body.name ?? ""), String(body.password ?? ""), String(body.app ?? ""), home(addr, req.headers));
+        passed(client, at);
+        log(`${addr} signed in to the ${r.app} app as ${r.account.name}`);
+        return json(res, { token: r.token, account: r.account, app: r.app, apps: appList() });
+      } catch (e) {
+        if (e instanceof Refused && e.status === 503) passed(client, at);
+        throw e;
+      }
+    }
+    if (path === "/api/apps/me" && method === "GET") {
+      if (!signed?.app) throw new Refused("Sign in from an app.", 401);
+      return json(res, { account: shown(signed.account), app: signed.app, apps: appList() });
+    }
+    if (path === "/api/apps/signout" && method === "POST") {
+      o.accounts.signOutApp(bearer);
+      return json(res, { ok: true });
     }
 
     if (path === "/api/register" && method === "POST") {   // E-78
