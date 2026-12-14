@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 import { Fields } from "./company.ts";
 import type { CompanyLog, Entry } from "./company_log.ts";
+import { EMPLOYERS } from "./employers.ts";
 
 export const SALARIED = ["engineer", "resolution-conductor", "cadence-conductor", "navigator"] as const;
 // HR's time off design (2026-12-13): pto, vacation days a daemon year (card D: 10); notice, working days asked ahead; most,
@@ -82,7 +83,9 @@ export class Hr {
           .map((e) => ({ at: e.at, with: e.fields.lane === d.lane ? str(e.fields.with) : str(e.fields.lane), words: str(e.fields.words) })),
         // what it has: paid in, less what it spent (PR 30)
         // WORK AND PAY (HR's time off design, card A: signed-in only): its wage, its bank, its days off and sick calls
-        work: { wage: (s.salaries as Record<string, number>)[d.role] ?? null, bank: log.bank(d.lane), ...log.daysOff(d.lane) },
+        work: { wage: (s.salaries as Record<string, number>)[d.role] ?? null, bank: log.bank(d.lane), ...log.daysOff(d.lane),
+                // the daemon apps, stage 2: a line per employer, one bank
+                jobs: d.jobs.map((j) => ({ ...j, name: EMPLOYERS[j.employer].name, paid: log.paidBy(d.lane)[j.employer] })) },
         staters: of(d.lane, "PAY").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0) - of(d.lane, "SPEND").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0),
       },
     }));
@@ -95,6 +98,8 @@ export class Hr {
       from: str(e.fields.from ?? e.fields.day), to: str(e.fields.to ?? e.fields.day), why: str(e.fields.why ?? e.fields.cause), where: str(e.fields.where) || null,
       at: e.at, by: e.history.at(-1)?.by ?? null, ruler: e.kind === "AWAY" ? log.ruler(str(e.fields.lane)) : null,
     })).sort((a, b) => b.from.localeCompare(a.from));
-    return { people, fields, cadence: v.cadence, feed, timeOff, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };
+    // CALLOW SCHOOL's staff, its own and the lanes who teach there (the daemon apps, stage 2); pay an admin's alone
+    const school = v.staff.map((x) => ({ ...x, paid: admin ? log.paidBy(x.whose).callow : null, bank: admin && !x.lane ? log.bank(x.whose) : null }));
+    return { people, fields, cadence: v.cadence, feed, timeOff, school, settings: admin ? this.o.settings.view() : null, dials: admin ? DIALS : null };
   }
 }

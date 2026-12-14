@@ -19,6 +19,7 @@
 //
 // Passwords are kept as scrypt hashes, sessions and keys as SHA-256 hashes of 32 random bytes: nothing here can be read
 // back. The file is data/eudaimonia/accounts.json, written whole through a temporary file and renamed (mode 0600).
+import { APP_TOKEN, isApp } from "./apps.ts";
 import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -39,7 +40,7 @@ export type Account = {
   key?: { hash: string; shown: string };   // an agent's: the hash, and its first characters to tell keys apart
   disabled?: boolean; made: string; madeBy: string | null; seen?: string;
 };
-type Session = { hash: string; account: string; until: string; limited: boolean };
+type Session = { hash: string; account: string; until: string; limited: boolean; app?: string };   // app: an app's token (apps.ts), never a cookie
 type Data = { accounts: Account[]; sessions: Session[];
               egg?: Hashed & { changed: string; by: string | null; seeded?: string; folded?: boolean };
               passes?: { hash: string; until: string }[];
@@ -134,16 +135,59 @@ export class Accounts {
     return { session: this.session(a, limited), account: shown(a) };
   }
 
-  /** The account a session cookie or an agent's key opens, or null. */
-  who(cookie: string | null, bearer: string | null): { account: Account; limited: boolean; session: string | null } | null {
+  /** the daemon apps, stage 1 (apps.ts): a person signs in from an app, and the app is given a token for its own part of the
+   *  site. A password that must be changed first is changed on the site: an app's token is never a limited one. */
+  async signInApp(name: string, password: string, app: string, home: boolean) {
+    if (!isApp(app)) throw new Refused("No such app.", 404);
+    const r = await this.signIn(name, password, home);
+    const a = this.byName(String(name || ""))!;
+    this.data.sessions = this.data.sessions.filter((s) => s.hash !== sha(r.session));   // the site's own session is not the app's
+    if (r.account.mustChange || a.firstPassword) { this.save(); throw new Refused("Change this account's password on the site first.", 403); }
+    const t = token(APP_TOKEN), own = this.data.sessions.filter((s) => s.account === a.id && s.app === app);
+    const old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    this.data.sessions = this.data.sessions.filter((s) => !old.has(s));
+    this.data.sessions.push({ hash: sha(t), account: a.id, limited: false, app, until: new Date(this.now() + SESSION_MS).toISOString() });
+    this.save();
+    return { token: t, account: r.account, app };
+  }
+  /** One sign-in (daemons-kit 1.4): an app that found another app's token in the shared keychain, and asked the person
+   *  "Sign in as @name?", trades it for a token of its own. The token shown must be alive; it stays alive (signing out
+   *  of every app is the kit's, a sign out for each token). The new token opens only its own app's routes. */
+  handOffApp(bearer: string | null, app: string) {
+    if (!isApp(app)) throw new Refused("No such app.", 404);
+    const was = this.who(null, bearer);
+    if (!was?.app) throw new Refused("Sign in from an app.", 401);
+    const a = was.account, t = token(APP_TOKEN), own = this.data.sessions.filter((s) => s.account === a.id && s.app === app);
+    const old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    this.data.sessions = this.data.sessions.filter((s) => !old.has(s));
+    this.data.sessions.push({ hash: sha(t), account: a.id, limited: false, app, until: new Date(this.now() + SESSION_MS).toISOString() });
+    this.save();
+    return { token: t, app };
+  }
+  /** an app signs out: its token, and only it, ends */
+  signOutApp(bearer: string | null) {
+    if (!bearer?.startsWith(APP_TOKEN)) return;
+    const h = sha(bearer);
+    this.data.sessions = this.data.sessions.filter((s) => !(s.hash === h && s.app));
+    this.save();
+  }
+
+  /** The account a session cookie, an app's token or an agent's key opens, or null. */
+  who(cookie: string | null, bearer: string | null): { account: Account; limited: boolean; session: string | null; app?: string } | null {
     this.sweep();
+    if (bearer?.startsWith(APP_TOKEN)) {
+      const h = sha(bearer), s = this.data.sessions.find((x) => x.hash === h && x.app), a = s && this.get(s.account);
+      if (!s || !a || a.disabled || a.kind !== "person") return null;
+      this.seen(a);
+      return { account: a, limited: false, session: h, app: s.app };
+    }
     if (bearer) {
       const h = sha(bearer), a = this.data.accounts.find((x) => x.kind !== "person" && x.key?.hash === h && !x.disabled);
       if (a) { this.seen(a); return { account: a, limited: false, session: null }; }
       return null;
     }
     if (!cookie) return null;
-    const h = sha(cookie), s = this.data.sessions.find((x) => x.hash === h);
+    const h = sha(cookie), s = this.data.sessions.find((x) => x.hash === h && !x.app);
     const a = s && this.get(s.account);
     if (!s || !a || a.disabled) return null;
     this.seen(a);

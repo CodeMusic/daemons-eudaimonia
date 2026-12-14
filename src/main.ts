@@ -38,7 +38,7 @@ import { Help } from "./help.ts";   // HELP
 import { Accounts } from "./accounts.ts";
 import { Avatars } from "./avatars.ts";
 import { Egg, firstEggPassword } from "./egg.ts";
-import { RedmineReader, redmineEnv } from "./redmine.ts";
+import { LANES, RedmineReader, redmineEnv } from "./redmine.ts";
 import { Answers, answersEnv, ticketQuestion } from "./answers.ts";
 import { Speaker } from "./speak.ts";
 import { Releases } from "./releases.ts";
@@ -59,7 +59,10 @@ import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
-import { Fields, Reporting } from "./company.ts";
+import { Fields, Reporting, lines } from "./company.ts";
+import { Daebook } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
+import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
+import { SALARIED } from "./hr.ts";
 import { WorkingHours } from "./hours.ts";   // E-88
 import { Sight } from "./sight.ts";   // E-80
 import { Ceremonies } from "./ceremonies.ts";   // E-90
@@ -196,6 +199,8 @@ sodb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }), {
   // a lane's daemon's own name, for its @handle (impulses design, section 5)
   names: (who) => { const id = who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) : null; return id == null ? null : avatars.daemon(id)?.name ?? null; },
+  // DAEBOOK: an endorsement stands on evidence ON THE CLOCK's record holds between the two (worklife.ts)
+  evidence: (from, to, ev) => workLife.evidence(from, to, ev),
 });
 // DOCS (d-Suite stage 3), in a database of its own: the workspace's, signed in only, and given to no replica (docs.ts)
 const wsdb = new DatabaseSync(join(data, "workspace.sqlite"));
@@ -255,6 +260,25 @@ say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their
 // SOCIAL stage 4: THE CLOCK -- every half hour each daemon off duty may answer, react, comment, post or befriend, drawn from
 // its nature and moods on the hub's ONE MIND; the hub writes the words and paints the pictures (social_clock.ts)
 const resonance = new Resonance({ root: DAEMONS });   // E-106: RESONANCE (and E-108's SOLOS for SOCIAL)
+// DAEBOOK (DAEMONS docs/superpowers/specs/2026-12-14-daebook-design.md): ON THE CLOCK's record, read off the company log,
+// the Fields, the reporting line, HR and RESONANCE; and the app's door, its visitors kept in a database of their own
+const reporting = new Reporting(join(data, "reporting.json"));
+const workLife = new WorkLife({
+  lanes: LANES,
+  entries: () => companyLog.view("user").entries,
+  roleOf: (l) => companyLog.role(l),
+  fieldOf: (l) => { const f = companyLog.field(l); return f ? { id: f.id, name: fields.view().find((x) => x.id === f.id)?.name ?? f.name } : null; },
+  lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence()),
+  releases: () => new Releases(egg).list(),
+  solos: () => resonance.solos(),
+  joined: (l) => accounts.list().find((a) => a.kind === "agent" && a.name === l)?.made ?? null,
+  wage: (r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? null,
+  wages: () => SALARIED.map((r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? 0),
+  daysOff: (l) => { const d = companyLog.daysOff(l); return { taken: d.taken, allowance: d.allowance }; },
+});
+const dbdb = new DatabaseSync(join(data, "daebook.sqlite"));
+dbdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const daebook = new Daebook({ db: dbdb, social, work: workLife });
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
@@ -263,6 +287,8 @@ const socialClock = new SocialClock({
   presence: (lane) => presence.of(lane).state,   // at a task it focuses; between tasks it may look
   money: companyLog,   // HR's bank and time away (PR 30): buying, trips and check-ins
   kudos: (lane) => resonance.kudos(lane),   // E-108: a SOLO from the LINER NOTES, posted about once
+  work: workLife,   // DAEBOOK stage 3: ON THE CLOCK between tasks, and endorsements on evidence
+  crowd: (since) => daebook.crowdSince(since),   // DAEBOOK card E: the crowd's reactions, felt lightly
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
 });
@@ -302,8 +328,8 @@ const fields = new Fields(join(data, "fields.json"));   // E-59
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
-const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting: new Reporting(join(data, "reporting.json")), live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, docs, drive, events, socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, docs, drive, events, socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

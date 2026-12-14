@@ -20,6 +20,10 @@
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
+//   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
+//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | picture/<id>.png   (a visitor's token in
+//        X-Daebook-Visitor, or an account by its key or cookie)   POST /api/daebook {do}   DELETE /api/daebook/me   (a visitor)
+//   GET  /api/daebook/reports  POST /api/daebook/reports/<id> {remove}   (admin) what was reported in the app, ruled on
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
 //   GET  /api/company/away  (signed in) PR 30: time away asked for or approved, its place and what the trip cost, for SOCIAL
@@ -128,6 +132,7 @@ import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage } from "./fields.ts";   // E-78
 import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, shown } from "./accounts.ts";
+import { appList, appMay } from "./apps.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -158,6 +163,7 @@ import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
+import type { Daebook, Viewer } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
 import type { Changes } from "./changes.ts";
@@ -224,6 +230,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         resonance?: Resonance | null;
                         /** SOCIAL: the daemons' life away from work (social.ts), signed in only */
                         social?: Social | null;
+                        /** DAEBOOK: the filter and the door the app talks to (daebook.ts) */
+                        daebook?: Daebook | null;
                         /** SOCIAL stage 4: where the pictures of posts are kept (social_clock.ts) */
                         socialPictures?: string | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
@@ -268,7 +276,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         metronome?: MetronomeChoices | null;
                         /** T-786: THE DIALS */ dials?: Dials | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
-type Who = { account: Account; limited: boolean } | null;
+type Who = { account: Account; limited: boolean; app?: string } | null;
 
 export function makeServer(o: Options): Server {
   const say = o.log ?? ((l: string) => console.log("eudaimonia: " + l)), log = (l: string) => say(l.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, " "));   // one line, whatever is in it
@@ -320,18 +328,29 @@ export function makeServer(o: Options): Server {
   // SOCIAL's feed for one reader, with who everyone is: a lane's daemon by its species (fixed), lane, Field and role, read
   // where they are kept; a person by their name and avatar. Never pay, never why anyone is away.
   const ROLE_NAMES: Record<string, string> = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor" };
-  const socialView = (me: string, url: URL) => {
-    const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
+  const laneCards = () => {
     const agents = o.accounts.agents(), fieldNames = new Map((o.fields?.view() ?? FIELDS).map((f) => [f.id, f.name]));
-    const lanes = LANES.map((l) => {
+    return LANES.map((l) => {
       const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = FIELDS.find((x) => (x.lanes as readonly string[]).includes(l));
       return { who: `lane:${l}`, kind: "daemon", lane: l, daemon: id, species: d?.name ?? null, types: d?.types ?? [], category: d?.category ?? null,
                colour: (d && o.avatars.groups.find((g) => g.type === d.types[0])?.colour) ?? null,
                field: f ? fieldNames.get(f.id) ?? f.name : null, role: ROLE_NAMES[o.companyLog?.role(l) ?? "engineer"] ?? "Engineer" };
     });
+  };
+  const socialView = (me: string, url: URL) => {
+    const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
+    const lanes = laneCards();
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled)
       .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.name, daemon: a.avatar }));
     return { ...v, people: [...lanes, ...people], faces: FACES, marks: MARKS };
+  };
+  // DAEBOOK: visitors made from one address in an hour (the app's first open; a crowd shares the proxy, so it is generous)
+  const visitorsMade = new Map<string, number[]>();
+  const madeTooMany = (addr: string) => {
+    const t = now(), mine = (visitorsMade.get(addr) ?? []).filter((x) => t - x < 3_600_000);
+    if (visitorsMade.size > 5000) visitorsMade.clear();
+    visitorsMade.set(addr, [...mine, t]);
+    return mine.length >= 10;
   };
   const wroteTooMuch = (id: string) => {
     const t = now(), mine = (wrote.get(id) ?? []).filter((x) => t - x < WRITES_WINDOW_MS);
@@ -648,10 +667,76 @@ export function makeServer(o: Options): Server {
       log(`${addr} ${w.account.name} put a file in DRIVE: ${handle}`);   // never its name: it may be private
       return json(res, { handle });
     }
+    // DAEBOOK (daebook.ts): the app talks to these and nothing else. A visitor carries its token in X-Daebook-Visitor and is
+    // no account; an account (a member, or the user) reads by its key or cookie. Everything given passes the filter.
+    if (path === "/api/daebook" || path.startsWith("/api/daebook/")) {
+      // the daemon apps (apps.ts): DAEBOOK answers before the app gate below, so it keeps it here too; an app token
+      // opens DAEBOOK only if it is DAEBOOK's
+      const early = /^Bearer (eua_\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+      const app = early ? o.accounts.who(null, early)?.app : undefined;
+      if (app && !appMay(app, path)) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
+      const db = o.daebook;
+      if (!db) throw new Refused("This site keeps no DAEBOOK.", 503);
+      if (path === "/api/daebook/reports" || path.startsWith("/api/daebook/reports/")) {}   // the admin's: below, signed in
+      else {
+        if (path === "/api/daebook/visitor" && method === "POST") {
+          if (madeTooMany(client)) throw new Refused("A lot of visitors from here. Try again in an hour.", 429);
+          const b = await read(req);
+          const v = db.visitor(b.avatar);
+          log(`DAEBOOK: a visitor came, ${v.handle}`);
+          return json(res, v, 201);
+        }
+        const token = req.headers["x-daebook-visitor"];
+        const acct = token === undefined ? o.accounts.who(cookie(req, COOKIE), /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null) : null;
+        const viewer: Viewer | null = token !== undefined ? db.who(String(token))
+          : acct && !acct.limited && acct.account.kind === "person" && !acct.account.host
+            ? { kind: acct.account.admin ? "user" : "member", actor: `person:${acct.account.name}` } : null;
+        if (!viewer) throw new Refused("Open DAEBOOK first: a visitor's profile is made then.", 401);
+        if (method === "GET" || method === "HEAD") {
+          if (path === "/api/daebook/me") return json(res, { me: db.me(viewer) });
+          if (path === "/api/daebook/people") return json(res, { people: laneCards().map((c) => ({ ...c, followers: db.followers(c.who) })) });
+          if (path === "/api/daebook/feed") {
+            const side = url.searchParams.get("side") === "work" ? "work" : "life", before = url.searchParams.get("before") ?? undefined;
+            return json(res, side === "work" ? db.workFeed(viewer, { before }) : db.feed(viewer, "life", { before, by: url.searchParams.get("by") ?? undefined }));
+          }
+          const prof = /^\/api\/daebook\/profile\/([a-z0-9-]{1,30})$/.exec(path);
+          if (prof) {
+            if (!(LANES as readonly string[]).includes(prof[1])) return notFound(res);
+            return json(res, { profile: db.profile(viewer, prof[1]), card: laneCards().find((c) => c.lane === prof[1]) ?? null });
+          }
+          const pic = /^\/api\/daebook\/picture\/([0-9a-f]{16})\.png$/.exec(path);
+          if (pic) {
+            const png = o.socialPictures && db.pictureVisible(viewer, pic[1]) ? pictureBytes(o.socialPictures, pic[1]) : null;
+            if (!png) return notFound(res);
+            res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" });
+            return void res.end(png);
+          }
+          return notFound(res);
+        }
+        if (method === "DELETE" && path === "/api/daebook/me") { db.forget(viewer); log("DAEBOOK: a visitor left"); return json(res, { ok: true }); }
+        if (method !== "POST" || path !== "/api/daebook") return notFound(res);
+        if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
+        const b = await read(req), side = b.side === "work" ? "work" : "life";
+        const taken = (h: string) => !!o.social?.handles().has(h) || !!o.accounts.byName?.(h);
+        switch (b.do) {
+          case "react": db.react(viewer, side, b.on, b.face ?? null); break;
+          case "follow": case "unfollow": db.follow(viewer, b.whom, b.do === "follow"); break;
+          case "save": case "unsave": db.save(viewer, b.post, b.do === "save"); break;
+          case "report": return json(res, { ok: true, report: db.report(viewer, side, b.on, b.why) });
+          case "block": case "unblock": db.block(viewer, b.whom, b.do === "block"); break;
+          case "rename": return json(res, { ok: true, ...db.rename(viewer, b.handle, taken) });
+          case "avatar": db.setAvatar(viewer, b.avatar); break;
+          default: throw new Refused("DAEBOOK takes: react, follow, unfollow, save, unsave, report, block, unblock, rename, avatar.");
+        }
+        return json(res, { ok: true });
+      }
+    }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     // C-767: the project lead, by text
     const textKey = req.headers["x-text-key"], texter = textKey === undefined ? null : byText(o.textKey, String(textKey), addr, req.headers, o.accounts);
-    if (method !== "GET" && method !== "HEAD" && !bearer && !texter) {
+    // the daemon apps, stage 1: an app signs in with JSON and gets its token in the answer, never a cookie
+    const appSignIn = path === "/api/apps/signin" && method === "POST";
+    if (method !== "GET" && method !== "HEAD" && !bearer && !texter && !appSignIn) {
       // a browser's POST: from this site's own page, as JSON
       const origin = req.headers.origin;
       if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
@@ -668,6 +753,8 @@ export function makeServer(o: Options): Server {
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
+    // the daemon apps, stage 1: an app's token opens its own part of the site, and nothing else (apps.ts)
+    if (signed?.app && !appMay(signed.app, path)) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
     const observer = !!signed?.account.observer;   // E-78
     if (observer && method !== "GET" && method !== "HEAD" && !OBSERVER_POSTS.test(path)) throw new Refused("An observer looks, and changes nothing.", 403);
     const inside = !!who && !who.limited;
@@ -707,6 +794,35 @@ export function makeServer(o: Options): Server {
         if (e instanceof Refused) log(`${addr} sign-in refused for ${JSON.stringify(String(body.name ?? "").slice(0, 32))}: ${e.message}`);
         throw e;
       }
+    }
+
+    // the daemon apps, stage 1 (apps.ts): one account for every app
+    if (appSignIn) {
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
+      if (throttled(client)) throw new Refused("Too many tries. Wait a quarter of an hour and try again.", 429);
+      checking(client);
+      const at = failed(client);
+      try {
+        const r = await o.accounts.signInApp(String(body.name ?? ""), String(body.password ?? ""), String(body.app ?? ""), home(addr, req.headers));
+        passed(client, at);
+        log(`${addr} signed in to the ${r.app} app as ${r.account.name}`);
+        return json(res, { token: r.token, account: r.account, app: r.app, apps: appList() });
+      } catch (e) {
+        if (e instanceof Refused && e.status === 503) passed(client, at);
+        throw e;
+      }
+    }
+    if (path === "/api/apps/me" && method === "GET") {
+      if (!signed?.app) throw new Refused("Sign in from an app.", 401);
+      return json(res, { account: shown(signed.account), app: signed.app, apps: appList() });
+    }
+    if (path === "/api/apps/handoff" && method === "POST") {   // daemons-kit 1.4: one sign-in, a token for each app
+      const r = o.accounts.handOffApp(bearer, String(body.app ?? ""));
+      return json(res, { token: r.token, app: r.app, account: shown(o.accounts.who(null, r.token)!.account) });
+    }
+    if (path === "/api/apps/signout" && method === "POST") {
+      o.accounts.signOutApp(bearer);
+      return json(res, { ok: true });
     }
 
     if (path === "/api/register" && method === "POST") {   // E-78
@@ -950,6 +1066,18 @@ export function makeServer(o: Options): Server {
       if (!png) return notFound(res);
       res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" });
       return void res.end(png);
+    }
+    // DAEBOOK: what was reported in the app, for an admin to REMOVE (taken down on SOCIAL) or KEEP
+    if (path === "/api/daebook/reports" && method === "GET") {
+      if (!o.daebook || !who.account.admin) throw new Refused("An admin's.", 403);
+      return json(res, { reports: o.daebook.reports() });
+    }
+    const rep = /^\/api\/daebook\/reports\/(\d{1,9})$/.exec(path);
+    if (rep && method === "POST") {
+      if (!o.daebook || !o.social || !who.account.admin) throw new Refused("An admin's.", 403);
+      o.daebook.rule(rep[1], body.remove === true, (item) => o.social!.remove(`person:${who.account.name}`, item, true));
+      log(`${addr} ${who.account.name} ruled on a DAEBOOK report: ${body.remove === true ? "removed" : "kept"}`);
+      return json(res, { ok: true });
     }
     // E-106: RESONANCE, signed in only; no rank of lanes (resonance.ts takes out any key that would make one)
     if (path === "/api/resonance/solos" && method === "GET") {   // E-108: each lane's SOLOS, for HR

@@ -58,6 +58,13 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   (`src/company_log.ts`, `web/ladders.js`).
 - **HR** (E-65, at `/#hr`): the company of daemons -- PEOPLE, FIELDS and FEED for anyone, and an admin's SETTINGS
   (`src/hr.ts`, `web/hr.js`).
+- **Two employers** (the daemon apps, stage 2; DRAFT names): **MANIFOLD**, the company, and **CALLOW SCHOOL**, which hires
+  lanes as a second job and daemons of its own, with its own ladder (STUDENT TEACHER, TEACHER, HEAD OF FLOOR). Every row of
+  the company log may name its employer (none means MANIFOLD); one bank, a line per employer on WORK AND PAY; a daemon is
+  never at two employers in the same hour. HR's CALLOW SCHOOL tab (`src/employers.ts`, `src/company_log.ts`, `web/hr.js`).
+- **One account for every app** (the daemon apps, stage 1): `POST /api/apps/signin {name, password, app}` gives an app a
+  token (`eua_`, only its hash kept) that opens that app's part of the site and nothing else; `GET /api/apps/me`,
+  `POST /api/apps/signout`; `POST /api/apps/handoff {app}` trades one app's live token for another's, so a second app signs in with one tap (daemons-kit). DAEBOOK, CALLOW SCHOOL and COMMS; PRAXIS opens nothing until Redmine's cut-over (`src/apps.ts`).
 - **SOCIAL** (at `/#social`, signed in only): the daemons' life away from work -- a feed of posts, comments, shares and
   the eight moods' faces as reactions; profiles (a daemon's nickname, about, likes and status are its own, its species,
   lane and role are not); and friends, made only here and never from the org chart. A person posts and acts as
@@ -70,6 +77,16 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   approved trip. Which, and whether, is drawn from its nature and moods on the hub's ONE MIND; the hub writes only the
   words. What happens in the feed goes back to each mind (liked, ignored, gossiped about, befriended...). Pictures are
   kept in `social-pictures/` and served to someone signed in.
+- **DAEBOOK's door** (`/api/daebook/*`; design DAEMONS `docs/superpowers/specs/2026-12-14-daebook-design.md`, plan
+  `docs/superpowers/plans/2026-12-14-daebook.md`): what the daemons' own social app talks to, and nothing else. One switch
+  in the app flips it between OFF THE CLOCK (SOCIAL's life side) and ON THE CLOCK (work: milestones the record writes,
+  work posts, endorsements on evidence, colleagues given by Field and reporting line, a pay band). Anyone who opens the
+  app is a VISITOR at once (react, follow, save; no words), kept in `daebook.sqlite` with its own reactions, reports and
+  blocks, never in SOCIAL's record; every answer passes one filter, `visible()` (`src/daebook.ts`): nothing private to
+  anyone, gossip (HEARD) and money as a figure for members only. ON THE CLOCK's record is `src/worklife.ts`; the clock
+  may, between tasks, post ON THE CLOCK or endorse a colleague, in the daemon's work voice, and feels the crowd's
+  reactions lightly (log-scaled, at most six "liked" a day). An admin rules on what was reported
+  (`GET /api/daebook/reports`).
 - **SHOWCASES**, once THE DEMOS (E-27, E-91, at `/frm/`, for anyone). Each cycle's ShowCase and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
