@@ -173,7 +173,10 @@ import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
-import type { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
+import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
+import type { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
+import { calendar, DAY, type OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
+import { Readable } from "node:stream";   // THE MANIFOLD WORKSPACE (d-Suite stage 2)
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
@@ -252,6 +255,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         latent?: Latent | null;   // E-102
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
                         /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
+                        /** DRIVE and CALENDAR (d-Suite stage 4) */ drive?: Drive | null; events?: OwnEvents | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
@@ -541,6 +545,17 @@ export function makeServer(o: Options): Server {
       log(`${lane} wrote to the company log: ${String(b.do)}`);   // never the words
       return json(res, { ok: true });
     }
+    // DOCS, for a lane's daemon (DAEMONS tools/workspace.py): its Redmine key says which; it is agent:<lane>, as by its sign-in
+    if ((path === "/api/workspace/docs" || path.startsWith("/api/workspace/docs/")) && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.docs || !o.laneOf) throw new Refused("This site keeps no DOCS.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no lane's.", 403);
+      const fields = o.hr ? o.hr.view(false).people.filter((p) => p.lane === lane && p.field).map((p) => String(p.field)) : [];
+      const b = method === "POST" ? await read(req) : {};
+      const r = docsAnswer(o.docs, { actor: `agent:${lane}`, admin: false, fields, employers: [] }, method, path.slice("/api/workspace/docs".length), b, url.searchParams);
+      if (method === "POST") log(`${lane} in DOCS: ${String(b.do ?? "new")}`);   // never the words
+      return r ? json(res, r) : notFound(res);
+    }
     // SOCIAL, for a lane's daemon: its Redmine key says which, and it does only what a person's hand may (social.ts)
     if (path === "/api/social" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.social || !o.laneOf) throw new Refused("This site keeps no SOCIAL.", 503);
@@ -618,6 +633,20 @@ export function makeServer(o: Options): Server {
       if (!corpus) throw new Refused(`The project "${project}" is not one PRAXIS holds yet, so the Tiiny has nothing to read.`, 404);
       log(`the Tiiny answers a question about ${project} for ${login}`);   // never the question: it may be private
       return json(res, { job: tiinyJobs.start(login, async () => ({ answer: await tiiny.ask(project, corpus, question) })) }, 202);
+    }
+    // DRIVE (d-Suite 4.2): a file put in is its bytes, not JSON -- from this site's own page, by someone signed in
+    if (path === "/api/workspace/drive/upload" && method === "POST") {
+      const origin = req.headers.origin;
+      if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
+      const w = o.accounts.who(cookie(req, COOKIE), null);
+      if (!w || w.limited || w.account.host) throw new Refused("Sign in first.", 401);
+      if (w.account.observer) throw new Refused("An observer looks, and changes nothing.", 403);
+      if (!o.drive) throw new Refused("This site keeps no DRIVE.", 503);
+      const q = url.searchParams, size = Number(req.headers["content-length"] ?? 0);
+      const handle = await o.drive.put({ actor: actorOf(w.account), admin: !!w.account.admin, fields: [], employers: [] },
+                                       { name: q.get("name"), mime: q.get("mime") ?? req.headers["content-type"], folder: q.get("folder") ?? "", size }, req);
+      log(`${addr} ${w.account.name} put a file in DRIVE: ${handle}`);   // never its name: it may be private
+      return json(res, { handle });
     }
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
     // C-767: the project lead, by text
@@ -1200,32 +1229,60 @@ export function makeServer(o: Options): Server {
     if (path === "/api/workspace/docs" || path.startsWith("/api/workspace/docs/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.docs) throw new Refused("This site keeps no DOCS.", 503);
-      const v = viewerOf(me), rest = path.slice("/api/workspace/docs".length);
-      if (rest === "" && method === "GET") return json(res, { docs: o.docs.list(v, url.searchParams.get("folder") ?? undefined) });
-      if (rest === "" && method === "POST") return json(res, { handle: o.docs.make(v, body) });
-      const m = /^\/(DOC-\d+)(\/history)?$/.exec(rest);
-      if (!m) return notFound(res);
-      const h = m[1], d = o.docs;
-      if (m[2]) return method === "GET" ? json(res, { history: d.history(v, h) }) : notFound(res);
-      if (method === "GET") return json(res, { doc: d.read(v, h) });
-      if (method !== "POST") return notFound(res);
-      const block = String(body.block ?? "");
-      switch (body.do) {
-        case "hold": return json(res, d.hold(v, h, block));
-        case "release": d.release(v, block); break;
-        case "edit": return json(res, { ...d.edit(v, h, block, body), doc: d.read(v, h) });
-        case "add": d.add(v, h, body); break;
-        case "remove": d.remove(v, h, block); break;
-        case "move": d.move(v, h, block, body.after); break;
-        case "suggest": d.suggest(v, h, block, String(body.text ?? "")); break;
-        case "accept": case "decline": d.decide(v, h, String(body.suggestion ?? ""), body.do === "accept"); break;
-        case "comment": d.comment(v, h, block, body.text); break;
-        case "rename": d.rename(v, h, body); break;
-        case "share": d.share(v, h, body.share); break;
-        case "archive": d.archive(v, h); return json(res, { archived: h });
-        default: throw new Refused("Do one of: hold, release, edit, add, remove, move, suggest, accept, decline, comment, rename, share, archive.");
+      const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), body, url.searchParams);
+      return r ? json(res, r) : notFound(res);
+    }
+    // DRIVE (d-Suite 4.2, drive.ts): the folders, a folder's files and docs, a file's bytes and versions; mayOpen on each
+    if (path === "/api/workspace/drive" || path.startsWith("/api/workspace/drive/")) {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!o.drive) throw new Refused("This site keeps no DRIVE.", 503);
+      const v = viewerOf(me), dr = o.drive, rest = path.slice("/api/workspace/drive".length);
+      if (rest === "" && method === "GET") {
+        const folder = url.searchParams.get("folder");
+        return json(res, folder ? dr.list(v, folder) : { folders: dr.folders(v), kept: dr.kept });
       }
-      return json(res, { doc: d.read(v, h) });
+      const m = /^\/(FILE-\d+)(?:\/(open|versions))?$/.exec(rest);
+      if (!m) return notFound(res);
+      if (m[2] === "open" && method === "GET") {
+        const f = await dr.open(v, m[1]);
+        const safe = f.name.replace(/[^\w .()-]/g, "_");
+        res.writeHead(200, { ...HEADERS, "Content-Type": f.mime, "Cache-Control": "private, no-store", "Content-Disposition": `attachment; filename="${safe}"` });
+        if (f.body) Readable.fromWeb(f.body as any).pipe(res); else res.end();
+        return;
+      }
+      if (m[2] === "versions" && method === "GET") return json(res, { versions: await dr.versions(v, m[1]) });
+      if (m[2] || method !== "POST") return notFound(res);
+      switch (body.do) {
+        case "remove": await dr.remove(v, m[1]); break;
+        case "restore": await dr.restore(v, m[1]); break;
+        case "share": return json(res, { share: dr.share(v, m[1], body.share) });
+        case "move": dr.move(v, m[1], body.folder); break;
+        default: throw new Refused("Do one of: remove, restore, share, move.");
+      }
+      return json(res, { ok: true });
+    }
+    // CALENDAR (d-Suite 4.4, calendar.ts): a view of what the site keeps, and a person's own events
+    if (path === "/api/workspace/calendar") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      const v = viewerOf(me);
+      if (method === "POST") {
+        if (!o.events) throw new Refused("This site keeps no CALENDAR.", 503);
+        if (body.do === "remove") { o.events.remove(v, String(body.id ?? "")); return json(res, { ok: true }); }
+        return json(res, { id: o.events.add(v, body) });
+      }
+      if (method !== "GET") return notFound(res);
+      const today = new Date().toISOString().slice(0, 10), from = url.searchParams.get("from") ?? today, to = url.searchParams.get("to") ?? from;
+      if (!DAY.test(from) || !DAY.test(to) || to < from) throw new Refused("from and to are days, as 2026-12-14, from first.");
+      if (Date.parse(to) - Date.parse(from) > 62 * 86_400_000) throw new Refused("At most two months at a time.");
+      const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
+      const timeOff = (o.hr ? o.hr.view(false).timeOff : null) ?? [];
+      return json(res, { from, to, events: calendar({ from, to,
+        hours: o.hours ? o.hours.view() : null,
+        ceremonies: o.ceremonies ? CEREMONIES.filter(may).map((k) => ({ kind: k, one: ITEMS[k].one, rows: o.ceremonies!.rows(k) })) : [],
+        away: o.companyLog ? o.companyLog.away() : [],
+        sick: timeOff.filter((t) => t.kind === "sick" && t.from).map((t) => ({ lane: t.lane, day: String(t.from) })),   // never why
+        latent: o.latent ? o.latent.view().planned : [],
+        mine: o.events ? o.events.list(v, from, to) : [] }) });
     }
     if (path.startsWith("/api/workspace/") && method === "GET") {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
@@ -1242,7 +1299,7 @@ export function makeServer(o: Options): Server {
           if (r && r.status === 200) { try { mail = unread(JSON.parse(String(r.data))); } catch { mail = null; } }
         }
         const fresh = items().map((i) => ({ ...i, fresh: i.rows.filter((r) => !seen.has(r.id)) }));
-        return json(res, { tabs: tabsFor(viewer, o.docs ? { docs: true } : {}), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
+        return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, drive: !!o.drive, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
                            docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
       }
       if (path === "/api/workspace/search") {

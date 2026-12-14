@@ -15,12 +15,18 @@ export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "pictur
 export type BlockType = (typeof BLOCKS)[number];
 
 export const FORM: Form = {
-  name: "workspace", version: 1,
+  name: "workspace", version: 2,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4
   kinds: {
     DOC: { title: "Doc", prefix: "DOC", states: [{ name: "open", phase: "open" }],
            fields: { share: { type: "long" }, folder: { type: "text" } } },
     BLOCK: { title: "Block", prefix: "BLOCK", states: [{ name: "open", phase: "open" }],
              fields: { type: { type: "choice", choices: [...BLOCKS] }, text: { type: "long" } } },
+    // d-Suite 4.2: a file in DRIVE -- its bytes on THE HOARD, MANIFOLD's (drive.ts); here who may open it, and where it is
+    FILE: { title: "File", prefix: "FILE", states: [{ name: "open", phase: "open" }],
+            fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" } } },
+    // d-Suite 4.4: a person's own event on the CALENDAR (calendar.ts)
+    EVENT: { title: "Event", prefix: "EVENT", states: [{ name: "open", phase: "open" }],
+             fields: { day: { type: "text" }, time: { type: "text" }, share: { type: "long" } } },
   },
 };
 
@@ -45,7 +51,8 @@ export class Docs {
   private readonly leases = new Map<string, { by: string; until: number }>();
   constructor(p: Praxis, o: { now?: () => number } = {}) { this.p = p; this.now = o.now ?? Date.now; }
 
-  private space(): Space {
+  /** the workspace's own space (DRIVE and CALENDAR keep theirs in it too) */
+  space(): Space {
     const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
     if (s && (s.form?.version ?? 0) < FORM.version) { this.p.adopt(s.id, FORM, { actor: "eudaimonia" }); return this.p.space(s.id)!; }
     return s ?? this.p.space(this.p.makeSpace({ title: "MANIFOLD WORKSPACE", prefix: "MW", form: FORM, reach: "home", actor: "eudaimonia" }))!;
@@ -241,4 +248,34 @@ export class Docs {
       .sort((a, b) => b.e.hlc.localeCompare(a.e.hlc)).slice(0, 500)
       .map(({ e, block }) => ({ at: at(e.hlc), by: e.actor, what: say(e.op, e.field), block }));
   }
+}
+
+/** one request to /api/workspace/docs<rest>, from a person signed in or a lane by its key: what to answer, or null (not
+ *  found). The server says who is asking; everything else is decided here, and through share.ts. */
+export function docsAnswer(d: Docs, v: Viewer, method: string, rest: string, body: Record<string, any>, q: URLSearchParams): object | null {
+  if (rest === "" && method === "GET") return { docs: d.list(v, q.get("folder") ?? undefined) };
+  if (rest === "" && method === "POST") return { handle: d.make(v, body) };
+  const m = /^\/(DOC-\d+)(\/history)?$/.exec(rest);
+  if (!m) return null;
+  const h = m[1];
+  if (m[2]) return method === "GET" ? { history: d.history(v, h) } : null;
+  if (method === "GET") return { doc: d.read(v, h) };
+  if (method !== "POST") return null;
+  const block = String(body.block ?? "");
+  switch (body.do) {
+    case "hold": return d.hold(v, h, block);
+    case "release": d.release(v, block); break;
+    case "edit": return { ...d.edit(v, h, block, body), doc: d.read(v, h) };
+    case "add": return { block: d.add(v, h, body), doc: d.read(v, h) };
+    case "remove": d.remove(v, h, block); break;
+    case "move": d.move(v, h, block, body.after); break;
+    case "suggest": return { suggestion: d.suggest(v, h, block, text(body.text)), doc: d.read(v, h) };
+    case "accept": case "decline": d.decide(v, h, text(body.suggestion), body.do === "accept"); break;
+    case "comment": d.comment(v, h, block, body.text); break;
+    case "rename": d.rename(v, h, body); break;
+    case "share": d.share(v, h, body.share); break;
+    case "archive": d.archive(v, h); return { archived: h };
+    default: throw new Refused("Do one of: hold, release, edit, add, remove, move, suggest, accept, decline, comment, rename, share, archive.");
+  }
+  return { doc: d.read(v, h) };
 }

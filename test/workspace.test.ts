@@ -70,7 +70,7 @@ test("/workspace/ and its API: the signed in alone", async () => {
     assert.equal(page.status, 200);
     assert.match(await page.text(), /workspace\.js/);
     const v = await (await fetch(base + "/api/workspace/home", { headers: { cookie } })).json();
-    assert.deepEqual(v.tabs.map((t: { id: string }) => t.id), ["meet", "praxis"]);
+    assert.deepEqual(v.tabs.map((t: { id: string }) => t.id), ["meet", "calendar", "praxis"]);   // CALENDAR is a view: always kept
     assert.deepEqual([v.home.today, v.home.fresh, v.home.waiting, v.home.mail], [[], [], null, null]);
     assert.deepEqual((await (await fetch(base + "/api/workspace/search?q=x", { headers: { cookie } })).json()).hits, []);
   } finally { server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r())); }

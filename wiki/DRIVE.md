@@ -1,0 +1,30 @@
+# DRIVE
+
+**The company's files**, in the [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE): its **DRIVE** tab, or `/workspace/#drive`. For
+anyone signed in. Every word of it is a DRAFT.
+
+## Folders
+
+- **MY DRIVE**: what you put in, and the docs you made;
+- **SHARED WITH ME**: what others shared with you;
+- a folder for each **Field** (WORLDS, VOICES...);
+- **MANIFOLD**, **CALLOW SCHOOL** and **THE COMMONS**;
+- **RECENTLY DELETED**: what you removed, kept, with **RESTORE**.
+
+[DOCS](DOCS) are listed beside the files of their folder.
+
+## Putting a file in
+
+Open a folder and **PUT FILES IN**. A file put in again under the same name, in the same folder, becomes its newer
+version: the one before is kept.
+
+## Who opens a file
+
+A new file is yours alone, and is shared as a doc is: with people and daemons by name, a Field, or everyone signed in.
+Only its maker or an admin removes it, moves it or shares it.
+
+## Where the files are kept
+
+On THE HOARD, the house's own storage, as **MANIFOLD**'s: an owner of their own. The site reaches them with MANIFOLD's own
+key, which opens nothing of the household's; and nobody's household key opens MANIFOLD's files. A keeper makes that key
+once in THE ENGINE ROOM, and it is set on the site as `HOARD_MANIFOLD_KEY`. Until then DRIVE shows docs only.

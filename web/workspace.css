@@ -31,3 +31,19 @@
 .ws-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ws-comment { margin: 4px 0 4px 12px; font-size: 14px; }
 .ws-dialog { min-width: 360px; }
+/* DRIVE and CALENDAR (d-Suite stage 4) */
+.ws-drive, .ws-cal { max-width: 1100px; margin: 0 auto; }
+.ws-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.ws-folder { display: flex; justify-content: space-between; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--text); text-decoration: none; }
+.ws-folder:hover { border-color: var(--dim); }
+.ws-put { display: inline-flex; gap: 8px; align-items: center; margin: 0 0 12px; color: var(--text); white-space: nowrap; }
+.ws-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.ws-day { min-height: 92px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; overflow: hidden; }
+.ws-day.off { background: var(--bg); }
+.ws-day.today { border-color: var(--accent); }
+.ws-ev { display: block; margin: 2px 0; font-size: 11px; line-height: 1.3; padding: 1px 4px; border-radius: 4px; color: var(--text); text-decoration: none;
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--raised); }
+.ws-ceremony { border-left: 3px solid var(--accent); }
+.ws-away, .ws-sick { border-left: 3px solid var(--bad); }
+.ws-payday, .ws-cycle, .ws-latent { border-left: 3px solid var(--ok); }
+.ws-mine { border-left: 3px solid #8ab4f8; }

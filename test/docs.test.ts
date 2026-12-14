@@ -106,7 +106,7 @@ test("over HTTP: DOCS for the signed in, a lane's agent by its key", async () =>
   const admin = accounts.byName("admin")!;
   delete admin.mustChange; delete admin.firstPassword;
   const agent = await accounts.make(admin, "game", "agent", false, 7);
-  const server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), join(dir, "DAEMONS")), web: join(import.meta.dirname, "..", "web"), log: () => {}, docs: make(Date.now) });
+  const server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), join(dir, "DAEMONS")), web: join(import.meta.dirname, "..", "web"), log: () => {}, docs: make(Date.now), laneOf: async (k) => (k === "art-key" ? "art" : null) });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
@@ -124,9 +124,17 @@ test("over HTTP: DOCS for the signed in, a lane's agent by its key", async () =>
     assert.equal((await post("/api/workspace/docs/DOC-1", { do: "fly" }, { cookie })).status, 400);
     assert.equal((await fetch(base + "/api/workspace/docs/DOC-9", { headers: { cookie } })).status, 404);
     assert.ok((await (await fetch(base + "/api/workspace/docs/DOC-1/history", { headers: bot })).json()).history.length >= 2);
+    // a lane by its Redmine key (tools/workspace.py): agent:<lane>; it opens only what is shared with it
+    const art = { "x-redmine-key": "art-key" };
+    assert.equal((await fetch(base + "/api/workspace/docs/DOC-1", { headers: art })).status, 404);
+    assert.equal((await fetch(base + "/api/workspace/docs", { headers: { "x-redmine-key": "nobody" } })).status, 403);
+    const mine = await (await post("/api/workspace/docs", { title: "Palette", blocks: [{ text: "teal" }] }, art)).json();
+    const sug = await (await post("/api/workspace/docs/DOC-1", { do: "suggest", block: b, text: "Tomorrow" }, art)).status;
+    assert.equal(sug, 404, "not shared with art");
+    assert.equal((await (await fetch(base + `/api/workspace/docs/${mine.handle}`, { headers: art })).json()).doc.maker, "agent:art");
     const home = await (await fetch(base + "/api/workspace/home", { headers: { cookie } })).json();
     assert.ok(home.tabs.some((t: { id: string }) => t.id === "docs"));
-    assert.deepEqual(home.docs.map((x: { handle: string }) => x.handle), ["DOC-1"]);
+    assert.deepEqual(home.docs.map((x: { handle: string }) => x.handle).sort(), ["DOC-1", "DOC-2"]);
     const hits = (await (await fetch(base + "/api/workspace/search?q=minutes", { headers: { cookie } })).json()).hits;
     assert.equal(hits[0].href, "/workspace/#doc=DOC-1");
   } finally { server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r())); }

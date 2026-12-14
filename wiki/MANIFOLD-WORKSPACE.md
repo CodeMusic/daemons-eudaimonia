@@ -19,9 +19,9 @@ changes none of it. Every word of it is a DRAFT.
 
 ## The tabs
 
-**MAIL** (D-MAIL, the project lead's), **CHAT** (the Fields), **MEET** (CEREMONIES, its menu open), [DOCS](DOCS) and
-**PRAXIS**. DRIVE and CALENDAR join them as they are built; SHEETS, DECKS and THE COMMONS later.
+**MAIL** (D-MAIL, the project lead's), **CHAT** (the Fields), **MEET** (CEREMONIES, its menu open), [CALENDAR](CALENDAR),
+[DOCS](DOCS), [DRIVE](DRIVE) and **PRAXIS**. SHEETS, DECKS and THE COMMONS come later.
 
 ## Search
 
-The box in the header searches HELP and every ceremony you may open, as you type.
+The box in the header searches HELP, your docs and every ceremony you may open, as you type.

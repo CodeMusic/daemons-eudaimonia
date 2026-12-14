@@ -7,11 +7,6 @@ const TYPES = ["heading", "paragraph", "list", "quote", "table", "picture", "tic
 const who = (actor) => String(actor).replace(/^\w+:/, "");
 let doc = null, typing = null, timer = 0, poll = 0;
 
-function shown(on) {
-  $("ws-home").hidden = on; $("ws-docs").hidden = !on;
-  for (const a of $("ws-tabs").querySelectorAll("a")) a.classList.toggle("on", on ? a.dataset.tab === "docs" : a.dataset.tab === "home");
-}
-
 async function list() {
   clearInterval(poll); doc = null;
   const { docs } = await api("GET", "/api/workspace/docs");
@@ -124,7 +119,6 @@ async function load() {
 
 export async function route() {
   const on = location.hash === "#docs" || location.hash.startsWith("#doc=");
-  shown(on);
   if (!on) { clearInterval(poll); return; }
   if (location.hash === "#docs") return list();
   await load();
