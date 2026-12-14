@@ -1,0 +1,46 @@
+/* RESONANCE (web/resonance.js, E-107): the site's own palette; gauges, THE SWELL, TEMPO by Field and the LINER NOTES. */
+#resonance-body { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.res-top { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: space-between; }
+.res-top > div:first-child { flex: 1 1 480px; min-width: 0; }
+.res-headline { margin: 4px 0 6px; font-size: clamp(26px, 4vw, 40px); line-height: 1.08; letter-spacing: 0; }
+.res-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.res-controls select { min-height: 40px; font-size: 16px; }
+.res-controls .chip { min-height: 36px; }
+.res-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.res-card h3, .res-card h4 { margin: 0 0 4px; }
+.res-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.res-gauge-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.res-gauge { width: 160px; height: auto; }
+.res-track { fill: none; stroke: var(--line); stroke-width: 10; stroke-linecap: round; }
+.res-fill { fill: none; stroke-width: 10; stroke-linecap: round; stroke: var(--accent); }
+.res-fill.ok { stroke: var(--ok); } .res-fill.bad { stroke: var(--bad); }
+.res-big { font-size: 28px; font-weight: 700; line-height: 1.1; }
+.res-gauge-card .res-big { margin-top: -28px; }
+.res-name { font-weight: 800; letter-spacing: .04em; }
+.ok { color: var(--ok); } .bad { color: var(--bad); } .accent { color: var(--accent); } .blue { color: #8ab4f8; }
+.res-two { display: flex; flex-wrap: wrap; gap: 12px; }
+.res-swell { flex: 3 1 480px; } .res-tempo { flex: 2 1 300px; }
+.res-chart { width: 100%; height: auto; display: block; }
+.res-grid { stroke: var(--line); stroke-width: 1; }
+.res-axis { fill: var(--dim); font-size: 11px; }
+.res-line { fill: none; stroke-width: 2.5; }
+.res-line.scope { stroke: var(--text); } .res-line.started { stroke: var(--accent); } .res-line.done { stroke: var(--ok); stroke-width: 3; }
+.res-label { font-size: 12px; font-weight: 600; }
+.res-label.scope { fill: var(--text); } .res-label.started { fill: var(--accent); } .res-label.done { fill: var(--ok); }
+.res-field { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.res-row { display: flex; align-items: center; gap: 6px; }
+.res-bar { display: block; height: 12px; border-radius: 3px; background: var(--accent); max-width: 88%; }
+.res-bar.f0 { background: var(--accent); } .res-bar.f1 { background: var(--ok); } .res-bar.f2 { background: #8ab4f8; }
+.res-bar.so-far { opacity: .55; }
+.res-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.res-tile { background: var(--raised); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.res-tile .res-big { font-size: 22px; }
+.res-mix { display: flex; height: 22px; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.res-mix .m0 { background: var(--accent); } .res-mix .m1 { background: var(--bad); } .res-mix .m2 { background: #8ab4f8; } .res-mix .m3 { background: var(--ok); }
+.res-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+.res-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 8px; }
+.res-line-note p { margin: 0 0 4px; }
+.res-line-note + .res-line-note { margin-top: 10px; }
+.res-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.res-chip { padding: 8px 12px; border-radius: 999px; background: var(--raised); }
+.res-rev { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: start; }

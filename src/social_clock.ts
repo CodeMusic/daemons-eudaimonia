@@ -225,6 +225,8 @@ export type ClockOptions = {
   pictures: string;
   zone: string;
   dials?: Partial<ClockDials>;
+  /** E-108: a kind word a lane's daemon got at work lately (RESONANCE's SOLOS), which it may post about once */
+  kudos?: ((lane: string) => string | null) | null;
   now?: () => number;
   seed?: number;
   say?: (line: string) => void;
@@ -240,6 +242,7 @@ export class SocialClock {
   private readonly painted = new Map<string, number[]>();   // lane -> when it posted a picture
   private readonly checked = new Map<string, string>();     // away id -> the last day it checked in (or "back")
   private running = false;
+  private readonly told = new Set<string>();                // E-108: the SOLOS already posted about
 
   constructor(o: ClockOptions) {
     this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now;
@@ -378,7 +381,10 @@ export class SocialClock {
         const mark = gossip ? (this.rnd() < 0.5 ? "HEARD" : "TAKE") : null;
         const about = gossip ? others[Math.floor(this.rnd() * others.length)] : null;
         const likes = s.profile(me).likes;
-        const topic = about ? `${about.name}, from the ${about.lane} lane` : m.thought ? m.thought.why
+        const kind = !about ? this.o.kudos?.(d.lane) ?? null : null;   // E-108: a SOLO, posted about once, if it likes
+        const proud = !!kind && !this.told.has(`${d.lane}:${kind}`) && this.rnd() < 0.5;
+        if (proud) this.told.add(`${d.lane}:${kind}`);
+        const topic = proud ? `a kind word you were given at work this week: ${kind}` : about ? `${about.name}, from the ${about.lane} lane` : m.thought ? m.thought.why
           : likes.length && this.rnd() < 0.6 ? likes[Math.floor(this.rnd() * likes.length)] : "something small from your day away from work";
         const today = (this.painted.get(d.lane) ?? []).filter((t) => now - t < DAY);
         const picture = !mark && today.length < this.d.picturesADay && this.rnd() < 0.3 + m.nature.O / 40;

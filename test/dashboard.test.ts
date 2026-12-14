@@ -120,10 +120,10 @@ test("the player's sprite, from the companion's art", async () => {
   assert.equal((await fetch(base + "/art/../accounts.json")).status, 404);
 });
 
-test("E-89, E-92: THE DASHBOARD's tabs are THE DASHBOARD, COMMS and CEREMONIES, each a menu, then SOCIAL (signed in); NEW FOR YOU replaces THE DEMOS link", async () => {
+test("E-89, E-92: THE DASHBOARD's tabs are THE DASHBOARD, COMMS and CEREMONIES, each a menu, then SOCIAL and RESONANCE (signed in, E-107); NEW FOR YOU replaces THE DEMOS link", async () => {
   const page = await (await fetch(base + "/index.html")).text();
   const nav = /<nav class="site-tabs"[\s\S]*?<\/nav>/.exec(page)![0];
-  assert.deepEqual([...nav.matchAll(/class="chip"[^>]*>([^<]+)/g)].map((m) => m[1].replace(/\s*▾\s*$/, "").trim()), ["THE DASHBOARD", "COMMS", "CEREMONIES", "SOCIAL"]);
+  assert.deepEqual([...nav.matchAll(/class="chip"[^>]*>([^<]+)/g)].map((m) => m[1].replace(/\s*▾\s*$/, "").trim()), ["THE DASHBOARD", "COMMS", "CEREMONIES", "SOCIAL", "RESONANCE"]);
   for (const menu of ["comms-menu", "ceremonies-menu"]) assert.match(nav, new RegExp(`id="${menu}" class="fly-menu" role="menu"`));
   const comms = /id="comms-menu"[\s\S]*?<\/div>/.exec(nav)![0];
   assert.deepEqual([...comms.matchAll(/role="menuitem" id="([a-z-]+)"/g)].map((m) => m[1]), ["tab-hr", "tab-fields", "tab-dmail"]);
@@ -132,6 +132,9 @@ test("E-89, E-92: THE DASHBOARD's tabs are THE DASHBOARD, COMMS and CEREMONIES, 
   assert.match(page, /src="\/ceremonies\.js"/);
   assert.equal((await fetch(base + "/ceremonies.js")).status, 200);
   assert.equal((await fetch(base + "/syncup.js")).status, 200);   // E-93
+  assert.match(page, /src="\/resonance\.js"/);   // E-107
+  assert.equal((await fetch(base + "/resonance.js")).status, 200);
+  assert.equal((await fetch(base + "/resonance.css")).status, 200);
   assert.deepEqual((await (await fetch(base + "/week.json")).json()).days.map((d: { colour: string }) => d.colour),
                    ["#833131", "#734120", "#B4B439", "#41AC41", "#315A62", "#393194", "#7B3194"]);
 });

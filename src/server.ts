@@ -37,6 +37,8 @@
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
 //   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
+//   GET  /api/resonance[?cycle=R1C3H]         E-106: (signed in) RESONANCE's numbers, its LINER NOTES and its Revolution
+//   GET  /api/resonance/solos                 E-108: (signed in) each lane's SOLOS, newest first, for HR
 //   GET  /api/ceremonies                          E-90: (signed in) each CEREMONIES item, its rows and how many are NEW to you
 //   GET  /api/ceremonies/:kind                    E-90: (signed in) one item's rows, newest first, each NEW or not to you
 //   POST /api/ceremonies/seen {ids}               E-90: (signed in) you opened them: no longer NEW to you
@@ -153,6 +155,7 @@ import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
+import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
@@ -211,6 +214,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
+                        /** E-106: RESONANCE, the company's numbers and LINER NOTES (resonance.ts), signed in only */
+                        resonance?: Resonance | null;
                         /** SOCIAL: the daemons' life away from work (social.ts), signed in only */
                         social?: Social | null;
                         /** SOCIAL stage 4: where the pictures of posts are kept (social_clock.ts) */
@@ -902,6 +907,16 @@ export function makeServer(o: Options): Server {
       if (!png) return notFound(res);
       res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" });
       return void res.end(png);
+    }
+    // E-106: RESONANCE, signed in only; no rank of lanes (resonance.ts takes out any key that would make one)
+    if (path === "/api/resonance/solos" && method === "GET") {   // E-108: each lane's SOLOS, for HR
+      if (!o.resonance) throw new Refused("This site keeps no RESONANCE.", 503);
+      return json(res, { solos: o.resonance.solos() });
+    }
+    if (path === "/api/resonance" && method === "GET") {
+      if (!o.resonance) throw new Refused("This site keeps no RESONANCE.", 503);
+      try { return json(res, { resonance: o.resonance.view(url.searchParams.get("cycle")) }); }
+      catch (e) { throw new Refused((e as Error).message, 400); }
     }
     if (path === "/api/social") {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);

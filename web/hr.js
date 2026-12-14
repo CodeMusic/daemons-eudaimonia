@@ -3,7 +3,7 @@ import { $, ago, api, day, el } from "./ui.js";
 
 const TABS = [["people", "PEOPLE"], ["timeoff", "TIME OFF"], ["fields", "FIELDS"], ["feed", "FEED"], ["settings", "SETTINGS"]];
 const ROLES = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor", "cadence-conductor": "Cadence Conductor", navigator: "Navigator" };
-let v = null, why = "", tab = "people", open = null, daemons = null;
+let v = null, why = "", tab = "people", open = null, daemons = null, solos = {};   // E-108: each lane's SOLOS
 
 const face = (d, size = 48) => (d?.daemon != null ? el("img", { class: "sprite", src: `/sprite/${d.daemon}.png`, width: size, height: size, alt: "" })
   : el("span", { class: "sprite nobody", "aria-hidden": "true" }, "?"));
@@ -34,7 +34,7 @@ function person(p) {
     el("div", { class: "actions" }, el("button", { class: "link", onclick: () => { location.hash = `lane=${p.lane}`; } }, "Its page"),
       x && el("button", { class: "link", "aria-expanded": String(isOpen), onclick: () => { open = isOpen ? null : p.lane; draw(); } }, isOpen ? "Less" : "Its record")),
     x && isOpen && el("div", {},
-      said("REVIEWS", x.reviews), said("SELF-REVIEWS", x.selfReviews), said("1:1S", x.oneOnOnes, (o) => `with ${o.with === "user" ? "you" : o.with}: `),
+      said("REVIEWS", x.reviews), said("SOLOS, FROM THE LINER NOTES", solos[p.lane] ?? []), said("SELF-REVIEWS", x.selfReviews), said("1:1S", x.oneOnOnes, (o) => `with ${o.with === "user" ? "you" : o.with}: `),
       !x.reviews.length && !x.selfReviews.length && !x.oneOnOnes.length && el("p", { class: "dim small" }, "No review or 1:1 yet.")));
 }
 
@@ -149,6 +149,7 @@ function draw() {
 }
 async function load() {
   try { v = (await api("GET", "/api/hr")).hr; why = v ? "" : "This site keeps no company."; } catch (e) { why = e.message; }
+  try { solos = (await api("GET", "/api/resonance/solos")).solos ?? {}; } catch { solos = {}; }   // E-108: evidence for a review
   draw();
 }
 

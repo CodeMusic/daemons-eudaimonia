@@ -194,3 +194,19 @@ test("a person's comment on a daemon's post is answered, as a reply", async () =
   assert.equal(replies.length, 1);
   assert.deepEqual([replies[0].by, replies[0].words], ["lane:game", "Mint, always."]);
 });
+
+test("E-108: a SOLO from the LINER NOTES is posted about once at most, in the daemon's own words", async () => {
+  let t = Date.UTC(2026, 11, 13, 17);
+  const s = make(() => t), abouts: string[] = [];
+  const ask: Ask = async (_m, p, b) => {
+    if (p.startsWith("/api/mind/lane/")) return Response.json({ state: { nature: { O: 0, C: 0, E: 9, A: 9, N: 0 }, mood: { engagement: 9, excitement: 9 }, restless: 9 } });
+    if (p === "/api/ai/say") { abouts.push(JSON.parse(b!).about ?? JSON.stringify(JSON.parse(b!))); return Response.json({ answer: "A good week at work." }); }
+    return new Response("{}", { status: 404 });
+  };
+  const clock = new SocialClock({ social: s, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 4, ask, dials: { actChance: 5, gossipChance: 0 },
+    daemons: () => [{ lane: "hub", species: 1, name: "ROVERCUB" }], off: () => ({ hub: { on: false } }),
+    kudos: (lane) => (lane === "hub" ? "hub answered other lanes' reviews in two hours." : null) });
+  for (let i = 0; i < 12; i++) { await clock.tick(); t += 30 * 60_000; }
+  const told = abouts.filter((a) => a.includes("kind word you were given at work"));
+  assert.ok(told.length === 1, abouts.join("\n---\n"));
+});
