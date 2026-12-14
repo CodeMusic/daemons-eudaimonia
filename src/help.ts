@@ -28,7 +28,7 @@ export const OPEN: Record<string, string> = {
   "Home": "/home", "The-dashboard": "/dashboard", "PLAY": "/play", "SHOWCASES": "/frm/", "CEREMONIES": "/dashboard",
   "HR-and-the-Fields": "/dashboard#hr", "SOCIAL": "/dashboard#social", "Initiatives-and-ENHANCE": "/dashboard#praxis",
   "ON-DUTY": "/dashboard", "Accounts-and-sign-in": "/", "The-easter-egg": "/dashboard#egg", "HELP": "/help",
-  "THE-d-SUITE": "/home", "MANIFOLD-WORKSPACE": "/workspace/", "DOCS": "/workspace/#docs", "SHEETS": "/workspace/#sheets", "DRIVE": "/workspace/#drive", "CALENDAR": "/workspace/#calendar",
+  "THE-d-SUITE": "/home", "MANIFOLD-WORKSPACE": "/workspace/", "DOCS": "/workspace/#docs", "SHEETS": "/workspace/#sheets", "DECKS": "/workspace/#decks", "DRIVE": "/workspace/#drive", "CALENDAR": "/workspace/#calendar",
 };
 
 /** the FRM's sections a person may want, by file and heading (the rest of it is for the sessions that build) */

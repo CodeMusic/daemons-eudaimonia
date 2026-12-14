@@ -66,3 +66,20 @@
 .ws-chart-bar { fill: var(--accent); } .ws-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; } .ws-chart-dot { fill: var(--accent); }
 .ws-chart-track { fill: none; stroke: var(--line); stroke-width: 14; } .ws-chart-arc { fill: none; stroke: var(--ok); stroke-width: 14; }
 .ws-chart-dim { fill: var(--dim); font-size: 10px; } .ws-chart-big { fill: var(--text); font-size: 28px; }
+/* DECKS (d-Suite stage 7.4) */
+.ws-decks { max-width: 1100px; margin: 0 auto; }
+.deck-edit { margin: 10px 0; }
+.deck-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.deck-pair input, .deck-pair textarea { width: 100%; margin-bottom: 6px; }
+.deck-mini { aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 10px; }
+.deck-slide { box-sizing: border-box; height: 100%; padding: 6% 8%; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.deck-slide h1 { font-size: 3.2em; margin: 0; } .deck-slide h2 { font-size: 2.2em; margin: 0; }
+.deck-slide ul { font-size: 1.8em; line-height: 1.5; } .deck-slide p { font-size: 1.6em; margin: 0; }
+.deck-slide img { max-width: 100%; max-height: 70%; object-fit: contain; }
+.deck-slide .ws-chart { width: 100%; height: auto; max-height: 70%; }
+.deck-title { text-align: center; align-items: center; }
+.deck-quote blockquote { font-size: 2.4em; font-style: italic; border-left: 6px solid var(--accent); margin: 0; padding-left: 24px; }
+.deck-speaker .deck-who { color: var(--accent); letter-spacing: .1em; }
+.deck-show { position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--text); font-size: 16px; outline: none; cursor: pointer; }
+.deck-count { position: absolute; right: 16px; bottom: 10px; margin: 0; font-size: 13px; }
+@media (max-width: 760px) { .deck-pair { grid-template-columns: 1fr; } }

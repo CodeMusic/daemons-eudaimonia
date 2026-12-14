@@ -33,6 +33,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 | [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE) | the company's work in one place: today, what is new, mail, meetings, PRAXIS |
 | [DOCS](DOCS) | documents written together, a block at a time: suggest, comment, share, history |
 | [SHEETS](SHEETS) | tables that count: formulas, tables from the record, charts |
+| [DECKS](DECKS) | slides to show: a daemon speaking, a sheet's chart, PRESENT |
 | [DRIVE](DRIVE) | the company's files, on THE HOARD as MANIFOLD's, folder by folder |
 | [CALENDAR](CALENDAR) | working days, ceremonies, time away, paydays and cycles, and your own events |
 | [PLAY](PLAY) | a retro or a GamePlan with anyone, by a link or a code: LevelUp++, Fine-Tuning and GamePlan |

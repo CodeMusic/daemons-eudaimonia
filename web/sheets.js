@@ -35,7 +35,7 @@ function rows(sheet, range) {
 }
 
 /** a chart: the first column names, the second the numbers (a gauge: the first number, of 100) */
-function chart(sheet, c) {
+export function chart(sheet, c) {
   const data = rows(sheet, c.range).map((r) => [shown(r[0]), typeof r[1] === "number" ? r[1] : typeof r[0] === "number" ? r[0] : null]).filter(([, n]) => n !== null);
   const W = 320, H = 160, box = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "ws-chart", role: "img", "aria-label": c.title || c.range });
   if (!data.length) { box.append(svg("text", { x: 10, y: 20, class: "ws-chart-dim" }, "Nothing to draw yet")); return box; }

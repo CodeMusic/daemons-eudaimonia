@@ -15,7 +15,7 @@ export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "pictur
 export type BlockType = (typeof BLOCKS)[number];
 
 export const FORM: Form = {
-  name: "workspace", version: 4,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3); 4: SHEET and CELL (7.1)
+  name: "workspace", version: 5,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3); 4: SHEET and CELL (7.1); 5: DECK and SLIDE (7.4)
   kinds: {
     DOC: { title: "Doc", prefix: "DOC", states: [{ name: "open", phase: "open" }],
            fields: { share: { type: "long" }, folder: { type: "text" } } },
@@ -31,6 +31,12 @@ export const FORM: Form = {
              fields: { share: { type: "long" }, folder: { type: "text" }, live: { type: "long" }, charts: { type: "long" } } },
     CELL: { title: "Cell", prefix: "CELL", states: [{ name: "open", phase: "open" }],
             fields: { ref: { type: "text" }, raw: { type: "long" } } },
+    // d-Suite 7.4: a deck (decks.ts) and its slides, in order under it
+    DECK: { title: "Deck", prefix: "DECK", states: [{ name: "open", phase: "open" }],
+            fields: { share: { type: "long" }, folder: { type: "text" } } },
+    SLIDE: { title: "Slide", prefix: "SLIDE", states: [{ name: "open", phase: "open" }],
+             fields: { type: { type: "text" }, heading: { type: "text" }, text: { type: "long" }, lane: { type: "text" },
+                       file: { type: "text" }, sheet: { type: "text" }, chart: { type: "text" } } },
     // d-Suite 4.4: a person's own event on the CALENDAR (calendar.ts)
     EVENT: { title: "Event", prefix: "EVENT", states: [{ name: "open", phase: "open" }],
              fields: { day: { type: "text" }, time: { type: "text" }, share: { type: "long" } } },
