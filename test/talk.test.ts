@@ -2,7 +2,7 @@
 // lane's agent is a question, the tagged lane's next note on the ticket its answer. Made-up notes only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asked, isActive, laneOfTag, newestAsks, talk, type TalkTicket } from "../src/talk.ts";
+import { asked, brought, consultOf, isActive, laneOfTag, newestAsks, shown, talk, type TalkTicket } from "../src/talk.ts";
 
 test("an account names a lane however it is written, and nothing else is one", () => {
   assert.equal(laneOfTag("lane-pi-zero"), "pi-zero");
@@ -70,4 +70,51 @@ test("T-652: an @ inside a word is no account -- a review naming DAEMONS@973a33e
   const onOneLine = "Requesting Feedback From: @lane-hub please read DAEMONS@973a33ea";
   assert.deepEqual(asked(onOneLine), { to: ["hub"], words: "please read DAEMONS@973a33ea" });
   assert.equal(newestAsks([{ text: onOneLine }]), "lanes");
+});
+
+// E-103: a consult (DAEMONS tools/consults.py writes its notes) is one conversation, up to its Settled line
+const round1 = "**Requesting Feedback From: @lane-hub**\nConsult: how the hub retries a sync\n\nWhere I am: C-512, the queue. Done so far: daemons-companion@4f2a9c1\nWhy you: you worked on C-301\nMy questions:\n1. Does it dedupe?\nWhat I think now: it does";
+const reply = (from: string) => `**Consulted** (lane hub, from ${from})\n1. It dedupes (C-301).\nSure: 1.\nBack to you: read C-344.`;
+const round2 = "**Requesting Feedback From: @lane-hub**\nConsult: how the hub retries a sync  (round 2 of 3)\n\nMy questions:\n1. Past 500?\nWhat I think now: batch";
+
+test("a consult's rounds are one conversation, what it brought and was shown read from its notes, Settled ends it", () => {
+  const notes: [string, string, string][] = [
+    ["2026-12-15T10:00:00Z", "lane:app", round1],
+    ["2026-12-15T11:00:00Z", "lane:hub", reply("C-301, C-344, DAEMONS@8be01d2")],
+    ["2026-12-15T12:00:00Z", "lane:app", round2],
+  ];
+  let [c] = talk([ticket("C-512", notes)]);
+  assert.equal(c.kind, "consult");
+  assert.equal(c.topic, "how the hub retries a sync");
+  assert.equal(c.round, 2);
+  assert.equal(c.answer, null);
+  assert.ok(isActive(c));
+  assert.deepEqual(c.brought, ["C-512", "daemons-companion@4f2a9c1"]);
+  assert.deepEqual(c.shown, ["C-301", "C-344", "DAEMONS@8be01d2"]);
+  assert.deepEqual(c.turns!.map((t) => [t.by, t.sure ?? null]), [["asker", null], ["consulted", "Sure: 1."], ["asker", null]]);
+  notes.push(["2026-12-15T13:00:00Z", "lane:hub", reply("C-344")],
+             ["2026-12-15T14:00:00Z", "lane:app", "**Settled (consult with hub):** batch by 500 and resend freely"]);
+  [c] = talk([ticket("C-512", notes)]);
+  assert.equal(c.round, 2);
+  assert.equal(c.settled?.text, "batch by 500 and resend freely");
+  assert.equal(c.turns!.length, 5);
+  assert.equal(isActive(c), false);
+  // a new consult on the same topic after it settled is a new conversation
+  notes.push(["2026-12-15T15:00:00Z", "lane:app", round1]);
+  assert.deepEqual(talk([ticket("C-512", notes)]).map((x) => [x.key, x.round, !!x.settled]), [["C-512/2", 1, false], ["C-512/1", 2, true]]);
+});
+
+test("kinds: a review, a check-in; old two-line questions read as they did", () => {
+  const all = talk([ticket("T-9", [
+    ["2026-12-15T10:00:00Z", "lane:ops", "**Requesting Feedback From: @lane-hub**\nCode review, please: DAEMONS@973a33ea.\n\nChoices:\n- Approve\n- Changes needed"],
+    ["2026-12-15T10:01:00Z", "lane:ops", "**Requesting Feedback From: @lane-art**\nWhich sprite?"]])]);
+  assert.deepEqual(all.map((x) => [x.to, x.kind, x.turns ?? null]), [["art", "check-in", null], ["hub", "review", null]]);
+  assert.equal(all[0].question, "Which sprite?");
+});
+
+test("the parts of a consult's notes", () => {
+  assert.deepEqual(consultOf("Consult: retries  (round 3 of 3)\nmore"), { topic: "retries", round: 3 });
+  assert.equal(consultOf("Which key?"), null);
+  assert.deepEqual(brought("Consult: x\n\nWhere I am: E-94, a thing. Done so far: eudaimonia@5e8ef80 on lane/playground/E-94"), ["E-94", "eudaimonia@5e8ef80"]);
+  assert.deepEqual(shown("I have not worked on this."), []);
 });

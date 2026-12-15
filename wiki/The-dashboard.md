@@ -26,6 +26,12 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
   - **Its modal**: ACTIVE (still waiting) or ALL. Each row is the ticket's number, linking to Redmine, then two lines:
     the question beside the asking daemon, and the answer beside the answering one.
   - **A row** opens in full, with a back arrow to the list.
+  - **CONSULTS** (E-103): a daemon that is unsure asks the daemon whose lane worked there before, for up to three
+    rounds, until it writes a **Settled** line. The widget counts them first ("2 daemons are consulting, 1 review
+    waits"), and its bubble moves only while one is live. The chips **CONSULTS**, **REVIEWS** and **CHECK-INS** sit
+    beside ACTIVE and ALL. A consult's row shows its topic, its rounds as dots and its latest turn or Settled line;
+    opened, it shows **What it brought** (its ticket and commits) and **What it was shown** (the tickets and commits
+    the other daemon's answer rests on), then the turns as speech bubbles, each answer marked Sure, Likely or Guess.
 - **A daemon speaks** (E-29): hover a lane's daemon -- on its tile, in its modal, in its full view -- and press **▶**.
   It says what it is doing, in its own voice: on the tile one sentence ("Hi, I am ..."), in the modal a paragraph with
   what the sentence left out, in the full view a few paragraphs and the questions it has waiting on you. Its words show

@@ -1043,7 +1043,9 @@ export function makeServer(o: Options): Server {
         const daemon = lane == null ? null : agents.get(lane) ?? null;
         return { daemon, name: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null };
       };
-      return json(res, { at: new Date(now()).toISOString(), active: all.filter(isActive).length,
+      const live = all.filter(isActive);   // E-103: consults first, then reviews
+      return json(res, { at: new Date(now()).toISOString(), active: live.length,
+        consults: live.filter((t) => t.kind === "consult").length, reviews: live.filter((t) => t.kind === "review").length,
         talk: all.slice(0, TALK_MOST).map((t) => ({ ...t, active: isActive(t), asker: face(t.from), answerer: face(t.to) })) });
     }
     // E-29: a lane's daemon says what it is doing, at the depth it is seen at; its voice follows its words (speak.ts)

@@ -357,19 +357,24 @@ function drawReleases() {
 // two lines a row -- the question beside the asking daemon, the answer beside the answering one -- the ticket's number
 // linking to Redmine, and a row opening in full with a back arrow. Read from /api/talk (src/talk.ts). Every word DRAFT.
 
-let talk = { talk: [], active: 0 }, talkAll = false;
+let talk = { talk: [], active: 0, consults: 0, reviews: 0 }, talkAll = false, talkKind = null;
 const laneName = (who, lane) => who?.name ?? (lane ? lane.toUpperCase() : "A SESSION");
 const firstLine = (s) => String(s ?? "").replace(/[*_`#>]/g, "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+// E-103: a consult (DAEMONS tickets.py consult) is a conversation; a review asks Approve or Changes needed; the rest check in
+const TALK_KINDS = [["consult", "CONSULTS"], ["review", "REVIEWS"], ["check-in", "CHECK-INS"]];
 
 function drawTalking() {
-  const live = talk.talk.filter((t) => t.active), last = live[0] ?? talk.talk[0] ?? null;
+  const live = talk.talk.filter((t) => t.active), last = live.find((t) => t.kind === "consult") ?? live[0] ?? talk.talk[0] ?? null;
+  const consults = talk.consults ?? 0, reviews = talk.reviews ?? 0;
+  const says = consults
+    ? `${plural(consults, "daemon is consulting", "daemons are consulting")}${reviews ? `, ${plural(reviews, "review waits", "reviews wait")}` : ""}.`
+    : `${plural(talk.active, "question waits", "questions wait")} between the lanes.`;
   $("talking").replaceChildren(el("button", { class: "talking", onclick: () => openTalk(),
-      "aria-label": `${plural(talk.active, "question waits", "questions wait")} between the lanes: see them` },
+      "aria-label": `${says} See them` },
     el("span", { class: "pair", "aria-hidden": "true" }, sprite(last?.asker.daemon ?? null, 48),
-      el("span", { class: `bubble${talk.active ? " live" : ""}` }, el("i", {}), el("i", {}), el("i", {})),
+      el("span", { class: `bubble${consults ? " live" : ""}` }, el("i", {}), el("i", {}), el("i", {})),
       sprite(last?.answerer.daemon ?? null, 48)),
-    el("span", {}, el("b", { class: "count" }, String(talk.active)), " ",
-      talk.active === 1 ? "question waits between the lanes." : "questions wait between the lanes."),
+    el("span", {}, el("b", { class: "count" }, String(consults || talk.active)), " ", says.replace(/^\d+ /, "")),
     el("small", { class: "dim" }, talk.why ? talk.why : talk.talk.length ? `${talk.talk.length} asked in all · see them`
       : "No lane has asked another anything yet.")));
 }
@@ -389,21 +394,39 @@ function redmineLink(t, words) {
 
 function openTalk(key) {
   if (key) return openOneTalk(key);
-  const rows = talk.talk.filter((t) => talkAll || t.active);
+  const rows = talk.talk.filter((t) => talkKind ? t.kind === talkKind : talkAll || t.active);
+  const chip = (words, on, pick) => el("button", { class: "chip", "aria-pressed": String(on), onclick: () => { pick(); openTalk(); } }, words);
+  const count = (kind) => talk.talk.filter((t) => t.kind === kind).length;
   $("talk-back").hidden = true;
   $("talk-title").textContent = "AGENTS TALKING";
   $("talk-body").replaceChildren(...[
-    el("p", { class: "dim small" }, "A lane's daemon asks another's in the ticket itself, and the other answers there."),
+    el("p", { class: "dim small" }, "A lane's daemon asks another's in the ticket itself, and the other answers there. A consult asks the daemon who worked there before."),
     el("div", { class: "filters", role: "group", "aria-label": "Show" },
-      el("button", { class: "chip", "aria-pressed": String(!talkAll), onclick: () => { talkAll = false; openTalk(); } }, `ACTIVE ${talk.active}`),
-      el("button", { class: "chip", "aria-pressed": String(talkAll), onclick: () => { talkAll = true; openTalk(); } }, `ALL ${talk.talk.length}`)),
+      chip(`ACTIVE ${talk.active}`, !talkAll && !talkKind, () => { talkAll = false; talkKind = null; }),
+      ...TALK_KINDS.map(([kind, words]) => chip(`${words} ${count(kind)}`, talkKind === kind, () => { talkKind = kind; })),
+      chip(`ALL ${talk.talk.length}`, talkAll && !talkKind, () => { talkAll = true; talkKind = null; })),
     rows.length ? el("ul", { class: "talks" }, rows.map(talkRow))
-      : el("p", { class: "dim" }, talkAll ? "No lane has asked another anything yet." : "No question waits between the lanes just now.")]);
-  showTalk(talkAll ? "#talk=all" : "#talk");
+      : el("p", { class: "dim" }, talkKind ? "None of these yet." : talkAll ? "No lane has asked another anything yet." : "No question waits between the lanes just now.")]);
+  showTalk(talkAll && !talkKind ? "#talk=all" : "#talk");
 }
+
+/** ●●○: a consult's rounds of three */
+const dots = (t) => el("span", { class: "talk-dots", title: `${t.round} of 3 rounds` },
+  [1, 2, 3].map((n) => el("i", { class: n <= t.round ? "on" : "" })));
 
 function talkRow(t) {
   const asker = laneName(t.asker, t.from), answerer = laneName(t.answerer, t.to);
+  if (t.kind === "consult") {
+    const turn = t.turns?.[t.turns.length - 1];
+    return el("li", { class: `talk-row consult${t.active ? " active" : ""}${t.settled ? " settled" : ""}` }, redmineLink(t),
+      el("button", { class: "talk-lines", onclick: () => openOneTalk(t.key), "aria-label": `${t.ticket}: ${asker} consults ${answerer}` },
+        el("span", { class: "line" }, sprite(t.asker.daemon, 32, "sprite small"),
+          el("span", { class: "words" }, el("b", {}, `${asker} asks ${answerer}: `), t.topic), dots(t)),
+        el("span", { class: "line" }, sprite((turn?.by === "consulted" ? t.answerer : t.asker).daemon, 32, "sprite small"),
+          t.settled ? el("span", { class: "words settled-line" }, `Settled: ${t.settled.text}`)
+            : el("span", { class: `words${t.answer ? "" : " dim"}` },
+                t.answer ? firstLine(t.answer.text.replace(/^\s*\**consulted\**\s*\([^)]*\)\s*/i, "")) : `Waiting for ${answerer} to answer…`))));
+  }
   return el("li", { class: `talk-row${t.active ? " active" : ""}` }, redmineLink(t),
     el("button", { class: "talk-lines", onclick: () => openOneTalk(t.key), "aria-label": `${t.ticket}: ${asker} asks ${answerer}` },
       el("span", { class: "line", title: asker }, sprite(t.asker.daemon, 32, "sprite small"),
@@ -413,12 +436,25 @@ function talkRow(t) {
           : el("span", { class: "words dim" }, t.closed ? "Never answered: the ticket closed." : `Waiting for ${answerer} to answer…`))));
 }
 
-function speech(who, lane, verb, at, words, choices = []) {
-  return el("article", { class: "speech" }, sprite(who.daemon, 48),
-    el("div", {}, el("small", { class: "dim" }, `${laneName(who, lane)}${lane ? ` (lane ${lane})` : ""} ${verb} · ${ago(at)}`),
+function speech(who, lane, verb, at, words, choices = [], side = "", sure = "") {
+  return el("article", { class: `speech${side ? ` ${side}` : ""}` }, sprite(who.daemon, 48),
+    el("div", {}, el("small", { class: "dim" }, `${laneName(who, lane)}${lane ? ` (lane ${lane})` : ""} ${verb} · ${ago(at)}`,
+        sure ? el("span", { class: "sure" }, sure.replace(/\*/g, "")) : null),
       el("div", { class: "md" }, md(words)),
       choices.length ? el("ol", { class: "talk-choices" }, choices.map((c) => el("li", {}, inline(c)))) : null));
 }
+
+/** a ticket id opens its page here; a repo@sha its commit on GitHub */
+const REPOS = { DAEMONS: "DAEMONS", engineGba: "pokefirered-daemons", companion: "daemons-companion", eudaimonia: "daemons-eudaimonia",
+                embodied: "daemons-embodied", tiiny: "the-tiiny-daemons", praxis: "daemons-praxis" };
+function source(s) {
+  const at = s.indexOf("@");
+  if (at < 0) return el("button", { class: "link", onclick: () => openTicket(s) }, s);
+  const repo = s.slice(0, at), sha = s.slice(at + 1);
+  return el("a", { href: `https://github.com/CodeMusic/${REPOS[repo] ?? repo}/commit/${sha}`, target: "_blank", rel: "noopener" }, s);
+}
+const card = (title, items, none) => el("section", { class: "consult-card" }, el("h3", {}, title),
+  items.length ? el("p", {}, ...items.flatMap((s, k) => (k ? [", ", source(s)] : [source(s)]))) : el("p", { class: "dim small" }, none));
 
 function openOneTalk(key) {
   const t = talk.talk.find((x) => x.key === key);
@@ -426,6 +462,20 @@ function openOneTalk(key) {
   if (!t) {
     $("talk-title").textContent = "AGENTS TALKING";
     $("talk-body").replaceChildren(el("p", { class: "dim" }, `No question ${key} here: it may be older than the newest ${talk.talk.length}.`));
+  } else if (t.kind === "consult") {
+    $("talk-title").textContent = `${t.ticket} · CONSULT · ${t.status.toUpperCase()}`;
+    $("talk-body").replaceChildren(...[
+      el("h2", { class: "ticket-title" }, inline(t.topic)),
+      el("p", { class: "dim small" }, inline(t.title), " · ", redmineLink(t, "Open it in Redmine ↗"), " · ",
+        el("button", { class: "link", onclick: () => openTicket(t.ticket) }, "its page here"), " · ", dots(t)),
+      el("div", { class: "consult-cards" }, card("What it brought", t.brought ?? [], "Nothing named."),
+        card("What it was shown", t.shown ?? [], t.answer ? "Its answer named nothing." : "Not answered yet.")),
+      ...(t.turns ?? []).map((u) => u.by === "asker"
+        ? speech(t.asker, t.from, /^Settled:/.test(u.text) ? "settles it" : "asks", u.at, u.text)
+        : speech(t.answerer, t.to, "answers", u.at, u.text, [], "right", u.sure ?? "")),
+      t.settled ? null : el("p", { class: "dim talk-wait" }, sprite((t.answer ? t.asker : t.answerer).daemon, 32, "sprite small"),
+        t.closed ? " The ticket closed before it settled."
+          : t.answer ? ` ${laneName(t.asker, t.from)} asks again, or settles it.` : ` Waiting for ${laneName(t.answerer, t.to)} to answer.`)]);
   } else {
     $("talk-title").textContent = `${t.ticket} · ${t.status.toUpperCase()}`;
     $("talk-body").replaceChildren(...[
@@ -796,7 +846,7 @@ async function loadDecisions() {
 document.addEventListener("spaces-changed", loadDecisions);
 
 function fromHash() {
-  if (location.hash === "#talk" || location.hash === "#talk=all") { talkAll = location.hash === "#talk=all"; openTalk(); return; }
+  if (location.hash === "#talk" || location.hash === "#talk=all") { talkAll = location.hash === "#talk=all"; talkKind = null; openTalk(); return; }
   const m = /^#(ticket|release|lane|talk)=(.+)$/.exec(location.hash);
   if (!m) { if (location.hash === "#releases") openAllReleases(); return; }
   const v = decodeURIComponent(m[2]);

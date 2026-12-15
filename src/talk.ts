@@ -13,8 +13,16 @@ export type Talk = {
   from: string | null;         // the asking lane; null for a session or a person
   to: string;                  // the lane asked
   asked: string; question: string; choices: string[];
-  answer: { at: string; text: string } | null;
+  answer: { at: string; text: string } | null;   // a consult's: the reply to its latest round
+  // E-103 (DAEMONS T-846): a review (Approve / Changes needed), a consult (a "Consult:" line, up to three rounds) or
+  // any other question, a check-in
+  kind: "consult" | "review" | "check-in";
+  topic?: string; round?: number;               // a consult: what it is about, and how many rounds it has run
+  turns?: Turn[];                               // a consult: every turn, oldest first, up to its Settled line
+  brought?: string[]; shown?: string[];         // the tickets and repo@sha it brought, and those it was shown
+  settled?: { at: string; text: string } | null;
 };
+export type Turn = { by: "asker" | "consulted"; at: string; text: string; sure?: string };
 
 /** a note as talk() reads it: oldest first, with its PRAXIS actor ("lane:game", "sessions", ...) */
 export type TalkNote = { at: string; actor: string; text: string };
@@ -46,30 +54,94 @@ export function asked(text: string): { to: string[]; words: string } | null {
 
 const laneOfActor = (actor: string) => (actor.startsWith("lane:") ? actor.slice(5) : null);
 
-/** every question between lanes in these tickets, the newest asked or answered first */
+const REVIEW = ["Approve", "Changes needed"];
+const CONSULT = /^\s*consult:\s*(.+?)\s*(?:\(round (\d) of \d\))?\s*$/i;
+const SETTLED = /^\s*(?:\*\*)?settled(?:\*\*)?\s*\(consult with ([\w-]+)\)\s*:?\s*(?:\*\*)?\s*([\s\S]*)$/i;
+const CONSULTED = /^\s*(?:\*\*)?consulted(?:\*\*)?\s*\(lane\s+[\w-]+\s*,\s*from\s+([^)]+)\)/im;
+const SOURCE = /\b(?:[TCEB]-\d+[a-z]?|[\w.-]+@[0-9a-f]{7,40})\b/g;
+
+/** a consult's topic, when a question's words open with "Consult: <topic>" (DAEMONS tools/consults.py) */
+export function consultOf(words: string): { topic: string; round: number } | null {
+  const m = CONSULT.exec(words.split("\n")[0] ?? "");
+  return m ? { topic: m[1], round: Number(m[2] ?? 1) } : null;
+}
+
+/** the tickets and repo@sha a consult brought: those named in its "Where I am" line */
+export function brought(words: string): string[] {
+  const where = words.split("\n").find((l) => /^\s*where i am:/i.test(l)) ?? "";
+  return [...new Set(where.match(SOURCE) ?? [])];
+}
+
+/** the tickets and repo@sha a consulted lane's reply rests on: its "(lane L, from ...)" list */
+export function shown(text: string): string[] {
+  const m = CONSULTED.exec(text);
+  return m ? [...new Set(m[1].match(SOURCE) ?? [])] : [];
+}
+
+/** a reply's Sure / Likely / Guess line, as it wrote it */
+const sureOf = (text: string) => text.split("\n").map((l) => l.trim()).find((l) => /^(?:\*\*)?(sure|likely|guess)\b/i.test(l));
+
+/** every question between lanes in these tickets, the newest asked or answered first; the turns of one consult (one
+ *  ticket, one asker, one lane, one topic) are one Talk, up to its Settled line */
 export function talk(tickets: TalkTicket[]): Talk[] {
   const out: Talk[] = [];
   for (const t of tickets) {
     let n = 0;
+    const open = new Map<string, Talk>();   // "asker>lane>topic" -> the consult still open
     t.notes.forEach((note, i) => {
+      const from = laneOfActor(note.actor);
+      const settled = SETTLED.exec(note.text);
+      if (settled && from) {
+        const k = [...open.keys()].find((k) => k.startsWith(`${from}>${settled[1].toLowerCase()}>`));
+        if (k) {
+          const c = open.get(k)!;
+          c.settled = { at: note.at, text: settled[2].trim() };
+          c.turns!.push({ by: "asker", at: note.at, text: `Settled: ${settled[2].trim()}` });
+          open.delete(k);
+        }
+        return;
+      }
       const a = asked(note.text);
       if (!a) return;
-      const from = laneOfActor(note.actor);
+      const choices = choicesOf(note.text), consult = consultOf(a.words);
       for (const to of a.to) {
         if (to === from) continue;   // a lane does not ask itself
         const reply = t.notes.slice(i + 1).find((x) => laneOfActor(x.actor) === to);
+        const answer = reply ? { at: reply.at, text: reply.text } : null;
+        if (consult && from) {
+          const k = `${from}>${to}>${consult.topic.toLowerCase()}`;
+          let c = open.get(k);
+          if (!c) {
+            c = { key: `${t.id}/${++n}`, ticket: t.id, title: t.title, status: t.status, redmine: t.redmine, closed: t.closed,
+                  from, to, asked: note.at, question: a.words, choices: [], answer: null, kind: "consult",
+                  topic: consult.topic, round: 0, turns: [], brought: brought(a.words), shown: [], settled: null };
+            open.set(k, c);
+            out.push(c);
+          }
+          c.round! += 1;
+          c.asked = note.at;
+          c.answer = answer;
+          c.turns!.push({ by: "asker", at: note.at, text: a.words.split("\n").slice(1).join("\n").trim() });
+          if (reply) {
+            const sure = sureOf(reply.text);
+            c.turns!.push({ by: "consulted", at: reply.at, text: reply.text, ...(sure ? { sure } : {}) });
+            c.shown = [...new Set([...c.shown!, ...shown(reply.text)])];
+          }
+          continue;
+        }
         out.push({ key: `${t.id}/${++n}`, ticket: t.id, title: t.title, status: t.status, redmine: t.redmine, closed: t.closed,
-                   from, to, asked: note.at, question: a.words, choices: choicesOf(note.text),
-                   answer: reply ? { at: reply.at, text: reply.text } : null });
+                   from, to, asked: note.at, question: a.words, choices, answer,
+                   kind: choices.length === 2 && choices.every((c, j) => c === REVIEW[j]) ? "review" : "check-in" });
       }
     });
   }
-  const latest = (x: Talk) => x.answer?.at ?? x.asked;
+  const latest = (x: Talk) => [x.settled?.at, x.answer?.at, x.asked].filter((s): s is string => !!s).sort().pop()!;
   return out.sort((a, b) => latest(b).localeCompare(latest(a)) || a.key.localeCompare(b.key));
 }
 
-/** still waiting: no answer yet, and the ticket still open */
-export const isActive = (t: Talk) => !t.answer && !t.closed;
+/** still waiting: no answer yet, and the ticket still open. A consult is live until it is settled: between rounds it
+ *  waits on the asker */
+export const isActive = (t: Talk) => !t.closed && (t.kind === "consult" ? !t.settled : !t.answer);
 
 /** whom a ticket's newest "Requesting Feedback From" asks (notes oldest first): "lanes" when every account it tags is a
  *  lane's -- an Awaiting Feedback ticket that then waits on another lane, not on the user -- "user" when any is not,

@@ -497,6 +497,20 @@ label.play-way input { width: auto; flex: none; margin: 3px 0 0; }
 .speech > div { flex: 1; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .talk-choices { margin: 6px 0 2px; padding-left: 22px; }
 .talk-wait { display: flex; align-items: center; gap: 8px; }
+/* E-103: a consult -- its rounds as dots, Settled in the accent, the consulted on the right, what each side brought */
+.talk-dots { display: inline-flex; gap: 3px; flex: none; }
+.talk-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--accent); }
+.talk-dots i.on { background: var(--accent); }
+.talk-row.consult.settled { border-left-color: var(--line); }
+.talk-row .settled-line { color: var(--accent); }
+.speech.right { flex-direction: row-reverse; }
+.speech.right > .sprite { transform: scaleX(-1); }
+.speech .sure { margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; }
+.consult-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.consult-card { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--raised); }
+.consult-card h3 { margin: 0 0 4px; font-size: 12px; letter-spacing: .08em; }
+.consult-card p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .consult-cards { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .bubble.live i { animation: none; } }
 /* E-29: the daemons speak -- PLAY on hover at a daemon's corner, STOP while it thinks, HUSH while it speaks */
 .lane-cell { position: relative; display: grid; min-width: 0; }
