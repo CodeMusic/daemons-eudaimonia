@@ -10,6 +10,7 @@
 //   POST /api/register {name, password}   E-78: someone asks for an account, and waits
 //   POST /api/accounts/waiting/<id> {do: approve, level} | {do: refuse}   (admin) E-78
 //   /fields/...                  E-78: FIELDS and D-MAIL, to the signed in, relayed from Fields' own server (fields.ts)
+//   GET  /fields/api/faces       COMMS: each lane's mood face at work, the site's own (fields.ts workFace)
 //   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar | level, avatar?, level?}
 //   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
@@ -142,7 +143,7 @@ import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
-import { askFields, fieldsCall, fieldsPage } from "./fields.ts";   // E-78
+import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
 import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, shown } from "./accounts.ts";
 import { appList, appMay } from "./apps.ts";
 import { type GamePlayer, which } from "./player.ts";
@@ -303,6 +304,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
                         fieldsUrl?: string | null;
+                        /** COMMS: each lane's moods as the social clock last read them at the hub, for GET /fields/api/faces */
+                        laneMoods?: () => Map<string, Record<string, number>>;
                         /** the daemon apps 8.2: who to write to about one's data (/privacy); $EUDAIMONIA_CONTACT, never in the repository */
                         contact?: string | null;
                         /** C-767: the file with the key the project lead's texts come by (bytext.ts; null: none) */
@@ -479,6 +482,11 @@ export function makeServer(o: Options): Server {
       if (!inside) {
         if (api) throw new Refused("Sign in first.", 401);
         res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return;
+      }
+      if (path === "/fields/api/faces" && method === "GET") {   // the site's own, beside Fields' calls (fields.ts workFace)
+        const faces: Record<string, string> = {};
+        for (const [lane, mood] of o.laneMoods?.() ?? []) { const f = workFace(mood); if (f) faces[lane] = f; }
+        return json(res, { faces });
       }
       if (path === "/fields") { res.writeHead(302, { Location: "/fields/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
       const to = api ? fieldsCall(method, path, url.searchParams) : method === "GET" || method === "HEAD" ? fieldsPage(path) : null;
