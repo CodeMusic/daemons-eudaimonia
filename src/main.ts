@@ -450,6 +450,7 @@ const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedi
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
                            hub,   // C-507
+                           contact: process.env.EUDAIMONIA_CONTACT ?? null,   // the daemon apps 8.2: /privacy's contact
                            fieldsUrl: (process.env.EUDAIMONIA_FIELDS ?? "http://127.0.0.1:4743") || null,   // E-78 ("" for none)
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose

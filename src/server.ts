@@ -33,6 +33,7 @@
 //        another-teacher|rename|regenerate|lesson-done|decide|course-quiz|course-exam|course-answer|ask-teacher}: a member's
 //        own course and its teacher, relayed to the hub (courses.ts, stage 4; a visitor is refused, card C)
 //   GET  /cs/<number>   a CALLOW SCHOOL certificate's public check page ("not a real qualification")
+//   GET  /privacy   the daemon apps 8.2: what the site and its apps keep, and the contact ($EUDAIMONIA_CONTACT), for anyone
 //   GET  /api/daebook/reports  POST /api/daebook/reports/<id> {remove}   (admin) what was reported in the app, ruled on
 //   GET  /api/hr  (anyone; more to an admin)  POST /api/hr {dial, role?, to}   (admin) E-65: the company of daemons, and its dials
 //   GET  /api/company/ladders/<lane>   (admin) E-64: a daemon's rungs, what each may become, and what was said of it
@@ -299,6 +300,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         code?: Pick<CodeReader, "read"> | null;
                         /** E-78: Fields' own server, on this machine (null: none here) */
                         fieldsUrl?: string | null;
+                        /** the daemon apps 8.2: who to write to about one's data (/privacy); $EUDAIMONIA_CONTACT, never in the repository */
+                        contact?: string | null;
                         /** C-767: the file with the key the project lead's texts come by (bytext.ts; null: none) */
                         textKey?: string | null;
                         /** E-58: STOP, where THE METRONOME runs (null: not here) */
@@ -529,6 +532,14 @@ export function makeServer(o: Options): Server {
         const w = o.accounts.who(cookie(req, COOKIE), null);
         if (!w || w.limited || w.account.host) { res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
         return file(res, join(o.web, "workspace.html"), "no-cache");
+      }
+      // PRIVACY (the daemon apps 8.2; App Review 5.1.1(i)): for anyone, every app links here; the contact is the site's own
+      if (path === "/privacy") {
+        if (!existsSync(join(o.web, "privacy.html"))) return notFound(res);
+        const c = (o.contact ?? "").trim(), at = c ? (/^[^\s@<>"]+@[^\s@<>"]+$/.test(c) ? `<a href="mailto:${c}">${c}</a>` : c.replace(/[<>&"]/g, "")) : "REPORT in DAEBOOK";
+        const html = Buffer.from(readFileSync(join(o.web, "privacy.html"), "utf8").replace("{{CONTACT}}", at));
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length, "Cache-Control": "no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : html);
+        return;
       }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);

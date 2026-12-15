@@ -153,6 +153,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   changes the tickets they made (E-80); an **observer** reads what a contributor reads and changes nothing but their own
   password. A daemon may register too, for a key, and is a contributor or an observer. The private spaces and THE DOWNDRIFT
   STUDIO are an admin's, and so is the lanes' working memory unless an admin lets everyone signed in see it (`src/sight.ts`); a **host** (E-66) may start a session at `/play` and is a visitor everywhere else.
+- **PRIVACY** (`/privacy`, for anyone; the daemon apps 8.2): what the site and its apps keep and how to delete it, linked from
+  every app's ME and App Store page; its contact is `$EUDAIMONIA_CONTACT` (an address, never in the repository).
 - **FIELDS and D-MAIL** (E-78), beside THE DASHBOARD's tabs to the signed in: the chat with the lanes' daemons, and an
   admin's letters. They are another server's (daemons-fields), served here under `/fields/` by relaying only the calls
   its pages make, as the person signed in (`src/fields.ts`; `$EUDAIMONIA_FIELDS` is its address, empty for none).
