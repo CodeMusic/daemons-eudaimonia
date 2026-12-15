@@ -2,8 +2,8 @@
 // 2026-12-13: "the (at least once, up to twice per year) LATENT sprints ... We have 2 in credit, and you can trigger at any
 // time the next sprint to be one; right now they would otherwise occur in March and September." Kept here: the credit
 // and every time an admin called the next cycle LATENT. A call spends a credit and takes the year's next planned one off.
-// Where the Revolutions move to make room is THE DIALS' rule (DAEMONS' FRM/DIALS.md), and DAEMONS' tools/tickets.py does
-// not know LATENT cycles yet: until it does, a call is the user's word, read by the lanes (GET as a lane), not a calendar.
+// DAEMONS' `tools/tickets.py latent --write` (T-850) reads the calls (GET as a lane) into FRM/latent.json: the cycle after
+// the one a call was made in is LATENT, R<n>L, two weeks, and every later cycle starts two weeks on.
 // Every word DRAFT.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
