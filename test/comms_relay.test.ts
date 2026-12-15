@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { makeServer } from "../src/server.ts";
+import { workFace } from "../src/fields.ts";
 
 let site: Server, fields: Server, base = "", accounts: Accounts;
 const PW = "a long enough password", ADMIN_PW = "the lead's own long password";
@@ -32,7 +33,8 @@ before(async () => {
   assert.equal(await accounts.register("rowan", PW), true);
   accounts.approve(accounts.byName("admin")!, accounts.waiting()[0].id, "contributor");
   site = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: join(import.meta.dirname, "..", "web"), log: () => {},
-                      fieldsUrl: `http://127.0.0.1:${(fields.address() as AddressInfo).port}` });
+                      fieldsUrl: `http://127.0.0.1:${(fields.address() as AddressInfo).port}`,
+                      laneMoods: () => new Map<string, Record<string, number>>([["game", { glad: 1, sad: 6 }], ["art", { glad: 2, mad: -1 }]]) });
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
 });
@@ -90,4 +92,19 @@ test("signing the app out ends its relay cookie too; the person's browser sessio
   assert.equal((await call("POST", "/api/apps/signout", t, {})).status, 200);
   assert.equal(accounts.who(relay, null), null);
   assert.equal((await call("GET", "/fields/api/me", t)).status, 403);
+});
+
+test("COMMS's faces are the site's own: only a strong feeling shows through the work mask, and Fields is not asked", async () => {
+  const t = await signIn("rowan", PW, "comms");
+  asked.length = 0;
+  const r = await call("GET", "/fields/api/faces", t);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { faces: { game: "sad" } });
+  assert.equal(asked.length, 0);
+  assert.equal((await call("GET", "/fields/api/faces")).status, 401);
+  assert.equal(workFace({ glad: 7, sad: 2 }), "glad");
+  assert.equal(workFace({ companionship: 6 }), "love");
+  assert.equal(workFace({ glad: -6 }), "sad");
+  assert.equal(workFace({ excitement: -8 }), null);
+  assert.equal(workFace({ afraid: 4 }), null);
 });
