@@ -33,7 +33,8 @@ export type Row = { id: string; kind: Ceremony; cycle: string; long: string; dat
 export type Line = { speaker: string; text: string; start?: number; end?: number };
 export type Seat = { lane: string; daemon: string | null; conductor: boolean; lines: Line[]; audio?: string; duration?: number;
                      working: { id: string; title: string }[]; finished: { id: string; title: string }[]; blocked: { id: string; title: string; on: string }[] };
-export type Hand = { presenter: string; by: string; kind: string; about: string; at: number; why: string; rounds: Line[][]; parked: boolean; audio?: string };
+export type Hand = { presenter: string; by: string; kind: string; about: string; at: number; why: string; rounds: Line[][]; parked: boolean; audio?: string;
+                     consult?: string };   // E-94: the ticket a parked talk between two daemons went on in, as a CONSULT
 /** E-96: a 1:1 as DAEMONS' tools/oneone.py writes it (T-839) */
 export type OneOne = { cycle: string; long: string; week: number; day: number; date: string; manager: string; report: string;
                        group: string; live: boolean; briefs: { report: string; manager: string }; last: string;
