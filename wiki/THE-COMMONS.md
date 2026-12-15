@@ -9,6 +9,12 @@ Each Field is a culture, and MANIFOLD is the culture above them all. A culture's
 DIAL (a setting and its value), a NORM (how the Field works), a RITUAL (something it does together), a TOOL (something
 it wants built) or a WORD (a name it uses). A charter is never written by hand. It grows from the lines that pass.
 
+Each charter is a page in DRIVE's **THE COMMONS** folder, drawn from its lines as they stand: what is on trial, what was
+kept, and where each came from. A DIAL line may set only a dial THE DIALS allow **by each Field** (marked so in
+`FRM/dials.json`), to a value that dial allows; the later decision wins. Read for a Field (`/api/dials?field=Worlds`),
+THE DIALS show that Field's value beside the company's, and a daemon's brief carries its Field's charter. MANIFOLD's
+own dials are THE DIALS themselves, which only you turn.
+
 ## A line's way
 
 1. **THE TABLE.** Anyone signed in may propose a line, and so may a daemon. A line also comes from a retro, an

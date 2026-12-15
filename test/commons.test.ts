@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { px, type Db } from "../src/praxis.ts";
-import { Commons, KEEL_DEFAULT, commonsAnswer, keel, readKeel } from "../src/commons.ts";
+import { Commons, KEEL_DEFAULT, charterPage, commonsAnswer, keel, readKeel } from "../src/commons.ts";
 
 const DAY = 86_400_000;
 const make = () => {
@@ -112,4 +112,32 @@ test("6.8: a passed TOOL is a ticket the culture wants, filed once by a lane; ne
   assert.deepEqual((commonsAnswer(c, lane, "POST", { do: "filed", id: tool.id, ticket: "T-900" }) as { tools: unknown[] }).tools, []);
   assert.throws(() => c.filed("agent:ops", tool.id, "T-901"), /already, as T-900/);
   assert.throws(() => commonsAnswer(c, { actor: "person:3", admin: false, lane: null }, "POST", { do: "tools" }), /files the tools/);
+});
+
+test("6.3 THE CHARTER: drawn from the lines on trial and kept, the later dial winning; a page; dial lines checked by THE DIALS", () => {
+  let now = Date.parse("2027-01-04T12:00:00Z");
+  const checked: string[] = [];
+  const c = new Commons(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), { now: () => now,
+    dial: (d, v) => { checked.push(d); if (d !== "retros") throw new Error(`${d} is the company's`); return v; } });
+  const pass = (o: Record<string, unknown>) => { const l = c.propose("agent:game", { culture: "field-1", ...o }); c.call("agent:game", l.id, true, ""); return l; };
+  assert.throws(() => c.propose("agent:game", { culture: "field-1", kind: "dial", dial: "hands", value: "2", line: "Fewer hands." }), /company's/);
+  assert.throws(() => c.propose("agent:game", { culture: "manifold", kind: "dial", dial: "retros", value: "revolution", line: "One." }), /THE DIALS themselves/);
+  pass({ kind: "dial", dial: "retros", value: "revolution", line: "One retro a Revolution." });
+  now += DAY;
+  pass({ kind: "dial", dial: "retros", value: "cycle", line: "Back to every cycle." });
+  pass({ kind: "norm", line: "A design note <first>." });
+  pass({ kind: "word", line: "A LOOSE THREAD: a question left in a doc on purpose." });
+  c.propose("agent:game", { culture: "field-1", kind: "ritual", line: "Only proposed." });
+  assert.deepEqual(c.held("field-1"), {}, "nothing held while decisions wait on the user");
+  now += 4 * DAY;
+  const ch = c.charter("field-1");
+  assert.deepEqual(c.held("field-1"), { retros: "cycle" }, "the later decision wins");
+  assert.deepEqual([ch.dials.length, ch.norms.length, ch.words.length, ch.rituals.length], [1, 1, 1, 0]);
+  assert.deepEqual(c.held("field-2"), {});
+  const page = charterPage(ch, (id) => (id === "retros" ? "Retros" : id));
+  assert.match(page, /Worlds CHARTER/);
+  assert.match(page, /<b>Retros<\/b>: cycle/);
+  assert.match(page, /A design note &lt;first&gt;\./, "words are escaped");
+  assert.match(page, /on TRIAL since/);
+  assert.doesNotMatch(page, /Only proposed/);
 });

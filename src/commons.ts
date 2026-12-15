@@ -11,6 +11,10 @@
 //
 // Kept in the workspace's database, a space of its own (form "commons"), so the company log's forms stay as the other
 // apps keep them. Every word DRAFT.
+//
+// 6.3 THE CHARTER: drawn from the lines, never kept apart from them: its dials (a Field's own value of a dial THE DIALS
+// allow "by each Field", the later decision winning), spoken norms, rituals, tools, words, and where each came from. It is
+// a page in DRIVE's THE COMMONS folder (charterPage, read live), and THE DIALS read a Field's held values (`held`).
 import { existsSync, readFileSync } from "node:fs";
 import { Refused } from "./accounts.ts";
 import { cycles } from "./calendar.ts";
@@ -88,8 +92,11 @@ export class Commons {
   readonly p: Praxis;
   private readonly now: () => number;
   private readonly keelOf: () => Keel;
-  constructor(p: Praxis, o: { now?: () => number; keel?: () => Keel } = {}) {
-    this.p = p; this.now = o.now ?? Date.now; this.keelOf = o.keel ?? (() => KEEL_DEFAULT);
+  private readonly dialOf: ((dial: string, value: string) => string) | null;
+  /** `dial`: THE DIALS' check of a dial line -- the dial may be held by each Field, and the value is one it allows (it
+   *  throws why not, and gives the value as the dial keeps it) */
+  constructor(p: Praxis, o: { now?: () => number; keel?: () => Keel; dial?: (dial: string, value: string) => string } = {}) {
+    this.p = p; this.now = o.now ?? Date.now; this.keelOf = o.keel ?? (() => KEEL_DEFAULT); this.dialOf = o.dial ?? null;
   }
   space() {
     const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
@@ -133,13 +140,18 @@ export class Commons {
     const culture = cultureOf(o.culture);
     const kind = LINE_KINDS.find((k) => k === o.kind);
     if (!kind) throw new Refused(`A line is one of: ${LINE_KINDS.join(", ")}.`);
-    const line = str(o.line).trim(), why = str(o.why).trim(), dial = str(o.dial).trim().toLowerCase(), value = str(o.value).trim();
+    const line = str(o.line).trim(), why = str(o.why).trim(), dial = str(o.dial).trim().toLowerCase();
+    let value = str(o.value).trim();
     if (!line || line.length > 600) throw new Refused("A line is one to 600 letters.");
     if (why.length > 2000) throw new Refused("Why is at most 2000 letters.");
     if (kind === "dial" && (!/^[a-z0-9-]{1,40}$/.test(dial) || !value)) throw new Refused("A dial line names its dial and its value.");
+    const touched = keel(this.keelOf(), { kind, line, dial });
+    if (kind === "dial" && !touched) {
+      if (culture === "manifold") throw new Refused("MANIFOLD's dials are THE DIALS themselves, turned by the user.");
+      if (this.dialOf) value = this.dialOf(dial, value);
+    }
     const from = SOURCES.find((s) => s === o.from) ?? (by.startsWith("person:") ? "person" : "daemon");
     const parent = str(o.parent) ? this.one(o.parent).id : "";
-    const touched = keel(this.keelOf(), { kind, line, dial });
     const id = this.p.make(this.space().id, "LINE", { title: line.slice(0, 120), culture, sort: kind, line, dial, value, why, from, by, grewFrom: parent, keel: touched ?? "" }, { actor: by });
     if (touched) this.p.state(id, "refused", { actor: "eudaimonia" });
     return this.lineOf(this.p.item(id)!);
@@ -195,6 +207,21 @@ export class Commons {
       table: all.filter((l) => l.culture === c.id && (l.state === "proposed" || l.state === "parked")),
       waiting: all.filter((l) => l.culture === c.id && l.state === "decided") })) };
   }
+  /** 6.3: a culture's CHARTER by its parts: the lines on trial and kept, and of the dials only the latest decided for each */
+  charter(culture: unknown): Charter {
+    const id = cultureOf(culture), name = CULTURES.find((c) => c.id === id)!.name;
+    this.settle();
+    const lines = this.items().map((i) => this.lineOf(i)).filter((l) => l.culture === id && (l.state === "trial" || l.state === "kept"))
+      .sort((a, b) => (a.decided ?? a.at).localeCompare(b.decided ?? b.at));
+    const dials = new Map<string, LineView>();
+    for (const l of lines) if (l.kind === "dial" && l.dial) dials.set(l.dial, l);   // the later decision wins
+    const of = (k: LineKind) => lines.filter((l) => l.kind === k);
+    return { id, name, dials: [...dials.values()], norms: of("norm"), rituals: of("ritual"), tools: of("tool"), words: of("word") };
+  }
+  /** 6.3: the dials a Field holds, dial -> value, for THE DIALS to read */
+  held(culture: unknown): Record<string, string> {
+    return Object.fromEntries(this.charter(culture).dials.map((l) => [l.dial!, l.value ?? ""]));
+  }
   /** how many decisions wait on the user */
   waiting(): number { this.settle(); return this.items().filter((i) => i.state === "decided").length; }
   /** the tools the cultures want (passed TOOL lines), for the ticket's way: a ticket each, filed by the ops lane */
@@ -215,6 +242,28 @@ export class Commons {
              lines: this.items().map((i) => this.lineOf(i)).map((l) => ({ id: l.id, culture: l.culture, kind: l.kind, line: l.line, from: l.from, state: l.state,
                                                                        at: l.at.slice(0, 10), trial: l.trial, parent: l.parent })) };
   }
+}
+
+export type Charter = { id: string; name: string; dials: LineView[]; norms: LineView[]; rituals: LineView[]; tools: LineView[]; words: LineView[] };
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+/** 6.3: a charter as the page DRIVE's THE COMMONS folder holds: each part, and where each line came from. `dialName` names a dial. */
+export function charterPage(ch: Charter, dialName: (id: string) => string = (id) => id): string {
+  const whence = (l: LineView) => `${l.from === "spread" ? "spread from another Field" : `from ${esc(l.from)}`}, proposed by ${esc(l.by)}` +
+    (l.decided ? `, decided ${esc(l.decided.slice(0, 10))}` : "") + (l.state === "trial" ? `, on TRIAL since ${esc(l.trial ?? "")}` : ", KEPT") + ` (${esc(l.id)})`;
+  const part = (title: string, rows: LineView[], words: (l: LineView) => string) => `<h2>${title}</h2>` + (rows.length
+    ? `<ul>${rows.map((l) => `<li>${words(l)}<small>${whence(l)}</small></li>`).join("")}</ul>` : `<p class="none">Nothing yet.</p>`);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(ch.name)} CHARTER</title><meta name="robots" content="noindex">
+<style>body{background:#eef1ec;font:16px/1.5 system-ui,sans-serif;color:#1d2a22;margin:0;padding:24px}main{max-width:680px;margin:auto;background:#fff;border:1px solid #cfd8d0;border-radius:9px;padding:24px}.k{letter-spacing:.2em;font-size:12px;margin:0}h1{margin:.2em 0 .4em}h2{font-size:15px;letter-spacing:.12em;margin:1.4em 0 .3em}li{margin:.4em 0}small{display:block;color:#5b6b60}.none{color:#5b6b60}</style></head>
+<body><main><p class="k">THE COMMONS</p><h1>${esc(ch.name)} CHARTER</h1>
+<p>Drawn from its lines as they stand now: what is on TRIAL for a Revolution, and what was KEPT.</p>
+${part("DIALS", ch.dials, (l) => `<b>${esc(dialName(l.dial ?? ""))}</b>: ${esc(l.value ?? "")}. ${esc(l.line)}`)}
+${part("SPOKEN NORMS", ch.norms, (l) => esc(l.line))}
+${part("RITUALS", ch.rituals, (l) => esc(l.line))}
+${part("TOOLS", ch.tools, (l) => esc(l.line) + (l.ticket ? ` (${esc(l.ticket)})` : ""))}
+${part("WORDS", ch.words, (l) => esc(l.line))}
+</main></body></html>`;
 }
 
 /** who is asking: the user (an admin) rules; a lane's daemon or the admin runs THE CALL and THE LOOK BACK (the Cadence
