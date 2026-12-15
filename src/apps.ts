@@ -6,7 +6,7 @@
 // The site is the only door: the hub (THE TUTOR) and Fields' server are reached through the site's own routes, never by
 // an app. A route an app's token may open is listed here, and server.ts refuses every other.
 
-/** each app, its name (DRAFT) and the paths its token opens. /api/apps/ is every app's own (me, sign out). */
+/** each app, its name (DRAFT) and the paths its token opens. /api/apps/ is every app's own (me, sign out, hand off, delete my account). */
 export const APPS = {
   daebook: { name: "DAEBOOK", paths: [/^\/api\/daebook(\/|$)/] },
   callow: { name: "CALLOW SCHOOL", paths: [/^\/api\/school(\/|$)/] },
@@ -22,7 +22,7 @@ export const APP_TOKEN = "eua_";
 
 /** may this app's token open this path? */
 export function appMay(app: string, path: string): boolean {
-  if (path === "/api/apps/me" || path === "/api/apps/signout" || path === "/api/apps/handoff") return true;
+  if (path === "/api/apps/me" || path === "/api/apps/signout" || path === "/api/apps/handoff" || path === "/api/apps/delete-account") return true;
   return isApp(app) && APPS[app].paths.some((r) => r.test(path));
 }
 

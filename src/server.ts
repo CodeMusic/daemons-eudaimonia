@@ -463,7 +463,12 @@ export function makeServer(o: Options): Server {
     // E-78: FIELDS and D-MAIL, for a person signed in. Fields' server is asked with their sign-in and nothing else of the
     // request's, so a lane's key is no way in here; it decides for itself too, and only what fields.ts lists is asked for.
     if (path === "/fields" || path.startsWith("/fields/")) {
-      const w = o.accounts.who(cookie(req, COOKIE), null), level = w && !w.limited ? levelOf(w.account) : null;
+      // the daemon apps, stage 6.2: the COMMS app carries its token, never a cookie, and reaches only Fields' calls; Fields is
+      // asked with a short cookie the site keeps for that token (accounts.ts relayCookie), never anything of the app's
+      const appToken = /^Bearer (eua_\S+)$/.exec(req.headers.authorization ?? "")?.[1] ?? null;
+      const byApp = appToken ? o.accounts.who(null, appToken) : null;
+      if (appToken && (!byApp || !appMay(byApp.app!, path) || !path.startsWith("/fields/api/"))) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
+      const w = byApp ?? o.accounts.who(cookie(req, COOKIE), null), level = w && !w.limited ? levelOf(w.account) : null;
       const inside = level !== null && level !== "host", api = path.startsWith("/fields/api/");
       if (!inside) {
         if (api) throw new Refused("Sign in first.", 401);
@@ -474,15 +479,17 @@ export function makeServer(o: Options): Server {
       if (!to) return notFound(res);
       let body: string | undefined;
       if (method === "POST") {
-        const origin = req.headers.origin;
-        if (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : [])) throw new Refused("Not from a page of this site's.", 403);
+        const origin = req.headers.origin;   // an app's token is no cookie a page could be made to send: no origin to check
+        if (!byApp && (!origin || !sameSite(origin, req.headers.host, isPublic(req) ? publics : []))) throw new Refused("Not from a page of this site's.", 403);
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
         if (level === "observer") throw new Refused("An observer looks, and changes nothing.", 403);
         body = JSON.stringify(await read(req));
       }
       if (to.startsWith("/api/dmail") && level !== "admin") throw new Refused("D-Mail is the project lead's.", 403);
       if (!o.fieldsUrl) throw new Refused("This site has no Fields.", 503);
-      const r = await askFields(o.fieldsUrl, method, to, `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE)!)}`, body);
+      const asked = byApp ? o.accounts.relayCookie(appToken!) : cookie(req, COOKIE);
+      if (!asked) throw new Refused("That app's sign-in opens only its own part of the site.", 403);
+      const r = await askFields(o.fieldsUrl, method, to, `${COOKIE}=${encodeURIComponent(asked)}`, body);
       if (!r) throw new Refused("Fields isn't answering. Try again in a minute.", 502);
       res.writeHead(r.status, { "Content-Type": r.type, "Cache-Control": api ? "no-store" : "private, no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : r.data);
       return;
@@ -961,6 +968,17 @@ export function makeServer(o: Options): Server {
     if (path === "/api/apps/handoff" && method === "POST") {   // daemons-kit 1.4: one sign-in, a token for each app
       const r = o.accounts.handOffApp(bearer, String(body.app ?? ""));
       return json(res, { token: r.token, app: r.app, account: shown(o.accounts.who(null, r.token)!.account) });
+    }
+    // the user, 2026-12-15 (card): a member deletes their own account from an app's ME, with their password again
+    if (path === "/api/apps/delete-account" && method === "POST") {
+      if (!signed?.app) throw new Refused("Sign in from an app.", 401);
+      const who = `person:${signed.account.name}`;
+      await o.accounts.deleteOwn(signed.account, String(body.password ?? ""));
+      o.daebook?.forgetMember(who);
+      o.social?.forget(who as `person:${string}`);
+      o.school?.forget({ who });
+      log(`${client} a member deleted their own account from an app`);   // never the name: it is gone
+      return json(res, { ok: true });
     }
     if (path === "/api/apps/signout" && method === "POST") {
       o.accounts.signOutApp(bearer);

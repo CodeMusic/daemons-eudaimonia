@@ -258,6 +258,15 @@ export class Social {
     });
   }
 
+  /** a member deleted their own account: everything of theirs taken down (posts, comments, reactions, friendships, their
+   *  profile). PRAXIS's log keeps its history; nothing of it is shown again. */
+  forget(who: Actor): number {
+    const mine = (i: Item) => [i.fields.by, i.fields.who, i.fields.from, i.fields.to].includes(who);
+    const all = this.p.items(this.space().id, { archived: false }).filter(mine);
+    this.p.transaction(() => { for (const i of all) this.p.archive(i.id, true, { actor: "eudaimonia" }); });
+    return all.length;
+  }
+
   /** a post or comment taken down: by whoever wrote it, or an admin */
   remove(by: Actor, id: unknown, admin = false) {
     const it = typeof id === "string" ? this.p.item(id) : null;

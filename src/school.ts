@@ -273,6 +273,14 @@ export class School {
     }, { actor: "code" });
     return this.shownCert(this.p.item(id)!);
   }
+  /** a learner's account was deleted: their courses (the house course's and their own, one space) and certificates are
+   *  taken down; a certificate's check page then finds no such certificate */
+  forget(l: Learner): number {
+    const space = this.spaceOf(l, false);
+    const all = [...(space ? this.p.items(space.id, { archived: false }) : []), ...this.certs().filter((x) => x.fields.learner === l.who)];
+    this.p.transaction(() => { for (const i of all) this.p.archive(i.id, true, { actor: "eudaimonia" }); });
+    return all.length;
+  }
   /** every certificate a learner holds, the house course's and their own courses' */
   certificatesOf(l: Learner) { return this.certs().filter((x) => x.fields.learner === l.who).map((x) => this.shownCert(x)); }
   /** a lane's daemon's certificates, always shown on its work side (stage 5.1) */

@@ -170,3 +170,15 @@ test("the first posts go in through the same rules, once, and only into an empty
   assert.equal(seed(s), false);
   assert.equal(s.view(YOU).posts.length, v.posts.length);
 });
+
+test("a member deletes their account: everything of theirs comes down, the daemons' stays", () => {
+  const s = make();
+  s.setProfile(YOU, { nickname: "One" });
+  const mine = s.makePost(YOU, { words: "Hello from a person." });
+  const theirs = s.makePost(PIP, { words: "A daemon's own post." });
+  s.asPerson(YOU, { do: "react", on: theirs, face: "glad" }, false);
+  assert.ok(s.forget(YOU) >= 3);
+  assert.equal(s.profile(YOU).nickname, "");
+  refused(() => s.remove(YOU, mine), /Nothing like that/);
+  s.remove(PIP, theirs);   // the daemon's post was still up
+});
