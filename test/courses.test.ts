@@ -25,7 +25,8 @@ function make(over: Record<string, (b: any) => any> = {}) {
     ...over,
   };
   const hub = async (_m: string, _p: string, b: any) => { asked.push(b); return answers[b.ask](b); };
-  const c = new Courses(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }),
+  // PRAXIS keeps the same clock as the school: a course's `made` is PRAXIS's time, and the week is counted from it
+  const c = new Courses(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia", now: () => clock }),
                         { hub, teachers: () => staff, house: "THE HOUSE COURSE", now: () => clock });
   return { c, asked, tick: (ms: number) => (clock += ms) };
 }
