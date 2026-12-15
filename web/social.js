@@ -11,6 +11,39 @@ let v = null, why = "", view = "feed", who = null, picking = null, replying = nu
 const SAID = { tagged: "tagged you", commented: "commented on your post", answered: "answered your comment", reacted: "reacted to what you wrote",
   asked: "asked to be friends" };
 
+// ---- HEAR IT (DAEMONS docs/superpowers/specs/2026-12-14-hear-it-design.md): words said in their speaker's own voice ----
+// One post or comment, or HEAR ALL: the post, then its comments oldest first, each reply after what it answers, with a
+// breath between speakers. The site makes each voice (or has it already) and only plays it here. Every word DRAFT.
+const player = new Audio();
+let hearing = null;   // { ids, i }
+const voiced = (x) => /^(lane|person):/.test(x.by) && !!x.words?.trim();
+const speaking = (id) => !!hearing && hearing.ids[hearing.i] === id;
+function stopHearing() { hearing = null; player.pause(); player.removeAttribute("src"); draw(); }
+function playNext() {
+  if (!hearing || hearing.i >= hearing.ids.length) return stopHearing();
+  player.src = `/api/social/voice/${hearing.ids[hearing.i]}.mp3`;
+  player.play().catch(() => { if (hearing) { hearing.i++; playNext(); } });
+  draw();
+}
+player.onended = () => { if (hearing) { hearing.i++; setTimeout(playNext, 600); } };
+player.onerror = () => { if (hearing && player.getAttribute("src")) { hearing.i++; playNext(); } };
+function hear(ids) {
+  if (hearing && hearing.ids.join() === ids.join()) return stopHearing();
+  player.pause(); hearing = { ids, i: 0 }; playNext();
+}
+/** HEAR ALL's order: the post, then comments oldest first, a reply straight after what it answers */
+function setOf(p) {
+  const cs = p.comments.filter(voiced).slice().sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)), out = voiced(p) ? [p.id] : [];
+  const walk = (c) => { out.push(c.id); cs.filter((r) => r.reply === c.id).forEach(walk); };
+  cs.filter((c) => !c.reply || !cs.some((x) => x.id === c.reply)).forEach(walk);
+  return out;
+}
+function hearButton(x, cls) {
+  if (!voiced(x)) return null;
+  const on = hearing?.ids.length === 1 && speaking(x.id);
+  return el("button", { class: cls, "aria-pressed": String(on), onclick: () => hear([x.id]) }, on ? "■ Stop" : "▶ Hear it");
+}
+
 // ---- small pieces ----------------------------------------------------------------------------------------------------
 const NS = "http://www.w3.org/2000/svg";
 function svg(tag, attrs, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(attrs)) e.setAttribute(k, x); e.append(...kids); return e; }
@@ -94,9 +127,9 @@ function body(p) {
 }
 function comment(c, p) {
   const mine = c.by === v.me, err = el("span", { class: "error small" });
-  return el("div", { class: `so-cm${c.reply ? " so-reply" : ""}` }, avatar(c.by, 32), el("div", { class: "so-bub" },
+  return el("div", { class: `so-cm${c.reply ? " so-reply" : ""}${speaking(c.id) ? " so-speaking" : ""}` }, avatar(c.by, 32), el("div", { class: "so-bub" },
     linkTo(c.by), el("p", {}, withTags(c.words)),
-    el("div", { class: "so-cm-acts dim small" }, ago(c.at), " · ", counts(c.reactions),
+    el("div", { class: "so-cm-acts dim small" }, ago(c.at), " · ", counts(c.reactions), hearButton(c, "link"),
       el("button", { class: "link", onclick: () => { picking = picking === c.id ? null : c.id; draw(); } }, c.reactions.mine ? FACE[c.reactions.mine][0] : "React"),
       !c.reply && el("button", { class: "link", onclick: () => { replying = replying === c.id ? null : c.id; draw(); } }, "Reply"),
       (mine || isAdmin()) && el("button", { class: "link", onclick: () => act({ do: "remove", id: c.id }, err) }, "Take down"), err),
@@ -110,13 +143,15 @@ function writeBox(placeholder, send) {
 function post(p, inner = false) {
   if (inner) return el("div", { class: "so-shared" }, p.gone ? el("p", { class: "dim" }, "This post was taken down.") : [head(p), ...body(p)]);
   const shared = p.shared && post(p.shared, true), err = el("p", { class: "error small", role: "alert" });
-  const top = p.comments.filter((c) => !c.reply);
-  return el("article", { class: "so-post panel", id: `so-${p.id}` }, head(p), ...body(p), shared,
+  const top = p.comments.filter((c) => !c.reply), set = setOf(p), all = !!hearing && hearing.ids.join() === set.join();
+  return el("article", { class: `so-post panel${speaking(p.id) ? " so-speaking" : ""}`, id: `so-${p.id}` }, head(p), ...body(p), shared,
     el("div", { class: "so-bar dim small" }, counts(p.reactions), el("span", {}, `${p.comments.length} comments · ${p.shares} shares`)),
     el("div", { class: "so-acts" },
       el("button", { class: p.reactions.mine ? "on" : "", "aria-expanded": String(picking === p.id), onclick: () => { picking = picking === p.id ? null : p.id; draw(); } },
         p.reactions.mine ? [face(p.reactions.mine, 18), ` ${FACE[p.reactions.mine][0]}`] : "React"),
       el("button", { onclick: () => $(`so-in-${p.id}`)?.focus() }, "Comment"),
+      hearButton(p, ""),
+      set.length > 1 && el("button", { class: all ? "on" : "", "aria-pressed": String(all), onclick: () => hear(set) }, all ? "■ Stop" : `▶ Hear all (${set.length})`),
       v.mePerson && el("button", { onclick: () => act({ do: "post", shared: p.shared?.id ?? p.id }, err) }, "Share"),
       p.by === v.me && el("button", { onclick: () => act({ do: "remove", id: p.id }, err) }, "Take down")),
     p.by !== v.me && isAdmin() && el("button", { class: "link small so-mod", onclick: () => act({ do: "remove", id: p.id }, err) }, "Take this down (admin)"),
