@@ -4,7 +4,7 @@
 // or PARKED. RAISE HAND is yours: it stamps the moment, and the daemon speaking answers you live (src/speak.ts). Every word DRAFT.
 import { api, el } from "./ui.js";
 
-const ROUND = 7;
+const ROUND = 7, ROUNDS = 3;   // ROUNDS: a raised hand's talk, then it is parked (E-94)
 let colours = null;
 export async function dayColours() {
   if (!colours) colours = fetch("/week.json").then((r) => r.json()).then((w) => w.days.map((d) => d.colour)).catch(() => []);
@@ -60,9 +60,12 @@ export function player(box, s, ids, back) {
     }), el("div", { class: "table-mid" }, el("b", {}, ids.field.toUpperCase()), el("small", { class: "dim" }, cur ? cur.label : "")));
   }
   function drawQueue() {
-    const all = [...s.hands.map((h) => ({ by: h.by, at: h.presenter, kind: h.kind, why: h.why, parked: h.parked })), ...mine];
+    const all = [...s.hands.map((h) => ({ by: h.by, at: h.presenter, kind: h.kind, why: h.why, parked: h.parked, consult: h.consult })), ...mine];
+    // E-94: a parked talk between two daemons went on as a CONSULT in its ticket (AGENTS TALKING shows it)
+    const went = (h) => (h.consult ? el("a", { class: "parked", href: `/dashboard#talk`, title: `A consult in ${h.consult}` }, `PARKED → CONSULT ${h.consult}`)
+      : el("span", { class: "parked" }, "PARKED"));
     queue.replaceChildren(...(all.length ? all.map((h) => el("li", {}, el("b", {}, h.by.toUpperCase()), ` at ${h.at.toUpperCase()} `,
-      el("span", { class: "chip-small" }, h.kind), h.parked ? el("span", { class: "parked" }, "PARKED") : "", h.why ? el("small", { class: "dim" }, h.why) : ""))
+      el("span", { class: "chip-small" }, h.kind), h.parked ? went(h) : "", h.why ? el("small", { class: "dim" }, h.why) : ""))
       : [el("li", { class: "dim" }, "No hands raised.")]));
   }
   function show(text, speaker) {
@@ -124,9 +127,20 @@ export function player(box, s, ids, back) {
       const p = el("p", {}, el("b", {}, `${r.daemon}: `), r.text);
       said.append(p);
       voice(r, p);
+      if (talk.length >= ROUNDS) return park(lane, r.daemon);
     } catch (e) { said.append(el("p", { class: "error" }, e.message)); }
     q.disabled = false; q.focus();
   });
+  // E-94: three rounds and not settled: the presenter parks it for after the SyncUp, and it waits for you in WAITING ON YOU
+  async function park(lane, daemon) {
+    q.disabled = true;
+    const you = mine.at(-1);
+    if (you) { you.parked = true; drawQueue(); }
+    try {
+      await api("POST", "/api/syncup/park", { ...ids, lane, history: talk.slice(-ROUNDS) });
+      said.append(el("p", { class: "parked-note" }, el("span", { class: "parked" }, "PARKED"), ` ${daemon} parks this for after the ${what}: it waits for you in WAITING ON YOU.`));
+    } catch (e) { said.append(el("p", { class: "error" }, e.message)); }
+  }
   async function voice(r, p) {
     let state = r.voice;
     for (const until = Date.now() + 180_000; state === "making" && Date.now() < until;) {

@@ -22,7 +22,7 @@ const EMPLOYER = text("who it is for; none means MANIFOLD");
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 5,   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  name: "company-log", version: 6,   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which"), employer: EMPLOYER } },
@@ -54,6 +54,9 @@ export const FORM: Form = {
     IDEA: { title: "Idea", states: [{ name: "offered", phase: "open" }, { name: "taken", phase: "doing" }, { name: "filed", phase: "done" },
                                     { name: "not-now", phase: "aside", title: "not now" }],
             fields: { lane: text("whose"), words: long("where it came from"), ticket: text("its ticket, once filed") } },
+    // E-94: a person's talk with a daemon at a SyncUp that ran three rounds unsettled, parked for after it, in WAITING ON YOU
+    PARKED: { title: "Parked talk", states: [{ name: "parked", phase: "open" }, { name: "settled", phase: "done" }, { name: "dropped", phase: "aside" }],
+              fields: { lane: text("the daemon's"), words: long("what was said"), link: text("the moment, on the site") } },
   },
 };
 
@@ -386,6 +389,13 @@ export class CompanyLog {
   /** E-100: an idea from a PARALLAX, offered to the user; filed by its lane once taken (tools/parallax.py --file-ideas) */
   offerIdea(l: string, title: unknown, w: unknown) { return this.make(`lane:${l}`, "IDEA", words(title, "An idea", 200), { lane: l, words: words(w, "An idea") }); }
   ruleIdea(by: string, id: unknown, to: unknown) { this.ruled(by, id, "IDEA", to, ["taken", "not-now"], "offered"); }
+  /** E-94: a person's talk at a SyncUp, parked by the daemon presenting after three rounds; the site writes it, as that lane */
+  parkTalk(l: string, title: unknown, w: unknown, link: unknown) {
+    const at = str(link);
+    if (!/^\/ceremonies#(syncup|adhoc)=[\w/]+$/.test(at)) throw new Refused("A parked talk links to its moment.");
+    return this.make(`lane:${l}`, "PARKED", words(title, "A parked talk", 200), { lane: l, words: words(w, "A parked talk"), link: at });
+  }
+  ruleParked(by: string, id: unknown, to: unknown) { this.ruled(by, id, "PARKED", to, ["settled", "dropped"], "parked"); }
   filedIdea(l: string, id: unknown, ticket: unknown) {
     const it = this.one(id, "IDEA"), key = str(ticket);
     if (it.fields.lane !== l) throw new Refused("That idea is another lane's.", 403);
@@ -598,12 +608,13 @@ export class CompanyLog {
       case "recall-time-off": return this.recallTimeOff(by, b.id);
       case "rule-feat": return this.ruleFeat(by, b.id, b.to);
       case "rule-idea": return this.ruleIdea(by, b.id, b.to);
+      case "rule-parked": return this.ruleParked(by, b.id, b.to);
       // the daemon apps, stage 2: CALLOW SCHOOL
       case "hire": return this.hire(by, b.whose, b.post, b.employer ?? "callow");
       case "let-go": return this.letGo(by, b.whose, b.employer ?? "callow");
       case "school-shift": return this.setSchoolShift(by, b.whose, b);
       case "rule-teaching-rung": return this.ruleTeachingRung(by, b.whose, b.rung, b.to, b.why);
-      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat, rule-idea, hire, let-go, school-shift, rule-teaching-rung.");
+      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat, rule-idea, rule-parked, hire, let-go, school-shift, rule-teaching-rung.");
     }
   }
 }

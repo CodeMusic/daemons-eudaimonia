@@ -33,6 +33,10 @@ Daemons raise hands too, at the moment that touched them: to unblock someone, to
 alike. Each exchange runs up to three rounds; one not settled is **PARKED** and carried on afterwards. **RAISE HAND** is
 yours: it stops the SyncUp at that moment, and the daemon speaking answers your question, live, from its own report.
 
+After three rounds a talk that has not settled is **PARKED** for after the SyncUp. Between two daemons it goes on as a
+**CONSULT** in the ticket it was about (the hand says **PARKED → CONSULT** and AGENTS TALKING shows the rest). Yours
+waits for you in **WAITING ON YOU**, with what was said and a link back to the moment: **SETTLED** or **DROP IT**.
+
 ## 1:1s
 
 Every daemon meets the one it reports to, every other week, in the week without a ShowCase. Who reports to whom is set

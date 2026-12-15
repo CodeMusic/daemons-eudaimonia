@@ -61,6 +61,7 @@
 //   GET  /api/syncup/:cycle/:field/:wd            E-93: (signed in) one SyncUp, each seat with its daemon
 //   GET  /api/syncup/:cycle/:field/:file.mp3      E-93: (signed in) a seat's or a raised hand's voice
 //   POST /api/syncup/ask {cycle, field, wd, lane, question, history?, voice?}   E-93: (signed in) your raised hand: the seat's daemon answers, live
+//   POST /api/syncup/park {cycle, field, wd | adhoc, lane, history}   E-94: (a person) three rounds unsettled: parked, in WAITING ON YOU
 //   GET  /api/oneone/:cycle/:pair  (.mp3)         E-96: (admin) one 1:1 (pair: manager-report), its talk so far, its voice
 //   POST /api/oneone/say {cycle, pair, said, voice?}   E-97: (an admin, a person) your turn at a live 1:1: the daemon answers
 //   POST /api/oneone/end {cycle, pair, notes?}    E-97: (an admin, a person) the live 1:1 ended: its notes to the company log
@@ -213,7 +214,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
-const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/ask|egg\/(open|rom)|play\/.+)$/;
+const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/(ask|park)|egg\/(open|rom)|play\/.+)$/;
 const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
@@ -1690,6 +1691,22 @@ export function makeServer(o: Options): Server {
         const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: syncupHow(d.name, seat.lane, s.field), about: syncupAbout(s, seat),
                                            ask, history, voice: body.voice === true, client });
         return json(res, { ...r, daemon: d.name, sprite: d.id });   // the question is never logged
+      }
+      // E-94: three rounds and not settled -- the presenter parks your talk for after the SyncUp, in WAITING ON YOU
+      if (path === "/api/syncup/park" && method === "POST") {
+        if (me.kind !== "person") throw new Refused("Only a person's own talk is parked here; a daemon's opens a CONSULT.", 403);
+        if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
+        const s = body.adhoc != null ? cer.adhoc(body.cycle, body.adhoc) : cer.syncup(body.cycle, body.field, body.wd), seat = s?.seats.find((x) => x.lane === body.lane);
+        if (!s || !seat) throw new Refused("No such seat in that SyncUp.", 404);
+        const talked = (Array.isArray(body.history) ? body.history : []).slice(-3).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string");
+        if (talked.length < 3) throw new Refused("A talk is parked after three rounds.", 409);
+        const id = agents.get(seat.lane), name = (id == null ? null : o.avatars.daemon(id)?.name) ?? seat.lane.toUpperCase();
+        const link = body.adhoc != null ? `/ceremonies#adhoc=${body.cycle}/${body.adhoc}` : `/ceremonies#syncup=${body.cycle}/${s.field}/${body.wd}`;
+        const where = body.adhoc != null ? `the meeting ${s.long}` : `the ${s.field} SyncUp, ${s.long}, week ${s.week} day ${s.day}`;
+        const words = talked.map((t, k) => `${k + 1}. You: ${t.said.slice(0, 600)}\n   ${name}: ${t.answer.slice(0, 1000)}`).join("\n");
+        const parked = o.companyLog.parkTalk(seat.lane, where, words, link);
+        log(`${addr} ${me.name} parked a talk with ${seat.lane} at ${link}`);
+        return json(res, { parked, link });
       }
       if (method !== "GET" && method !== "HEAD") return notFound(res);
       const [cycle, field, last] = path.slice("/api/syncup/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });

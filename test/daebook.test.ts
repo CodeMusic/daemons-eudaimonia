@@ -51,7 +51,7 @@ function world() {
 
 test("the filter: nothing private to anyone; gossip and money figures for members; a side shows only itself", () => {
   // every company log kind that is private, through every viewer: never
-  for (const kind of ["REVIEW", "SELFREVIEW", "ONEONE", "NOTICE", "IDEA", "SICK", "SHIFT"]) {
+  for (const kind of ["REVIEW", "SELFREVIEW", "ONEONE", "NOTICE", "IDEA", "PARKED", "SICK", "SHIFT"]) {
     assert.ok(COMPANY_FORM.kinds[kind] || kind === "SHIFT", kind);
     for (const who of VIEWERS) assert.equal(visible("life", who, { kind }), false, `${kind} to ${who.kind}`);
   }

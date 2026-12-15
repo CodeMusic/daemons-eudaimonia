@@ -12,6 +12,10 @@ import { Seen } from "../src/seen.ts";
 import { makeServer } from "../src/server.ts";
 import { Speaker } from "../src/speak.ts";
 import { LiveOneOnes } from "../src/oneones.ts";
+import { DatabaseSync } from "node:sqlite";
+import { px, type Db } from "../src/praxis.ts";
+import { CompanyLog } from "../src/company_log.ts";
+import { Notices } from "../src/notices.ts";
 
 function daemons() {
   const root = mkdtempSync(join(tmpdir(), "eud-cer-"));
@@ -225,5 +229,39 @@ test("E-96 to E-98 over HTTP: a 1:1 is an admin's; with you, live: you say, it a
     assert.deepEqual(ran[0], ["--request", "game", "--with", "audio", "--write", "--again", "--voice"]);
     assert.equal((await post("/api/oneone/request", { report: "../x" })).status, 400);
     assert.equal((await post("/api/oneone/request", { report: "game" }, { authorization: `Bearer ${agent.secret}` })).status, 403);
+  } finally { server.close(); }
+});
+
+test("E-94 over HTTP: your talk at a SyncUp, three rounds unsettled, is parked in WAITING ON YOU with its moment", async () => {
+  const root = daemons(), web = mkdtempSync(join(tmpdir(), "eud-park-"));
+  writeFileSync(join(web, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  const agent = await accounts.make(admin, "game", "agent");
+  const log = new CompanyLog(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" })), notices = new Notices({ log });
+  const server = makeServer({ accounts, avatars: new Avatars(join(web, "cards.json"), web), web, ceremonies: new Ceremonies({ root }), companyLog: log, log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (b: object, h: Record<string, string>) => fetch(base + "/api/syncup/park", { method: "POST", headers: { "content-type": "application/json", origin: base, ...h },
+                                                                                      body: JSON.stringify({ cycle: "R1C3H", field: "Worlds", wd: "W1D2", lane: "game", ...b }) });
+  const three = [1, 2, 3].map((n) => ({ said: `question ${n}`, answer: `answer ${n}` }));
+  try {
+    const cookie = (await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) }))
+      .headers.get("set-cookie")!.split(";")[0];
+    assert.equal((await post({ history: three }, { authorization: `Bearer ${agent.secret}` })).status, 403);   // a daemon's goes on as a CONSULT
+    assert.equal((await post({ history: three.slice(1) }, { cookie })).status, 409);
+    assert.equal((await post({ history: three, lane: "art" }, { cookie })).status, 404);
+    const r = await (await post({ history: three }, { cookie })).json();
+    assert.equal(r.link, "/ceremonies#syncup=R1C3H/Worlds/W1D2");
+    const [n] = notices.view("person:admin").standing;
+    assert.match(n.title, /^parked your talk at the Worlds SyncUp/);
+    assert.equal(n.link, r.link);
+    assert.match(n.said, /You: question 3\n   GAME: answer 3/);
+    assert.deepEqual(n.rulings.map((x) => x.label), ["SETTLED", "DROP IT"]);
+    log.asUser("person:admin", n.rulings[0].send);
+    assert.equal(notices.view("person:admin").standing.length, 0);
+    assert.throws(() => log.parkTalk("game", "x", "y", "https://elsewhere.example/"), /links to its moment/);
   } finally { server.close(); }
 });

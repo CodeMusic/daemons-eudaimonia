@@ -853,3 +853,6 @@ table.strip td.away3 { background: color-mix(in srgb, var(--accent, #6a8) 80%, t
 a.icon.help-q { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; margin-right: 8px;
   border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; font: 700 16px/1 sans-serif; }
 a.icon.help-q:hover { border-color: var(--accent); color: var(--accent); }
+/* E-94: a parked talk, and where it went */
+a.parked { text-decoration: none; }
+.parked-note { display: flex; align-items: center; gap: 6px; }
