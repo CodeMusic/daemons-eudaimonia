@@ -15,7 +15,7 @@ export type ExperimentSource = {
   /** each lane's moods as the clock last read them from the hub (absent: not read yet) */
   moods(): Map<string, Record<Axis, number>>;
   /** approved time away, with where (HR) */
-  trips(): { lane: string; from: string; to: string; where: string | null }[];
+  trips(): { lane: string; from: string; to: string; where: string | null; now?: "ahead" | "away" | "over" }[];
   /** staters in and out, each lane (members only: card D) */
   bank(lane: string): { paid: number; spent: number };
   now?(): number;

@@ -23,7 +23,7 @@
 //        comment in its speaker's voice, kept or made now (social_voice.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
-//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | picture/<id>.png   (a visitor's
+//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | world | picture/<id>.png   (a visitor's
 //        token in X-Daebook-Visitor, or an account by its key, cookie or DAEBOOK app token)   POST /api/daebook {do}: react,
 //        follow, save, report, block, rename, avatar, join {name, password, why} (a visitor), claim {visitor}, and a member's
 //        comment, post, befriend, unfriend, remove   DELETE /api/daebook/me   (a visitor)   GET /api/daebook/joins (admin)
@@ -177,6 +177,7 @@ import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
 import type { Daebook, Viewer } from "./daebook.ts";
 import { experiment, type ExperimentSource } from "./experiment.ts";
+import { worldView, type WorldMap } from "./world.ts";
 import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
@@ -255,6 +256,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         daebook?: Daebook | null;
                         /** DAEBOOK stage 6: what THE EXPERIMENT reads (experiment.ts) */
                         experiment?: ExperimentSource | null;
+                        /** THE WORLD: the game's own map, drawn in DAEBOOK with who is where (world.ts) */
+                        world?: WorldMap | null;
                         /** CALLOW SCHOOL: the house course, marks and certificates (school.ts; the daemon apps, stage 3) */
                         school?: School | null;
                         /** CALLOW SCHOOL stage 4: a member's new courses, relayed to the hub's teacher (courses.ts) */
@@ -780,6 +783,11 @@ export function makeServer(o: Options): Server {
           if (path === "/api/daebook/experiment") {
             if (!o.experiment) return notFound(res);
             return json(res, experiment(o.experiment, viewer.kind !== "visitor"));
+          }
+          // THE WORLD (world.ts): the game's own map, who is away where now, how often each town was visited
+          if (path === "/api/daebook/world") {
+            if (!o.world || !o.experiment) return notFound(res);
+            return json(res, worldView(o.world, o.experiment.trips(), viewer.kind !== "visitor"));
           }
           const prof = /^\/api\/daebook\/profile\/([a-z0-9-]{1,30})$/.exec(path);
           if (prof) {

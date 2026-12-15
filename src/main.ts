@@ -58,7 +58,8 @@ import { Decks } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
 import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
 import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
-import { SocialClock, homeHour, pictureBytes, quiet } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { SocialClock, homeHour, pictureBytes, quiet, tripPlace } from "./social_clock.ts";
+import { loadWorld, towns } from "./world.ts";   // THE WORLD: the game's own map, for trips and DAEBOOK   // SOCIAL stage 4: the engine of the daemons' life away from work
 import { SocialVoices, saidIn } from "./social_voice.ts";   // HEAR IT: posts and comments in their speakers' voices
 import { DaemonStudy } from "./daemon_study.ts";   // the daemon apps 5.3: the daemons learn, in their own time
 import { Changes, reposBeside } from "./changes.ts";
@@ -349,6 +350,7 @@ const courses = new Courses(schoolPx, {
   } : null,
 });
 const socialDaemons = () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; });
+const WORLD = loadWorld(join(COMPANION, "server", "data", "regions.json"));
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: socialDaemons,
@@ -359,6 +361,8 @@ const socialClock = new SocialClock({
   kudos: (lane) => resonance.kudos(lane),   // E-108: a SOLO from the LINER NOTES, posted about once
   work: workLife,   // DAEBOOK stage 3: ON THE CLOCK between tasks, and endorsements on evidence
   crowd: (since) => daebook.crowdSince(since),   // DAEBOOK card E: the crowd's reactions, felt lightly
+  // THE WORLD: trips go to the towns of the game's map (the companion's regions.json); without it, a place of its own
+  towns: WORLD ? () => towns(WORLD) : null,
   study: new DaemonStudy(school),   // the daemon apps 5.3: off duty, a daemon drawn to it takes CALLOW SCHOOL's house course
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
@@ -427,7 +431,7 @@ const experiment: ExperimentSource = {
   happened: () => social.happened(),
   fieldOf: (l) => { const f = companyLog.field(l); return f ? fields.view().find((x) => x.id === f.id)?.name ?? f.name : null; },
   moods: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, m.mood] as const)),
-  trips: () => companyLog.away().filter((a) => a.state === "approved").map((a) => ({ lane: a.lane, from: a.from, to: a.to, where: a.where })),
+  trips: () => companyLog.away().filter((a) => a.state === "approved").map((a) => ({ lane: a.lane, from: a.from, to: a.to, where: tripPlace(a), now: a.now })),
   bank: (l) => companyLog.bank(l),
 };
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
@@ -445,7 +449,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, world: WORLD, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

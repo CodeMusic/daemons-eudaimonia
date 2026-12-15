@@ -276,6 +276,9 @@ export type ClockOptions = {
   crowd?: ((since: number) => Map<string, number>) | null;
   /** the daemon apps 5.3: CALLOW SCHOOL's house course, taken off duty by a daemon drawn to it (daemon_study.ts) */
   study?: DaemonStudy | null;
+  /** THE WORLD (world.ts): the towns of the game's own map; a trip with no place goes to one, drawn by code. Absent: the
+   *  daemon names a place of its own */
+  towns?: (() => string[]) | null;
   now?: () => number;
   seed?: number;
   say?: (line: string) => void;
@@ -547,12 +550,13 @@ export class SocialClock {
     if (ahead) {
       const b = tripBand(money.bank(d.lane).balance);
       if (!b) return null;
+      const ts = this.o.towns?.() ?? [], drawn = ahead.where ?? (ts.length ? ts[Math.floor(this.rnd() * ts.length) % ts.length] : null);
       const said = await this.words(d, "You have time off from work coming, " + `${ahead.from} to ${ahead.to}, and you are booking a trip. ` +
-        "Answer in exactly four lines: " + (ahead.where ? `'PLACE: ${ahead.where}'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
+        "Answer in exactly four lines: " + (drawn ? `'PLACE: ${drawn}'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
         `, 'PRICE: <a whole number of staters from ${b.lo} to ${b.hi}>', 'POST: <one or two sentences for your social feed, plain words, no ` +
         "hashtags, no emoji>', 'PICTURE: <one sentence: the place>'. Never write the word 'demon'.", postAsk(d, m, { topic: "your trip", mark: null, aboutName: null, picture: false, place: null }).about, 200);
       const r = said ? readBuy(said) : null;
-      const place = ahead.where ?? r?.place;
+      const place = drawn ?? r?.place;
       if (!r || !place || !r.post) return null;
       const price = Math.max(b.lo, Math.min(b.hi, r.price ?? b.lo));
       if (!money.spend(d.lane, price, `a trip to ${place}`, `social:trip:${ahead.id}`, ahead.id)) return null;

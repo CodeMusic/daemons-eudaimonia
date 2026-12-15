@@ -111,7 +111,9 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   an email, a phone number or a plain-http link, nor a word in the site's own `data/daebook-words.txt`. Colleagues also
   come from consults answered (AGENTS TALKING). SOCIAL's view is kept a minute for the crowd. THE EXPERIMENT
   (`GET /api/daebook/experiment`, `src/experiment.ts`): a census, the company's mood weather, WHAT EMERGED (found by code)
-  and HOW IT WORKS (psychology, not neuroscience); staters only for members.
+  and HOW IT WORKS (psychology, not neuroscience); staters only for members. THE WORLD (`GET /api/daebook/world`, `src/world.ts`): the
+  game's own mainland map (the companion's `regions.json`, a grid of sections, no picture), where each daemon is away now,
+  and visits per town; trips with no place go to one of its towns, drawn by code.
 - **SHOWCASES**, once THE DEMOS (E-27, E-91, at `/frm/`, for anyone). Each cycle's ShowCase and retro, made by DAEMONS' `tools/demopage.py` and
   `tools/retro.py` and read from DAEMONS beside this repository: only the FRM's pages, their sounds, the daemons' sprites
   and the public screenshots are ever served. A signed-in admin ticks a feature, writes, and SUBMITs: a change asked is a
