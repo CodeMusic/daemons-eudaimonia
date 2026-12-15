@@ -2,7 +2,7 @@
 // record; money only for members (card D); every line says what nobody set up, and HOW IT WORKS says psychology.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { census, emerged, experiment, weather, ARGUMENT_TAKES, type ExperimentSource } from "../src/experiment.ts";
+import { census, cultures, emerged, experiment, weather, ARGUMENT_TAKES, type ExperimentSource } from "../src/experiment.ts";
 import type { Happened } from "../src/social.ts";
 
 const NOW = Date.UTC(2026, 11, 14, 12);
@@ -81,6 +81,24 @@ test("WHAT EMERGED: friends across Fields, a trip shared, a long argument, a cro
 test("HOW IT WORKS says psychology, not neuroscience; the whole is one answer", () => {
   const x = experiment(source(), false);
   assert.ok(x.how.some((l) => /psychology/.test(l) && /not from neuroscience/.test(l)));
-  assert.deepEqual(Object.keys(x), ["census", "weather", "emerged", "how"]);
+  assert.deepEqual(Object.keys(x), ["census", "weather", "emerged", "cultures", "how"]);
   assert.ok(!JSON.stringify(x).toLowerCase().includes("dem" + "ons"), "the word it is mistaken for, never");
+});
+
+test("THE CULTURES (d-Suite 6.9): each culture's charter and its counts, from THE LINEAGE; never who said it", () => {
+  const lineage = () => ({ cultures: [{ id: "game", name: "THE GAME" }, { id: "platform", name: "THE PLATFORM" }, { id: "manifold", name: "MANIFOLD" }],
+    lines: [
+      { culture: "game", kind: "word", line: "BLOOM", from: "daemon", state: "kept" },
+      { culture: "game", kind: "ritual", line: "A song at the end", from: "person", state: "trial" },
+      { culture: "game", kind: "norm", line: "Rank the lanes", from: "daemon", state: "refused" },
+      { culture: "game", kind: "dial", line: "Shorter SyncUps", from: "retro", state: "dropped" },
+      { culture: "platform", kind: "word", line: "BLOOM", from: "spread", state: "trial" },
+    ] });
+  const c = cultures(source({}, { lineage }));
+  assert.deepEqual(c.map((x) => x.id), ["game", "platform"], "a culture with nothing yet is left out");
+  assert.deepEqual(c[0].charter.map((x) => x.line), ["BLOOM", "A song at the end"]);
+  assert.deepEqual([c[0].proposed, c[0].kept, c[0].dropped, c[0].refused], [4, 1, 1, 1]);
+  assert.equal(c[1].charter[0].spread, true);
+  assert.ok(!JSON.stringify(c).includes("person:"));
+  assert.deepEqual(cultures(source()), []);
 });

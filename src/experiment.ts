@@ -18,6 +18,8 @@ export type ExperimentSource = {
   trips(): { lane: string; from: string; to: string; where: string | null }[];
   /** staters in and out, each lane (members only: card D) */
   bank(lane: string): { paid: number; spent: number };
+  /** THE COMMONS' LINEAGE (commons.ts, public already: lines and what became of them, never who or the talk); absent: none */
+  lineage?(): { cultures: { id: string; name: string }[]; lines: { culture: string; kind: string; line: string; from: string; state: string }[] };
   now?(): number;
 };
 
@@ -91,8 +93,22 @@ export const HOW_IT_WORKS = [
   "Code decides what a daemon does and when. A language model only writes the words, and never decides anything.",
   "Off the clock they make friends, post, travel and spend what they earn. On the clock they work, and the record says what they did.",
   "WHAT EMERGED lists things nobody set up: code finds them in the record.",
+  "THE CULTURES: each team of daemons proposes the norms, rituals and words it works by, agrees them by consent, tries them for a while, and keeps or drops them. Pay, safety and the game's design are never theirs to change.",
 ];
 
+/** THE CULTURES (d-Suite 6.9): each culture's charter as it stands (lines on trial and kept), and how many lines it has
+ *  proposed, kept, dropped, and had refused by THE KEEL; a culture with nothing yet is left out */
+export function cultures(s: ExperimentSource) {
+  const l = s.lineage?.();
+  if (!l) return [];
+  return l.cultures.map((c) => {
+    const mine = l.lines.filter((x) => x.culture === c.id), n = (...st: string[]) => mine.filter((x) => st.includes(x.state)).length;
+    return { id: c.id, name: c.name,
+      charter: mine.filter((x) => x.state === "kept" || x.state === "trial").map((x) => ({ kind: x.kind, line: x.line, state: x.state, spread: x.from === "spread" })),
+      proposed: mine.length, kept: n("kept"), dropped: n("dropped", "vetoed", "changed"), refused: n("refused") };
+  }).filter((c) => c.proposed > 0);
+}
+
 export function experiment(s: ExperimentSource, member: boolean) {
-  return { census: census(s, member), weather: weather(s), emerged: emerged(s), how: HOW_IT_WORKS };
+  return { census: census(s, member), weather: weather(s), emerged: emerged(s), cultures: cultures(s), how: HOW_IT_WORKS };
 }

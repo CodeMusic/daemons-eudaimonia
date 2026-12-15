@@ -24,12 +24,21 @@ function lineRow(l, admin, act) {
     l.why ? el("p", { class: "dim cm-why" }, l.why) : "", tools.length ? el("span", { class: "cm-acts" }, ...tools) : "");
 }
 
+// THE LINEAGE (d-Suite 6.9): this culture's lines as a tree -- a CHANGED line grows from the one it changed; a line SPREAD
+// here from another culture says where it came from. Public at /api/commons/lineage: never who said it, never the talk.
 async function lineage(box) {
-  const { lines } = await api("GET", "/api/commons/lineage");
-  const mine = lines.filter((l) => l.culture === at);
+  const { cultures, lines } = await api("GET", "/api/commons/lineage");
+  const byId = new Map(lines.map((l) => [l.id, l])), mine = lines.filter((l) => l.culture === at);
+  const kids = (id) => mine.filter((l) => l.parent === id);
+  const node = (l) => {
+    const from = l.parent && byId.get(l.parent)?.culture !== at ? cultures.find((c) => c.id === byId.get(l.parent)?.culture)?.name : null;
+    const under = kids(l.id);
+    return el("li", {}, el("span", { class: "dim" }, l.at), " ", el("strong", {}, STATES[l.state] ?? l.state), " ", KINDS[l.kind] ?? l.kind, ": ", l.line,
+      from ? el("span", { class: "dim" }, ` (kept by ${from}, spread here)`) : "", under.length ? el("ul", {}, ...under.map(node)) : "");
+  };
+  const roots = mine.filter((l) => !l.parent || byId.get(l.parent)?.culture !== at);
   box.replaceChildren(el("h3", {}, "THE LINEAGE"),
-    mine.length ? el("ol", { class: "cm-lineage" }, ...mine.map((l) => el("li", {}, el("span", { class: "dim" }, l.at), " ",
-      el("strong", {}, STATES[l.state] ?? l.state), " ", KINDS[l.kind] ?? l.kind, ": ", l.line, l.parent ? el("span", { class: "dim" }, ` (grew from ${l.parent})`) : "")))
+    roots.length ? el("ul", { class: "cm-lineage" }, ...roots.map(node))
       : el("p", { class: "dim" }, "Nothing yet: every line proposed is kept here, with what became of it."));
 }
 

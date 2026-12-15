@@ -54,6 +54,7 @@ import { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { Drive, type Made } from "./drive.ts";
 import { Sheets } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
 import { Commons, readKeel } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
+import { Places } from "./places.ts";   // THE MAP (DAEBOOK)
 import { Decks } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
 import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
@@ -104,6 +105,8 @@ const name = (cmd: string, a: string[], pick: (out: string) => string | null) =>
 
 const accounts = new Accounts(join(data, "accounts.json"));
 const avatars = new Avatars(join(COMPANION, "server", "data", "index_cards.json"), DAEMONS);
+// THE MAP (DAEBOOK): the game's region grid, as the companion keeps it (regions.json, C-127)
+const places = Places.read(join(COMPANION, "server", "data", "regions.json"));
 if (await accounts.open()) say("the first account is admin, its password admin: sign in from this Mac or the tailnet and change it");
 if (!avatars.count) say(`no daemons to pick from: the companion's INDEX cards are not at ${COMPANION}/server/data/index_cards.json`);
 
@@ -350,7 +353,7 @@ const courses = new Courses(schoolPx, {
 });
 const socialDaemons = () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; });
 const socialClock = new SocialClock({
-  social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
+  social, pictures: SOCIAL_PICTURES, places: places.regions.length ? places : null, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
   daemons: socialDaemons,
   off: () => companyLog.available(),
   company: () => hours.now().on,             // THE COMPANY's hours and the DUTY toggle count as off duty too (impulses design, section 2)
@@ -423,6 +426,7 @@ setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
 // DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
 const experiment: ExperimentSource = {
+  lineage: () => commons.lineage(),   // d-Suite 6.9: THE CULTURES
   lanes: LANES,
   happened: () => social.happened(),
   fieldOf: (l) => { const f = companyLog.field(l); return f ? fields.view().find((x) => x.id === f.id)?.name ?? f.name : null; },
@@ -445,7 +449,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

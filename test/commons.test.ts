@@ -97,3 +97,19 @@ test("/api/commons: anyone signed in proposes; only the user rules; THE CALL and
   assert.equal(v.waiting, null, "how many wait is the user's to see");
   assert.equal(v.cultures.find((x) => x.id === "field-1")!.charter.length, 1);
 });
+
+test("6.8: a passed TOOL is a ticket the culture wants, filed once by a lane; never a line that did not pass", () => {
+  const { c, tick } = make();
+  const lane = { actor: "agent:ops", admin: false, lane: "ops" };
+  const tool = c.propose("agent:game", { culture: "field-1", kind: "tool", line: "A button that plays the last build's song." });
+  const norm = c.propose("agent:game", { culture: "field-1", kind: "norm", line: "Design notes first." });
+  assert.deepEqual((commonsAnswer(c, lane, "POST", { do: "tools" }) as { tools: unknown[] }).tools, [], "not passed yet");
+  c.call("agent:game", tool.id, true, ""); tick(4 * DAY);
+  const { tools } = commonsAnswer(c, lane, "POST", { do: "tools" }) as { tools: { id: string; ticket: string | null }[] };
+  assert.deepEqual(tools.map((t) => t.id), [tool.id]);
+  assert.throws(() => c.filed("agent:ops", norm.id, "T-900"), /TOOL/);
+  assert.throws(() => c.filed("agent:ops", tool.id, "nine hundred"), /its id/);
+  assert.deepEqual((commonsAnswer(c, lane, "POST", { do: "filed", id: tool.id, ticket: "T-900" }) as { tools: unknown[] }).tools, []);
+  assert.throws(() => c.filed("agent:ops", tool.id, "T-901"), /already, as T-900/);
+  assert.throws(() => commonsAnswer(c, { actor: "person:3", admin: false, lane: null }, "POST", { do: "tools" }), /files the tools/);
+});

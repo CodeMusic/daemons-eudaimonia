@@ -274,6 +274,8 @@ export type ClockOptions = {
   work?: WorkRecord | null;
   /** DAEBOOK card E: the crowd's reactions (visitors in the app) to each lane's things since a time, felt lightly */
   crowd?: ((since: number) => Map<string, number>) | null;
+  /** THE MAP (places.ts): the game's towns, where a trip goes; absent: anywhere the daemon says */
+  places?: { towns(): string[]; match(words: string | null | undefined): { name: string } | null } | null;
   /** the daemon apps 5.3: CALLOW SCHOOL's house course, taken off duty by a daemon drawn to it (daemon_study.ts) */
   study?: DaemonStudy | null;
   now?: () => number;
@@ -547,12 +549,15 @@ export class SocialClock {
     if (ahead) {
       const b = tripBand(money.bank(d.lane).balance);
       if (!b) return null;
+      const towns = this.o.places?.towns() ?? [];
       const said = await this.words(d, "You have time off from work coming, " + `${ahead.from} to ${ahead.to}, and you are booking a trip. ` +
-        "Answer in exactly four lines: " + (ahead.where ? `'PLACE: ${ahead.where}'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
+        "Answer in exactly four lines: " + (ahead.where ? `'PLACE: ${ahead.where}'`
+          : towns.length ? `'PLACE: <one of these towns, as written: ${towns.join(", ")}>'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
         `, 'PRICE: <a whole number of staters from ${b.lo} to ${b.hi}>', 'POST: <one or two sentences for your social feed, plain words, no ` +
         "hashtags, no emoji>', 'PICTURE: <one sentence: the place>'. Never write the word 'demon'.", postAsk(d, m, { topic: "your trip", mark: null, aboutName: null, picture: false, place: null }).about, 200);
       const r = said ? readBuy(said) : null;
-      const place = ahead.where ?? r?.place;
+      // THE MAP: a trip goes to one of the game's towns, so it can be pinned there; the model's town, or one drawn for it
+      const place = ahead.where ?? (towns.length ? (this.o.places!.match(r?.place)?.name ?? towns[Math.floor(this.rnd() * towns.length)]) : r?.place);
       if (!r || !place || !r.post) return null;
       const price = Math.max(b.lo, Math.min(b.hi, r.price ?? b.lo));
       if (!money.spend(d.lane, price, `a trip to ${place}`, `social:trip:${ahead.id}`, ahead.id)) return null;
