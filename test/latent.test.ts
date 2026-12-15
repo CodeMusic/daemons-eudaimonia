@@ -28,6 +28,9 @@ test("credit, the planned months, and a call", () => {
   assert.deepEqual([spent.view().credit, spent.view().next], [0, "March 2028"]);
   assert.throws(() => spent.call("admin", ""), /No LATENT cycle is left/);
   assert.throws(() => new Latent(null).call("admin", "x".repeat(301)), /300 letters/);
+  const uncalled = new Latent(null, at("2027-10-01T12:00:00Z"));          // March and September came uncalled: both spent
+  assert.deepEqual([uncalled.view().credit, uncalled.view().planned], [0, ["March 2028", "September 2028"]]);
+  assert.equal(new Latent(null, at("2027-04-01T12:00:00Z")).view().credit, 1);
 });
 
 test("over HTTP: anyone signed in reads it, an admin calls it, a lane reads it by its key", async () => {

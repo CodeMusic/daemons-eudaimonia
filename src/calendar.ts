@@ -11,26 +11,51 @@ export type Event = { day: string; time?: string; kind: "work" | "ceremony" | "a
                       title: string; href?: string; id?: string; by?: string };
 
 // THE FRM's cycles, as DAEMONS' tools/tickets.py counts them (frm_cycles): R1 is three one-week cycles, then six weeks a
-// Revolution, two-week cycles, the last of each its Horizon. Keep these two in step with it.
+// Revolution, two-week cycles, the last of each its Horizon. A LATENT cycle, R<n>L, two weeks (T-850), comes after the
+// cycle it was called in; uncalled, after the first Revolution that ends in or after a planned month (March, September;
+// the user, 2026-12-15: "Yes, automatically"). Keep these in step with it.
 export const FRM_START = "2026-11-30";
 const DIVIDED: Record<number, number[]> = { 1: [1, 1, 1], 2: [2, 2, 2] };
-export type Cycle = { name: string; long: string; start: string; end: string };
+export const PLANNED = [2, 8] as const;   // the months a LATENT cycle falls in when none is called sooner (0 = January)
+const LATENT_WEEKS = 2;
+export type Cycle = { name: string; long: string; start: string; end: string; planned?: boolean };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (day: string, n: number) => iso(new Date(Date.parse(day + "T00:00:00Z") + n * 86_400_000));
 export const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const monthOf = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 
-/** the cycles that touch from..to */
-export function cycles(from: string, to: string): Cycle[] {
-  const out: Cycle[] = [];
-  let start = FRM_START, rev = 0;
+/** the planned LATENT months still standing (year * 12 + month), in order and without end: each call takes off the
+ *  first planned month at or after its own (tickets.py frm_planned) */
+export function* standing(calls: { at: string }[]): Generator<number> {
+  const gone = new Set<number>(), start = monthOf(FRM_START), planned = (m: number) => (PLANNED as readonly number[]).includes(m % 12);
+  for (const at of calls.map((c) => c.at.slice(0, 10)).sort()) {
+    let m = Math.max(monthOf(at), start);
+    while (!planned(m) || gone.has(m)) m++;
+    gone.add(m);
+  }
+  for (let m = start; ; m++) if (planned(m) && !gone.has(m)) yield m;
+}
+
+/** the cycles that touch from..to; calls are the LATENT calls (latent.ts) */
+export function cycles(from: string, to: string, calls: { at: string }[] = []): Cycle[] {
+  const out: Cycle[] = [], days = calls.map((c) => c.at.slice(0, 10)).sort(), due = standing(calls);
+  let start = FRM_START, rev = 0, next = due.next().value as number;
+  const put = (c: Cycle) => { if (c.end >= from && c.start <= to) out.push(c); start = addDays(c.end, 1); };
   while (start <= to && rev < 500) {
     rev++;
     const weeks = DIVIDED[Math.max(...Object.keys(DIVIDED).map(Number).filter((r) => r <= rev))];
+    let had = false;
     weeks.forEach((w, i) => {
-      const kind = i === weeks.length - 1 ? "Horizon" : "Forward", end = addDays(start, w * 7 - 1);
-      if (end >= from && start <= to) out.push({ name: `R${rev}C${i + 1}${kind[0]}`, long: `Revolution ${rev}, Cycle ${i + 1} (${kind})`, start, end });
-      start = addDays(end, 1);
+      const kind = i === weeks.length - 1 ? "Horizon" : "Forward", begun = start, end = addDays(start, w * 7 - 1);
+      put({ name: `R${rev}C${i + 1}${kind[0]}`, long: `Revolution ${rev}, Cycle ${i + 1} (${kind})`, start: begun, end });
+      const called = days.some((d) => d >= begun && d <= end);
+      const plannedNow = i === weeks.length - 1 && !had && monthOf(end) >= next;
+      if (called || plannedNow) {
+        put({ name: `R${rev}L`, long: `The LATENT cycle after Revolution ${rev}`, start, end: addDays(start, LATENT_WEEKS * 7 - 1), planned: !called });
+        had = true;
+        if (plannedNow) next = due.next().value as number;
+      }
     });
   }
   return out;
@@ -42,7 +67,7 @@ export type CalendarIn = {
   ceremonies?: { kind: string; one: string; rows: { when: string; long: string; covers: string; field?: string; href: string }[] }[];
   away?: { lane: string; from: string; to: string; where?: string | null; state: string | null }[];
   sick?: { lane: string; day: string }[];
-  latent?: string[];        // "March 2027": the months a LATENT cycle is planned in
+  latent?: { at: string }[];   // the LATENT calls (latent.ts): each makes the cycle after its own LATENT
   mine?: Event[];
 };
 
@@ -63,16 +88,10 @@ export function calendar(i: CalendarIn): Event[] {
       out.push({ day: d, kind: "away", title: `${a.lane} AWAY${a.where ? `, in ${a.where}` : ""}${a.state === "asked" ? " (asked)" : ""}` });
   }
   for (const s of i.sick ?? []) if (s.day >= i.from && s.day <= i.to) out.push({ day: s.day, kind: "sick", title: `${s.lane} SICK` });
-  for (const c of cycles(i.from, i.to)) {
-    if (c.start >= i.from) out.push({ day: c.start, kind: "cycle", title: `${c.name} begins: ${c.long}` });
+  for (const c of cycles(i.from, i.to, i.latent ?? [])) {
+    const lat = c.name.endsWith("L");
+    if (c.start >= i.from) out.push({ day: c.start, kind: lat ? "latent" : "cycle", title: `${c.name} begins: ${c.long}${c.planned ? " (planned)" : ""}` });
     if (c.end <= i.to) out.push({ day: c.end, kind: "payday", title: `PAYDAY: ${c.name} ends` });
-  }
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  for (const m of i.latent ?? []) {
-    const [name, year] = m.split(" "), k = MONTHS.indexOf(name);
-    if (k < 0 || !/^\d{4}$/.test(year)) continue;
-    const day = `${year}-${String(k + 1).padStart(2, "0")}-01`;
-    if (day >= i.from && day <= i.to) out.push({ day, kind: "latent", title: `LATENT planned this month` });
   }
   out.push(...(i.mine ?? []).filter((e) => e.day >= i.from && e.day <= i.to));
   const order = ["cycle", "payday", "latent", "away", "sick", "work", "ceremony", "mine"];

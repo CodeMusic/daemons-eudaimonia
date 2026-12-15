@@ -3,15 +3,16 @@
 // time the next sprint to be one; right now they would otherwise occur in March and September." Kept here: the credit
 // and every time an admin called the next cycle LATENT. A call spends a credit and takes the year's next planned one off.
 // DAEMONS' `tools/tickets.py latent --write` (T-850) reads the calls (GET as a lane) into FRM/latent.json: the cycle after
-// the one a call was made in is LATENT, R<n>L, two weeks, and every later cycle starts two weeks on.
+// the one a call was made in is LATENT, R<n>L, two weeks, and every later cycle starts two weeks on. Uncalled, a planned
+// month still brings its LATENT cycle (calendar.ts cycles) and spends a credit.
 // Every word DRAFT.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
+import { monthOf, standing } from "./calendar.ts";
+export { PLANNED } from "./calendar.ts";
 
 export const CREDIT = 2;
-/** the months a LATENT cycle falls in when none is called sooner (0 = January) */
-export const PLANNED = [2, 8] as const;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export type Call = { at: string; by: string; why: string };
 export type LatentView = { credit: number; planned: string[]; next: string; called: Call | null; calls: Call[] };
@@ -27,16 +28,15 @@ export class Latent {
   }
 
   view(): LatentView {
-    // every planned month from the first call (or now) on; each call takes off the first one still standing after it
-    const month = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth(), now = month(new Date(this.now()));
-    const from = Math.min(now, ...this.calls.map((c) => month(new Date(c.at))));
-    const months: number[] = [];
-    for (let m = from; months.length < 2 * this.calls.length + 4; m++) if ((PLANNED as readonly number[]).includes(m % 12)) months.push(m);
-    for (const c of this.calls) { const k = months.findIndex((m) => m >= month(new Date(c.at))); if (k >= 0) months.splice(k, 1); }
-    const planned = months.filter((m) => m >= now).slice(0, 2).map((m) => `${MONTHS[m % 12]} ${Math.floor(m / 12)}`);
+    // the planned months still standing (calendar.ts standing, as tickets.py); one that has passed uncalled was a LATENT
+    // cycle all the same, and spent a credit (the user, 2026-12-15: "Yes, automatically")
+    const now = monthOf(new Date(this.now()).toISOString()), months: number[] = [];
+    for (const m of standing(this.calls)) { months.push(m); if (months.filter((x) => x >= now).length >= 2) break; }
+    const passed = months.filter((m) => m < now).length;
+    const planned = months.filter((m) => m >= now).map((m) => `${MONTHS[m % 12]} ${Math.floor(m / 12)}`);
     const last = this.calls.at(-1) ?? null;
     const called = last && this.now() - Date.parse(last.at) < FRESH_DAYS * 86_400_000 ? last : null;
-    return { credit: Math.max(0, CREDIT - this.calls.length), planned, next: called ? "the next cycle" : planned[0], called, calls: this.calls.slice(-10) };
+    return { credit: Math.max(0, CREDIT - this.calls.length - passed), planned, next: called ? "the next cycle" : planned[0], called, calls: this.calls.slice(-10) };
   }
 
   /** an admin calls the next cycle LATENT, spending a credit */

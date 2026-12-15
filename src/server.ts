@@ -1649,7 +1649,7 @@ export function makeServer(o: Options): Server {
         ceremonies: o.ceremonies ? CEREMONIES.filter(may).map((k) => ({ kind: k, one: ITEMS[k].one, rows: o.ceremonies!.rows(k) })) : [],
         away: o.companyLog ? o.companyLog.away() : [],
         sick: timeOff.filter((t) => t.kind === "sick" && t.from).map((t) => ({ lane: t.lane, day: String(t.from) })),   // never why
-        latent: o.latent ? o.latent.view().planned : [],
+        latent: o.latent ? o.latent.view().calls : [],
         mine: o.events ? o.events.list(v, from, to) : [] }) });
     }
     if (path.startsWith("/api/workspace/") && method === "GET") {
