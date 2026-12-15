@@ -426,6 +426,7 @@ setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
 // DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
 const experiment: ExperimentSource = {
+  lineage: () => commons.lineage(),   // d-Suite 6.9: THE CULTURES
   lanes: LANES,
   happened: () => social.happened(),
   fieldOf: (l) => { const f = companyLog.field(l); return f ? fields.view().find((x) => x.id === f.id)?.name ?? f.name : null; },

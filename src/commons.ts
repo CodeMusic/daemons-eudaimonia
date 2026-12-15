@@ -28,7 +28,7 @@ const DAY_MS = 86_400_000;
 const text = (d: string) => ({ type: "text" as const, title: d });
 const long = (d: string) => ({ type: "long" as const, title: d });
 export const FORM: Form = {
-  name: "commons", version: 1,
+  name: "commons", version: 2,
   kinds: {
     LINE: { title: "Line", states: [
       { name: "proposed", phase: "open" }, { name: "parked", phase: "open" }, { name: "decided", phase: "doing" },
@@ -39,7 +39,7 @@ export const FORM: Form = {
                 dial: text("a dial's name, for a dial"), value: text("its value, for a dial"), why: long("why it was proposed"),
                 from: text("where it came from"), by: text("who proposed it"), objections: long("objections, written down either way"),
                 decided: text("when THE CALL passed it"), trial: text("the Revolution's cycle its trial began in"), grewFrom: text("the line it grew from"),
-                keel: text("the KEEL line it touched, when refused") } },
+                keel: text("the KEEL line it touched, when refused"), ticket: text("a TOOL line's ticket, once filed (6.8)") } },
   },
 };
 
@@ -80,7 +80,7 @@ export function keel(k: Keel, p: { kind: string; line: string; dial?: string }):
 
 export type LineView = { id: string; culture: string; kind: LineKind; line: string; dial: string | null; value: string | null; why: string;
                          from: string; by: string; state: string; at: string; decided: string | null; trial: string | null; parent: string | null;
-                         objections: string; keel: string | null; waitsTill: string | null };
+                         objections: string; keel: string | null; waitsTill: string | null; ticket: string | null };
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const cultureOf = (v: unknown) => { const c = CULTURES.find((x) => x.id === v); if (!c) throw new Refused(`A culture is one of: ${CULTURES.map((x) => x.id).join(", ")}.`); return c.id; };
 
@@ -109,7 +109,7 @@ export class Commons {
     return { id: it.id, culture: str(it.fields.culture), kind: str(it.fields.sort) as LineKind, line: str(it.fields.line), dial: str(it.fields.dial) || null,
              value: str(it.fields.value) || null, why: str(it.fields.why), from: str(it.fields.from), by: str(it.fields.by), state: it.state ?? "proposed",
              at: it.made, decided, trial: str(it.fields.trial) || null, parent: str(it.fields.grewFrom) || null, objections: str(it.fields.objections),
-             keel: str(it.fields.keel) || null,
+             keel: str(it.fields.keel) || null, ticket: str(it.fields.ticket) || null,
              waitsTill: it.state === "decided" && decided && str(it.fields.culture) !== "manifold" ? new Date(Date.parse(decided) + VETO_DAYS * DAY_MS).toISOString() : null };
   }
   private to(it: Item, state: string, by: string, fields: Record<string, unknown> = {}) {
@@ -198,7 +198,15 @@ export class Commons {
   /** how many decisions wait on the user */
   waiting(): number { this.settle(); return this.items().filter((i) => i.state === "decided").length; }
   /** the tools the cultures want (passed TOOL lines), for the ticket's way: a ticket each, filed by the ops lane */
-  tools(): LineView[] { return this.items().map((i) => this.lineOf(i)).filter((l) => l.kind === "tool" && (l.state === "trial" || l.state === "kept")); }
+  tools(): LineView[] { this.settle(); return this.items().map((i) => this.lineOf(i)).filter((l) => l.kind === "tool" && (l.state === "trial" || l.state === "kept")); }
+  /** 6.8: a TOOL line's ticket, once the ops lane has filed it (DAEMONS tools/commons.py tools --file); once only */
+  filed(by: string, id: unknown, ticket: unknown) {
+    const it = this.one(id), v = this.lineOf(it), t = str(ticket).trim();
+    if (v.kind !== "tool" || !(v.state === "trial" || v.state === "kept")) throw new Refused("Only a TOOL line that passed is filed as a ticket.", 409);
+    if (!/^[A-Z]-\d{1,6}$/.test(t)) throw new Refused("A ticket is its id, like T-900.");
+    if (v.ticket) throw new Refused(`It was filed already, as ${v.ticket}.`, 409);
+    this.p.set(it.id, "ticket", t, { actor: by });
+  }
 
   /** THE LINEAGE, public: every line, where it came from and what became of it; never who said what, never the objections */
   lineage() {
@@ -226,10 +234,16 @@ export function commonsAnswer(c: Commons, a: Asker, method: string, body: Record
     case "rule":
       if (!a.admin) throw new Refused("Only the user rules on a decision.", 403);
       c.rule(a.actor, body.id, body.to); break;
+    case "tools":   // 6.8: the passed TOOL lines not filed yet, for the ops lane
+      if (!runs) throw new Refused("A lane's daemon or the user files the tools.", 403);
+      return { tools: c.tools().filter((l) => !l.ticket) };
+    case "filed":
+      if (!runs) throw new Refused("A lane's daemon or the user files the tools.", 403);
+      c.filed(a.actor, body.id, body.ticket); return { tools: c.tools().filter((l) => !l.ticket) };
     case "look-back":
       if (!runs) throw new Refused("THE LOOK BACK is the ceremony's: a lane's daemon or the user.", 403);
       return { spread: c.lookBack(a.actor, body.id, body.to, body.changed), ...c.view() };
-    default: throw new Refused("Do one of: propose, call, rule, look-back.");
+    default: throw new Refused("Do one of: propose, call, rule, look-back, tools, filed.");
   }
   return c.view();
 }
