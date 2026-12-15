@@ -11,14 +11,23 @@ test("the cycles, as DAEMONS' tools/tickets.py counts them", () => {
   assert.deepEqual(cycles("2026-11-30", "2027-01-31").map((c) => [c.name, c.start, c.end]), [
     ["R1C1F", "2026-11-30", "2026-12-06"], ["R1C2F", "2026-12-07", "2026-12-13"], ["R1C3H", "2026-12-14", "2026-12-20"],
     ["R2C1F", "2026-12-21", "2027-01-03"], ["R2C2F", "2027-01-04", "2027-01-17"], ["R2C3H", "2027-01-18", "2027-01-31"]]);
-  assert.deepEqual(cycles("2027-06-01", "2027-06-01").map((c) => c.name), ["R5C3H"]);   // as frm_cycle_on(2027-06-01) says
+  assert.deepEqual(cycles("2027-06-01", "2027-06-01").map((c) => c.name), ["R5C2F"]);   // as frm_cycle_on(2027-06-01) says
+});
+
+test("LATENT: uncalled after the Revolution that ends in March or September; a call makes the next cycle one", () => {
+  const lat = (calls: { at: string }[] = []) => cycles("2026-11-30", "2028-06-01", calls).filter((c) => c.name.endsWith("L")).map((c) => [c.name, c.start, c.end, !!c.planned]);
+  assert.deepEqual(lat(), [["R3L", "2027-03-15", "2027-03-28", true], ["R7L", "2027-09-13", "2027-09-26", true], ["R11L", "2028-03-13", "2028-03-26", true]]);
+  assert.deepEqual(lat([{ at: "2026-12-22T10:00:00Z" }, { at: "2027-04-01T10:00:00Z" }]),   // as test_frm.py: each call spends a planned month
+    [["R2L", "2027-01-04", "2027-01-17", false], ["R4L", "2027-04-12", "2027-04-25", false], ["R11L", "2028-03-13", "2028-03-26", true]]);
+  const ev = calendar({ from: "2027-03-15", to: "2027-03-28" });
+  assert.deepEqual(ev.filter((e) => e.kind === "latent").map((e) => e.title), ["R3L begins: The LATENT cycle after Revolution 3 (planned)"]);
 });
 
 test("one week: working days, a ceremony, someone away, someone sick (never why), a payday, a cycle, my event", () => {
   const ev = calendar({ from: "2026-12-14", to: "2026-12-20", hours: { days: [false, true, true, true, true, true, false], start: 9, end: 17 },
     ceremonies: [{ kind: "syncups", one: "SyncUp", rows: [{ when: "2026-12-15T09:00:00", long: "R1C3H", covers: "", field: "WORLDS", href: "#syncup=x" }] }],
     away: [{ lane: "art", from: "2026-12-10", to: "2026-12-15", where: "the coast", state: "approved" }, { lane: "hub", from: "2026-12-16", to: "2026-12-16", state: "declined" }],
-    sick: [{ lane: "audio", day: "2026-12-17" }], latent: ["March 2027"],
+    sick: [{ lane: "audio", day: "2026-12-17" }], latent: [],
     mine: [{ day: "2026-12-18", time: "14:00", kind: "mine", title: "Dentist" }] });
   const kinds = (k: string) => ev.filter((e) => e.kind === k);
   assert.equal(kinds("work").length, 5);
