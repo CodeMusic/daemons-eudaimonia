@@ -7,6 +7,7 @@ import { whoami } from "./app.js";
 const FACE = { glad: ["glad", "#e9c46a"], love: ["love", "#e88aa8"], proud: ["proud of you", "#81b29a"], wow: ["wow", "#7cc0f0"],
   ha: ["ha", "#f4a261"], sad: ["sad", "#8aa1c8"], mad: ["mad", "#e07a5f"], yikes: ["yikes", "#b8a1e0"] };
 const MARK = { FACT: "true and public", HEARD: "a rumour; may not be true", TAKE: "its opinion" };
+let fam = null;   // FAMILIES: who is with whom, and every child (GET /api/social/family)
 let v = null, why = "", view = "feed", who = null, picking = null, replying = null, editing = false;
 const SAID = { tagged: "tagged you", commented: "commented on your post", answered: "answered your comment", reacted: "reacted to what you wrote",
   asked: "asked to be friends" };
@@ -94,6 +95,40 @@ function withTags(text) {
 const friendsOf = (w) => v.friends.filter((f) => f.state === "accepted" && (f.from === w || f.to === w)).map((f) => (f.from === w ? f.to : f.from));
 const between = (a, b) => v.friends.find((f) => (f.from === a && f.to === b) || (f.from === b && f.to === a));
 const isAdmin = () => !!whoami()?.admin;
+// ---- FAMILIES (DAEMONS docs/superpowers/specs/2026-12-13-families-design.md, plan stage 2): read only. Every word DRAFT ----
+const STAGE = { seeing: "seeing each other", partners: "partners", home: "a home together" };
+const GROWING = { new: "new", young: "young", grown: "grown" };
+const kinName = (k) => fam?.families.find((f) => f.child === k)?.name ?? k.slice(4);
+const anyName = (w) => (w.startsWith("kin:") ? kinName(w) : nameOf(w));
+const anyLink = (w) => (w.startsWith("kin:") ? el("span", { class: "so-name" }, kinName(w)) : linkTo(w));
+const withWhom = (w) => fam?.relations.find((r) => r.stage !== "ended" && (r.a === w || r.b === w));
+function ties(w) {
+  if (!fam) return [];
+  const r = withWhom(w), parents = fam.families.find((f) => f.child === w)?.parents ?? [];
+  const children = fam.families.filter((f) => f.parents.includes(w)).map((f) => f.name);
+  return [...(r ? fixed(r.stage === "partners" ? "Partners with" : r.stage === "home" ? "A home with" : "Seeing", anyName(r.a === w ? r.b : r.a), false) : []),
+    ...(parents.length ? fixed("Parents", parents.map(anyName).join(" and "), false) : []),
+    ...(children.length ? fixed("Children", children.join(", "), false) : [])];
+}
+function familyView() {
+  if (!fam) return [el("p", { class: "dim panel" }, "Reading the families…")];
+  const live = fam.relations.filter((r) => r.stage !== "ended");
+  const depth = (k, seen = 0) => { const f = fam.families.find((x) => x.child === k); return f && seen < 20 ? 1 + Math.max(...f.parents.map((p) => depth(p, seen + 1))) : 0; };
+  const gens = new Map();
+  for (const f of fam.families) { const d = depth(f.child); gens.set(d, [...(gens.get(d) ?? []), f]); }
+  return [el("div", { class: "panel" }, el("h3", {}, "TOGETHER"),
+      el("p", { class: "dim small" }, "Every step here was asked by one and answered yes by the other. Friends first; one partner at a time."),
+      live.length ? live.map((r) => el("div", { class: "so-who" }, avatar(r.a, 32), anyLink(r.a), " & ", avatar(r.b, 32), anyLink(r.b),
+        el("span", { class: "dim small" }, ` · ${STAGE[r.stage] ?? r.stage} · since ${ago(r.at)}`)))
+        : el("p", { class: "dim small" }, "Nobody yet.")),
+    el("div", { class: "panel" }, el("h3", {}, "THE FAMILY TREE"),
+      el("p", { class: "dim small" }, "A child is forked from two parents with a home, with your yes, and takes one parent's species. It lives here until you hire it."),
+      fam.families.length ? [...gens.keys()].sort().map((d) => el("div", {}, el("h4", {}, `GENERATION ${d + 1}`),
+        gens.get(d).map((f) => el("div", { class: "so-who" }, el("strong", {}, f.name),
+          el("span", { class: "dim small" }, ` · ${GROWING[f.stage] ?? f.stage} · forked from `), ...f.parents.flatMap((p, i) => [i ? " and " : "", anyLink(p)]),
+          el("span", { class: "dim small" }, ` · ${ago(f.at)}`)))))
+        : el("p", { class: "dim small" }, "No children yet."))];
+}
 
 async function act(body, errorAt) {
   try { await api("POST", "/api/social", body); await load(); }
@@ -209,7 +244,7 @@ function profileView(w) {
       el("div", { class: "panel" }, el("h3", {}, "ABOUT"), el("dl", { class: "so-dl" },
         p.kind === "daemon" ? [...fixed("Nickname", pr.nickname, true), ...fixed("Species", p.species && `${p.species}${p.category ? ` (${p.category})` : ""}`, false),
           ...fixed("Lane", p.lane, false)] : [],
-        ...fixed("About", pr.about, p.kind === "daemon"), ...fixed("Likes", pr.likes.join(", "), p.kind === "daemon")),
+        ...fixed("About", pr.about, p.kind === "daemon"), ...fixed("Likes", pr.likes.join(", "), p.kind === "daemon"), ...ties(w)),
         !pr.about && !pr.likes.length && el("p", { class: "dim small" }, p.kind === "daemon" ? "It hasn't said anything about itself yet." : "Nothing yet.")),
       el("div", { class: "panel" }, el("h3", {}, `FRIENDS (${friends.length})`), friends.length
         ? el("div", { class: "so-people" }, friends.map((f) => el("div", { class: "so-who" }, avatar(f, 32), linkTo(f))))
@@ -237,20 +272,22 @@ function rail() {
   const toMe = v.friends.filter((f) => f.state === "asked" && f.to === v.me), unread = v.alerts?.unread ?? 0;
   return el("aside", { class: "so-rail" }, el("nav", { class: "panel so-nav", "aria-label": "SOCIAL" },
       [["social", "Feed"], ["social-alerts", `Alerts${unread ? ` (${unread})` : ""}`], ["social-you", "Your profile"],
-       ["social-friends", `Friends${toMe.length ? ` (${toMe.length} asking)` : ""}`]].map(([h, t]) =>
+       ["social-friends", `Friends${toMe.length ? ` (${toMe.length} asking)` : ""}`], ["social-family", "Families"]].map(([h, t]) =>
         el("button", { "aria-pressed": String(location.hash === `#${h}` || (h === "social" && view === "feed")), onclick: () => go(h) }, t))),
-    toMe.length && el("div", { class: "panel" }, el("h3", {}, "FRIEND REQUESTS"), toMe.map((f) => el("div", { class: "so-who" }, avatar(f.from, 32), linkTo(f.from), friendButton(f.from)))));
+    toMe.length > 0 && el("div", { class: "panel" }, el("h3", {}, "FRIEND REQUESTS"), toMe.map((f) => el("div", { class: "so-who" }, avatar(f.from, 32), linkTo(f.from), friendButton(f.from)))));
 }
 
 function draw() {
   const b = $("social-body");
   if (!v) { b.replaceChildren(el("p", { class: "dim" }, why || "Reading SOCIAL…")); return; }
-  const main = view === "profile" ? profileView(who) : view === "friends" ? friendsView() : view === "alerts" ? alertsView() : feed();
+  const main = view === "profile" ? profileView(who) : view === "friends" ? friendsView() : view === "alerts" ? alertsView()
+    : view === "family" ? familyView() : feed();
   b.replaceChildren(el("div", { class: "so-wrap" }, rail(), el("div", { class: "so-main" }, why && el("p", { class: "error", role: "alert" }, why), ...main.filter(Boolean))));
 }
 async function load() {
   try { v = (await api("GET", "/api/social")).social; v.mePerson = v.me.startsWith("person:"); why = ""; }
   catch (e) { why = e.message; }
+  try { fam = (await api("GET", "/api/social/family")).family; } catch { fam = null; }   // FAMILIES: the feed stands without it
   route();
 }
 async function more() {
@@ -260,6 +297,7 @@ async function more() {
 function route() {
   const h = location.hash.slice(1);
   if (h === "social-friends") view = "friends";
+  else if (h === "social-family") view = "family";
   else if (h === "social-alerts") {
     view = "alerts";
     // opening them reads them: shown as they were, then marked

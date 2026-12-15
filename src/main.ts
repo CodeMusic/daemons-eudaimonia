@@ -213,6 +213,10 @@ const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimo
   names: (who) => { const id = who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) : null; return id == null ? null : avatars.daemon(id)?.name ?? null; },
   // DAEBOOK: an endorsement stands on evidence ON THE CLOCK's record holds between the two (worklife.ts)
   evidence: (from, to, ev) => workLife.evidence(from, to, ev),
+  // FAMILIES (DAEMONS families design): a daemon's species, for a child's (one parent's, decided), and how many children
+  // the world may hold (decided, the user, 2026-12-13: at most one a lane)
+  species: (who) => (who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) ?? null : null),
+  cap: () => accounts.agents().size,
 });
 // DOCS (d-Suite stage 3), in a database of its own: the workspace's, signed in only, and given to no replica (docs.ts)
 const wsdb = new DatabaseSync(join(data, "workspace.sqlite"));

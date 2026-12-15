@@ -22,6 +22,7 @@
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social/voice/<id>.mp3  (signed in) and /api/daebook/voice/<id>.mp3 (whoever may read it)   HEAR IT: a post or
 //        comment in its speaker's voice, kept or made now (social_voice.ts)
+//   GET  /api/social/family  (signed in)   FAMILIES: relationships, askings and children, for the family tree (social.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
 //   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | map | picture/<id>.png   (a visitor's
@@ -1316,6 +1317,11 @@ export function makeServer(o: Options): Server {
       if (!o.resonance) throw new Refused("This site keeps no RESONANCE.", 503);
       try { return json(res, { resonance: o.resonance.view(url.searchParams.get("cycle")) }); }
       catch (e) { throw new Refused((e as Error).message, 400); }
+    }
+    // FAMILIES (DAEMONS families design, plan stage 2): who is with whom, who asked whom, and every child, for the family tree
+    if (path === "/api/social/family" && method === "GET") {
+      if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
+      return json(res, { family: o.social.family() });
     }
     if (path === "/api/social") {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
