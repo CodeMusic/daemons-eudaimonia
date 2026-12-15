@@ -210,3 +210,27 @@ test("E-108: a SOLO from the LINER NOTES is posted about once at most, in the da
   const told = abouts.filter((a) => a.includes("kind word you were given at work"));
   assert.ok(told.length === 1, abouts.join("\n---\n"));
 });
+
+test("THE MAP: a trip goes to one of the game's towns, named as asked, or one drawn for it", async () => {
+  const { Places } = await import("../src/places.ts");
+  const places = new Places({ regions: [{ key: "mainland", name: "GAMUT", hidden_until: null,
+    sections: { A: { name: "DOLDRUM CITY", visited_flag: 1 }, B: { name: "BLANCHE TOWN", visited_flag: 2 } }, maps: [{ grid: [["A", "B"]] }] }] });
+  for (const [said, want] of [["the docks at Doldrum", "DOLDRUM CITY"], ["Lake Vire", null]] as const) {
+    const t = Date.UTC(2026, 11, 13, 17), s = make(() => t);
+    const trips: Away[] = [{ id: "away-1", lane: "game", from: "2026-12-15", to: "2026-12-16", where: null, state: "approved", now: "ahead", trip: [] }];
+    const money: Money = { bank: () => ({ balance: 400 }), away: () => trips,
+      spend: (_l, staters, what, _k, f) => { trips.find((a) => a.id === f)!.trip.push({ what, staters }); return true; } };
+    let asked = "";
+    const ask: Ask = async (_m, p, b) => {
+      if (p.startsWith("/api/mind/lane/")) return Response.json({ state: { nature: { C: -9, E: 5 }, mood: { excitement: 8 } } });
+      if (p === "/api/ai/say") { const how = JSON.parse(b!).how as string; if (how.includes("booking a trip")) { asked = how; return Response.json({ answer: `PLACE: ${said}\nPRICE: 60\nPOST: Booked it.\nPICTURE: A town.` }); } return Response.json({ answer: "A good day." }); }
+      return new Response("{}", { status: 404 });
+    };
+    const clock = new SocialClock({ social: s, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 5, ask, money, places, dials: { actChance: 5 },
+      daemons: () => [{ lane: "game", species: 1, name: "ROVERCUB" }], off: () => ({ game: { on: false } }) });
+    const did = await clock.tick();
+    assert.match(asked, /one of these towns, as written: DOLDRUM CITY, BLANCHE TOWN/);
+    const to = /booked a trip to (.+) for/.exec(did[0])?.[1];
+    if (want) assert.equal(to, want); else assert.ok(["DOLDRUM CITY", "BLANCHE TOWN"].includes(to!), `${to}: a town of the map`);
+  }
+});

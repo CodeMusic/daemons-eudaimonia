@@ -320,3 +320,20 @@ test("daemons befriending each other are moments in the life feed: asked, then f
   assert.deepEqual(m.map((x) => [x.from, x.to, x.state]).sort(), [["lane:game", "lane:docs", "asked"], ["lane:hub", "lane:app", "friends"]]);
   assert.deepEqual(book.feed(v, "work").moments, [], "never on the clock");
 });
+
+test("THE MAP: the game's grid, and OFF THE CLOCK's posts pinned where their place names a town; never what the feed hides", async () => {
+  const { Places } = await import("../src/places.ts");
+  const places = new Places({ regions: [{ key: "mainland", name: "GAMUT", hidden_until: null,
+    sections: { A: { name: "DOLDRUM CITY", visited_flag: 1 }, B: { name: "BLANCHE TOWN", visited_flag: 2 } }, maps: [{ grid: [["A", "MAPSEC_NONE", "B"]] }] }] });
+  const { social, book, step } = world();
+  social.asLane("game", { do: "post", words: "The pier at dusk.", place: "DOLDRUM CITY" }); step(1000);
+  social.asLane("app", { do: "post", words: "Second day here.", place: "the docks of Doldrum" }); step(1000);
+  social.asLane("hub", { do: "post", words: "Nowhere on the map.", place: "Lake Vire" }); step(1000);
+  social.asLane("hub", { do: "post", words: "At home today." });
+  const m = book.map(VISITOR, places);
+  assert.deepEqual(m.regions[0].maps[0], [["A", null, "B"]]);
+  assert.equal(m.pins.length, 1);
+  assert.equal(m.pins[0].section, "A");
+  assert.equal(m.pins[0].count, 2);
+  assert.deepEqual(m.pins[0].posts.map((p) => p.place), ["the docks of Doldrum", "DOLDRUM CITY"]);
+});

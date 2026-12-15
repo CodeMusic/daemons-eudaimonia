@@ -12,6 +12,7 @@
 // A visitor is no account: it opens nothing on the site but /api/daebook/. Its token is 32 random bytes, kept only as a
 // SHA-256 hash. Its reactions, follows, saves, reports and blocks are kept here, in a database of their own, never in
 // SOCIAL's record: a crowd is not a daemon's friend. Every word DRAFT.
+import type { Places } from "./places.ts";   // THE MAP
 import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { Refused } from "./accounts.ts";
@@ -393,6 +394,26 @@ export class Daebook {
       .filter((f) => f.from.startsWith("lane:") && f.to.startsWith("lane:") && !blocked.has(f.from) && !blocked.has(f.to))
       .map((f) => ({ id: f.id, from: f.from, to: f.to, at: f.at, state: f.state === "accepted" ? "friends" as const : "asked" as const })) : [];
     return { side, posts, more: raw.more, profiles, friends, moments, faces: side === "work" ? WORK_MARKS : FACES };
+  }
+  /** THE MAP (places.ts): the game's region grid, and OFF THE CLOCK's posts pinned where their place names a section of it.
+   *  Read through feed(), so a pin shows only what this viewer's feed would; the newest 120 posts, five kept a place. */
+  map(v: Viewer, places: Places) {
+    const pins = new Map<string, { section: string; count: number; posts: { id: string; by: string; at: string; words: string; place: string; picture: string | null }[] }>();
+    let before: string | undefined;
+    for (let page = 0; page < 4; page++) {
+      const f = this.feed(v, "life", { before });
+      for (const p of f.posts) {
+        const s = places.match(p.place);
+        if (!s) continue;
+        const pin = pins.get(s.id) ?? { section: s.id, count: 0, posts: [] };
+        pin.count++;
+        if (pin.posts.length < 5) pin.posts.push({ id: p.id, by: p.by, at: p.at, words: p.words.slice(0, 280), place: p.place ?? s.name, picture: p.picture });
+        pins.set(s.id, pin);
+      }
+      if (!f.more || !f.posts.length) break;
+      before = f.posts.at(-1)!.id;
+    }
+    return { ...places.view(), pins: [...pins.values()] };
   }
   /** ON THE CLOCK, as the app shows it (plan 2.4): the record's milestones and the daemons' work posts, newest first */
   workFeed(v: Viewer, o: { before?: string } = {}) {

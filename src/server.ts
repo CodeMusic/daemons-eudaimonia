@@ -23,7 +23,7 @@
 //        comment in its speaker's voice, kept or made now (social_voice.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
-//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | picture/<id>.png   (a visitor's
+//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | map | picture/<id>.png   (a visitor's
 //        token in X-Daebook-Visitor, or an account by its key, cookie or DAEBOOK app token)   POST /api/daebook {do}: react,
 //        follow, save, report, block, rename, avatar, join {name, password, why} (a visitor), claim {visitor}, and a member's
 //        comment, post, befriend, unfriend, remove   DELETE /api/daebook/me   (a visitor)   GET /api/daebook/joins (admin)
@@ -196,6 +196,7 @@ import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
 import { type Commons, commonsAnswer } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
+import type { Places } from "./places.ts";   // THE MAP (DAEBOOK)
 import { type Decks, decksAnswer } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { employersOf } from "./share.ts";
 import { addressOf, directory, DOMAIN, MemberAddresses, resolve as resolveAddress } from "./addresses.ts";   // d-Suite stage 5   // sharing: who works for whom (share.ts)
@@ -293,6 +294,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
                         /** SHEETS (d-Suite stage 7, sheets.ts) */ sheets?: Sheets | null;
                         /** THE COMMONS (d-Suite stage 6, commons.ts) */ commons?: Commons | null;
+                        /** THE MAP (places.ts): the game's region grid, for DAEBOOK */ places?: Places | null;
                         /** DECKS (d-Suite stage 7.4, decks.ts) */ decks?: Decks | null;
                         /** DRIVE and CALENDAR (d-Suite stage 4) */ drive?: Drive | null; events?: OwnEvents | null;
                         /** E-81: what a daemon reads of the code before it answers about its feature (null: nothing) */
@@ -757,6 +759,11 @@ export function makeServer(o: Options): Server {
           if (path === "/api/daebook/feed") {
             const side = url.searchParams.get("side") === "work" ? "work" : "life", before = url.searchParams.get("before") ?? undefined;
             return json(res, side === "work" ? db.workFeed(viewer, { before }) : db.feed(viewer, "life", { before, by: url.searchParams.get("by") ?? undefined }));
+          }
+          // THE MAP (places.ts): the game's region grid, OFF THE CLOCK's trips pinned on it, through the same filter as the feed
+          if (path === "/api/daebook/map") {
+            if (!o.places) return notFound(res);
+            return json(res, db.map(viewer, o.places));
           }
           // stage 6: THE EXPERIMENT (experiment.ts): the census, the mood weather, WHAT EMERGED, HOW IT WORKS
           if (path === "/api/daebook/experiment") {
