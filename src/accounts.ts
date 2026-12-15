@@ -40,7 +40,7 @@ export type Account = {
   key?: { hash: string; shown: string };   // an agent's: the hash, and its first characters to tell keys apart
   disabled?: boolean; made: string; madeBy: string | null; seen?: string;
 };
-type Session = { hash: string; account: string; until: string; limited: boolean; app?: string };   // app: an app's token (apps.ts), never a cookie
+type Session = { hash: string; account: string; until: string; limited: boolean; app?: string; relay?: string };   // app: an app's token (apps.ts), never a cookie; relay: the app token (its hash) a relay cookie stands in for
 type Data = { accounts: Account[]; sessions: Session[];
               egg?: Hashed & { changed: string; by: string | null; seeded?: string; folded?: boolean };
               passes?: { hash: string; until: string }[];
@@ -56,6 +56,7 @@ export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APP
 export type Level = (typeof LEVELS)[number];
 export const levelOf = (a: Account): Level | null => (a.kind === "agent" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
 const WORK_MOST = 8, SESSIONS_MOST = 20;
+const RELAY_MS = 60 * 60_000, RELAY_SLACK_MS = 5 * 60_000;   // stage 6.2: a COMMS relay cookie lives an hour, renewed with five minutes to spare
 export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
 // names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
 const OURS = new Set(["admin", "user", "you", "rover", "eudaimonia", "fields", "navigator", "claude", "system"]);
@@ -91,6 +92,7 @@ export class Accounts {
   private readonly file: string | null;
   private readonly cost: number;
   private readonly now: () => number;
+  private readonly relays = new Map<string, { cookie: string; until: number }>();   // stage 6.2: COMMS token hash -> its relay cookie, never saved
   /** `file` null keeps them in memory (the tests); `cost` is scrypt's N. */
   constructor(file: string | null, cost = 1 << 15, now = () => Date.now()) {
     this.file = file; this.cost = cost; this.now = now;
@@ -168,8 +170,26 @@ export class Accounts {
   signOutApp(bearer: string | null) {
     if (!bearer?.startsWith(APP_TOKEN)) return;
     const h = sha(bearer);
-    this.data.sessions = this.data.sessions.filter((s) => !(s.hash === h && s.app));
+    this.data.sessions = this.data.sessions.filter((s) => !(s.hash === h && s.app) && s.relay !== h);
+    this.relays.delete(h);
     this.save();
+  }
+
+  /** the daemon apps, stage 6.2: COMMS reaches Fields' server only through the site's relay, which asks Fields with a
+   *  person's own sign-in cookie (fields.ts). An app has a token, not a cookie, so the site keeps one short cookie for each
+   *  COMMS token, in memory only (its hash in the sessions, as any), and never gives it to the app. It ends with the token,
+   *  at sign out, and within the hour; the person's browser sessions never count it. */
+  relayCookie(bearer: string): string | null {
+    const w = this.who(null, bearer);
+    if (!w?.app || w.app !== "comms") return null;
+    const h = sha(bearer), now = this.now(), held = this.relays.get(h);
+    if (held && held.until - RELAY_SLACK_MS > now && this.data.sessions.some((s) => s.hash === sha(held.cookie) && s.relay === h)) return held.cookie;
+    this.data.sessions = this.data.sessions.filter((s) => s.relay !== h);
+    const t = token(), until = now + RELAY_MS;
+    this.data.sessions.push({ hash: sha(t), account: w.account.id, limited: false, relay: h, until: new Date(until).toISOString() });
+    this.relays.set(h, { cookie: t, until });
+    this.save();
+    return t;
   }
 
   /** The account a session cookie, an app's token or an agent's key opens, or null. */
@@ -463,7 +483,7 @@ export class Accounts {
   }
 
   private session(a: Account, limited: boolean) {
-    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id), old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id && !s.relay), old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
     if (old.size) this.data.sessions = this.data.sessions.filter((s) => !old.has(s));   // the oldest go
     this.data.sessions.push({ hash: sha(t), account: a.id, limited,
                               until: new Date(this.now() + (limited ? LIMITED_MS : SESSION_MS)).toISOString() });

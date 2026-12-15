@@ -155,6 +155,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **FIELDS and D-MAIL** (E-78), beside THE DASHBOARD's tabs to the signed in: the chat with the lanes' daemons, and an
   admin's letters. They are another server's (daemons-fields), served here under `/fields/` by relaying only the calls
   its pages make, as the person signed in (`src/fields.ts`; `$EUDAIMONIA_FIELDS` is its address, empty for none).
+  The COMMS app (the daemon apps, stage 6.2) reaches only those calls, with its own token; the site asks Fields with a
+  short cookie it keeps for that token (an hour, ended at sign out), never the token, and D-MAIL stays the lead's.
 - **Every account picks a daemon** in YOUR ACCOUNT, from the daemons grouped by type, each group in its type's colour.
   Its sprite is the account's picture, and is to be its lane's on THE DASHBOARD. The daemons and their sprites are read
   from DAEMONS and the companion beside this repository, never copied here.
