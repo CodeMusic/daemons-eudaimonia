@@ -151,6 +151,19 @@ export class Daebook {
     if (!(Number.isInteger(a) && a > 0 && a < 10_000)) throw new Refused("A picture is a daemon of the INDEX, by its number.");
     this.db.prepare("UPDATE visitors SET avatar = ? WHERE handle = ?").run(a, v.handle);
   }
+  /** a member deleted their own account (accounts.deleteOwn): their reactions, follows, saves, blocks, reports, and anyone's
+   *  follow of them */
+  forgetMember(actor: string) {
+    this.db.exec("BEGIN");
+    try {
+      for (const t of ["reactions", "follows", "saves"]) this.db.prepare(`DELETE FROM ${t} WHERE handle = ?`).run(actor);
+      this.db.prepare("DELETE FROM follows WHERE whom = ?").run(actor);
+      this.db.prepare("DELETE FROM blocks WHERE by = ? OR whom = ?").run(actor, actor);
+      this.db.prepare("DELETE FROM reports WHERE by = ?").run(actor);
+      this.db.prepare("DELETE FROM paused WHERE who = ?").run(actor);
+      this.db.exec("COMMIT");
+    } catch (e) { this.db.exec("ROLLBACK"); throw e; }
+  }
   /** DELETE MY ACCOUNT (plan 1.6): the visitor and everything of theirs */
   forget(v: Viewer) {
     if (v.kind !== "visitor") throw new Refused("A member's account is closed by the admin.");

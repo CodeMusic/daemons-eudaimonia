@@ -64,7 +64,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   never at two employers in the same hour. HR's CALLOW SCHOOL tab (`src/employers.ts`, `src/company_log.ts`, `web/hr.js`).
 - **One account for every app** (the daemon apps, stage 1): `POST /api/apps/signin {name, password, app}` gives an app a
   token (`eua_`, only its hash kept) that opens that app's part of the site and nothing else; `GET /api/apps/me`,
-  `POST /api/apps/signout`; `POST /api/apps/handoff {app}` trades one app's live token for another's, so a second app signs in with one tap (daemons-kit). DAEBOOK, CALLOW SCHOOL and COMMS; PRAXIS opens nothing until Redmine's cut-over (`src/apps.ts`).
+  `POST /api/apps/signout`; `POST /api/apps/delete-account {password}` deletes a member's own account (never the lead's) and takes down
+  their DAEBOOK side, SOCIAL posts and CALLOW SCHOOL courses and certificates (App Review 5.1.1(v)); `POST /api/apps/handoff {app}` trades one app's live token for another's, so a second app signs in with one tap (daemons-kit). DAEBOOK, CALLOW SCHOOL and COMMS; PRAXIS opens nothing until Redmine's cut-over (`src/apps.ts`).
 - **CALLOW SCHOOL's house course** (the daemon apps, stage 3): the game's seven floors and THE TEXTBOOK, copied into
   `school/` by DAEMONS `tools/school_export.py` (never edited here). `GET /api/school`, `GET /api/school/lesson/<n.n>`
   (THE BOARD, THEN THE BOOK), `POST /api/school {do: enrol|read|quiz|sit|answer}`, for a person or a DAEBOOK visitor. Marks

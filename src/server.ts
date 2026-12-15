@@ -969,6 +969,17 @@ export function makeServer(o: Options): Server {
       const r = o.accounts.handOffApp(bearer, String(body.app ?? ""));
       return json(res, { token: r.token, app: r.app, account: shown(o.accounts.who(null, r.token)!.account) });
     }
+    // the user, 2026-12-15 (card): a member deletes their own account from an app's ME, with their password again
+    if (path === "/api/apps/delete-account" && method === "POST") {
+      if (!signed?.app) throw new Refused("Sign in from an app.", 401);
+      const who = `person:${signed.account.name}`;
+      await o.accounts.deleteOwn(signed.account, String(body.password ?? ""));
+      o.daebook?.forgetMember(who);
+      o.social?.forget(who as `person:${string}`);
+      o.school?.forget({ who });
+      log(`${client} a member deleted their own account from an app`);   // never the name: it is gone
+      return json(res, { ok: true });
+    }
     if (path === "/api/apps/signout" && method === "POST") {
       o.accounts.signOutApp(bearer);
       return json(res, { ok: true });

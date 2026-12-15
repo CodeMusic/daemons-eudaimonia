@@ -13,7 +13,7 @@ import { Avatars } from "../src/avatars.ts";
 import { appMay, APPS } from "../src/apps.ts";
 import { makeServer } from "../src/server.ts";
 
-let server: Server, base = "";
+let server: Server, base = "", accountsRef: Accounts;
 const PW = "a long enough password";
 
 before(async () => {
@@ -21,6 +21,7 @@ before(async () => {
   writeFileSync(join(dir, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
   const accounts = new Accounts(join(dir, "accounts.json"), 1 << 10);
   await accounts.open();
+  accountsRef = accounts;
   assert.equal(await accounts.register("rowan", PW), true);
   accounts.approve(accounts.byName("admin")!, accounts.waiting()[0].id, "contributor");
   server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: join(import.meta.dirname, "..", "web"), log: () => {} });
@@ -115,4 +116,17 @@ test("DAEBOOK's own token reaches DAEBOOK, the bare /api/daebook included; anoth
     assert.notEqual((await call("GET", path, undefined, d)).status, 403, `${path}: DAEBOOK's token is let through`);
     assert.equal((await call("GET", path, undefined, c)).status, 403, `${path}: CALLOW's token is not`);
   }
+});
+
+test("a member deletes their own account from an app, with their password again; the lead's is never deleted so", async () => {
+  assert.equal(await accountsRef.register("ash", PW), true);
+  accountsRef.approve(accountsRef.byName("admin")!, accountsRef.waiting()[0].id, "contributor");
+  const t = (await call("POST", "/api/apps/signin", { name: "ash", password: PW, app: "daebook" })).body.token;
+  assert.equal((await call("POST", "/api/apps/delete-account", { password: "not the password" }, t)).status, 401);
+  assert.ok(accountsRef.byName("ash"));
+  assert.equal((await call("POST", "/api/apps/delete-account", { password: PW }, t)).status, 200);
+  assert.equal(accountsRef.byName("ash"), null);
+  assert.equal((await call("GET", "/api/apps/me", undefined, t)).status, 401, "its tokens end with it");
+  assert.equal((await call("POST", "/api/apps/signin", { name: "ash", password: PW, app: "daebook" })).status, 401);
+  assert.equal((await call("POST", "/api/apps/delete-account", { password: PW })).status === 200, false, "no token, nothing deleted");
 });

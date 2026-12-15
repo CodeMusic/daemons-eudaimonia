@@ -351,6 +351,20 @@ export class Accounts {
     return { account: shown(a), secret };
   }
 
+  /** the daemon apps (the user, 2026-12-15, card: members delete from ME; App Review 5.1.1(v)): a member deletes their own
+   *  account from an app, with their password again. The account, its sessions, keys and relay cookies are gone; the lead's
+   *  is never deleted this way (there must always be an admin). Their DAEBOOK side and learning are erased by the caller. */
+  async deleteOwn(a: Account, password: string): Promise<void> {
+    if (a.kind !== "person") throw new Refused("Only a person's own account is deleted here.", 403);
+    if (a.admin) throw new Refused("The lead's account isn't deleted from an app.", 403);
+    if (!a.password || !(await this.check(String(password ?? ""), a.password))) throw new Refused("That password doesn't match.", 401);
+    const gone = new Set(this.data.sessions.filter((s) => s.account === a.id).map((s) => s.hash));
+    for (const h of gone) this.relays.delete(h);
+    this.data.sessions = this.data.sessions.filter((s) => s.account !== a.id);
+    this.data.accounts = this.data.accounts.filter((x) => x.id !== a.id);
+    this.save();
+  }
+
   setDisabled(by: Account, id: string, disabled: boolean) {
     this.mustBeAdmin(by);
     const a = this.mustGet(id);

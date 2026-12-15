@@ -115,3 +115,15 @@ test("a visitor takes the house course too, and the check page says what the cer
   assert.match(page, /not a real qualification/);
   assert.match(checkPage(null, "<b>"), /&lt;b&gt;/);
 });
+
+test("a learner's account is deleted: their course and certificate are taken down", () => {
+  const s = school(), gone = { who: "person:gone" };
+  s.enrol(gone);
+  for (const n of ALL) s.read(gone, n);
+  const p = s.sit(gone);
+  s.answer(gone, p.id, answers(p.questions, p.questions.length));
+  assert.equal(s.certificatesOf(gone).length, 1);
+  assert.ok(s.forget(gone) > 1);
+  assert.equal(s.certificatesOf(gone).length, 0);
+  assert.equal(s.view(gone).enrolled, false);
+});
