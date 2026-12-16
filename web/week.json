@@ -1,0 +1,33 @@
+{
+ "_about": "E-93: each day's colour, Sunday first, copied from daemons-companion server/data/week.json (the CHECKPOINT's trims); the SyncUps' day tiles. Change it there, then copy.",
+ "days": [
+  {
+   "day": "Sunday",
+   "colour": "#833131"
+  },
+  {
+   "day": "Monday",
+   "colour": "#734120"
+  },
+  {
+   "day": "Tuesday",
+   "colour": "#B4B439"
+  },
+  {
+   "day": "Wednesday",
+   "colour": "#41AC41"
+  },
+  {
+   "day": "Thursday",
+   "colour": "#315A62"
+  },
+  {
+   "day": "Friday",
+   "colour": "#393194"
+  },
+  {
+   "day": "Saturday",
+   "colour": "#7B3194"
+  }
+ ]
+}

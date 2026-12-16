@@ -19,6 +19,7 @@
 //
 // Passwords are kept as scrypt hashes, sessions and keys as SHA-256 hashes of 32 random bytes: nothing here can be read
 // back. The file is data/eudaimonia/accounts.json, written whole through a temporary file and renamed (mode 0600).
+import { APP_TOKEN, isApp } from "./apps.ts";
 import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -39,7 +40,7 @@ export type Account = {
   key?: { hash: string; shown: string };   // an agent's: the hash, and its first characters to tell keys apart
   disabled?: boolean; made: string; madeBy: string | null; seen?: string;
 };
-type Session = { hash: string; account: string; until: string; limited: boolean };
+type Session = { hash: string; account: string; until: string; limited: boolean; app?: string; relay?: string };   // app: an app's token (apps.ts), never a cookie; relay: the app token (its hash) a relay cookie stands in for
 type Data = { accounts: Account[]; sessions: Session[];
               egg?: Hashed & { changed: string; by: string | null; seeded?: string; folded?: boolean };
               passes?: { hash: string; until: string }[];
@@ -55,6 +56,7 @@ export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APP
 export type Level = (typeof LEVELS)[number];
 export const levelOf = (a: Account): Level | null => (a.kind === "agent" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
 const WORK_MOST = 8, SESSIONS_MOST = 20;
+const RELAY_MS = 60 * 60_000, RELAY_SLACK_MS = 5 * 60_000;   // stage 6.2: a COMMS relay cookie lives an hour, renewed with five minutes to spare
 export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
 // names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
 const OURS = new Set(["admin", "user", "you", "rover", "eudaimonia", "fields", "navigator", "claude", "system"]);
@@ -90,6 +92,7 @@ export class Accounts {
   private readonly file: string | null;
   private readonly cost: number;
   private readonly now: () => number;
+  private readonly relays = new Map<string, { cookie: string; until: number }>();   // stage 6.2: COMMS token hash -> its relay cookie, never saved
   /** `file` null keeps them in memory (the tests); `cost` is scrypt's N. */
   constructor(file: string | null, cost = 1 << 15, now = () => Date.now()) {
     this.file = file; this.cost = cost; this.now = now;
@@ -134,16 +137,77 @@ export class Accounts {
     return { session: this.session(a, limited), account: shown(a) };
   }
 
-  /** The account a session cookie or an agent's key opens, or null. */
-  who(cookie: string | null, bearer: string | null): { account: Account; limited: boolean; session: string | null } | null {
+  /** the daemon apps, stage 1 (apps.ts): a person signs in from an app, and the app is given a token for its own part of the
+   *  site. A password that must be changed first is changed on the site: an app's token is never a limited one. */
+  async signInApp(name: string, password: string, app: string, home: boolean) {
+    if (!isApp(app)) throw new Refused("No such app.", 404);
+    const r = await this.signIn(name, password, home);
+    const a = this.byName(String(name || ""))!;
+    this.data.sessions = this.data.sessions.filter((s) => s.hash !== sha(r.session));   // the site's own session is not the app's
+    if (r.account.mustChange || a.firstPassword) { this.save(); throw new Refused("Change this account's password on the site first.", 403); }
+    const t = token(APP_TOKEN), own = this.data.sessions.filter((s) => s.account === a.id && s.app === app);
+    const old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    this.data.sessions = this.data.sessions.filter((s) => !old.has(s));
+    this.data.sessions.push({ hash: sha(t), account: a.id, limited: false, app, until: new Date(this.now() + SESSION_MS).toISOString() });
+    this.save();
+    return { token: t, account: r.account, app };
+  }
+  /** One sign-in (daemons-kit 1.4): an app that found another app's token in the shared keychain, and asked the person
+   *  "Sign in as @name?", trades it for a token of its own. The token shown must be alive; it stays alive (signing out
+   *  of every app is the kit's, a sign out for each token). The new token opens only its own app's routes. */
+  handOffApp(bearer: string | null, app: string) {
+    if (!isApp(app)) throw new Refused("No such app.", 404);
+    const was = this.who(null, bearer);
+    if (!was?.app) throw new Refused("Sign in from an app.", 401);
+    const a = was.account, t = token(APP_TOKEN), own = this.data.sessions.filter((s) => s.account === a.id && s.app === app);
+    const old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    this.data.sessions = this.data.sessions.filter((s) => !old.has(s));
+    this.data.sessions.push({ hash: sha(t), account: a.id, limited: false, app, until: new Date(this.now() + SESSION_MS).toISOString() });
+    this.save();
+    return { token: t, app };
+  }
+  /** an app signs out: its token, and only it, ends */
+  signOutApp(bearer: string | null) {
+    if (!bearer?.startsWith(APP_TOKEN)) return;
+    const h = sha(bearer);
+    this.data.sessions = this.data.sessions.filter((s) => !(s.hash === h && s.app) && s.relay !== h);
+    this.relays.delete(h);
+    this.save();
+  }
+
+  /** the daemon apps, stage 6.2: COMMS reaches Fields' server only through the site's relay, which asks Fields with a
+   *  person's own sign-in cookie (fields.ts). An app has a token, not a cookie, so the site keeps one short cookie for each
+   *  COMMS token, in memory only (its hash in the sessions, as any), and never gives it to the app. It ends with the token,
+   *  at sign out, and within the hour; the person's browser sessions never count it. */
+  relayCookie(bearer: string): string | null {
+    const w = this.who(null, bearer);
+    if (!w?.app || w.app !== "comms") return null;
+    const h = sha(bearer), now = this.now(), held = this.relays.get(h);
+    if (held && held.until - RELAY_SLACK_MS > now && this.data.sessions.some((s) => s.hash === sha(held.cookie) && s.relay === h)) return held.cookie;
+    this.data.sessions = this.data.sessions.filter((s) => s.relay !== h);
+    const t = token(), until = now + RELAY_MS;
+    this.data.sessions.push({ hash: sha(t), account: w.account.id, limited: false, relay: h, until: new Date(until).toISOString() });
+    this.relays.set(h, { cookie: t, until });
+    this.save();
+    return t;
+  }
+
+  /** The account a session cookie, an app's token or an agent's key opens, or null. */
+  who(cookie: string | null, bearer: string | null): { account: Account; limited: boolean; session: string | null; app?: string } | null {
     this.sweep();
+    if (bearer?.startsWith(APP_TOKEN)) {
+      const h = sha(bearer), s = this.data.sessions.find((x) => x.hash === h && x.app), a = s && this.get(s.account);
+      if (!s || !a || a.disabled || a.kind !== "person") return null;
+      this.seen(a);
+      return { account: a, limited: false, session: h, app: s.app };
+    }
     if (bearer) {
       const h = sha(bearer), a = this.data.accounts.find((x) => x.kind !== "person" && x.key?.hash === h && !x.disabled);
       if (a) { this.seen(a); return { account: a, limited: false, session: null }; }
       return null;
     }
     if (!cookie) return null;
-    const h = sha(cookie), s = this.data.sessions.find((x) => x.hash === h);
+    const h = sha(cookie), s = this.data.sessions.find((x) => x.hash === h && !x.app);
     const a = s && this.get(s.account);
     if (!s || !a || a.disabled) return null;
     this.seen(a);
@@ -287,6 +351,20 @@ export class Accounts {
     return { account: shown(a), secret };
   }
 
+  /** the daemon apps (the user, 2026-12-15, card: members delete from ME; App Review 5.1.1(v)): a member deletes their own
+   *  account from an app, with their password again. The account, its sessions, keys and relay cookies are gone; the lead's
+   *  is never deleted this way (there must always be an admin). Their DAEBOOK side and learning are erased by the caller. */
+  async deleteOwn(a: Account, password: string): Promise<void> {
+    if (a.kind !== "person") throw new Refused("Only a person's own account is deleted here.", 403);
+    if (a.admin) throw new Refused("The lead's account isn't deleted from an app.", 403);
+    if (!a.password || !(await this.check(String(password ?? ""), a.password))) throw new Refused("That password doesn't match.", 401);
+    const gone = new Set(this.data.sessions.filter((s) => s.account === a.id).map((s) => s.hash));
+    for (const h of gone) this.relays.delete(h);
+    this.data.sessions = this.data.sessions.filter((s) => s.account !== a.id);
+    this.data.accounts = this.data.accounts.filter((x) => x.id !== a.id);
+    this.save();
+  }
+
   setDisabled(by: Account, id: string, disabled: boolean) {
     this.mustBeAdmin(by);
     const a = this.mustGet(id);
@@ -419,7 +497,7 @@ export class Accounts {
   }
 
   private session(a: Account, limited: boolean) {
-    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id), old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id && !s.relay), old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
     if (old.size) this.data.sessions = this.data.sessions.filter((s) => !old.has(s));   // the oldest go
     this.data.sessions.push({ hash: sha(t), account: a.id, limited,
                               until: new Date(this.now() + (limited ? LIMITED_MS : SESSION_MS)).toISOString() });

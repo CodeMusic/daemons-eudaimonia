@@ -81,7 +81,7 @@ async function openCompany() {
   box.replaceChildren();
   $("company").showModal();
   try {
-    const { navigator: nav, fields, hours } = await api("GET", "/api/company");
+    const { navigator: nav, fields, hours, reporting } = await api("GET", "/api/company");
     const held = nav.holder ? (nav.holder.id === whoami()?.id ? `${nav.holder.name.toUpperCase()} (you)` : nav.holder.name.toUpperCase()) : "nobody yet";
     box.replaceChildren(
       el("h3", {}, "NAVIGATOR"),
@@ -91,7 +91,23 @@ async function openCompany() {
         el("span", {}, el("b", {}, s.name), !s.ready && el("small", { class: "dim" }, "Later"))))),
       el("h3", {}, "FIELDS"),
       el("ul", { class: "accounts" }, fields.map(field)),
+      ...(reporting ? reportingLines(reporting) : []),
       ...(hours ? workingHours(hours) : []));
   } catch (e) { box.replaceChildren(el("p", { class: "error", role: "alert" }, e.message)); }
 }
 $("company-open").addEventListener("click", openCompany);
+
+// E-95: who the engineers report to, for the 1:1s: their Field's Resolution Conductor, or the Navigator. DRAFT
+const WHO = (m) => (m === "navigator" ? "the Navigator" : m === "ceo" ? "the CEO" : m === "cadence" ? "the Cadence Conductor" : `the ${m} lane`);
+function reportingLines(r) {
+  const said = el("p", { class: "error", role: "alert" }), list = el("ul", { class: "small" });
+  const draw = (v) => list.replaceChildren(...v.lines.map((l) => el("li", {}, `${l.report === "cadence" ? "The Cadence Conductor" : `The ${l.report} lane`} reports to ${WHO(l.manager)}`)));
+  draw(r);
+  return [el("h3", {}, "REPORTING"),
+    el("p", { class: "dim" }, "Who each daemon meets for its 1:1, every other week. A Field with no Resolution Conductor reports to the Navigator."),
+    el("div", { class: "choices" }, [["conductor", "Engineers report to their Field's Resolution Conductor"], ["navigator", "Engineers report to the Navigator"]].map(([v, t]) =>
+      el("label", { class: "play-way" }, el("input", { type: "radio", name: "reporting", value: v, checked: r.engineers === v,
+        onchange: async () => { said.textContent = ""; try { draw((await api("POST", "/api/company", { reporting: v })).reporting); } catch (x) { said.textContent = x.message; } } }),
+        el("span", {}, el("b", {}, t)))) ),
+    list, said];
+}

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { px, type Db } from "../src/praxis.ts";
 import { Social } from "../src/social.ts";
-import { accepts, band, checkInChance, offDuty, draw, readBuy, tripBand, tripPlace, type Away, type Money, faceOf, feelings, homeHour, leanings, mindOf, pick, quiet, readPost, SocialClock, DIALS, type Ask, type Mind } from "../src/social_clock.ts";
+import { accepts, band, checkInChance, draw, readBuy, tripBand, tripPlace, type Away, type Money, faceOf, feelings, homeHour, leanings, mindOf, pick, quiet, readPost, SocialClock, DIALS, type Ask, type Mind } from "../src/social_clock.ts";
 
 const make = (now: () => number) => new Social(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia", now }), { now });
 const mind = (o: Partial<{ nature: Partial<Mind["nature"]>; mood: Partial<Mind["mood"]>; restless: number }> = {}): Mind => mindOf({
@@ -101,11 +101,11 @@ test("the clock: one thing each, off duty only, through the record's rules; word
   };
   const clock = new SocialClock({ social: s, pictures: dir, zone: "UTC", now: () => t, seed: 3, ask, dials: { actChance: 5 },
     daemons: () => [{ lane: "game", species: 1, name: "ROVERCUB" }, { lane: "art", species: 4, name: "X" }, { lane: "audio", species: 7, name: "Y" }],
-    off: () => ({ game: { on: false }, art: { on: false }, audio: { on: true } }) });
+    off: () => ({ game: { on: false }, art: { on: false }, audio: { on: true } }), presence: (l) => (l === "audio" ? "working" : null) });
   let did: string[] = [];
   for (let i = 0; i < 8; i++) { did = did.concat(await clock.tick()); t += 30 * 60_000; }
   assert.ok(did.length >= 8, did.join("\n"));
-  assert.ok(did.every((d) => !d.startsWith("audio:")), "a daemon on duty does nothing here");
+  assert.ok(did.every((d) => !d.startsWith("audio:")), "a daemon at work does nothing here");
   assert.ok(did.some((d) => d.startsWith("art: accepted person:admin")), "the user's invite is answered");
   const posts = s.view("person:admin").posts;
   assert.ok(posts.length > 0 && posts.every((p) => p.by !== "lane:audio"));
@@ -195,10 +195,44 @@ test("a person's comment on a daemon's post is answered, as a reply", async () =
   assert.deepEqual([replies[0].by, replies[0].words], ["lane:game", "Mint, always."]);
 });
 
-test("off duty: outside THE COMPANY's hours or sent home, everyone; inside them, a lane's own shift or time off", () => {
-  const lanes = ["game", "art", "audio"];
-  assert.deepEqual(offDuty({ on: false }, { game: { on: true } }, lanes), { game: { on: false }, art: { on: false }, audio: { on: false } });
-  assert.deepEqual(offDuty({ on: true }, { game: { on: false }, art: { on: true } }, lanes), { game: { on: false }, art: { on: true }, audio: { on: true } });
+test("E-108: a SOLO from the LINER NOTES is posted about once at most, in the daemon's own words", async () => {
+  let t = Date.UTC(2026, 11, 13, 17);
+  const s = make(() => t), abouts: string[] = [];
+  const ask: Ask = async (_m, p, b) => {
+    if (p.startsWith("/api/mind/lane/")) return Response.json({ state: { nature: { O: 0, C: 0, E: 9, A: 9, N: 0 }, mood: { engagement: 9, excitement: 9 }, restless: 9 } });
+    if (p === "/api/ai/say") { abouts.push(JSON.parse(b!).about ?? JSON.stringify(JSON.parse(b!))); return Response.json({ answer: "A good week at work." }); }
+    return new Response("{}", { status: 404 });
+  };
+  const clock = new SocialClock({ social: s, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 4, ask, dials: { actChance: 5, gossipChance: 0 },
+    daemons: () => [{ lane: "hub", species: 1, name: "ROVERCUB" }], off: () => ({ hub: { on: false } }),
+    kudos: (lane) => (lane === "hub" ? "hub answered other lanes' reviews in two hours." : null) });
+  for (let i = 0; i < 12; i++) { await clock.tick(); t += 30 * 60_000; }
+  const told = abouts.filter((a) => a.includes("kind word you were given at work"));
+  assert.ok(told.length === 1, abouts.join("\n---\n"));
+});
+
+test("THE MAP: a trip goes to one of the game's towns, named as asked, or one drawn for it", async () => {
+  const { Places } = await import("../src/places.ts");
+  const places = new Places({ regions: [{ key: "mainland", name: "GAMUT", hidden_until: null,
+    sections: { A: { name: "DOLDRUM CITY", visited_flag: 1 }, B: { name: "BLANCHE TOWN", visited_flag: 2 } }, maps: [{ grid: [["A", "B"]] }] }] });
+  for (const [said, want] of [["the docks at Doldrum", "DOLDRUM CITY"], ["Lake Vire", null]] as const) {
+    const t = Date.UTC(2026, 11, 13, 17), s = make(() => t);
+    const trips: Away[] = [{ id: "away-1", lane: "game", from: "2026-12-15", to: "2026-12-16", where: null, state: "approved", now: "ahead", trip: [] }];
+    const money: Money = { bank: () => ({ balance: 400 }), away: () => trips,
+      spend: (_l, staters, what, _k, f) => { trips.find((a) => a.id === f)!.trip.push({ what, staters }); return true; } };
+    let asked = "";
+    const ask: Ask = async (_m, p, b) => {
+      if (p.startsWith("/api/mind/lane/")) return Response.json({ state: { nature: { C: -9, E: 5 }, mood: { excitement: 8 } } });
+      if (p === "/api/ai/say") { const how = JSON.parse(b!).how as string; if (how.includes("booking a trip")) { asked = how; return Response.json({ answer: `PLACE: ${said}\nPRICE: 60\nPOST: Booked it.\nPICTURE: A town.` }); } return Response.json({ answer: "A good day." }); }
+      return new Response("{}", { status: 404 });
+    };
+    const clock = new SocialClock({ social: s, pictures: tmpdir(), zone: "UTC", now: () => t, seed: 5, ask, money, places, dials: { actChance: 5 },
+      daemons: () => [{ lane: "game", species: 1, name: "ROVERCUB" }], off: () => ({ game: { on: false } }) });
+    const did = await clock.tick();
+    assert.match(asked, /one of these towns, as written: DOLDRUM CITY, BLANCHE TOWN/);
+    const to = /booked a trip to (.+) for/.exec(did[0])?.[1];
+    if (want) assert.equal(to, want); else assert.ok(["DOLDRUM CITY", "BLANCHE TOWN"].includes(to!), `${to}: a town of the map`);
+  }
 });
 
 test("start and end of day: likely to post, more so for the outgoing, less for a low one, and never certain", () => {

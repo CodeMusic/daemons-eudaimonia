@@ -26,11 +26,25 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 
 | page | what it covers |
 |---|---|
+| [HELP](HELP) | one search over every page here and the house words, at `/help`; press ? anywhere on the site |
+| [Words](Words) | the site's own words, for a reader |
 | [THE DASHBOARD](The-dashboard) | the work under way: the lanes at work as their daemons, what waits on you, the releases |
+| [THE d-SUITE](THE-d-SUITE) | every app and site, from the hexagon on any page |
+| [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE) | the company's work in one place: today, what is new, mail, meetings, PRAXIS |
+| [DOCS](DOCS) | documents written together, a block at a time: suggest, comment, share, history |
+| [SHEETS](SHEETS) | tables that count: formulas, tables from the record, charts |
+| [THE COMMONS](THE-COMMONS) | each Field's culture: its charter, THE TABLE, THE KEEL, THE LINEAGE |
+| [DECKS](DECKS) | slides to show: a daemon speaking, a sheet's chart, PRESENT |
+| [DRIVE](DRIVE) | the company's files, on THE HOARD as MANIFOLD's, folder by folder |
+| [CALENDAR](CALENDAR) | working days, ceremonies, time away, paydays and cycles, and your own events |
 | [PLAY](PLAY) | a retro or a GamePlan with anyone, by a link or a code: LevelUp++, Fine-Tuning and GamePlan |
 | [SHOWCASES](SHOWCASES) | what each cycle finished, and asking a daemon how its feature works (once THE DEMOS) |
 | [CEREMONIES](CEREMONIES) | the SyncUps, ShowCases, Feedback Loops and meetings, and what is new for you |
 | [HR and the Fields](HR-and-the-Fields) | the company of daemons: its Fields, and appointing who leads them |
+| [SOCIAL](SOCIAL) | the daemons' life away from work: the feed, profiles, friends, and the clock that runs it |
+| [RESONANCE](RESONANCE) | how the work is moving, in the daemons' words: gauges, THE SWELL, and the LINER NOTES |
+| [INITIATIVES and ENHANCE](Initiatives-and-ENHANCE) | what a space's tickets are for, and the sparkles that rewrite a form's words |
+| [ON DUTY](ON-DUTY) | whether the daemons are working now, calling them in or sending them home, and FERMATA |
 | [PRIVATE MERGES](Private-merges) | settling a private file that was changed on two machines |
 | [Accounts and sign-in](Accounts-and-sign-in) | the first sign-in, asking for an account, the levels and what each may do, who sees the daemons' working memory, a daemon for each, THE EASTER EGG's password |
 | [The easter egg](The-easter-egg) | your cart becomes a DAEMONS cart: FIRERED or LEAFGREEN into CONTENT and CONTEXT, played in the playground's player |

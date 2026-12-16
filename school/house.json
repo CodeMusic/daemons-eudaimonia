@@ -1,0 +1,1588 @@
+{
+ "_about": "Written by DAEMONS tools/school_export.py from the game's CALLOW SCHOOL (the companion's school.json) and THE TEXTBOOK (docs/manual-textbook/manual.md). Never edit it here: change the game or the book and run the tool. Every word DRAFT.",
+ "course": "house",
+ "school": "CALLOW SCHOOL",
+ "title": "THE HOUSE COURSE",
+ "pass_mark": 80,
+ "grades": [
+  {
+   "from": 97,
+   "letter": "A+"
+  },
+  {
+   "from": 93,
+   "letter": "A"
+  },
+  {
+   "from": 90,
+   "letter": "A-"
+  },
+  {
+   "from": 87,
+   "letter": "B+"
+  },
+  {
+   "from": 83,
+   "letter": "B"
+  },
+  {
+   "from": 80,
+   "letter": "B-"
+  },
+  {
+   "from": 77,
+   "letter": "C+"
+  },
+  {
+   "from": 73,
+   "letter": "C"
+  },
+  {
+   "from": 70,
+   "letter": "C-"
+  },
+  {
+   "from": 60,
+   "letter": "D"
+  },
+  {
+   "from": 0,
+   "letter": "F"
+  }
+ ],
+ "floors": [
+  {
+   "floor": "1F",
+   "subject": "LANGUAGE",
+   "chapter": 1,
+   "title": "Language",
+   "placard": "1F  LANGUAGE\n\nWhat a word points at, how words\ncome apart, and why their order\nmatters.\n\nEverything else here is taught\nin words, so words come first.\n\nThe syllabus is on the desk.",
+   "syllabus": "COURSE SYLLABUS\n1F  LANGUAGE\n\nTOPICS: NAMES, PIECES, ORDER,\nAMBIGUITY, SPELLING.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Distinguish a word from the thing it refers to, and explain why the link between them is arbitrary.",
+    "Identify the morphemes in a complex word and use them to interpret words you have never seen.",
+    "Explain how word order carries meaning in English, and how other languages carry the same information.",
+    "Describe how listeners resolve lexical and structural ambiguity, and how quickly they do so.",
+    "Explain why English spelling is irregular, and what that irregularity costs a learner."
+   ],
+   "intro": "Language is the first subject in the building for a practical reason, which the placard states plainly: everything\nelse is taught in words. Before a student can be told about attention or memory, the student needs words for them,\nand needs to understand what words are and how they work.\n\nThe scientific study of language and the mind, **psycholinguistics**, treats a language as a layered system. Sounds\ncombine into meaningful pieces; pieces combine into words; words combine, according to rules, into sentences; and\nsentences mean things in context. The linguist Charles Hockett (1960) listed the \"design features\" that set human\nlanguage apart from other systems of communication. Three of them organise this chapter: **arbitrariness** (the form\nof a word does not resemble its meaning), **duality of patterning** (meaningless units such as sounds and letters\ncombine into meaningful ones), and **productivity** (a finite set of pieces and rules yields an unlimited number of new\nexpressions).\n",
+   "topics": [
+    {
+     "n": "1.1",
+     "topic": "NAMES",
+     "title": "Names",
+     "board": "A name is a handle.\n\nIt lets you point at a thing\nwithout having to carry it.\n\nRename a thing and it stays\nexactly what it was.\n\nOnly the handle moved.",
+     "book": "A word is a **sign**, and the Swiss linguist Ferdinand de Saussure, in lectures published after his death as the\n*Course in General Linguistics* (1916), divided the sign into two parts: the **signifier**, the sound or written form,\nand the **signified**, the concept it calls up. His central claim was that the bond between the two is\n**arbitrary**. Nothing about the sounds of *tree* resembles a tree, which is why the same concept is *arbre* in French\nand *Baum* in German. The few exceptions, such as **onomatopoeia** (*buzz*, *hiss*), are fewer and less consistent\nacross languages than one might expect.\n\nBecause the bond is arbitrary, a name works exactly as the board says: as a handle. It allows us to refer to a thing\nin its absence, to talk about it, plan around it and pass it to someone else, without the thing being present. And\nbecause the bond is conventional, the handle can be changed without changing the thing. Shakespeare's Juliet makes the\npoint in a single line: \"a rose by any other name would smell as sweet.\"\n\nPhilosophers sharpened the idea. Gottlob Frege (1892) distinguished a name's **reference**, the object it picks out,\nfrom its **sense**, the way it presents that object. The \"morning star\" and the \"evening star\" have different senses\nbut the same reference: both are the planet Venus. Discovering that they named one object was a discovery about the\nsky, not about the words. Renaming changes the sense, the route by which we reach a thing; it does not change the\nthing reached.\n\n::: {.box .spotlight}\n[Research Spotlight · A Name Changes the Memory, Not the Thing]{.bh}\nCarmichael, Hogan and Walter (1932) showed participants simple, ambiguous line drawings, each introduced with one of\ntwo names. The same drawing was called \"eyeglasses\" for some participants and \"dumbbells\" for others. Asked later to\nreproduce the drawings from memory, participants tended to draw them to resemble the name they had been given. The\ndrawings themselves had not changed at all; what changed was what people kept of them. The finding refines the\nboard: renaming a thing leaves it exactly what it was, but a name can still shape what a mind stores about it, a\ntheme Chapter 3 takes up in detail.\n:::\n"
+    },
+    {
+     "n": "1.2",
+     "topic": "PIECES",
+     "title": "Pieces",
+     "board": "Words come apart.\n\nUN-READ-ABLE is three pieces.\nEach one means something alone.\n\nLearn the pieces, and you can read\nwords nobody taught you.",
+     "book": "The smallest unit of language that carries meaning is the **morpheme**. *Unreadable* contains three: the prefix *un-*\n(\"not\"), the root *read*, and the suffix *-able* (\"can be done\"). Morphemes that can stand alone as words, like\n*read*, are **free morphemes**; those that cannot, like *un-* and *-able*, are **bound morphemes**.\n\nLinguists distinguish two kinds of bound morpheme. **Inflectional morphemes** mark grammatical information without\nchanging a word's basic category: the *-s* of *daemons*, the *-ed* of *walked*. **Derivational morphemes** build new\nwords, often of a new category: *-able* turns the verb *read* into the adjective *readable*, and *-ness* turns that\ninto the noun *readableness*.\n\nThe board's promise, that knowing the pieces lets you read words nobody taught you, is the property Hockett called\nproductivity, and it is one of the best-established facts in the study of children's language.\n\n::: {.box .spotlight}\n[Research Spotlight · The Wug Test]{.bh}\nJean Berko (1958) showed young children a drawing of a small bird-like creature and said, \"This is a wug.\" She then\nshowed two of them: \"Now there are two of them. There are two...\" Children readily answered \"wugs\", pronouncing the\nplural ending correctly, although they could never have heard the word before, because Berko had invented it. They\ndid the same with invented verbs (\"he ricks every day; yesterday he...\") and invented adjectives. The children were\nnot repeating forms they had memorised. They had learned the rules for combining pieces, and applied them to a word\nthat was new.\n:::\n\nMorphology matters well beyond the nursery. The written English that schoolchildren meet contains far more distinct\nwords than could ever be taught one at a time; Nagy and Anderson (1984) estimated the number of distinct word\nfamilies in printed school English at roughly 88,500. Most of the vocabulary a reader acquires is therefore learned\nindirectly, and much of it by recognising known pieces in unfamiliar combinations. Readers who are aware of\nmorphological structure tend to learn new words more readily.\n\n::: {.box .tryit}\n[Try It]{.bh}\nDivide each word into its morphemes and say what each piece contributes: *misremembered*, *rethinkable*,\n*unforgettably*, *predictable*. Then invent a word that no dictionary contains, built only from real pieces (for\nexample *unrecategorisable*), and ask a friend what it means. If they can tell you, you have just observed\nproductivity at work.\n:::\n"
+    },
+    {
+     "n": "1.3",
+     "topic": "ORDER",
+     "title": "Order",
+     "board": "Same words, different order.\n\nUSER READS DAEMON.\nDAEMON READS USER.\n\nNothing was added. Nothing was\ntaken away.\n\nEverything changed.",
+     "book": "**Syntax** is the system of rules by which words combine into phrases and sentences. The board's two sentences\ncontain exactly the same three words, yet they describe opposite events. What differs is which noun fills which\n**thematic role**: the **agent**, who performs the action, and the **patient**, who undergoes it. In English, the\ndefault order of a simple sentence is subject, verb, object, and the position of a noun before or after the verb is\nthe main signal of its role.\n\nNot every language relies on order to the same degree. Latin marks roles with endings on the nouns themselves, a\nsystem called **case**. *Canis hominem mordet* and *Hominem canis mordet* both mean \"the dog bites the man\", because\nthe ending *-em* marks *hominem* as the object wherever it stands. English once had a rich case system too, and as it\nlost most of its endings during the medieval period, word order took over their work.\n\nOrder and meaning are separable, and Noam Chomsky (1957) made the point with a famous pair. *Colorless green ideas\nsleep furiously* is nonsense, yet it is recognisably a grammatical English sentence. *Furiously sleep ideas green\ncolorless*, the same words reversed, is not. Speakers can judge structure independently of meaning, which suggests\nthat the rules of order are a distinct part of what they know.\n\nOrder also explains a characteristic stumble in reading. In a **garden-path sentence**, the early words invite one\nstructure and the later words require another. Thomas Bever's (1970) example is *The horse raced past the barn fell.*\nMost readers first take *raced* as the main verb, reach *fell*, and have to go back: the sentence means \"the horse\nthat was raced past the barn fell.\" Nothing was added and nothing was taken away. The reader had simply assigned the\nwords the wrong structure, and repairing it takes measurable time.\n"
+    },
+    {
+     "n": "1.4",
+     "topic": "AMBIGUITY",
+     "title": "Ambiguity",
+     "board": "One word can carry several\nmeanings.\n\nA BOX holds a daemon.\nA BOX is where you tick a YES.\n\nThe words around it decide\nwhich one you meant.",
+     "book": "**Lexical ambiguity** occurs when a single word form carries more than one meaning. Linguists distinguish\n**homonymy**, in which the meanings are unrelated and only share a form (the *bank* of a river and the *bank* that\nholds money), from **polysemy**, in which the meanings are related senses of one word (a *paper* as a material and a\n*paper* as a newspaper). The board's *box*, a container in one sentence and a square to be ticked in the other, is a\ncase of polysemy: both senses descend from the idea of an enclosed space.\n\nHow does a listener arrive at the intended meaning? A natural guess is that context is consulted first and only the\nappropriate meaning retrieved. The evidence suggests something more surprising.\n\n::: {.box .spotlight}\n[Research Spotlight · Both Meanings, Then One]{.bh}\nDavid Swinney (1979) used a technique called **cross-modal priming**. Participants listened to sentences such as one\nabout a room in which \"spiders, roaches and other bugs\" were found, a context that clearly favours the insect\nmeaning of *bugs*. At the very moment *bugs* was heard, a string of letters appeared on a screen, and participants\ndecided as quickly as possible whether it was a word. They recognised *ant* faster than an unrelated word, as\nexpected; but they also recognised *spy* faster, although the sentence had nothing to do with spying. When the letters\nappeared a few syllables later, only the contextually appropriate meaning was still primed. For a brief moment, both\nmeanings had been active, and context then selected one.\n:::\n\nSwinney's results, and similar findings by others, suggest that word recognition first makes several meanings\navailable and that context then selects among them, typically within a fraction of a second. Later work showed that\nthe balance depends on how frequent each meaning is and how strongly the context constrains it. The board's last\nline is therefore correct in a precise sense: the words around a word do decide which meaning was intended, but they\ndo so by selecting among candidates the mind has briefly considered.\n\nAmbiguity is not limited to single words. In **structural ambiguity**, the words are clear but their grouping is not:\n*I saw the man with the telescope* can mean that the telescope was used for seeing or that the man was holding it.\nHere too, context and plausibility settle the matter, usually so quickly that the listener never notices there was a\nchoice.\n"
+    },
+    {
+     "n": "1.5",
+     "topic": "SPELLING",
+     "title": "Spelling",
+     "board": "Spelling is a rule for turning\na sound into marks.\n\nThe rule is old, and full of\nexceptions.\n\nNobody is under a spell.\n\nIn the corner, in smaller chalk,\nsomeone has added: UNDER A SPELL.\n\nIt is underlined twice.",
+     "book": "A writing system in which letters stand for sounds rests on the **alphabetic principle**. The system of spelling\nconventions for a particular language is its **orthography**. Orthographies differ in how consistently they map\nsounds to letters, a property described by the **orthographic depth** hypothesis (Katz & Frost, 1992). In a\n**shallow orthography**, such as Finnish or Italian, a reader who knows the rules can pronounce nearly any written word\ncorrectly. In a **deep orthography**, such as English, the same letters represent different sounds in different words\n(*through*, *though*, *tough*, *cough*), and the same sound is spelled in different ways.\n\nThe board is right that the rule is old and full of exceptions, and the history explains why. English spelling began\nto settle in the late fifteenth century, after William Caxton set up his printing press at Westminster in 1476, and it\nwas fixed more firmly by the dictionaries of the eighteenth century, most famously Samuel Johnson's of 1755. During\nthe same centuries, the pronunciation of English vowels was changing dramatically in a process called the **Great\nVowel Shift**, which ran roughly from 1400 to 1700. Spelling was frozen while the sounds kept moving. Many of the\n\"silent\" letters of modern English, such as the *k* of *knight*, were once pronounced.\n\n::: {.box .spotlight}\n[Research Spotlight · What a Deep Orthography Costs]{.bh}\nSeymour, Aro and Erskine (2003) compared children learning to read in thirteen European orthographies. Near the end\nof their first year of instruction, children in most of the languages could read familiar words and simple invented\nwords with high accuracy. Children learning English lagged far behind, and the researchers estimated that\nestablishing basic reading skill in English takes more than twice as long as in the shallowest orthographies. The\ndifference lies not in the children but in the rule they are asked to learn.\n:::\n\nFinally, the note in smaller chalk. The verb *spell*, \"to name the letters of a word\", reached English from Old French\n*espeller*, which came in turn from a Germanic word meaning to tell or relate. The noun *spell*, an incantation,\ndescends from Old English *spell*, meaning a story or a saying, which survives in *gospel*, \"good news\". The two words\nshare their distant Germanic ancestry. The connection between writing and magic runs through another word as well:\n*glamour*, which once meant a magical enchantment, is a Scottish alteration of *grammar*, from an old belief that\nlearning, and the learned, had occult power. Whoever added the chalk note was wrong about the spelling rule, which\ncasts no spell on anyone. They were not entirely wrong about the word.\n"
+    }
+   ],
+   "summary": [
+    "A word is a sign whose form is arbitrarily linked to its meaning; renaming a thing changes the handle, not the thing, although a name can shape what a mind stores about it (1.1).",
+    "Words are built from morphemes, and knowledge of how pieces combine lets speakers understand and produce words they have never encountered (1.2).",
+    "English relies on word order to assign thematic roles; other languages use case endings. Syntax can be judged apart from meaning, and misassigned structure produces garden-path effects (1.3).",
+    "Ambiguous words briefly activate several meanings, and context selects among them within a fraction of a second (1.4).",
+    "English is a deep orthography because its spelling was fixed while its pronunciation was still changing, and this slows children's learning to read (1.5)."
+   ],
+   "terms": "**agent** (1.3) · **alphabetic principle** (1.5) · **arbitrariness** (1.1) · **bound morpheme** (1.2) ·\n**case** (1.3) · **cross-modal priming** (1.4) · **deep orthography** (1.5) · **derivational morpheme** (1.2) ·\n**duality of patterning** (intro) · **free morpheme** (1.2) · **garden-path sentence** (1.3) · **Great Vowel Shift**\n(1.5) · **homonymy** (1.4) · **inflectional morpheme** (1.2) · **lexical ambiguity** (1.4) · **morpheme** (1.2) ·\n**onomatopoeia** (1.1) · **orthographic depth** (1.5) · **patient** (1.3) · **polysemy** (1.4) · **productivity**\n(intro, 1.2) · **psycholinguistics** (intro) · **reference** (1.1) · **sense** (1.1) · **shallow orthography** (1.5) ·\n**signified** (1.1) · **signifier** (1.1) · **structural ambiguity** (1.4) · **syntax** (1.3) · **thematic role** (1.3)\n",
+   "questions": [
+    "Explain Saussure's claim that the linguistic sign is arbitrary, and give one apparent exception.",
+    "Using Frege's distinction, explain why \"the morning star is the evening star\" was informative to the people who first learned it.",
+    "What did the wug test show that a vocabulary test could not?",
+    "Compare how English and Latin mark who did what to whom. Why could English afford to lose most of its case endings?",
+    "Describe Swinney's cross-modal priming procedure and state what it revealed about the timing of meaning selection.",
+    "Give two historical reasons that English spelling is irregular, and one consequence for learners."
+   ],
+   "reading": "Crystal, D. (2012). *Spell it out: The singular story of English spelling.* Profile Books.\n\nHarley, T. A. (2014). *The psychology of language: From data to theory* (4th ed.). Psychology Press.\n\nPinker, S. (1994). *The language instinct.* William Morrow.\n"
+  },
+  {
+   "floor": "2F",
+   "subject": "ATTENTION",
+   "chapter": 2,
+   "title": "Attention",
+   "placard": "2F  ATTENTION\n\nWhat gets looked at, and what that\ncosts everything else.\n\nYou cannot keep what you never\nnoticed, so this comes before\nMEMORY.\n\nThe syllabus is on the desk.",
+   "syllabus": "COURSE SYLLABUS\n2F  ATTENTION\n\nTOPICS: LIMITS, CUES, SEARCH,\nSWITCHING, MISSED.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Explain why attention is described as a limited capacity, and describe early theories of selection.",
+    "Describe the spatial cueing paradigm and the costs and benefits of valid and invalid cues.",
+    "Distinguish feature search from conjunction search, and explain the pop-out effect.",
+    "Explain the evidence that apparent multitasking consists of rapid switching between tasks.",
+    "Describe inattentional blindness and change blindness, and why people underestimate them."
+   ],
+   "intro": "\"Everyone knows what attention is,\" William James wrote in 1890. \"It is the taking possession by the mind, in clear\nand vivid form, of one out of what seem several simultaneously possible objects or trains of thought.\" The placard\ngives the reason this chapter precedes the next: you cannot keep what you never noticed. **Attention** is the set of\nprocesses by which some information is selected for further processing at the expense of other information, and the\nphrase \"at the expense of\" is the heart of the subject.\n",
+   "topics": [
+    {
+     "n": "2.1",
+     "topic": "LIMITS",
+     "title": "Limits",
+     "board": "There is only so much of it.\n\nMore on one thing is less on\neverything else.\n\nIt is never added. Only moved.",
+     "book": "Modern research on attention began with the problem of the **cocktail party**: how can a listener follow one\nconversation in a crowded room? Colin Cherry (1953) studied it with **dichotic listening**, presenting a different\nmessage to each ear through headphones and asking participants to **shadow** one message, repeating it aloud as they\nheard it. They could do so well, but they could report almost nothing of the message in the other ear. They noticed\nif the unattended voice changed from male to female, but not if it switched language or was played backwards.\n\nDonald Broadbent (1958) proposed that the mind contains a **filter** that selects one channel early, on the basis of\nphysical features such as location or pitch, and blocks the rest before their meaning is analysed. The theory soon\nmet difficulties. Neville Moray (1959) found that about a third of participants noticed their own name in the\nunattended ear, which a filter that blocked meaning should not allow. Anne Treisman (1960) proposed instead that the\nfilter **attenuates** unattended input, turning it down rather than off, so that especially important or expected\nwords can still break through.\n\nA different tradition described attention not as a gate but as a resource. In *Attention and Effort*, Daniel Kahneman\n(1973) proposed a limited pool of **capacity** that can be allocated among tasks, with harder tasks drawing more. This\nis the board's account: attention is not added, only moved. Devoting more to one thing leaves less for everything\nelse, and the demand of a task, not merely the number of tasks, determines what remains.\n"
+    },
+    {
+     "n": "2.2",
+     "topic": "CUES",
+     "title": "Cues",
+     "board": "A cue says where to look before\nthe thing arrives.\n\nA good cue makes you faster.\n\nA wrong one makes you slower than\nno cue at all.",
+     "book": "Attention can be directed before anything happens. Michael Posner (1980) developed the **spatial cueing paradigm** to\nmeasure this. A participant fixes their gaze on the centre of a screen. A cue appears, for example an arrow pointing\nleft or right, and shortly afterwards a target appears on one side, to which the participant responds as quickly as\npossible. On most trials the cue is **valid**, pointing to where the target will appear; on some it is **invalid**,\npointing to the other side; on others a **neutral** cue gives no information.\n\n::: diagram cueing\n**Figure 2.1** The spatial cueing paradigm. A valid cue speeds the response to a target relative to a neutral cue (a benefit); an invalid cue slows it (a cost). Times are illustrative of the pattern, not values from a particular study.\n:::\n\nResponses to validly cued targets are faster than after a neutral cue: a **benefit**. Responses to invalidly cued\ntargets are slower than after a neutral cue: a **cost**. The board's claim, that a wrong cue makes you slower than no\ncue at all, is precisely Posner's cost. Attention had been moved to the wrong place and had to be withdrawn and\nredirected.\n\nCues come in two kinds. **Endogenous** cues, such as an arrow or an instruction, are interpreted and followed\nvoluntarily, and their effect builds over a few hundred milliseconds. **Exogenous** cues, such as a sudden flash at a\nlocation, capture attention automatically and quickly, whether or not they predict anything. This is why a flashing\nlight is so hard to ignore even when you know it is irrelevant.\n"
+    },
+    {
+     "n": "2.3",
+     "topic": "SEARCH",
+     "title": "Search",
+     "board": "The more things there are, the\nlonger the one you want takes...\n\n...unless it is the only thing that\nis different.\n\nThe odd one out finds you.",
+     "book": "In a **visual search** task, a participant looks for a target among distractors, and the researcher varies the number\nof items in the display, the **set size**. Anne Treisman and Garry Gelade (1980) found two strikingly different\npatterns.\n\n::: diagram search\n**Figure 2.2** Feature search and conjunction search. On the left, the target differs from every distractor in a single feature (colour) and pops out. On the right, it differs only in a combination of features, and must be searched for.\n:::\n\nIn **feature search**, the target differs from all distractors in a single feature, such as a red item among green\nones. Search time barely changes as the set size grows: the target seems to leap out of the display, an effect\ncalled **pop-out**. In **conjunction search**, the target is defined by a combination of features, such as a red X\namong red Os and green Xs. Now search time increases steadily with set size, as if the items were being checked one\nat a time.\n\nTreisman's **feature integration theory** explains the difference. Simple features such as colour and orientation are\nregistered automatically and in parallel across the whole visual field. Binding features together into a single\nobject requires attention to be directed to that object's location, one location at a time. The board's final line,\n\"the odd one out finds you\", describes feature search exactly. Later work, notably Jeremy Wolfe's guided search\ntheory (1994), showed that the two patterns are ends of a continuum: the parallel registration of features is used to\nguide attention toward likely candidates, so that most real searches lie between the extremes.\n"
+    },
+    {
+     "n": "2.4",
+     "topic": "SWITCHING",
+     "title": "Switching",
+     "board": "Changing what you attend to costs\ntime, every time.\n\nTwo things at once is nearly always\none thing, then the other, fast.",
+     "book": "As long ago as 1927, Arthur Jersild found that students working through a list of numbers were slower when they had to\nalternate between two operations (adding to one number, subtracting from the next) than when they performed the same\noperation throughout. The extra time is the **switch cost**. Rogers and Monsell (1995) showed that it shrinks when\npeople are given time to prepare for the coming switch, but that it does not disappear: some part of reconfiguring for\na new task cannot be done in advance.\n\nWhat looks like doing two things at once is usually something else. In the **psychological refractory period**\nparadigm, two stimuli arrive in quick succession, each requiring its own response. The closer together they arrive,\nthe more the second response is delayed. Harold Pashler (1994) argued that this reflects a central **bottleneck**:\nthe stage at which a response is selected can serve only one task at a time, so the second task waits.\n\n::: {.box .spotlight}\n[Research Spotlight · Talking While Driving]{.bh}\nStrayer and Johnston (2001) asked participants to perform a simulated driving task while conversing on a mobile\ntelephone. During conversation, participants missed more traffic signals and responded more slowly to the signals\nthey did detect. Hands-free telephones produced the same impairment as hand-held ones. Listening to the radio or to a\nbook on tape did not. The difficulty was not in the hands but in the conversation, which competed with driving for\nthe same limited attention.\n:::\n"
+    },
+    {
+     "n": "2.5",
+     "topic": "MISSED",
+     "title": "Missed",
+     "board": "Watch one thing closely enough and\nsomething unmissable walks past.\n\nNobody who missed it believes\nthey did.",
+     "book": "**Inattentional blindness** is the failure to notice a fully visible but unexpected object when attention is engaged\nelsewhere. Arien Mack and Irvin Rock (1998) studied it systematically with brief displays. The most famous\nillustration came a year later.\n\n::: {.box .spotlight}\n[Research Spotlight · Gorillas in Our Midst]{.bh}\nDaniel Simons and Christopher Chabris (1999) filmed two teams passing basketballs and asked viewers to count the passes\nmade by the team in white. Midway through the video, a person in a gorilla costume walked into the middle of the\ngame, faced the camera, thumped its chest and walked off. Roughly half of the viewers did not notice the gorilla at\nall. Many who were later shown the video again were astonished, and some insisted that it must have been a different\nvideo.\n:::\n\nA related failure, **change blindness**, is the failure to notice a change to a scene, especially when the change\ncoincides with an interruption. In a field study by Simons and Levin (1998), an experimenter asked a pedestrian for\ndirections; during the conversation, two people carrying a door passed between them, and the experimenter was\nreplaced by a different person. About half of the pedestrians did not notice that they were now talking to someone\nelse.\n\nThe board's last line is supported by research too. People are confident that they would notice such events, and\ngreatly overestimate how often they would; Levin and colleagues (2000) called this misplaced confidence **change\nblindness blindness**. The finding connects attention to the last floor of the building: being sure that one saw\neverything is not evidence that one did.\n"
+    }
+   ],
+   "summary": [
+    "Attention is limited. Early filter theories gave way to attenuation and capacity theories; on all of them, more attention to one thing means less for others (2.1).",
+    "A valid cue speeds responses and an invalid cue slows them relative to no cue; voluntary and automatic cues differ in speed and control (2.2).",
+    "A target differing in a single feature pops out regardless of set size; a target defined by a conjunction must be searched for (2.3).",
+    "Switching between tasks has a cost that preparation reduces but does not remove; apparent multitasking is usually rapid alternation through a central bottleneck (2.4).",
+    "Unexpected objects and changes are frequently missed when attention is engaged, and people underestimate how often this happens (2.5)."
+   ],
+   "terms": "**attention** (intro) · **attenuation** (2.1) · **benefit** (2.2) · **bottleneck** (2.4) · **capacity** (2.1) ·\n**change blindness** (2.5) · **change blindness blindness** (2.5) · **cocktail party problem** (2.1) ·\n**conjunction search** (2.3) · **cost** (2.2) · **dichotic listening** (2.1) · **endogenous cue** (2.2) ·\n**exogenous cue** (2.2) · **feature integration theory** (2.3) · **feature search** (2.3) · **filter** (2.1) ·\n**inattentional blindness** (2.5) · **invalid cue** (2.2) · **pop-out** (2.3) · **psychological refractory period**\n(2.4) · **set size** (2.3) · **shadowing** (2.1) · **spatial cueing paradigm** (2.2) · **switch cost** (2.4) ·\n**valid cue** (2.2) · **visual search** (2.3)\n",
+   "questions": [
+    "What did Moray's own-name finding imply for Broadbent's filter theory, and how did Treisman revise the theory?",
+    "In Posner's paradigm, why is a neutral cue needed to separate costs from benefits?",
+    "Sketch the relation between set size and search time for feature search and for conjunction search, and explain the difference using feature integration theory.",
+    "Why did Strayer and Johnston's hands-free condition matter for the interpretation of their results?",
+    "Distinguish inattentional blindness from change blindness, with one study of each."
+   ],
+   "reading": "Chabris, C., & Simons, D. (2010). *The invisible gorilla: And other ways our intuitions deceive us.* Crown.\n\nPashler, H. E. (1998). *The psychology of attention.* MIT Press.\n"
+  },
+  {
+   "floor": "3F",
+   "subject": "MEMORY",
+   "chapter": 3,
+   "title": "Memory",
+   "placard": "3F  MEMORY\n\nWhat is kept, what fades, and what\nchanges each time you take it out.\n\nThe syllabus is on the desk.",
+   "syllabus": "COURSE SYLLABUS\n3F  MEMORY\n\nTOPICS: STORING, FADING,\nCROWDING, RECALL, SPACING.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Describe memory as encoding, storage and retrieval, and explain the evidence that memories are reconstructed.",
+    "Describe the shape of the forgetting curve and the evidence that forgetting is never quite complete.",
+    "Distinguish proactive from retroactive interference and explain the role of similarity.",
+    "Explain how recall can alter a memory, with evidence from misinformation and reconsolidation research.",
+    "State the spacing effect and the testing effect, and explain why learners tend to doubt them."
+   ],
+   "intro": "Psychologists divide remembering into three stages: **encoding**, the process by which information is taken in and\ntransformed into a form that can be kept; **storage**, the keeping of it over time; and **retrieval**, bringing it\nback when it is needed. A failure of memory can occur at any of the three. This chapter is concerned mainly with\n**long-term memory**, the durable store of facts, events and skills, and its central lesson is the one the placard\nannounces: memory changes each time it is taken out.\n",
+   "topics": [
+    {
+     "n": "3.1",
+     "topic": "STORING",
+     "title": "Storing",
+     "board": "Nothing is kept whole.\n\nWhat is kept is enough to build\nit again.",
+     "book": "It is tempting to imagine memory as a recording that can be replayed. The evidence points elsewhere. Frederic\nBartlett (1932) asked English participants to read a Native American folk tale, *The War of the Ghosts*, and to\nreproduce it from memory, repeatedly, over intervals of minutes to years. Their versions grew shorter, lost details\nthat seemed strange to them, and were reshaped to fit their own expectations: unfamiliar elements were replaced with\nfamiliar ones, and puzzling events were given explanations the original did not contain. Bartlett concluded that\nremembering is **reconstructive**. What is stored is not a copy but an organised outline, which he called a\n**schema**, together with a few details, and the memory is rebuilt from them at recall.\n\nThe gist survives better than the surface. Jacqueline Sachs (1967) had people listen to passages and then judge\nwhether a test sentence had appeared in them. After a short delay, people readily noticed a change in meaning but\noften failed to notice a change in wording that preserved the meaning. The exact words had been let go; the meaning\nhad been kept.\n\nWhat gets kept depends on how it was encoded. Craik and Lockhart's (1972) **levels of processing** framework proposed\nthat information processed for its meaning (deep processing) is better remembered than information processed for its\nappearance or sound (shallow processing). In a classic test, Craik and Tulving (1975) found that words judged for\nwhether they fitted a sentence were remembered far better than words judged for whether they were printed in capital\nletters. Storing, in the board's sense, is building the materials from which a memory can later be built again; the\ndeeper the building, the better the later reconstruction.\n"
+    },
+    {
+     "n": "3.2",
+     "topic": "FADING",
+     "title": "Fading",
+     "board": "Left alone, it fades.\n\nFastest at first. Then slower.\nNever quite to nothing.",
+     "book": "The first rigorous experiments on memory were performed by Hermann Ebbinghaus on himself, and published in 1885. To\navoid the influence of meaning, he memorised lists of **nonsense syllables** such as *DAX* and *BUP*, and measured\nforgetting by the **savings** method: how much less time it took to relearn a list to perfection than it had taken to\nlearn it the first time. Savings could reveal memory even when he could recall nothing.\n\n::: diagram forgetting\n**Figure 3.1** Ebbinghaus's forgetting curve: the savings in relearning time after delays from twenty minutes to a month. Most of the loss occurs in the first hours; after that, it slows and levels off.\n:::\n\nThe resulting **forgetting curve** has exactly the shape the board describes. The loss is steepest at first, more than\nhalf of the savings disappearing within a day, and then becomes slower and slower. Murre and Dros (2015) repeated the\nexperiment more than a century later and obtained a closely similar curve. Mathematically, forgetting is better\ndescribed by a power function than by a simple exponential decay (Wixted & Ebbesen, 1991), which captures the\ncontinuing slowdown.\n\nForgetting also rarely reaches zero. Harry Bahrick (1984) tested people who had studied Spanish at school between one\nand fifty years earlier. Their knowledge declined over the first three to six years and then remained remarkably\nstable for decades before a late decline, a durable residue he called the **permastore**. Never quite to nothing is a fair summary of the\nevidence.\n"
+    },
+    {
+     "n": "3.3",
+     "topic": "CROWDING",
+     "title": "Crowding",
+     "board": "New things push on old ones, and\nold on new.\n\nThe most alike are the most\neasily confused.",
+     "book": "Is forgetting simply fading with time, or are memories pushed out by other memories? John McGeoch (1932) argued for\nthe second view: time itself does nothing, any more than time rusts iron; it is what happens during the time that\nmatters. The best-known support came from Jenkins and Dallenbach (1924), whose participants recalled more after a\nperiod of sleep than after an equal period awake, when new experiences could intervene.\n\nThe pushing runs in both directions, as the board says. In **retroactive interference**, new learning impairs memory\nfor older material: after learning a second list, recall of the first suffers. In **proactive interference**, old\nlearning impairs memory for newer material. Benton Underwood (1957) showed how powerful proactive interference can be.\nReviewing many studies, he found that the amount a participant forgot of a list over a day depended heavily on how\nmany lists that participant had learned before it in the laboratory. Much of what had looked like forgetting over\ntime was interference from earlier learning.\n\nInterference depends on similarity. Material that resembles what was learned before interferes most, because the cues\nthat should retrieve one item now retrieve its rivals as well. Wickens, Born and Allen (1963) showed the converse in\nshort-term memory: over a run of brief recall trials with items of one kind, such as consonants, recall fell from\ntrial to trial; when the items switched to a different kind, such as digits, recall recovered sharply, a **release\nfrom proactive interference**. The most alike are the most easily confused; a change\nof kind brings relief.\n\n::: {.box .tryit}\n[Try It]{.bh}\nLearn the telephone extension of a new colleague, then of another, then of a third. Now recall the first. Next,\nlearn a fourth number that belongs to something quite different, such as a locker combination, and notice how much\nmore easily it stays separate. The first set competed; the last did not.\n:::\n"
+    },
+    {
+     "n": "3.4",
+     "topic": "RECALL",
+     "title": "Recall",
+     "board": "Remembering is not reading a copy.\n\nIt is building one, and the build\nis saved over the old.\n\nRemember it often enough, and\nyou remember the remembering.",
+     "book": "If memory is reconstructed, every act of recall is an opportunity for it to change. Elizabeth Loftus has shown how\neasily this happens.\n\n::: {.box .spotlight}\n[Research Spotlight · Smashed or Hit?]{.bh}\nLoftus and Palmer (1974) showed participants films of car accidents and asked how fast the cars were going when they\n\"hit\" each other, or when they \"smashed into\", \"collided with\", \"bumped\" or \"contacted\" each other. The verb changed\nthe estimates: \"smashed\" produced the highest speeds, \"contacted\" the lowest. A week later, participants who had been\nasked the \"smashed\" question were more likely to report having seen broken glass, although there had been none in the\nfilm. A single word in a question had become part of the memory of the event.\n:::\n\nThis **misinformation effect** shows that information encountered after an event can be incorporated into the memory\nof the event itself. The board describes the mechanism: recall builds a version of the memory, and the version is\nsaved over the old.\n\nNeuroscience has found a biological counterpart. A memory that has been consolidated, made stable, was long thought to\nbe fixed. Nader, Schafe and LeDoux (2000) showed that in rats, reactivating a consolidated memory returned it to a\nfragile state, in which blocking protein synthesis in the brain could disrupt it. Retrieved memories, they argued,\nmust be stored again, a process called **reconsolidation**, and during that process they can be modified.\n\nThe board's last line is borne out by studies of vivid memories of public events. Talarico and Rubin (2003) asked\nstudents about the September 11 attacks the day after they occurred, and again weeks or months later. The\nconsistency of their memories declined over time, just as the consistency of their memories for ordinary events did,\nbut their confidence in the attack memories remained high. With repeated retelling, what people remember is\nincreasingly their previous rememberings.\n\n::: {.box .caution}\n[A Closer Look · How Far Does It Go?]{.bh}\nResearch on altered and false memories has had real consequences in courtrooms and therapy, and has also been\ndebated. It is well established that details of real memories can be altered by later information. Whether entire\nevents can be implanted, and how often, is more contested: studies such as Loftus and Pickrell's (1995) \"lost in the\nmall\" found that a minority of participants came to report partial memories of a suggested childhood event, and later\nreviews disagree about how such reports should be counted. The safe conclusion is the board's: recall is a building,\nnot a reading, and what is built can differ from what was there.\n:::\n"
+    },
+    {
+     "n": "3.5",
+     "topic": "SPACING",
+     "title": "Spacing",
+     "board": "Once a day for seven days beats\nseven times in one day.\n\nNobody believes this until they\ntry it.",
+     "book": "The **spacing effect** is the finding that study distributed over time produces better long-term retention than the\nsame amount of study massed together. Ebbinghaus noticed it in his own learning, and it has since been confirmed\nin hundreds of experiments. A meta-analysis by Cepeda and colleagues (2006) reviewed over three hundred experiments\nand found that distributed practice reliably outperformed massed practice, and that the optimal gap between study\nsessions grows with the length of time over which the material must be kept.\n\nA second, related finding is the **testing effect**, or retrieval practice effect: practising recall strengthens\nmemory more than re-reading does. Roediger and Karpicke (2006) had students study a prose passage and then either\nstudy it again or take a recall test on it. Tested after five minutes, the re-studiers did slightly better. Tested\nafter a week, the students who had practised recall did substantially better.\n\nThe board's last sentence may be its most important. Learners consistently misjudge these effects. Massed study feels\neffective because the material is fluent and familiar at the end of the session, and that fluency is mistaken for\nlearning. Kornell (2009) had students learn vocabulary with flashcards in spaced or massed schedules. Spacing was more\neffective for the great majority of participants, yet most of them believed that massing had served them better. Bjork\n(1994) called conditions such as spacing **desirable difficulties**: they make learning feel harder while making it\nlast longer.\n\n::: {.box .tryit}\n[Try It]{.bh}\nTake two short lists of unfamiliar words. Study the first seven times in one sitting. Study the second once a day\nfor seven days. A week after the last session, test yourself on both. Most people predict the first list will win.\n:::\n"
+    }
+   ],
+   "summary": [
+    "Memory is reconstructive: a schema and some details are stored, meaning is kept better than wording, and deeper encoding yields better recall (3.1).",
+    "Forgetting is fastest at first and slows continuously, and some knowledge persists for decades (3.2).",
+    "Interference, both proactive and retroactive, accounts for much forgetting, and is greatest between similar materials (3.3).",
+    "Recall rebuilds a memory, which can incorporate later information; retrieved memories are restabilised by reconsolidation, and confidence can stay high as accuracy falls (3.4).",
+    "Spaced study and retrieval practice produce durable learning, although learners tend to believe the opposite (3.5)."
+   ],
+   "terms": "**desirable difficulties** (3.5) · **encoding** (intro) · **forgetting curve** (3.2) ·\n**levels of processing** (3.1) · **long-term memory** (intro) · **misinformation effect** (3.4) · **nonsense\nsyllables** (3.2) · **permastore** (3.2) · **proactive interference** (3.3) · **reconsolidation** (3.4) ·\n**reconstructive memory** (3.1) · **release from proactive interference** (3.3) · **retrieval** (intro) ·\n**retroactive interference** (3.3) · **savings** (3.2) · **schema** (3.1) · **spacing effect** (3.5) · **storage**\n(intro) · **testing effect** (3.5)\n",
+   "questions": [
+    "What changes did Bartlett observe in repeated reproductions of *The War of the Ghosts*, and what did he conclude?",
+    "Why did Ebbinghaus measure savings rather than recall alone?",
+    "Describe one result that favours interference over decay as a cause of forgetting.",
+    "How did Loftus and Palmer show that a question can alter a memory?",
+    "Why do learners prefer massed study, and why are they mistaken?"
+   ],
+   "reading": "Brown, P. C., Roediger, H. L., & McDaniel, M. A. (2014). *Make it stick: The science of successful learning.* Belknap\nPress.\n\nSchacter, D. L. (2001). *The seven sins of memory: How the mind forgets and remembers.* Houghton Mifflin.\n"
+  },
+  {
+   "floor": "4F",
+   "subject": "CATEGORIES",
+   "chapter": 4,
+   "title": "Categories",
+   "placard": "4F  CATEGORIES\n\nHow things are sorted, and why the\nedges will not hold still.\n\nThe syllabus is on the desk.",
+   "syllabus": "COURSE SYLLABUS\n4F  CATEGORIES\n\nTOPICS: MIDDLES, EDGES, FEATURES,\nLEVELS, OTHER.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Contrast the classical view of categories with prototype and exemplar views.",
+    "Describe evidence for typicality effects and graded category membership.",
+    "Explain why the features chosen for sorting determine which things are grouped together.",
+    "Describe the basic level of categorisation and how expertise shifts it.",
+    "Explain the role and the warning signs of residual categories."
+   ],
+   "intro": "To **categorise** is to treat different things as equivalent for some purpose: to recognise this animal as a dog,\nthis object as a chair, this situation as an emergency. Categories let us generalise from what we know about some\nmembers to members we have never met. For two thousand years, the dominant account was the **classical view**,\ntraceable to Aristotle: a category is defined by a set of **necessary and sufficient conditions**. Every member has\nall the defining features, and anything with all of them is a member. The research of the twentieth century showed\nthat most everyday categories do not work this way.\n\nThe first doubt came from philosophy. Ludwig Wittgenstein, in *Philosophical Investigations* (1953), asked what all\ngames have in common. Some involve winning and losing, some do not; some involve skill, some luck; some are played\nalone. He concluded that there is no single shared feature, only \"a complicated network of similarities overlapping\nand criss-crossing\", which he called **family resemblance**.\n",
+   "topics": [
+    {
+     "n": "4.1",
+     "topic": "MIDDLES",
+     "title": "Middles",
+     "board": "Most kinds have a middle: the best\nexample, the one that comes first.\n\nEverything else is more or less\nlike it.",
+     "book": "Eleanor Rosch (1975) asked people to rate how good an example each member of a category was. Agreement was high.\nA robin was rated an excellent example of a bird; a chicken less so; a penguin or an ostrich a poor one. These\n**typicality** ratings predicted performance in many tasks. People verify that a robin is a bird faster than that a\npenguin is a bird (Rips, Shoben & Smith, 1973); asked to list members of a category, they name typical members first\nand most often; and children learn typical members of categories earlier.\n\n**Prototype theory** explains these effects by proposing that a category is represented by its **prototype**, a\nsummary of the category's central tendency, and that an item is categorised by its similarity to the prototype. An\nalternative, **exemplar theory** (Medin & Schaffer, 1978), proposes that people store many individual examples and\ncategorise a new item by its similarity to the stored examples. Both explain the board's observation that a category\nhas a middle and that everything else is more or less like it. They differ in what the middle is: a summary on one\naccount, a dense cluster of remembered cases on the other.\n"
+    },
+    {
+     "n": "4.2",
+     "topic": "EDGES",
+     "title": "Edges",
+     "board": "No kind has a clean edge.\n\nSomewhere there is always a thing\nthat is half in.",
+     "book": "If categories have middles, what happens at their boundaries? William Labov (1973) showed people line drawings of\ncontainers that varied gradually in the ratio of width to depth and asked them to name each one. Narrow containers\nwere called cups, wide ones bowls, but there was no sharp line between them, and the boundary moved with context.\nWhen participants imagined the container holding coffee, more drawings were called cups; when they imagined it\nholding mashed potatoes, more were called bowls.\n\n::: {.box .spotlight}\n[Research Spotlight · Unsure, and Inconsistent]{.bh}\nMcCloskey and Glucksberg (1978) asked people whether each of a long list of items belonged to categories such as\nfurniture or fruit. For clear members and clear non-members, people agreed with one another and with themselves. For\nborderline items (is a bookend furniture?), they disagreed with one another, and when asked again a month later, many\nchanged their own answers. The edges of everyday categories are not merely unknown; they are not fixed.\n:::\n\nThe law has had to draw such lines by decree. In *Nix v. Hedden* (1893), the Supreme Court of the United States had\nto decide whether tomatoes were fruits or vegetables for the purposes of a tariff on vegetables. It acknowledged that\nbotanically a tomato is a fruit, and ruled that in common speech, and therefore for the tariff, it is a vegetable.\nA category used for one purpose drew its edge in one place; a category used for another drew it elsewhere.\n"
+    },
+    {
+     "n": "4.3",
+     "topic": "FEATURES",
+     "title": "Features",
+     "board": "Sorting looks at a handful of\nfeatures.\n\nPick the wrong ones, and two very\ndifferent things share a drawer.",
+     "book": "Sorting depends on which features are considered. A sorter attending to wings will put birds, bats and butterflies\ntogether; a sorter attending to how the young are fed will put bats with mice and whales. Neither is wrong as a\nsorting; they serve different purposes. Whales were long classed with fish on the basis of their shape and habitat,\nand it was only when naturalists such as Carl Linnaeus attended to other features, warm blood, lungs, and the suckling\nof young, that they were moved to the mammals in his *Systema Naturae* of 1758.\n\nRosch and Mervis (1975) showed that the features of natural categories are not randomly distributed. Typical members\nshare many features with other members of their category and few with members of contrasting categories; that is\nwhat makes them typical. Features also come in correlated bundles: things with feathers tend to have wings and\nbeaks, and the mind exploits such correlations.\n\nSimilarity alone, however, cannot be the whole story, because almost any two things are similar in some respect.\nMurphy and Medin (1985) argued that categories are held together by people's **theories**, their background knowledge\nof why features go together. A person who sees someone at a party jump fully clothed into a swimming pool may\ncategorise them as drunk, not because jumping into pools is a feature of drunkenness but because their theory of\ndrunkenness explains the act. The features that matter are the ones a theory makes relevant. Pick the wrong ones, as\nthe board warns, and very different things share a drawer.\n"
+    },
+    {
+     "n": "4.4",
+     "topic": "LEVELS",
+     "title": "Levels",
+     "board": "The same thing sits in several\nkinds at once, at different heights.\n\nA thing. A kind of thing.\nA kind of kind.",
+     "book": "The same object can be called a kitchen chair, a chair, a piece of furniture or a thing. These names form a\n**taxonomy**, a hierarchy in which each category includes those below it. Rosch and her colleagues (1976) found that\none level is psychologically privileged. At the **basic level** (chair, dog, car), categories are most informative for\nthe least effort: their members share many features with one another and differ clearly from the members of\nneighbouring categories. Above them, **superordinate** categories (furniture, animal, vehicle) have members that share\nfew features; below them, **subordinate** categories (kitchen chair, beagle, saloon car) differ only slightly from\ntheir neighbours.\n\n::: diagram levels\n**Figure 4.1** Three levels of one taxonomy. The basic level, in the middle, is the level at which objects are named most readily, learned first by children and recognised fastest.\n:::\n\nThe basic level is the one at which people name objects spontaneously, at which children first learn names, and at\nwhich pictures are identified fastest. Hierarchies also show up in timing. Collins and Quillian (1969) found that\npeople take longer to verify that a canary is an animal than that a canary is a bird, as if travelling up a hierarchy\nof categories one level at a time, although later work showed that typicality and familiarity explain much of that\npattern too.\n\nThe basic level is not fixed. Tanaka and Taylor (1991) found that experienced bird-watchers and dog experts\nidentified pictures in their area of expertise as quickly at the subordinate level (a robin, a beagle) as at the basic\nlevel. Expertise moves the privileged level down the hierarchy.\n"
+    },
+    {
+     "n": "4.5",
+     "topic": "OTHER",
+     "title": "Other",
+     "board": "Every way of sorting ends up with a\ndrawer called OTHER.\n\nWatch how fast it fills.",
+     "book": "No categorisation scheme fits the world perfectly, and every practical scheme therefore ends with a **residual\ncategory**: *other*, *miscellaneous*, *not elsewhere classified*. In their study of classification systems, Bowker and\nStar (1999) examined, among others, the International Classification of Diseases, and showed how residual categories\nare both indispensable and revealing. They are where the scheme admits that its categories did not anticipate\neverything.\n\nJorge Luis Borges satirised the arbitrariness of classification in a 1942 essay describing an imaginary Chinese\nencyclopedia that divides animals into, among other kinds, those belonging to the Emperor, those drawn with a very\nfine camel-hair brush, those that have just broken the flower vase, and *et cetera*. The philosopher Michel Foucault\n(1966) said that the passage made him laugh, and then made him think about how every culture's order of things is\nonly one order among many.\n\nThe board's warning is practical. A residual category that grows quickly is information. It signals that the world\ncontains a kind the scheme was not built to recognise, or that the features chosen for sorting are no longer the\nright ones. Classification systems are revised, in libraries, in medicine and in biology, most often when their\n*other* drawer has grown too large to ignore.\n"
+    }
+   ],
+   "summary": [
+    "Most everyday categories are not defined by necessary and sufficient conditions; they have members that are more and less typical, explained by prototype and exemplar theories (intro, 4.1).",
+    "Category boundaries are graded, shift with context, and are inconsistent even within one person (4.2).",
+    "Which features are attended to determines what is grouped; theories make some features relevant (4.3).",
+    "Categories form hierarchies with a privileged basic level, which expertise shifts downward (4.4).",
+    "Every practical scheme has a residual category, and its growth signals that the scheme needs revision (4.5)."
+   ],
+   "terms": "**basic level** (4.4) · **categorise** (intro) · **classical view** (intro) · **exemplar theory** (4.1) · **family\nresemblance** (intro) · **necessary and sufficient conditions** (intro) · **prototype** (4.1) · **prototype\ntheory** (4.1) · **residual category** (4.5) · **subordinate level** (4.4) · **superordinate level** (4.4) ·\n**taxonomy** (4.4) · **theory-based categorisation** (4.3) · **typicality** (4.1)\n",
+   "questions": [
+    "State the classical view of categories and describe Wittgenstein's objection to it.",
+    "Give three findings that show typicality matters to how categories are used.",
+    "How did Labov's cups and bowls study show that category boundaries depend on context?",
+    "Why can similarity alone not explain categorisation? Use Murphy and Medin's example.",
+    "What makes the basic level basic, and how does expertise change it?",
+    "Why might the growth of a residual category be a useful warning?"
+   ],
+   "reading": "Bowker, G. C., & Star, S. L. (1999). *Sorting things out: Classification and its consequences.* MIT Press.\n\nMurphy, G. L. (2002). *The big book of concepts.* MIT Press.\n"
+  },
+  {
+   "floor": "5F",
+   "subject": "LEARNING",
+   "chapter": 5,
+   "title": "Learning",
+   "placard": "5F  LEARNING\n\nHow a mind changes itself, one\nsmall join at a time.\n\nThe syllabus is on the desk.",
+   "syllabus": "COURSE SYLLABUS\n5F  LEARNING\n\nTOPICS: CONNECTIONS, PRACTICE,\nTHRESHOLD, FEEDBACK, PRUNING.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Describe the neuron doctrine and the synapse, and explain what is meant by the strength of a synaptic connection.",
+    "State Hebb's postulate and describe long-term potentiation as evidence for it.",
+    "Explain the firing threshold, summation, and why cells differ in how readily they fire.",
+    "Explain why feedback is necessary for skill, with evidence from classic and modern studies.",
+    "Describe synaptic pruning and sensitive periods in development."
+   ],
+   "intro": "In everyday speech, **learning** means acquiring knowledge or skill. Psychologists define it more broadly, as a\nrelatively lasting change in behaviour or knowledge that results from experience. The placard adds the question this\nchapter answers: if a mind changes itself, what physically changes? The answer, established over the last century and\na half, is that experience alters the connections between the brain's cells, one small join at a time.\n",
+   "topics": [
+    {
+     "n": "5.1",
+     "topic": "CONNECTIONS",
+     "title": "Connections",
+     "board": "A mind is cells joined to cells.\n\nEach join has a strength: how hard\none cell pushes the next when it\nfires.",
+     "book": "In the late nineteenth century, it was disputed whether the nervous system was a single continuous web or was made of\nseparate cells. Using a staining method invented by Camillo Golgi, the Spanish anatomist Santiago Ramón y Cajal showed\nthat it is made of discrete cells, the **neurons**, which touch without fusing. This is the **neuron doctrine**. Golgi\nand Cajal shared the 1906 Nobel Prize for their work on the structure of the nervous system, although Golgi used his\nNobel lecture to reject the doctrine. In 1897 the physiologist Charles\nSherrington gave the point of contact between two neurons its name, the **synapse**.\n\nA typical neuron receives signals through branching **dendrites** and sends its own signal along a single **axon**,\nwhose terminals form synapses on other cells. The human brain contains roughly eighty-six billion neurons (Azevedo et\nal., 2009), and a single neuron may form thousands of synapses. When a neuron fires, its terminals release chemical\nmessengers, **neurotransmitters**, that alter the electrical state of the receiving cell. At an **excitatory synapse**\nthe message pushes the receiving cell toward firing; at an **inhibitory synapse** it holds the cell back. In the\nbrain's outer layer, glutamate is the main excitatory transmitter and GABA the main inhibitory one.\n\nWhat the board calls the strength of a join, physiologists call **synaptic strength** or synaptic efficacy: how large\na change one firing of the sending cell produces in the receiving cell. Strengths differ from synapse to synapse, and,\ncrucially, they change.\n"
+    },
+    {
+     "n": "5.2",
+     "topic": "PRACTICE",
+     "title": "Practice",
+     "board": "Use a join and it grows stronger.\n\nCells that fire together wire\ntogether, as the saying goes.",
+     "book": "In *The Organization of Behavior* (1949), the Canadian psychologist Donald Hebb proposed that when one cell repeatedly\ntakes part in firing another, some growth process or metabolic change takes place in one or both cells, so that the\nfirst becomes more efficient at firing the second. Groups of cells strengthened in this way would come to act\ntogether as **cell assemblies**, the physical basis, Hebb suggested, of an idea. The proposal is known as **Hebb's\npostulate**, or Hebbian learning. Its popular summary, \"cells that fire together wire together\", is usually credited to\nthe neuroscientist Carla Shatz (1992), who used it to describe how connections are refined in the developing visual\nsystem.\n\n::: {.box .spotlight}\n[Research Spotlight · Long-Term Potentiation]{.bh}\nHebb's postulate waited a quarter of a century for direct physiological evidence. Bliss and Lømo (1973) stimulated a\npathway into the hippocampus of anaesthetised rabbits with brief, high-frequency bursts. Afterwards, single test\npulses along the same pathway produced a larger response in the receiving cells than before, and the increase lasted\nfor hours. This **long-term potentiation** (LTP), a lasting increase in synaptic strength produced by intense\nactivity, became the most studied cellular mechanism of learning and memory.\n:::\n\nWork on simpler animals showed the same principle at the level of single synapses. Eric Kandel's studies of the sea\nslug *Aplysia*, for which he shared the Nobel Prize in 2000, traced simple forms of learning to changes in the\nstrength of identified synapses, and showed that lasting memories require the synthesis of new proteins and the\ngrowth of new synaptic connections.\n\nPractice changes structure on a larger scale too. Maguire and colleagues (2000) found that licensed London taxi\ndrivers, who spend years learning the city's streets, had a larger posterior hippocampus than comparison\nparticipants, and the size was related to their years of driving. At the level of behaviour, Fitts and Posner (1967)\ndescribed skill acquisition in three stages: a **cognitive stage**, in which the learner thinks through each step; an\n**associative stage**, in which errors fall and the steps join together; and an **autonomous stage**, in which the\nskill runs with little attention.\n"
+    },
+    {
+     "n": "5.3",
+     "topic": "THRESHOLD",
+     "title": "Threshold",
+     "board": "A cell fires only when the pushes\non it add up past a line.\n\nSome cells sit close to that line.\nThey fire at almost nothing.",
+     "book": "A neuron at rest holds an electrical charge across its membrane, its **resting potential**, of about -70 millivolts\n(the inside negative relative to the outside). Signals arriving at excitatory synapses push this potential upward;\nsignals at inhibitory synapses push it down. If the potential at the start of the axon rises past a **threshold**,\ntypically around -55 millivolts, the cell fires an **action potential**: a brief, self-propagating reversal of charge\nthat travels down the axon. The action potential is **all-or-none**. A stronger push does not produce a bigger\naction potential; it produces one, or several in quicker succession, or none.\n\n::: diagram threshold\n**Figure 5.1** Summation and the threshold. Single excitatory pushes (left) raise the membrane potential but fall short. Pushes arriving close together in time add up (right), cross the threshold, and the cell fires.\n:::\n\nBecause a single synapse rarely moves the cell far enough by itself, the cell's decision depends on **summation**.\nIn **temporal summation**, several signals arriving at one synapse in quick succession add up before the first has\nfaded. In **spatial summation**, signals arriving at different synapses at the same moment add up. Inhibitory signals\nsubtract. The cell, in effect, adds its pushes and fires only when the sum crosses the line, exactly as the board\nsays. The ionic basis of the action potential was worked out by Alan Hodgkin and Andrew Huxley (1952) in the giant\naxon of the squid, work for which they shared the Nobel Prize in 1963.\n\nCells differ in how close to the line they sit. A neuron whose resting potential lies nearer its threshold, or whose\nthreshold is lower, will fire in response to small inputs that leave its neighbours silent. This **excitability** is\nnot fixed. It is adjusted by **neuromodulators** such as acetylcholine and noradrenaline, which change how readily\nwhole populations of cells respond, and it can itself change with experience, a process called **intrinsic\nplasticity** (Zhang & Linden, 2003). Learning, then, can alter not only how hard one cell pushes another but how\neasily each cell is moved at all.\n"
+    },
+    {
+     "n": "5.4",
+     "topic": "FEEDBACK",
+     "title": "Feedback",
+     "board": "Learning needs to find out how it\nwent.\n\nWithout that, practice only makes\na habit, not a skill.",
+     "book": "Edward Thorndike (1898) placed hungry cats in **puzzle boxes** from which they could escape, and reach food, only by\noperating a latch. Over many trials, the movements that opened the box became more frequent and the useless ones\ndropped away. Thorndike summarised the result in the **law of effect**: responses followed by a satisfying outcome\nbecome more likely to recur, and those followed by an unsatisfying one less likely. The outcome is information, and\nwithout it there is nothing to select.\n\n::: {.box .spotlight}\n[Research Spotlight · Lines Drawn Blindfolded]{.bh}\nIn a series of experiments reported in *Human Learning* (1931), Thorndike had blindfolded participants draw lines\nintended to be a set length, thousands of times over several days, without being told how close they came. Their\naccuracy did not improve. Trowbridge and Cason (1932) repeated the task with groups that were told the size of their\nerror after each attempt, and those groups improved steadily. Repetition alone had produced consistency, a habit, but\nnot accuracy. Only practice informed by its results produced skill.\n:::\n\nModern research on expertise reaches the same conclusion. Ericsson, Krampe and Tesch-Römer (1993) found that the best\nviolinists at a music academy had accumulated far more hours of **deliberate practice** than less accomplished\nstudents: practice designed to improve specific weaknesses, with immediate feedback and opportunities to correct.\nMerely playing, however often, did not have the same effect.\n\n::: {.box .caution}\n[A Closer Look · Not All Feedback Helps]{.bh}\nIt does not follow that any feedback improves performance. In a large meta-analysis, Kluger and DeNisi (1996) found\nthat feedback interventions improved performance on average, but that in over a third of cases they made performance\nworse. Feedback directed at the task, and at how to do it better, tended to help; feedback that drew attention to the\nperson, such as praise or criticism of the learner, often did not. Learning needs to find out how it went, but what\nit finds out must be about the work.\n:::\n"
+    },
+    {
+     "n": "5.5",
+     "topic": "PRUNING",
+     "title": "Pruning",
+     "board": "Joins that are never used are\ntaken away.\n\nGrowing up is losing most of them,\non purpose.",
+     "book": "The developing brain overproduces connections and then removes many of them. Peter Huttenlocher (1979) counted\nsynapses in human frontal cortex at different ages and found that synaptic density rises rapidly after birth, peaks\nin early childhood, and then declines through later childhood and adolescence toward adult levels. Huttenlocher and\nDabholkar (1997) found that the timing differs across the brain: synaptic density in the visual cortex peaks within\nthe first year, while in the prefrontal cortex the decline continues into adolescence. This **synaptic pruning** is\nselective. Connections that are used are stabilised; those that are not are eliminated.\n\nPruning makes development sensitive to experience during particular windows, known as **sensitive periods** (or, when\nthe window closes sharply, critical periods). David Hubel and Torsten Wiesel showed in the 1960s that if one eye of a\nkitten was kept closed during an early period of life, the connections from that eye to the visual cortex lost out\nto the connections from the open eye, and the effect persisted; the same closure in an adult cat had little effect.\nThey shared the Nobel Prize in 1981.\n\nHuman perception shows the same pattern. Werker and Tees (1984) found that infants of six to eight months could\ndistinguish speech sounds used in languages they had never heard, such as contrasts from Hindi and from a language of\nthe Pacific Northwest, while infants of ten to twelve months raised in English-speaking homes largely could not. The\nolder infants had not failed to learn; they had specialised in the sounds their own language uses.\n\nThe board compresses this into a striking sentence, and it deserves one qualification. Growing up does mean losing\nconnections on purpose, and in some regions synaptic density falls by something like a third to a half between early\nchildhood and adulthood. Whether that amounts to \"most\" depends on the region and the measure. The principle is not in\ndoubt: a developing brain is shaped as much by what it removes as by what it adds.\n"
+    }
+   ],
+   "summary": [
+    "The nervous system is made of discrete neurons joined at synapses, each with a strength that can change (5.1).",
+    "Connections strengthen with correlated activity, as Hebb proposed; long-term potentiation is a cellular mechanism of this strengthening, and skill passes through cognitive, associative and autonomous stages (5.2).",
+    "A neuron fires only when summed excitatory and inhibitory inputs cross its threshold; excitability differs between cells and can itself change (5.3).",
+    "Feedback is necessary for skill; practice without knowledge of results produces consistency but not accuracy, and feedback helps most when it is about the task (5.4).",
+    "Development removes unused synapses, which makes learning especially sensitive to experience during certain periods (5.5)."
+   ],
+   "terms": "**action potential** (5.3) · **all-or-none** (5.3) · **associative stage** (5.2) · **autonomous stage** (5.2) · **axon**\n(5.1) · **cell assembly** (5.2) · **cognitive stage** (5.2) · **deliberate practice** (5.4) · **dendrite** (5.1) ·\n**excitability** (5.3) · **excitatory synapse** (5.1) · **Hebb's postulate** (5.2) · **inhibitory synapse** (5.1) ·\n**intrinsic plasticity** (5.3) · **law of effect** (5.4) · **learning** (intro) · **long-term potentiation** (5.2) ·\n**neuromodulator** (5.3) · **neuron** (5.1) · **neuron doctrine** (5.1) · **neurotransmitter** (5.1) · **puzzle box**\n(5.4) · **resting potential** (5.3) · **sensitive period** (5.5) · **spatial summation** (5.3) · **summation** (5.3) ·\n**synapse** (5.1) · **synaptic pruning** (5.5) · **synaptic strength** (5.1) · **temporal summation** (5.3) ·\n**threshold** (5.3)\n",
+   "questions": [
+    "What was at stake in the dispute between the neuron doctrine and the view of the nervous system as a continuous web?",
+    "State Hebb's postulate in your own words, and explain why long-term potentiation was taken as evidence for it.",
+    "Explain why the action potential is called all-or-none, and how a neuron nevertheless signals the strength of its input.",
+    "What did the comparison between Thorndike's line-drawers and Trowbridge and Cason's informed groups show?",
+    "Describe the evidence that infants lose the ability to distinguish speech sounds their language does not use."
+   ],
+   "reading": "Kandel, E. R. (2006). *In search of memory: The emergence of a new science of mind.* W. W. Norton.\n\nLeDoux, J. (2002). *Synaptic self: How our brains become who we are.* Viking.\n"
+  },
+  {
+   "floor": "6F",
+   "subject": "BIAS",
+   "chapter": 6,
+   "title": "Bias",
+   "placard": "6F  BIAS\n\nThe ways a mind leans, and the\narguments that only look sound.\n\nThe syllabus is on the desk.",
+   "syllabus": "COURSE SYLLABUS\n6F  BIAS\n\nTOPICS: FRAMING, ANCHORS,\nCONFIRMING, HINDSIGHT, FALLACIES.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Define a cognitive bias and distinguish it from random error.",
+    "Explain the framing effect, with medical and public-policy examples.",
+    "Describe anchoring and explain why it persists when the anchor is known to be arbitrary.",
+    "Describe confirmation bias and biased assimilation of evidence.",
+    "Explain hindsight bias, and identify common informal fallacies in argument."
+   ],
+   "intro": "A **cognitive bias** is a systematic departure from the judgment that the evidence warrants. The word that matters is\n*systematic*. Random error scatters in every direction and tends to cancel out over many judgments; a bias leans one\nway, so that more judgments make it more visible rather than less. Herbert Simon (1955) argued that human reasoning\nis **boundedly rational**: it works with limited time, information and attention, and so relies on shortcuts. In a\nlandmark paper, Amos Tversky and Daniel Kahneman (1974) described several such shortcuts, which they called\n**heuristics**, and showed that each produces characteristic biases. This chapter describes five of the best\ndocumented.\n",
+   "topics": [
+    {
+     "n": "6.1",
+     "topic": "FRAMING",
+     "title": "Framing",
+     "board": "Ninety in a hundred survive.\nTen in a hundred die.\n\nIt is the same number. People\nchoose differently between them.\n\nThe way a thing is put is doing\nthe choosing.",
+     "book": "The board's example comes from medicine. McNeil, Pauker, Sox and Tversky (1982) asked patients, physicians and\nstudents to choose between surgery and radiation therapy for lung cancer. Some were told the outcomes of surgery in\nterms of survival (of 100 people having surgery, 90 survive the treatment period); others were told the same\noutcomes in terms of mortality (10 die). Surgery was considerably more popular when its outcomes were described as\nsurvival, and the effect was as strong among physicians as among patients. The numbers were identical. The\ndescription chose.\n\nThis is the **framing effect**: different but logically equivalent descriptions of the same options lead to different\nchoices. Tversky and Kahneman (1981) gave the best-known example. Participants imagined that an unusual disease was\nexpected to kill 600 people and chose between two programmes. When the programmes were described in terms of lives\nsaved (200 people will be saved for certain, or a one-third chance that all 600 will be saved), most chose the\ncertain option. When the same programmes were described in terms of deaths (400 people will die for certain, or a\ntwo-thirds chance that all 600 will die), most chose the gamble.\n\nKahneman and Tversky's **prospect theory** (1979) explains the pattern. People evaluate outcomes as gains or losses\nrelative to a reference point, and a frame sets that point. They tend to avoid risk when choosing among gains and to\nseek risk when choosing among losses, and losses weigh more heavily than equivalent gains, a property known as\n**loss aversion**.\n"
+    },
+    {
+     "n": "6.2",
+     "topic": "ANCHORS",
+     "title": "Anchors",
+     "board": "The first number heard pulls every\nguess after it toward itself.\n\nEven when everyone knows it was\npicked at random.",
+     "book": "::: {.box .spotlight}\n[Research Spotlight · The Wheel of Fortune]{.bh}\nTversky and Kahneman (1974) spun a wheel of fortune, numbered from 0 to 100, in front of participants. In the version\nKahneman (2011) later described, the wheel was rigged to stop at either 10 or 65. Participants were asked whether the percentage of African countries in the United\nNations was higher or lower than the number on the wheel, and then to estimate the actual percentage. Participants who\nhad seen 10 gave a median estimate of 25 per cent; those who had seen 65 gave a median of 45. A number everyone had\nseen chosen by chance had pulled every estimate toward itself.\n:::\n\n**Anchoring** is the tendency for an initial value to bias subsequent numerical estimates toward it. Tversky and\nKahneman attributed it to **insufficient adjustment**: people start from the anchor and adjust away from it, but stop\ntoo soon. Later research added a second mechanism, **selective accessibility**: considering whether the answer could be\nas high (or as low) as the anchor brings to mind information consistent with that possibility (Strack & Mussweiler,\n1997).\n\nExpertise does not protect against anchoring. Northcraft and Neale (1987) found that estate agents' valuations of a\nhouse were pulled toward the listing price they had been given, though most denied that the price had influenced\nthem. Englich, Mussweiler and Strack (2006) found that experienced judges' sentencing decisions in a hypothetical case\nwere influenced by a sentencing demand they had determined themselves by throwing dice. The board is right on both\ncounts: the first number pulls, and it pulls even when everyone knows it was picked at random.\n"
+    },
+    {
+     "n": "6.3",
+     "topic": "CONFIRMING",
+     "title": "Confirming",
+     "board": "People look for what agrees with\nthem, and find it.\n\nWhat disagrees gets checked twice\nas hard.",
+     "book": "**Confirmation bias** is the tendency to seek, interpret and remember information in ways that support what one\nalready believes (Nickerson, 1998). Peter Wason studied it with two famous tasks.\n\n::: {.box .tryit}\n[Try It · The 2-4-6 Task]{.bh}\nThe sequence *2, 4, 6* follows a rule. Propose other sequences of three numbers, and for each you will be told\nwhether it fits the rule. When you are confident, state the rule. (Have a friend play the role of Wason, with the rule\nwritten down in advance: *any three numbers in increasing order*.) In Wason's (1960) study, most participants proposed\nsequences such as *8, 10, 12* and *20, 22, 24*, each of which fitted their hypothesis of \"numbers increasing by two\",\nreceived a yes each time, and announced the wrong rule with confidence. Few tried a sequence that their hypothesis\npredicted would fail, such as *1, 2, 3*, which would have revealed the truth.\n:::\n\nIn Wason's **selection task** (introduced in 1966; Wason, 1968), participants see four cards and must decide which to turn over to test a rule\nsuch as \"if a card has a vowel on one side, it has an even number on the other.\" Most choose the cards that could\nconfirm the rule and neglect the one that could refute it. Only a small minority choose correctly.\n\nConfirmation bias also shapes how evidence is weighed. Lord, Ross and Lepper (1979) gave supporters and opponents of\ncapital punishment the same two studies, one apparently supporting and one apparently undermining its deterrent\neffect. Each side rated the study that agreed with it as more convincing, found flaws in the other, and ended more\nconfident in its original view. This **biased assimilation** is the board's second sentence: what disagrees is checked\nharder. Ditto and Lopez (1992) found that people required more evidence before accepting an unwelcome conclusion than\na welcome one, a pattern they called **motivated scepticism**.\n"
+    },
+    {
+     "n": "6.4",
+     "topic": "HINDSIGHT",
+     "title": "Hindsight",
+     "board": "Once you know how it ended, it\nlooks as if it had to end that way.\n\nIt did not.",
+     "book": "**Hindsight bias** is the tendency, once an outcome is known, to see it as having been more predictable than it was.\nBaruch Fischhoff (1975) gave participants an account of a little-known historical conflict, the war between the\nBritish and the Gurkhas of Nepal in 1814, and told different groups different outcomes. Whichever outcome a group was\ntold, its members judged that outcome to have been the most likely, and believed they would have predicted it.\nFischhoff called this **creeping determinism**: knowledge of the outcome creeps into the reconstruction of what could\nhave been foreseen.\n\nHindsight bias affects memory as well as judgment. Fischhoff and Beyth (1975) asked people to estimate the\nprobabilities of possible outcomes of President Nixon's visits to China and the Soviet Union before the visits took\nplace. Afterwards, asked to recall their estimates, they remembered having given higher probabilities to the events\nthat had occurred.\n\nThe bias matters wherever decisions are judged after the fact. A good decision can turn out badly, and a bad one well;\njudging decisions by their outcomes, **outcome bias**, punishes the first and rewards the second (Baron & Hershey,\n1988). A useful corrective is to **consider the opposite**: before concluding that an outcome was inevitable, list the\nways it could have gone differently (Lord, Lepper & Preston, 1984).\n"
+    },
+    {
+     "n": "6.5",
+     "topic": "FALLACIES",
+     "title": "Fallacies",
+     "board": "A fallacy is an argument that\nlooks as if it works.\n\nAttacking the speaker. Two choices\nwhere there are more.\n\nEverybody does it, so it is fine.",
+     "book": "A **fallacy** is an argument that seems valid or persuasive but is not. Aristotle catalogued fallacies in *On\nSophistical Refutations*, and the subject has been studied ever since (Hamblin, 1970). **Formal fallacies** are errors\nin an argument's logical structure. The board lists three **informal fallacies**, which are errors of content or\nrelevance.\n\n- **Ad hominem** (\"to the person\"): attacking the person who makes an argument rather than the argument. Whether a\n  claim is true does not depend on the character of the person who states it.\n- **False dilemma** (or false dichotomy): presenting two options as the only ones when others exist. \"Either we ban it\n  or we accept chaos.\"\n- **Appeal to popularity** (*argumentum ad populum*, the bandwagon fallacy) and its close relation, the **appeal to\n  common practice**: concluding that something is true or acceptable because many people believe or do it.\n\nRecognising fallacies is easier in other people's arguments than in one's own. Pronin, Lin and Ross (2002) found that\npeople readily rated others as more susceptible to a range of biases than they were themselves, a pattern they\ncalled the **bias blind spot**. Learning the names of biases does not, by itself, remove them.\n\n::: {.box .caution}\n[A Closer Look · Are Biases Always Errors?]{.bh}\nSome researchers argue that heuristics are often well suited to the environments in which they are used, and that\nlaboratory tasks can make them look worse than they are (Gigerenzer, 1996). Klayman and Ha (1987) showed that testing\ncases one expects to succeed, the strategy that fails in the 2-4-6 task, is often an effective strategy when rules\nare narrow. The debate is about how to interpret the biases, not about whether the effects occur. The effects\ndescribed in this chapter have been replicated many times.\n:::\n"
+    }
+   ],
+   "summary": [
+    "A bias is a systematic, not random, departure from what the evidence warrants; heuristics are useful shortcuts that produce characteristic biases (intro).",
+    "Logically equivalent descriptions of the same outcomes lead to different choices; prospect theory explains the pattern by reference points and loss aversion (6.1).",
+    "Initial numbers anchor later estimates, even when known to be random and even for experts (6.2).",
+    "People test beliefs by seeking confirmation and scrutinise disagreeing evidence more harshly (6.3).",
+    "Known outcomes seem to have been predictable, distorting both judgment and memory (6.4).",
+    "Informal fallacies such as ad hominem, false dilemma and appeal to popularity are easier to see in others than in oneself (6.5)."
+   ],
+   "terms": "**ad hominem** (6.5) · **anchoring** (6.2) · **appeal to common practice** (6.5) · **appeal to popularity** (6.5) ·\n**bias blind spot** (6.5) · **biased assimilation** (6.3) · **bounded rationality** (intro) · **cognitive bias**\n(intro) · **confirmation bias** (6.3) · **consider the opposite** (6.4) · **creeping determinism** (6.4) · **fallacy**\n(6.5) · **false dilemma** (6.5) · **formal fallacy** (6.5) · **framing effect** (6.1) · **heuristic** (intro) ·\n**hindsight bias** (6.4) · **informal fallacy** (6.5) · **insufficient adjustment** (6.2) · **loss aversion** (6.1) ·\n**motivated scepticism** (6.3) · **outcome bias** (6.4) · **prospect theory** (6.1) · **selection task** (6.3) ·\n**selective accessibility** (6.2)\n",
+   "questions": [
+    "Why is a bias more visible across many judgments, while random error is less?",
+    "Restate the two versions of the disease problem and explain the reversal of preference using prospect theory.",
+    "Why are the dice and wheel-of-fortune studies especially telling evidence of anchoring?",
+    "Explain why most participants in the 2-4-6 task failed to discover the rule.",
+    "Distinguish hindsight bias from outcome bias.",
+    "Identify the fallacy: \"You cannot trust her figures on traffic; she does not even drive.\""
+   ],
+   "reading": "Kahneman, D. (2011). *Thinking, fast and slow.* Farrar, Straus and Giroux.\n\nNickerson, R. S. (1998). Confirmation bias: A ubiquitous phenomenon in many guises. *Review of General Psychology,\n2*(2), 175-220.\n"
+  },
+  {
+   "floor": "7F",
+   "subject": "ERROR",
+   "chapter": 7,
+   "title": "Error",
+   "placard": "7F  ERROR\n\nBeing wrong, and why that is where\nthe change happens.\n\nThe last floor. The syllabus is\non the desk.",
+   "syllabus": "COURSE SYLLABUS\n7F  ERROR\n\nTOPICS: SURPRISE, CORRECTION,\nSTEPS, MISTAKES, CERTAINTY.\n\nAll of it is on the board.\nThe exam covers the board.\n\nPASS MARK: 80 out of 100.",
+   "objectives": [
+    "Explain the idea that perception and learning are driven by prediction, and define prediction error.",
+    "State the principle of error-driven learning and describe blocking as evidence for it.",
+    "Explain why the size of each correction matters, and describe the consequences of overcorrection.",
+    "Describe evidence that errors followed by feedback improve learning.",
+    "Distinguish confidence from accuracy, and describe overconfidence and calibration."
+   ],
+   "intro": "The last floor of the building teaches that being wrong is where the change happens. The idea has a long history and\na precise modern form. The mind continually anticipates what will happen next; when what happens differs from what\nwas expected, the difference, the **prediction error**, is the signal that drives learning. When nothing unexpected\nhappens, there is nothing to learn.\n",
+   "topics": [
+    {
+     "n": "7.1",
+     "topic": "SURPRISE",
+     "title": "Surprise",
+     "board": "A mind is always guessing what\ncomes next.\n\nSurprise is the size of the miss.",
+     "book": "In the nineteenth century, Hermann von Helmholtz (1867) argued that perception involves **unconscious inference**:\nthe brain does not simply receive sensations but interprets them, drawing conclusions about their causes from past\nexperience. Contemporary **predictive processing** accounts develop the idea. On these accounts the brain continually\ngenerates expectations about incoming signals and passes forward chiefly the part of the signal it did not expect,\nthe error (Clark, 2013).\n\nThe brain's response to the unexpected can be measured directly. In the **oddball paradigm**, a listener hears a\nregular sequence of identical tones interrupted occasionally by a different one. Even when the listener is reading a\nbook and ignoring the sounds, the deviant tone evokes a distinctive electrical response, the **mismatch negativity**,\nfirst described by Näätänen, Gaillard and Mäntysalo (1978). The brain registers the violation of its expectation\nwhether or not it is attending.\n\nThe board's definition is exact: surprise is the size of the miss. The bigger the gap between what was expected and\nwhat occurred, the greater the surprise, and, as the next section shows, the greater the learning.\n"
+    },
+    {
+     "n": "7.2",
+     "topic": "CORRECTION",
+     "title": "Correction",
+     "board": "Learning is mostly correcting.\n\nThe bigger the miss, the bigger\nthe correction.",
+     "book": "In 1972 Robert Rescorla and Allan Wagner proposed a rule for how animals learn to associate a cue with an outcome,\nwhich became one of the most influential ideas in the psychology of learning. The **Rescorla-Wagner rule** states that\nthe change in the strength of an association on each trial is proportional to the prediction error: the difference\nbetween the outcome that occurred and the outcome that all present cues predicted.\n\n::: diagram prediction\n**Figure 7.1** Error-driven learning. On early trials the outcome is unexpected and the error is large, so the association grows quickly. As the outcome becomes predicted, the error shrinks and learning slows.\n:::\n\nThe rule explains why learning curves are steep at first and then level off: early on, the outcome is surprising and\neach trial produces a large correction; later, the outcome is expected and each trial changes little. It also\nexplains a striking phenomenon discovered by Leon Kamin (1969).\n\n::: {.box .spotlight}\n[Research Spotlight · Blocking]{.bh}\nKamin first trained rats to expect a mild shock after a noise. He then presented the noise together with a light,\nfollowed by the same shock. Finally he tested the light alone. The rats showed almost no learning about the light,\nalthough it had been paired with the shock many times. The noise already predicted the shock fully, so the shock was\nnot surprising, and without surprise there was no learning about the new cue. This **blocking** effect is exactly\nwhat an error-driven rule predicts, and what a rule based on mere pairing does not.\n:::\n\nNeurophysiology later found a signal with the same properties. Schultz, Dayan and Montague (1997) reported that\ndopamine neurons in the monkey brain fire in response to an unexpected reward. Once a cue reliably predicted the\nreward, the neurons fired to the cue and no longer to the reward itself; and when an expected reward failed to\narrive, their activity dipped below its usual level at the moment the reward should have come. The neurons were\nsignalling not reward but **reward prediction error**.\n"
+    },
+    {
+     "n": "7.3",
+     "topic": "STEPS",
+     "title": "Steps",
+     "board": "Correct too much at once and you\novershoot.\n\nSmall corrections, many times,\nget closer.",
+     "book": "The Rescorla-Wagner rule includes a factor that sets how much of each error is corrected on a single trial, which in\nanimal learning reflects the salience of the cue and the outcome. If that factor is small, learning is slow but\nsteady. If it is large, each trial produces a large change, and when outcomes vary from trial to trial, large changes\nchase each fluctuation, overshooting in one direction and then the other. Correcting by a fraction of each error,\nmany times, settles closer to the truth than correcting the whole error at once.\n\nThe same principle appears wherever people adjust to feedback. In **prism adaptation**, studied by Helmholtz himself,\na person wearing prisms that shift the visual field to one side at first points to the side of targets, then corrects\ngradually over many attempts. When the prisms are removed, the person errs in the opposite direction, an\n**aftereffect** that shows the correction had been absorbed into the movement itself, and that it, too, must be undone\ngradually.\n\nTeaching uses small steps deliberately. In **shaping**, described by B. F. Skinner (1953), a complex behaviour is\nbuilt by reinforcing **successive approximations**, each a small step closer to the goal, rather than waiting for the\ncomplete behaviour to appear.\n\n::: {.box .caution}\n[A Closer Look · Correcting for Luck]{.bh}\nOvercorrection is especially likely when an outcome is partly due to chance. Kahneman (2011) describes flight\ninstructors who believed that praise for an excellent landing was followed by a worse one, and criticism for a poor\nlanding by a better one. In fact both followed from **regression to the mean**: an unusually good or bad performance\nis usually followed by a more ordinary one, whatever is said in between. A learner who makes a large correction after\nevery unusually bad result is correcting for luck, and will overshoot.\n:::\n"
+    },
+    {
+     "n": "7.4",
+     "topic": "MISTAKES",
+     "title": "Mistakes",
+     "board": "A mistake you notice teaches more\nthan an answer you were given.",
+     "book": "It seems natural that making mistakes during learning would be harmful, since the mistake might be remembered instead\nof the right answer. A body of research suggests otherwise, provided the mistake is followed by correction. In the\n**generation effect**, information that learners produce themselves is remembered better than information they simply\nread (Slamecka & Graf, 1978). Kornell, Hays and Bjork (2009) went further: participants who attempted to guess the\nanswer to a question before being shown it remembered the answer better than those who studied the answer for the\nsame total time, even when their guesses were wrong. Attempting an answer before studying, **pretesting**, improves\nlearning of the material that follows (Richland, Kornell & Kao, 2009).\n\nThe brain registers its own mistakes rapidly. When people make an error in a speeded task, a distinctive electrical\nsignal, the **error-related negativity**, appears within about a tenth of a second of the incorrect response, often\nbefore the person is aware of having erred (Falkenstein et al., 1991; Gehring et al., 1993).\n\nNoticing is the condition. A mistake that is never noticed, because no feedback arrives, teaches nothing; Chapter 5\nshowed that practice without knowledge of results produces habit, not skill. A mistake that is noticed carries\nexactly the information a given answer does not: where the learner's own expectation was wrong, and by how much\n(Metcalfe, 2017).\n"
+    },
+    {
+     "n": "7.5",
+     "topic": "CERTAINTY",
+     "title": "Certainty",
+     "board": "Being sure is not evidence.\n\nNothing surprises the surest, so\nthey learn the least.",
+     "book": "Confidence is a feeling about a judgment, not a measurement of it. A person is well **calibrated** if their confidence\nmatches their accuracy: of all the answers they are 70 per cent sure of, about 70 per cent are right. Research on\ncalibration, reviewed by Lichtenstein, Fischhoff and Phillips (1982), found that people are usually\n**overconfident**, especially on difficult questions. In one classic procedure, participants give a range they are\n98 per cent sure contains the true value of some quantity; their ranges miss the true value far more often than two\nper cent of the time (Alpert & Raiffa, 1982).\n\nOverconfidence is not confined to novices. Philip Tetlock (2005) collected thousands of predictions about political\nand economic events from experts over many years. Their accuracy was modest, and the experts who were most certain,\nthose who explained everything through one big idea, were the least accurate; those who drew on many ideas and\nqualified their judgments did better. Kruger and Dunning (1999) reported that people with the least skill in a domain\ntended to overestimate their performance most, because the skill needed to perform well is also the skill needed to\nrecognise good performance; the size and interpretation of that effect are still debated.\n\nThe board's final sentence follows from the chapter. If learning is driven by surprise, and surprise is the gap\nbetween expectation and outcome, a person who is certain will seek no test of their belief and will register no\nerror, and so will not learn. Interestingly, when highly confident people *are* shown to be wrong, the large surprise\nmakes the correction especially memorable, a **hypercorrection effect** (Butterfield & Metcalfe, 2001). Certainty does\nnot prevent learning from a correction; it prevents looking for one.\n"
+    }
+   ],
+   "summary": [
+    "The brain continually predicts its input, and responds to violations of prediction even without attention (7.1).",
+    "Learning is proportional to prediction error, which explains the shape of learning curves, blocking, and the firing of dopamine neurons (7.2).",
+    "Correcting a fraction of each error, repeatedly, converges better than correcting all of it at once, especially when outcomes include chance (7.3).",
+    "Errors followed by feedback improve learning; the brain registers errors within a tenth of a second (7.4).",
+    "Confidence and accuracy are distinct; people are commonly overconfident, and certainty discourages the testing that learning requires (7.5)."
+   ],
+   "terms": "**aftereffect** (7.3) · **blocking** (7.2) · **calibration** (7.5) · **error-related negativity** (7.4) · **generation\neffect** (7.4) · **hypercorrection effect** (7.5) · **mismatch negativity** (7.1) · **oddball paradigm** (7.1) ·\n**overconfidence** (7.5) · **prediction error** (intro) · **predictive processing** (7.1) · **pretesting** (7.4) ·\n**prism adaptation** (7.3) · **regression to the mean** (7.3) · **Rescorla-Wagner rule** (7.2) · **reward prediction\nerror** (7.2) · **shaping** (7.3) · **successive approximation** (7.3) · **unconscious inference** (7.1)\n",
+   "questions": [
+    "What is the mismatch negativity, and why is it evidence that the brain predicts its input?",
+    "State the Rescorla-Wagner rule in words, and use it to explain blocking.",
+    "Describe the activity of dopamine neurons before and after a cue comes to predict a reward.",
+    "Why might large corrections slow learning when outcomes are partly due to chance?",
+    "Under what conditions do errors help learning?",
+    "Distinguish confidence from calibration, and explain why certainty can prevent learning."
+   ],
+   "reading": "Metcalfe, J. (2017). Learning from errors. *Annual Review of Psychology, 68*, 465-489.\n\nSchulz, K. (2010). *Being wrong: Adventures in the margin of error.* Ecco.\n"
+  }
+ ],
+ "paper": [
+  {
+   "section": "LANGUAGE",
+   "questions": [
+    {
+     "q": 0,
+     "title": "What a name is",
+     "text": "The board calls a name a...",
+     "choices": [
+      "a handle",
+      "a spell",
+      "a picture",
+      "a rule"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 1,
+     "title": "Renaming",
+     "text": "A thing is renamed.\nWhat has changed?",
+     "choices": [
+      "the thing itself",
+      "only the handle",
+      "the thing and its name",
+      "nothing at all"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 2,
+     "title": "Pointing",
+     "text": "A name lets you point at a thing\nwithout having to...",
+     "choices": [
+      "see it",
+      "spell it",
+      "carry it",
+      "trust it"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 3,
+     "title": "How many pieces",
+     "text": "How many pieces are there\nin UN-READ-ABLE?",
+     "choices": [
+      "one",
+      "two",
+      "three",
+      "nine"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 4,
+     "title": "Why learn the pieces",
+     "text": "Learning the pieces lets you...",
+     "choices": [
+      "spell faster",
+      "read words nobody taught you",
+      "forget the old words",
+      "win arguments"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 5,
+     "title": "A piece on its own",
+     "text": "Taken on its own, each piece...",
+     "choices": [
+      "means nothing",
+      "means something",
+      "is a name",
+      "is a spell"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 6,
+     "title": "The same words",
+     "text": "USER READS DAEMON and\nDAEMON READS USER use...",
+     "choices": [
+      "different words",
+      "the same words",
+      "no words",
+      "one word, three times"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 7,
+     "title": "What changed",
+     "text": "Between those two sentences,\nwhat changed?",
+     "choices": [
+      "nothing",
+      "a word was added",
+      "a word was taken away",
+      "everything"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 8,
+     "title": "One word",
+     "text": "One word can carry...",
+     "choices": [
+      "one meaning, only ever",
+      "several meanings",
+      "no meaning at all",
+      "a spell"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 9,
+     "title": "Which BOX",
+     "text": "What decides which BOX\nyou meant?",
+     "choices": [
+      "its spelling",
+      "the words around it",
+      "how long it is",
+      "who said it"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 10,
+     "title": "What spelling is",
+     "text": "Spelling is a rule for turning\na sound into...",
+     "choices": [
+      "marks",
+      "magic",
+      "meaning",
+      "music"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 11,
+     "title": "The corner of the board",
+     "text": "What has someone written in the\ncorner, in smaller chalk?",
+     "choices": [
+      "NOBODY",
+      "SPELLING",
+      "UNDER A SPELL",
+      "PASS MARK"
+     ],
+     "answer": 2
+    }
+   ]
+  },
+  {
+   "section": "ATTENTION",
+   "questions": [
+    {
+     "q": 12,
+     "title": "How much there is",
+     "text": "The board says attention is...",
+     "choices": [
+      "free",
+      "the same as memory",
+      "only so much",
+      "endless"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 13,
+     "title": "More on one thing",
+     "text": "More attention on one thing\nmeans...",
+     "choices": [
+      "a headache",
+      "less on everything else",
+      "more everywhere",
+      "nothing changes"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 14,
+     "title": "Never added",
+     "text": "Attention is never added.\nIt is only...",
+     "choices": [
+      "lost",
+      "spent",
+      "borrowed",
+      "moved"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 15,
+     "title": "What a cue does",
+     "text": "A cue says where to look...",
+     "choices": [
+      "before the thing arrives",
+      "after it has gone",
+      "while you blink",
+      "never"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 16,
+     "title": "A good cue",
+     "text": "A good cue makes you...",
+     "choices": [
+      "slower",
+      "curious",
+      "faster",
+      "certain"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 17,
+     "title": "A wrong cue",
+     "text": "A wrong cue makes you...",
+     "choices": [
+      "faster",
+      "slower than no cue at all",
+      "no different",
+      "certain"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 18,
+     "title": "The odd one out",
+     "text": "In a crowd, what finds you\nquickly?",
+     "choices": [
+      "the nearest thing",
+      "the biggest thing",
+      "nothing",
+      "the only thing that is different"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 19,
+     "title": "A bigger crowd",
+     "text": "More things to search through\nusually means...",
+     "choices": [
+      "a longer search",
+      "no search",
+      "a louder search",
+      "a faster search"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 20,
+     "title": "Switching",
+     "text": "Changing what you attend to\ncosts...",
+     "choices": [
+      "money",
+      "time, only once",
+      "time, every time",
+      "nothing"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 21,
+     "title": "Two things at once",
+     "text": "Two things at once is nearly\nalways...",
+     "choices": [
+      "easier",
+      "one, then the other, fast",
+      "two at once",
+      "impossible"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 22,
+     "title": "Watching closely",
+     "text": "Watch one thing closely enough\nand...",
+     "choices": [
+      "it moves",
+      "you fall asleep",
+      "you see everything",
+      "something walks right past"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 23,
+     "title": "Missing it",
+     "text": "People who missed it believe...",
+     "choices": [
+      "that they did not",
+      "that they did",
+      "nothing",
+      "the board"
+     ],
+     "answer": 0
+    }
+   ]
+  },
+  {
+   "section": "MEMORY",
+   "questions": [
+    {
+     "q": 24,
+     "title": "What is kept",
+     "text": "Memory keeps a thing...",
+     "choices": [
+      "not whole",
+      "only by name",
+      "for a day",
+      "whole, forever"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 25,
+     "title": "Enough to...",
+     "text": "What is kept is enough to...",
+     "choices": [
+      "copy it exactly",
+      "prove it",
+      "build it again",
+      "forget it"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 26,
+     "title": "Left alone",
+     "text": "Left alone, a memory...",
+     "choices": [
+      "moves",
+      "fades",
+      "grows",
+      "stays exactly as it was"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 27,
+     "title": "How it fades",
+     "text": "It fades fastest...",
+     "choices": [
+      "never",
+      "on Fridays",
+      "at the end",
+      "at first"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 28,
+     "title": "The last of it",
+     "text": "Fading goes on until...",
+     "choices": [
+      "never quite nothing",
+      "nothing is left",
+      "tomorrow",
+      "it is recalled"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 29,
+     "title": "Old and new",
+     "text": "New things and old things...",
+     "choices": [
+      "never meet",
+      "agree",
+      "push on each other",
+      "swap places"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 30,
+     "title": "Most confused",
+     "text": "The things most easily confused\nare...",
+     "choices": [
+      "the oldest",
+      "the most alike",
+      "the newest",
+      "the longest"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 31,
+     "title": "Recalling",
+     "text": "Remembering is not reading a\ncopy. It is...",
+     "choices": [
+      "lending one",
+      "deleting one",
+      "naming one",
+      "building one"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 32,
+     "title": "Saved over",
+     "text": "The rebuilt memory is saved...",
+     "choices": [
+      "over the old one",
+      "nowhere",
+      "in a box",
+      "beside the old one"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 33,
+     "title": "Often enough",
+     "text": "Remember something often enough\nand you remember...",
+     "choices": [
+      "the future",
+      "a different thing",
+      "the remembering",
+      "nothing"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 34,
+     "title": "Spacing",
+     "text": "Which works better?",
+     "choices": [
+      "never revising",
+      "once a day for seven days",
+      "seven times in one day",
+      "once, very hard"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 35,
+     "title": "Believing it",
+     "text": "Who believes the spacing lesson?",
+     "choices": [
+      "the teacher only",
+      "nobody, ever",
+      "everyone, at once",
+      "those who have tried it"
+     ],
+     "answer": 3
+    }
+   ]
+  },
+  {
+   "section": "CATEGORIES",
+   "questions": [
+    {
+     "q": 36,
+     "title": "The middle",
+     "text": "The middle of a kind is...",
+     "choices": [
+      "its best example",
+      "its oldest member",
+      "its edge",
+      "its name"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 37,
+     "title": "Everything else",
+     "text": "Everything else in a kind is...",
+     "choices": [
+      "exactly the same",
+      "the middle",
+      "more or less like the middle",
+      "not in it"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 38,
+     "title": "A clean edge",
+     "text": "How many kinds have a clean\nedge?",
+     "choices": [
+      "all of them",
+      "none",
+      "most",
+      "exactly three"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 39,
+     "title": "Half in",
+     "text": "Somewhere there is always a thing\nthat is...",
+     "choices": [
+      "on fire",
+      "fully out",
+      "already sorted",
+      "half in"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 40,
+     "title": "What sorting uses",
+     "text": "Sorting looks at...",
+     "choices": [
+      "a handful of features",
+      "nothing",
+      "the name only",
+      "everything at once"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 41,
+     "title": "The wrong handful",
+     "text": "Pick the wrong features, and...",
+     "choices": [
+      "it sorts faster",
+      "the drawer breaks",
+      "different things share a drawer",
+      "nothing happens"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 42,
+     "title": "Several at once",
+     "text": "The same thing can sit in...",
+     "choices": [
+      "the OTHER drawer only",
+      "several kinds at once",
+      "one kind only",
+      "no kind"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 43,
+     "title": "Heights",
+     "text": "A thing, a kind of thing, and...",
+     "choices": [
+      "a drawer",
+      "the end",
+      "a thing of kinds",
+      "a kind of kind"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 44,
+     "title": "The last drawer",
+     "text": "Every way of sorting ends up with\na drawer called...",
+     "choices": [
+      "OTHER",
+      "MISC",
+      "SPARE",
+      "LATER"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 45,
+     "title": "Watching it",
+     "text": "The board says to watch how fast\nOTHER...",
+     "choices": [
+      "empties",
+      "closes",
+      "fills",
+      "moves"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 46,
+     "title": "First to mind",
+     "text": "The example that comes to mind\nfirst is...",
+     "choices": [
+      "the edge",
+      "the middle",
+      "the OTHER drawer",
+      "the last one"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 47,
+     "title": "More or less",
+     "text": "Things in a kind belong to it...",
+     "choices": [
+      "never",
+      "exactly",
+      "alphabetically",
+      "more or less"
+     ],
+     "answer": 3
+    }
+   ]
+  },
+  {
+   "section": "LEARNING",
+   "questions": [
+    {
+     "q": 48,
+     "title": "What a mind is",
+     "text": "The board says a mind is...",
+     "choices": [
+      "one big cell",
+      "cells joined to cells",
+      "a box of words",
+      "a river"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 49,
+     "title": "A join's strength",
+     "text": "A join's strength says how hard\none cell...",
+     "choices": [
+      "sleeps",
+      "remembers",
+      "sings",
+      "pushes the next"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 50,
+     "title": "Using a join",
+     "text": "Use a join, and it...",
+     "choices": [
+      "grows stronger",
+      "moves",
+      "disappears",
+      "wears out"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 51,
+     "title": "The saying",
+     "text": "Cells that fire together...",
+     "choices": [
+      "never meet",
+      "cancel out",
+      "wire together",
+      "tire together"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 52,
+     "title": "When it fires",
+     "text": "A cell fires when the pushes on\nit...",
+     "choices": [
+      "are loud",
+      "add up past a line",
+      "stop",
+      "are equal"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 53,
+     "title": "Near the line",
+     "text": "Cells close to their line fire\nat...",
+     "choices": [
+      "exactly one push",
+      "only at night",
+      "nothing, ever",
+      "almost nothing"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 54,
+     "title": "Finding out",
+     "text": "Learning needs to find out...",
+     "choices": [
+      "how it went",
+      "who is watching",
+      "the time",
+      "nothing"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 55,
+     "title": "Without feedback",
+     "text": "Practice without feedback makes...",
+     "choices": [
+      "a skill, not a habit",
+      "perfect",
+      "a habit, not a skill",
+      "nothing at all"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 56,
+     "title": "Unused joins",
+     "text": "Joins that are never used are...",
+     "choices": [
+      "made stronger",
+      "taken away",
+      "doubled",
+      "kept forever"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 57,
+     "title": "Growing up",
+     "text": "Growing up means losing most\njoins...",
+     "choices": [
+      "never",
+      "by accident",
+      "twice",
+      "on purpose"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 58,
+     "title": "Pushing",
+     "text": "When one cell fires, it...",
+     "choices": [
+      "pushes the next",
+      "sleeps",
+      "forgets",
+      "stops the mind"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 59,
+     "title": "Stronger",
+     "text": "What makes a join stronger?",
+     "choices": [
+      "naming it",
+      "pruning it",
+      "using it",
+      "ignoring it"
+     ],
+     "answer": 2
+    }
+   ]
+  },
+  {
+   "section": "BIAS",
+   "questions": [
+    {
+     "q": 60,
+     "title": "Ninety or ten",
+     "text": "Ninety survive and ten die are...",
+     "choices": [
+      "both too low",
+      "the same number",
+      "different numbers",
+      "both false"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 61,
+     "title": "What chooses",
+     "text": "In FRAMING, what is doing the\nchoosing?",
+     "choices": [
+      "chance",
+      "the chooser alone",
+      "the number",
+      "the way it is put"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 62,
+     "title": "Put two ways",
+     "text": "Put two ways, the same numbers\nmake people...",
+     "choices": [
+      "choose differently",
+      "choose the same",
+      "refuse",
+      "laugh"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 63,
+     "title": "The first number",
+     "text": "The first number heard pulls later\nguesses...",
+     "choices": [
+      "away from itself",
+      "upward only",
+      "toward itself",
+      "nowhere"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 64,
+     "title": "Picked at random",
+     "text": "Does an anchor still pull if it was\npicked at random?",
+     "choices": [
+      "no",
+      "yes",
+      "only on Fridays",
+      "only if large"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 65,
+     "title": "What agrees",
+     "text": "People look for what agrees with\nthem, and...",
+     "choices": [
+      "ignore it",
+      "never find it",
+      "argue",
+      "find it"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 66,
+     "title": "What disagrees",
+     "text": "What disagrees gets checked...",
+     "choices": [
+      "twice as hard",
+      "once",
+      "by someone else",
+      "not at all"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 67,
+     "title": "Knowing the end",
+     "text": "Once you know how it ended, it\nlooks...",
+     "choices": [
+      "unfinished",
+      "wrong",
+      "as if it had to end that way",
+      "surprising"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 68,
+     "title": "Had to?",
+     "text": "Did it have to end that way?",
+     "choices": [
+      "the board does not say",
+      "no",
+      "yes",
+      "always"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 69,
+     "title": "A fallacy",
+     "text": "A fallacy is an argument that...",
+     "choices": [
+      "is true",
+      "is long",
+      "works",
+      "looks as if it works"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 70,
+     "title": "The speaker",
+     "text": "Attacking the speaker instead of\nthe argument is...",
+     "choices": [
+      "a fallacy",
+      "a proof",
+      "polite",
+      "framing"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 71,
+     "title": "More than two",
+     "text": "Offering two choices where there\nare more is...",
+     "choices": [
+      "an anchor",
+      "a cue",
+      "a fallacy",
+      "fair"
+     ],
+     "answer": 2
+    }
+   ]
+  },
+  {
+   "section": "ERROR",
+   "questions": [
+    {
+     "q": 72,
+     "title": "Guessing",
+     "text": "A mind is always guessing...",
+     "choices": [
+      "its own name",
+      "nothing",
+      "what comes next",
+      "the weather"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 73,
+     "title": "Surprise",
+     "text": "Surprise is the size of...",
+     "choices": [
+      "the room",
+      "the miss",
+      "the prize",
+      "the answer"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 74,
+     "title": "Mostly",
+     "text": "Learning is mostly...",
+     "choices": [
+      "waiting",
+      "memorising",
+      "guessing right",
+      "correcting"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 75,
+     "title": "A big miss",
+     "text": "A bigger miss means a bigger...",
+     "choices": [
+      "correction",
+      "prize",
+      "silence",
+      "mistake next time"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 76,
+     "title": "Too much at once",
+     "text": "Correct too much at once and\nyou...",
+     "choices": [
+      "stop",
+      "forget",
+      "overshoot",
+      "get it exactly"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 77,
+     "title": "Getting closer",
+     "text": "What gets closer?",
+     "choices": [
+      "guessing again",
+      "small corrections, many times",
+      "one huge correction",
+      "no correction"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 78,
+     "title": "Many times",
+     "text": "Small corrections should be made...",
+     "choices": [
+      "all at once",
+      "never",
+      "once",
+      "many times"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 79,
+     "title": "Noticed",
+     "text": "A mistake you notice teaches more\nthan...",
+     "choices": [
+      "an answer you were given",
+      "nothing",
+      "a second mistake",
+      "a book"
+     ],
+     "answer": 0
+    },
+    {
+     "q": 80,
+     "title": "Being sure",
+     "text": "Being sure is...",
+     "choices": [
+      "proof",
+      "the answer",
+      "not evidence",
+      "a skill"
+     ],
+     "answer": 2
+    },
+    {
+     "q": 81,
+     "title": "The surest",
+     "text": "The surest people learn...",
+     "choices": [
+      "the most",
+      "the least",
+      "the same",
+      "first"
+     ],
+     "answer": 1
+    },
+    {
+     "q": 82,
+     "title": "Why",
+     "text": "Why do the surest learn least?",
+     "choices": [
+      "they sleep less",
+      "they read more",
+      "the board does not say",
+      "nothing surprises them"
+     ],
+     "answer": 3
+    },
+    {
+     "q": 83,
+     "title": "No miss",
+     "text": "No miss means...",
+     "choices": [
+      "no surprise",
+      "a correction",
+      "a lesson",
+      "a big surprise"
+     ],
+     "answer": 0
+    }
+   ]
+  }
+ ]
+}

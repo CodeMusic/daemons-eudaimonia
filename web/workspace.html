@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- THE MANIFOLD WORKSPACE (d-Suite stage 2; DAEMONS docs/superpowers/specs/2026-12-14-manifold-workspace-design.md):
+     the company's work in one place, signed in only. workspace.js fills it from /api/workspace/home. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MANIFOLD WORKSPACE</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/workspace.css">
+<script type="module" src="/workspace.js"></script>
+<script type="module" src="/spot.js"></script>
+<script type="module" src="/duty.js"></script>
+</head>
+<body class="workspace">
+<header class="top">
+  <div><h1>MANIFOLD WORKSPACE</h1><p class="sub">The company's work, in one place</p></div>
+  <form id="ws-find" class="ws-find" role="search"><input id="ws-q" type="search" placeholder="Search everything you can open" aria-label="Search" autocomplete="off"></form>
+  <p class="ws-who"><button id="duty" class="duty" role="switch" aria-checked="false" hidden></button><span id="ws-name"></span> <span id="ws-addr" class="dim ws-addr"></span> <a href="/home">HOME</a></p>
+</header>
+<nav id="ws-tabs" class="ws-tabs" aria-label="The workspace's apps"></nav>
+<main class="ws-main">
+  <section id="ws-hits" class="ws-hits" hidden aria-live="polite"></section>
+  <section id="ws-home" class="ws-home">
+    <article class="panel"><h2>TODAY</h2><ul id="ws-today" class="ws-list"></ul></article>
+    <article class="panel"><h2>NEW FOR YOU</h2><ul id="ws-fresh" class="ws-list"></ul></article>
+    <article class="panel"><h2><a href="/dashboard">WAITING ON YOU</a></h2><p id="ws-waiting" class="ws-big"></p></article>
+    <article class="panel" id="ws-recent-card" hidden><h2><a href="#docs">DOCS</a></h2><ul id="ws-recent" class="ws-list"></ul></article>
+    <article class="panel" id="ws-mail-card" hidden><h2><a href="/fields/dmail.html">D-MAIL</a></h2><p id="ws-mail" class="ws-big"></p></article>
+  </section>
+  <section id="ws-docs" class="ws-docs" hidden></section>
+  <section id="ws-sheets" class="ws-sheets" hidden></section>
+  <section id="ws-decks" class="ws-decks" hidden></section>
+  <section id="ws-commons" class="ws-commons" hidden></section>
+  <section id="ws-drive" class="ws-drive" hidden></section>
+  <section id="ws-cal" class="ws-cal" hidden></section>
+</main>
+</body>
+</html>

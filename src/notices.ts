@@ -11,7 +11,7 @@ import type { CompanyLog, Entry } from "./company_log.ts";
 export const CYCLE_MS = 14 * 24 * 3600_000;
 /** what can be ruled: the body to send, and whether the user's own words go with it (in `why`) */
 export type Ruling = { label: string; words: "no" | "may" | "must"; send: Record<string, unknown> };
-export type Notice = { id: string; standing: boolean; lane: string; title: string; said: string; at: string; rulings: Ruling[] };
+export type Notice = { id: string; standing: boolean; lane: string; title: string; said: string; at: string; rulings: Ruling[]; link?: string };
 export type NoticesView = { standing: Notice[]; fading: Notice[] };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -38,6 +38,14 @@ function standing(e: Entry): Omit<Notice, "id" | "standing" | "at"> | null {
     const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-feat", id: e.id, to: v } });
     return { lane, said: str(e.fields.words), title: `proposes a feat: ${e.title}`, rulings: [rule("CONFIRM", "confirmed"), rule("DECLINE", "declined")] };
   }
+  if (e.kind === "IDEA" && e.state === "offered") {   // E-100: a PARALLAX's spark
+    const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-idea", id: e.id, to: v } });
+    return { lane, said: str(e.fields.words), title: `offers an idea for the next ThinkUp: ${e.title}`, rulings: [rule("TAKE IT", "taken"), rule("NOT NOW", "not-now")] };
+  }
+  if (e.kind === "PARKED" && e.state === "parked") {   // E-94: your talk at a SyncUp, parked for after it
+    const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-parked", id: e.id, to: v } });
+    return { lane, said: str(e.fields.words), title: `parked your talk at ${e.title}`, link: str(e.fields.link), rulings: [rule("SETTLED", "settled"), rule("DROP IT", "dropped")] };
+  }
   return null;
 }
 
@@ -45,6 +53,7 @@ function fading(e: Entry): Omit<Notice, "id" | "standing" | "at"> | null {
   const lane = str(e.fields.lane), words = str(e.fields.words);
   if (e.kind === "PAY") return { lane, title: `was paid ${Number(e.fields.staters)} staters`, said: "", rulings: [] };
   if (e.kind === "SELFREVIEW") return { lane, title: "wrote its self-review", said: words, rulings: [] };
+  if (e.kind === "IDEA" && e.state === "filed") return { lane, title: `filed its idea in the Backlog as ${str(e.fields.ticket)}: ${e.title}`, said: "", rulings: [] };
   // HR's time off design: a Conductor's ruling, and a sick day (never its cause)
   if (e.kind === "AWAY" && (e.state === "approved" || e.state === "declined") && e.history.at(-1)?.by.startsWith("lane:"))
     return { lane, title: `had its time off ${e.state} by ${e.history.at(-1)!.by.slice(5)}, ${str(e.fields.from)} to ${str(e.fields.to)}`, said: "", rulings: [] };

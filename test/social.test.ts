@@ -12,7 +12,7 @@ const refused = (fn: () => unknown, re: RegExp) => assert.throws(fn, (e: Error) 
 test("profiles: their own fields only, checked; a daemon changes each at most once a day", () => {
   let t = Date.now();
   const s = make(() => t);
-  assert.deepEqual(s.profile(PIP), { who: PIP, nickname: "", about: "", likes: [], status: "", cover: null });
+  assert.deepEqual(s.profile(PIP), { who: PIP, handle: null, nickname: "", about: "", likes: [], status: "", cover: null });
   const p = s.setProfile(PIP, { nickname: "  Pip  ", likes: ["tidy diffs", " long walks "], cover: "#AA3300", about: "Proofs before pull requests." });
   assert.deepEqual([p.nickname, p.likes, p.cover], ["Pip", ["tidy diffs", "long walks"], "#aa3300"]);
   refused(() => s.setProfile(PIP, { nickname: "Pipsqueak" }), /once a day/);
@@ -169,4 +169,16 @@ test("the first posts go in through the same rules, once, and only into an empty
   assert.ok(v.posts.filter((p) => p.mark).every((p) => p.about && `lane:${p.about}` !== p.by));
   assert.equal(seed(s), false);
   assert.equal(s.view(YOU).posts.length, v.posts.length);
+});
+
+test("a member deletes their account: everything of theirs comes down, the daemons' stays", () => {
+  const s = make();
+  s.setProfile(YOU, { nickname: "One" });
+  const mine = s.makePost(YOU, { words: "Hello from a person." });
+  const theirs = s.makePost(PIP, { words: "A daemon's own post." });
+  s.asPerson(YOU, { do: "react", on: theirs, face: "glad" }, false);
+  assert.ok(s.forget(YOU) >= 3);
+  assert.equal(s.profile(YOU).nickname, "");
+  refused(() => s.remove(YOU, mine), /Nothing like that/);
+  s.remove(PIP, theirs);   // the daemon's post was still up
 });

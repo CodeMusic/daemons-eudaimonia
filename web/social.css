@@ -65,3 +65,8 @@
 .so-mod { display: block; margin: 6px 0 0 auto; }
 .so-edit label input[type=color] { width: 64px; }
 #social { scroll-margin-top: 120px; }
+/* impulses design: the alerts, the unread ones marked */
+.so-alerts .so-who { padding: 6px 8px; border-radius: 8px; }
+.so-unread { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
+/* HEAR IT: the post or comment being said is lit */
+.so-speaking > .so-bub, .so-post.so-speaking { box-shadow: 0 0 0 2px var(--accent); }

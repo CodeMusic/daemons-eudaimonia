@@ -42,7 +42,8 @@ function row(n) {
   buttons();
   const li = el("li", { class: "pull" }, face(n), el("span", { class: "pull-body grow" },
     el("span", {}, el("b", {}, who(n)), ` ${n.title}`), el("small", { class: "dim" }, ago(n.at)),
-    n.said && el("p", { class: "small notice-said" }, n.said), n.rulings.length ? box : null, error));
+    n.said && el("p", { class: "small notice-said" }, n.said), n.link ? el("a", { class: "small", href: n.link }, "the moment ↗") : null,
+    n.rulings.length ? box : null, error));
   return li;
 }
 /** what the user owes a ruling, for WAITING ON YOU */

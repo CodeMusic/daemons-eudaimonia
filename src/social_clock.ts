@@ -10,9 +10,16 @@
 // gossiped about, befriended, declined -- goes to its mind on the hub as events, so the next thing it does comes out of
 // what the last one met. Friendship is never drawn from a Field, a lane or a reporting line (the user, 2026-12-13).
 // Nights are quiet (01:00 to 07:00 home time). Every word DRAFT.
+//
+// FAMILIES stage 3 (DAEMONS families design, sections 3, 4 and 6): once a day, off duty, each daemon's romantic draws
+// (love.ts): interest in a CLOSE friend, asking by its nature, answering an asking by its own draw, dates and quarrels, a
+// bond fed or fading, wanting to end it. Each step is social.ts's to allow; each lands in the minds as the core's events,
+// and the partner bond goes to the hub with them.
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PICTURE, type Actor, type Face, type Happened, type Social } from "./social.ts";
+import { drawnToStudy, type DaemonStudy } from "./daemon_study.ts";
+import { LOVE, answerChance, askChance, close, cycle, endChance, interestChance, quarrelChance, touches, withdrawChance, type LoveDials } from "./love.ts";
 
 export type Axis = "glad" | "mad" | "sad" | "afraid" | "companionship" | "belonging" | "engagement" | "excitement";
 export type Nature = { O: number; C: number; E: number; A: number; N: number };
@@ -32,8 +39,30 @@ export type ClockDials = {
   picturesADay: number;      // pictures one daemon posts in a day, at most
   gossipChance: number;      // of a post, how often it is about another daemon (A and N bend it)
   ignoredHours: number;      // a post with nothing after this long was ignored
+  betweenTasks: number;      // the chance's share between tasks (on duty, not at work), against off duty's whole
+  mostChance: number;        // the most a tick's chance can be, however strong the impulse
+  workChance: number;        // DAEBOOK: between tasks, of a tick it acts, how often it is ON THE CLOCK (a work post or an endorsement)
+  crowdMost: number;         // DAEBOOK card E: the crowd's "liked" a lane may feel in a day, at most (each glad +0.5, belonging +0.5)
+  studyChance: number;       // the daemon apps 5.3: off duty, of a tick it acts, how often a daemon drawn to study does
 };
-export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12 };
+export const DIALS: ClockDials = { everyMinutes: 30, quietFrom: 1, quietTo: 7, actChance: 0.35, picturesADay: 1, gossipChance: 0.12, ignoredHours: 12,
+                                   betweenTasks: 0.5, mostChance: 0.9, workChance: 0.3, crowdMost: 6, studyChance: 0.25 };
+
+/** where a lane's daemon is, for SOCIAL (impulses design, section 2): at work it focuses, between tasks or off duty it may look */
+export type Duty = "work" | "between" | "off";
+export function dutyOf(hrOn: boolean, companyOn: boolean, presence: string | null): Duty {
+  if (!hrOn || !companyOn) return "off";
+  return presence === "working" ? "work" : "between";
+}
+/** the pull to look (section 3): outgoing, restless, lonely, and alerts waiting */
+export function impulse(m: Mind, unread: number): number {
+  return Math.max(0, 1 + m.nature.E / 20 + m.restless / 20 + Math.max(0, -m.mood.companionship) / 20 + Math.min(unread, 5) / 10);
+}
+/** a tick's chance that a daemon acts */
+export function chanceOf(d: ClockDials, m: Mind, unread: number, duty: Duty): number {
+  if (duty === "work") return 0;
+  return Math.min(d.mostChance, d.actChance * impulse(m, unread) * (duty === "between" ? d.betweenTasks : 1));
+}
 
 const AXES: Axis[] = ["glad", "mad", "sad", "afraid", "companionship", "belonging", "engagement", "excitement"];
 const QUIET: Mind = { nature: { O: 0, C: 0, E: 0, A: 0, N: 0 }, mood: Object.fromEntries(AXES.map((a) => [a, 0])) as Record<Axis, number>,
@@ -139,17 +168,20 @@ export function accepts(m: Mind, fromPerson: boolean, r: number): boolean {
 }
 
 /** the line a post's words are asked with (words to a model, never shown) */
-export function postAsk(d: LaneDaemon, m: Mind, o: { topic: string; mark: string | null; aboutName: string | null; picture: boolean; place: string | null }): { how: string; about: string } {
+export function postAsk(d: LaneDaemon, m: Mind, o: { topic: string; mark: string | null; aboutName: string | null; picture: boolean; place: string | null;
+                                                     friends?: { handle: string; name: string }[] }): { how: string; about: string } {
   const feel = AXES.filter((a) => Math.abs(m.mood[a]) >= 3).map((a) => `${a} ${m.mood[a] > 0 ? "high" : "low"}`).join(", ") || "even";
   const how = "Write ONE short post for a social feed, as yourself, off work. One to three sentences, plain words, no hashtags, no " +
     "emoji, no quotation marks around it. Never write the word 'demon'." +
     (o.mark === "HEARD" ? ` It passes on something you HEARD about ${o.aboutName}: say plainly that you heard it, kindly, never cruel, nothing private.` : "") +
     (o.mark === "TAKE" ? ` It is your own opinion about ${o.aboutName}: say it is your take, kindly.` : "") +
+    (o.friends?.length && !o.mark ? " If a friend belongs in it, you may name them by their handle, written exactly as given (like @name)." : "") +
     (o.picture ? " Then, on a line of its own beginning 'PICTURE:', one sentence describing the picture you post with it." : "");
   const about = [`You are ${d.name}. Your mood just now: ${feel}.`,
                  m.thought ? `On your mind: ${m.thought.why}.` : "",
                  m.causes.length ? `Lately: ${m.causes.map((c) => c.why).join("; ")}.` : "",
                  o.place ? `You are on a trip, at ${o.place}.` : "",
+                 o.friends?.length && !o.mark ? `Your friends here: ${o.friends.slice(0, 6).map((f) => `@${f.handle} (${f.name})`).join(", ")}.` : "",
                  `Write about: ${o.topic}.`].filter(Boolean).join("\n");
   return { how, about };
 }
@@ -183,8 +215,12 @@ export function feelings(h: Happened, since: number, now: number, seen: { friend
   }
   for (const c of h.comments) if (c.made >= since) {
     const on = posts.get(c.on);
-    if (on && on.by !== c.by) to(on.by, { kind: "commented-kind", at: c.made });
+    if (on && on.by !== c.by && !c.tags.includes(on.by)) to(on.by, { kind: "commented-kind", at: c.made });
   }
+  // a tag (impulses design, section 6): a person's is felt as their liking, a daemon's as a kind word, each with who
+  for (const t of [...h.posts.filter((p) => !p.gone), ...h.comments]) if (t.made >= since)
+    for (const who of t.tags) if (who !== t.by)
+      to(who, isPerson(t.by) ? { kind: "liked-by-user", at: t.made, why: `@${name(t.by)} tagged me` } : { kind: "commented-kind", at: t.made, why: `@${name(t.by)} tagged me` });
   for (const f of h.friends) {
     const was = seen.friends.get(f.id);
     seen.friends.set(f.id, f.state);
@@ -205,12 +241,6 @@ export function feelings(h: Happened, since: number, now: number, seen: { friend
   return out;
 }
 
-/** who is off duty: everyone, outside THE COMPANY's hours or when the DUTY toggle sends them home (hours.ts); inside them,
- *  a lane whose own HR shift or time off says so (company_log.ts available()). A lane not named is on. */
-export function offDuty(company: { on: boolean }, lanes: Record<string, { on: boolean }>, all: string[]): Record<string, { on: boolean }> {
-  return Object.fromEntries(all.map((l) => [l, { on: company.on && (lanes[l]?.on ?? true) }]));
-}
-
 export type CheckIn = "SOD" | "EOD";
 /** the chance a daemon posts at the start or end of the working day (the user, 2026-12-13: "a prob grid, where it is likely
  *  it will, but it is still their choice"). Likely for everyone; outgoing, engaged or restless daemons more so, a low one less. */
@@ -226,13 +256,28 @@ export function homeHour(at: number, zone: string): number {
   const h = new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", hour: "2-digit" }).format(at);
   return Number(h) % 24;
 }
+/** the day at home, YYYY-MM-DD */
+export const homeDay = (at: number, zone: string): string => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(at);
 export const quiet = (hour: number, d: ClockDials) => d.quietFrom <= d.quietTo ? hour >= d.quietFrom && hour < d.quietTo : hour >= d.quietFrom || hour < d.quietTo;
+
+/** what the clock reads of ON THE CLOCK's record (worklife.ts) */
+export type WorkRecord = {
+  colleagues(lane: string): string[];
+  endorsable(from: string, already: (to: string, evidence: string) => boolean): { to: string; evidence: string; what: string }[];
+  milestones(): { lane: string | null; at: string; words: string; kind: string }[];
+};
+/** the crowd's reactions over a day as "liked" events (card E: log-scaled, capped): `log2(1 + n)`, at most `most` */
+export const crowdLiked = (n: number, most = 6) => (n <= 0 ? 0 : Math.min(most, Math.floor(Math.log2(1 + n))));
 
 export type ClockOptions = {
   social: Social;
   daemons(): LaneDaemon[];
   /** which lanes are on duty (company_log.ts available()); an absent lane is on */
   off(): Record<string, { on: boolean }>;
+  /** whether THE COMPANY is at work now: its working hours and the DUTY toggle (hours.ts); absent: always */
+  company?: () => boolean;
+  /** where a lane's agent is (presence.ts): "working" is at a task; absent: never at work */
+  presence?: (lane: string) => string | null;
   /** the hub (null: no words, no pictures, no mind -- the clock only reacts and answers, from a quiet mind) */
   ask: Ask | null;
   /** HR's bank and time away (company_log.ts); absent: no buying, no trips */
@@ -241,6 +286,18 @@ export type ClockOptions = {
   pictures: string;
   zone: string;
   dials?: Partial<ClockDials>;
+  /** E-108: a kind word a lane's daemon got at work lately (RESONANCE's SOLOS), which it may post about once */
+  kudos?: ((lane: string) => string | null) | null;
+  /** DAEBOOK stage 3: ON THE CLOCK's record (worklife.ts): what a daemon may post about at work, and endorse a colleague for */
+  work?: WorkRecord | null;
+  /** DAEBOOK card E: the crowd's reactions (visitors in the app) to each lane's things since a time, felt lightly */
+  crowd?: ((since: number) => Map<string, number>) | null;
+  /** THE MAP (places.ts): the game's towns, where a trip goes; absent: anywhere the daemon says */
+  places?: { towns(): string[]; match(words: string | null | undefined): { name: string } | null } | null;
+  /** the daemon apps 5.3: CALLOW SCHOOL's house course, taken off duty by a daemon drawn to it (daemon_study.ts) */
+  study?: DaemonStudy | null;
+  /** FAMILIES stage 3: the romantic draws' dials (love.ts) */
+  love?: Partial<LoveDials>;
   now?: () => number;
   seed?: number;
   say?: (line: string) => void;
@@ -256,12 +313,25 @@ export class SocialClock {
   private readonly painted = new Map<string, number[]>();   // lane -> when it posted a picture
   private readonly checked = new Map<string, string>();     // away id -> the last day it checked in (or "back")
   private running = false;
+  private readonly told = new Set<string>();                // E-108: the SOLOS already posted about
+  private readonly crowdFelt = new Map<string, number[]>(); // DAEBOOK card E: lane -> when each crowd "liked" was felt
+  /** DAEBOOK's EXPERIMENT: each lane's mind as the clock last read it from the hub (its moods, for the mood weather) */
+  readonly lastMinds = new Map<string, Mind>();
+  // FAMILIES stage 3: what the draws remember between days (lost on a restart, and then simply drawn again)
+  private readonly l: LoveDials;
+  private readonly sparks = new Map<string, { to: string; at: number }>();   // lane -> the CLOSE friend it feels interest in
+  private readonly loved = new Map<string, string>();                        // lane -> the home day its draws were made
+  private readonly fed = new Map<string, number>();                          // relation -> when its bond was last fed
+  private readonly low = new Map<string, number>();                          // relation -> since when its bond has run low
+  private readonly quarrels = new Set<string>();                             // relations with a quarrel not made up
+  private readonly toldBond = new Map<string, number>();                        // lane -> the partner bond its mind was last told
 
   constructor(o: ClockOptions) {
-    this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now;
+    this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now; this.l = { ...LOVE, ...(o.love ?? {}) };
     this.rnd = draw(o.seed ?? (Date.now() & 0xffffffff)); this.since = this.now();
   }
   get dials(): ClockDials { return { ...this.d }; }
+  get loveDials(): LoveDials { return { ...this.l }; }
 
   private async hub(method: string, path: string, body: unknown, ms: number): Promise<any> {
     if (!this.o.ask) return null;
@@ -270,13 +340,18 @@ export class SocialClock {
       return r.ok ? await r.json() : null;
     } catch { return null; }
   }
-  private async mind(d: LaneDaemon, events: MindEvent[] = []): Promise<Mind> {
-    const r = events.length ? await this.hub("POST", `/api/mind/lane/${d.lane}`, { species: d.species, events }, 15_000)
+  private async mind(d: LaneDaemon, events: MindEvent[] = [], bonds?: { partner: number }): Promise<Mind> {
+    const r = events.length || bonds ? await this.hub("POST", `/api/mind/lane/${d.lane}`, { species: d.species, events, ...(bonds ? { bonds } : {}) }, 15_000)
                             : await this.hub("GET", `/api/mind/lane/${d.lane}?species=${d.species}`, null, 15_000);
-    return r?.state ? mindOf(r.state) : QUIET;
+    if (!r?.state) return QUIET;
+    const m = mindOf(r.state);
+    this.lastMinds.set(d.lane, m);
+    return m;
   }
-  private async words(d: LaneDaemon, how: string, about: string, tokens: number): Promise<string | null> {
-    const r = await this.hub("POST", "/api/ai/say", { species: d.species, nickname: d.name, how, about, tokens, patient: true }, 120_000);
+  private async words(d: LaneDaemon, how: string, about: string, tokens: number, side: "life" | "work" = "life"): Promise<string | null> {
+    // ON THE CLOCK the hub puts on the daemon's work mask (companion psyche/mask.ts): the same mind, leaning to its C and A
+    const r = await this.hub("POST", "/api/ai/say", { species: d.species, nickname: d.name, how, about, tokens, patient: true,
+                                                      ...(side === "work" ? { side, lane: d.lane } : {}) }, 120_000);
     return typeof r?.answer === "string" && r.answer.trim() ? r.answer.trim() : null;
   }
   /** a picture, asked of the hub and fetched once painted; its id, or null */
@@ -341,22 +416,151 @@ export class SocialClock {
       // 1. the feed feels back
       const felt = feelings(this.o.social.happened(), this.since, now, this.seen, this.d.ignoredHours);
       this.since = now;
+      // DAEBOOK card E: the crowd outside the house, felt lightly -- a day's reactions as log2(1 + n) "liked", capped a day
+      if (this.o.crowd) for (const [lane, n] of this.o.crowd(now - DAY)) {
+        const had = (this.crowdFelt.get(lane) ?? []).filter((t) => now - t < DAY), owed = crowdLiked(n, this.d.crowdMost) - had.length;
+        if (owed <= 0) continue;
+        const events = Array.from({ length: owed }, () => ({ kind: "liked", at: now, why: "people outside the house liked what I posted" }));
+        felt.set(lane, [...(felt.get(lane) ?? []), ...events]);
+        this.crowdFelt.set(lane, [...had, ...events.map(() => now)]);
+      }
       const minds = new Map<string, Mind>();
       for (const [lane, events] of felt) { const d = byLane.get(lane); if (d) minds.set(lane, await this.mind(d, events)); }
       // 2. the night is quiet
       if (quiet(homeHour(now, this.o.zone), this.d)) return did;
-      // 3. each daemon off duty, in a drawn order
-      const off = this.o.off();
-      const out = daemons.filter((d) => off[d.lane] && !off[d.lane].on).sort(() => this.rnd() - 0.5);
+      // 3. each daemon not at work (between tasks, or off duty), in a drawn order (impulses design, sections 2 and 3)
+      const off = this.o.off(), companyOn = this.o.company?.() ?? true;
+      const duty = (d: LaneDaemon) => dutyOf(off[d.lane]?.on ?? true, companyOn, this.o.presence?.(d.lane) ?? null);
+      const out = daemons.filter((d) => duty(d) !== "work").sort(() => this.rnd() - 0.5);
+      // FAMILIES stage 3: once a day, off duty only, the romantic draws; their events and bonds reach the minds after
+      const owed = new Map<string, MindEvent[]>();
+      for (const d of out) if (duty(d) === "off" && this.loved.get(d.lane) !== homeDay(now, this.o.zone)) {
+        this.loved.set(d.lane, homeDay(now, this.o.zone));
+        const m = minds.get(d.lane) ?? await this.mind(d);
+        minds.set(d.lane, m);
+        did.push(...(await this.love(d, m, owed, byLane).catch((e) => [`could not (${(e as Error).message})`])).map((x) => `${d.lane}: ${x}`));
+      }
+      const bonds = new Map(this.o.social.family().relations.filter((r) => r.stage !== "ended").flatMap((r) => [[r.a, r.bond], [r.b, r.bond]] as const));
+      for (const d of daemons) {
+        const partner = bonds.get(`lane:${d.lane}`) ?? 0, events = owed.get(d.lane) ?? [], changed = partner !== (this.toldBond.get(d.lane) ?? 0);
+        if (!events.length && !changed) continue;
+        this.toldBond.set(d.lane, partner);
+        minds.set(d.lane, await this.mind(d, events, changed ? { partner } : undefined));
+      }
       for (const d of out) {
         const m = minds.get(d.lane) ?? await this.mind(d);
-        const chance = this.d.actChance * (1 + m.nature.E / 20 + m.restless / 20);
-        if (this.rnd() >= chance) continue;
-        const what = await this.act(d, m).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
+        const unread = this.o.social.inbox(`lane:${d.lane}`).unread;
+        if (this.rnd() >= chanceOf(this.d, m, unread, duty(d))) continue;
+        if (unread) this.o.social.markSeen(`lane:${d.lane}`);   // it looked: its alerts are read
+        // DAEBOOK: between tasks it may be ON THE CLOCK instead (a work post, or an endorsement on evidence); never off duty
+        // the daemon apps 5.3: off duty, a daemon drawn to study may study instead (and post OFF THE CLOCK how it went)
+        if (duty(d) === "off" && this.o.study && this.o.ask && drawnToStudy(m) && this.rnd() < this.d.studyChance) {
+          const studied = await this.studied(d).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not study (${(e as Error).message})`); return null; });
+          if (studied) { did.push(`${d.lane}: ${studied}`); continue; }
+        }
+        const atWork = duty(d) === "between" && !!this.o.work && !!this.o.ask && this.rnd() < this.d.workChance;
+        const what = await (atWork ? this.workAct(d, m) : this.act(d, m)).catch((e) => { this.o.say?.(`SOCIAL: ${d.lane} could not (${(e as Error).message})`); return null; });
         if (what) did.push(`${d.lane}: ${what}`);
       }
       return did;
     } finally { this.running = false; }
+  }
+
+  /** FAMILIES stage 3: one daemon's day of romantic draws (love.ts). Code draws; social.ts allows or refuses each step;
+   *  the events are left in `owed` for each mind. Never a person, a child or family: social.ts refuses those */
+  private async love(d: LaneDaemon, m: Mind, owed: Map<string, MindEvent[]>, byLane: Map<string, LaneDaemon>): Promise<string[]> {
+    const s = this.o.social, L = this.l, me = `lane:${d.lane}`, now = this.now(), did: string[] = [];
+    const feel = (who: string, kind: string, why?: string) => {
+      if (who.startsWith("lane:")) owed.set(who.slice(5), [...(owed.get(who.slice(5)) ?? []), { kind, at: now, ...(why ? { why } : {}) }]);
+    };
+    const name = (a: string) => byLane.get(a.slice(5))?.name ?? a.replace(/^\w+:/, "");
+    const theirs = async (a: string): Promise<Mind> => {
+      const x = byLane.get(a.slice(5));
+      return this.lastMinds.get(a.slice(5)) ?? (x ? await this.mind(x) : QUIET);
+    };
+    const f = s.family(), h = s.happened();
+    const tried = (fn: () => void) => { try { fn(); return true; } catch { return false; } };
+    // 1. an asking waiting on it: answered by its own draw (consent: every step, each mind alone)
+    for (const c of f.courts.filter((x) => x.state === "asked" && x.to === me)) {
+      const them = await theirs(c.from), rel = f.relations.find((r) => r.stage !== "ended" && [r.a, r.b].includes(me) && [r.a, r.b].includes(c.from));
+      const yes = this.rnd() < answerChance(m, them.nature, { interested: this.sparks.get(d.lane)?.to === c.from, step: c.step, bond: rel?.bond ?? 0 });
+      if (!tried(() => s.courtAnswer(me, c.id, yes))) continue;
+      if (!yes) { feel(c.from, "asked-no", `${name(me)} said no`); feel(me, "said-no", `I said no to ${name(c.from)}`); did.push(`said no to ${c.from} (${c.step})`); continue; }
+      if (c.step === "seeing") {
+        this.sparks.delete(d.lane); this.sparks.delete(c.from.slice(5));
+        feel(c.from, "asked-yes", `${name(me)} said yes`); feel(me, "date", `a first date with ${name(c.from)}`);
+      } else for (const [a, b] of [[me, c.from], [c.from, me]]) feel(a, c.step === "home" ? "home" : "partnered", c.step === "home" ? `a home with ${name(b)}` : `partners with ${name(b)}`);
+      did.push(`said yes to ${c.from} (${c.step})`);
+    }
+    // 2. its own asking, waiting: a high-N asker may take it back
+    const pending = f.courts.find((c) => c.state === "asked" && c.from === me);
+    if (pending && now - pending.since >= DAY && this.rnd() < withdrawChance(m) && tried(() => s.part(me, pending.to))) did.push(`took back asking ${pending.to}`);
+    const rel = s.family().relations.find((r) => r.stage !== "ended" && (r.a === me || r.b === me));
+    if (rel) {
+      // 3. a couple: a date, or a quarrel; the bond fed, worn, or fading a point a cycle with nothing; the next step; an ending
+      const other = rel.a === me ? rel.b : rel.a;
+      let bond = rel.bond, fedAt = this.fed.get(rel.id) ?? now;
+      const t = touches(h, me, other, now - DAY);
+      if (t.ab + t.ba > 0) fedAt = now;
+      if (this.rnd() < L.dateChance * (this.quarrels.has(rel.id) ? 2 : 1)) {
+        const up = this.quarrels.delete(rel.id);
+        bond += 1; fedAt = now;
+        for (const [a, b] of [[me, other], [other, me]]) feel(a, up ? "made-up" : "date", up ? `${name(b)} and I made up` : `a date with ${name(b)}`);
+        did.push(`${up ? "made up with" : "a date with"} ${other}`);
+      } else if (this.rnd() < quarrelChance(m, L)) {
+        bond -= 1; this.quarrels.add(rel.id);
+        for (const [a, b] of [[me, other], [other, me]]) feel(a, "quarrel", `a quarrel with ${name(b)}`);
+        did.push(`a quarrel with ${other}`);
+      }
+      if (now - fedAt >= cycle(L)) { bond -= 1; fedAt = now; }
+      this.fed.set(rel.id, fedAt);
+      bond = Math.max(0, Math.min(10, bond));
+      if (bond !== rel.bond) s.setBond(rel.id, bond);
+      if (bond < L.endBond) this.low.set(rel.id, this.low.get(rel.id) ?? now); else this.low.delete(rel.id);
+      if (this.rnd() < endChance(m, bond, now - (this.low.get(rel.id) ?? now), L) && tried(() => s.part(me, other))) {
+        for (const [a, b] of [[me, other], [other, me]]) feel(a, "breakup", `${name(b)} and I broke up`);
+        this.fed.delete(rel.id); this.low.delete(rel.id); this.quarrels.delete(rel.id);
+        return [...did, `ended it with ${other}`];
+      }
+      const rich = (a: string) => !this.o.money || this.o.money.bank(a.slice(5)).balance >= L.homeRent;
+      const next = rel.stage === "seeing" && now - rel.since >= L.seeingCycles * cycle(L) ? "partners"
+        : rel.stage === "partners" && now - rel.since >= L.partnersCycles * cycle(L) && rich(me) && rich(other) ? "home" : null;
+      if (next && bond >= 5 && !pending && this.rnd() < askChance(m, L) && tried(() => s.court(me, other, next))) did.push(`asked ${other}: ${next}`);
+      return did;
+    }
+    // 4. no one yet: interest in a CLOSE friend (never the org chart), and in time, asking
+    const spark = this.sparks.get(d.lane);
+    if (spark) {
+      if (now - spark.at >= 2 * cycle(L)) this.sparks.delete(d.lane);   // never asked: it fades, as a cause does
+      else if (!pending && this.rnd() < askChance(m, L)) {
+        if (tried(() => s.court(me, spark.to, "seeing"))) did.push(`asked ${spark.to} out`); else this.sparks.delete(d.lane);
+      }
+      return did;
+    }
+    const healing = f.relations.some((r) => r.stage === "ended" && (r.a === me || r.b === me) && now - r.since < L.healCycles * cycle(L));
+    const friends = s.friendsOf(me).filter((a) => a.startsWith("lane:") && byLane.has(a.slice(5)) && !s.kin(me, a) && close(h, me, a, now, L));
+    for (const a of friends.sort(() => this.rnd() - 0.5)) {
+      const taken = s.family().relations.some((r) => r.stage !== "ended" && (r.a === a || r.b === a));
+      const noes = f.courts.filter((c) => c.from === me && c.to === a && c.state === "no").length;
+      if (this.rnd() >= interestChance(m, (await theirs(a)).nature, { taken, healing, noes }, L)) continue;
+      this.sparks.set(d.lane, { to: a, at: now });
+      feel(me, "interest", `I keep thinking about ${name(a)}`);
+      did.push(`felt interest in ${a}`);
+      break;
+    }
+    return did;
+  }
+
+  /** a step of CALLOW SCHOOL's house course; the exam is answered by the daemon's own thinker, and news is posted */
+  private async studied(d: LaneDaemon): Promise<string | null> {
+    const step = await this.o.study!.step(d.lane, (how, about) => this.words(d, how, about, 400));
+    if (!step) return null;
+    if (step.news) {
+      const said = await this.words(d, "Write ONE short social post about this, as yourself, off work: one or two sentences, plain words, " +
+        "no hashtags, no emoji, no quotation marks. Never write the word 'demon'.", step.news, 100);
+      if (said) this.o.social.makePost(`lane:${d.lane}`, { words: readPost(said).words.slice(0, 900) || "…" });
+    }
+    return step.did;
   }
 
   private async act(d: LaneDaemon, m: Mind): Promise<string | null> {
@@ -425,11 +629,18 @@ export class SocialClock {
         const mark = gossip ? (this.rnd() < 0.5 ? "HEARD" : "TAKE") : null;
         const about = gossip ? others[Math.floor(this.rnd() * others.length)] : null;
         const likes = s.profile(me).likes;
-        const topic = about ? `${about.name}, from the ${about.lane} lane` : m.thought ? m.thought.why
+        const kind = !about ? this.o.kudos?.(d.lane) ?? null : null;   // E-108: a SOLO, posted about once, if it likes
+        const proud = !!kind && !this.told.has(`${d.lane}:${kind}`) && this.rnd() < 0.5;
+        if (proud) this.told.add(`${d.lane}:${kind}`);
+        const topic = proud ? `a kind word you were given at work this week: ${kind}` : about ? `${about.name}, from the ${about.lane} lane` : m.thought ? m.thought.why
           : likes.length && this.rnd() < 0.6 ? likes[Math.floor(this.rnd() * likes.length)] : "something small from your day away from work";
         const today = (this.painted.get(d.lane) ?? []).filter((t) => now - t < DAY);
         const picture = !mark && today.length < this.d.picturesADay && this.rnd() < 0.3 + m.nature.O / 40;
-        const ask = postAsk(d, m, { topic, mark, aboutName: about?.name ?? null, picture, place: null });
+        const handles = [...friends].filter((a) => a.startsWith("lane:")).flatMap((a) => {
+          const h = s.profile(a).handle, x = this.o.daemons().find((y) => `lane:${y.lane}` === a);
+          return h && x ? [{ handle: h, name: x.name }] : [];
+        });
+        const ask = postAsk(d, m, { topic, mark, aboutName: about?.name ?? null, picture, place: null, friends: handles });
         const said = await this.words(d, ask.how, ask.about, picture ? 200 : 140);
         if (!said) return null;
         const post = readPost(said);
@@ -461,6 +672,33 @@ export class SocialClock {
     }
   }
 
+  /** ON THE CLOCK (DAEBOOK stage 3): an endorsement of a colleague, on evidence the record holds, or one work post a day.
+   *  What it is about and what it stands on are code's; the words are the daemon's, in its work mask */
+  private async workAct(d: LaneDaemon, m: Mind): Promise<string | null> {
+    const me = `lane:${d.lane}`, s = this.o.social, w = this.o.work!, now = this.now();
+    const already = (to: string, ev: string) => s.endorsements(`lane:${to}`).some((e) => e.by === me && e.evidence === ev);
+    const can = w.endorsable(d.lane, already).filter((x) => this.o.daemons().some((y) => y.lane === x.to));
+    const NO = "Plain words, no hashtags, no emoji, no quotation marks. Never write the word 'demon'.";
+    if (can.length && this.rnd() < 0.35 + m.nature.A / 40) {
+      const x = can[Math.floor(this.rnd() * Math.min(can.length, 5))], name = this.o.daemons().find((y) => y.lane === x.to)!.name;
+      const said = await this.words(d, `You are at work. Write ONE or two sentences endorsing a colleague, ${name}, for what they did. Say what it ` +
+        `meant to you or the team, in your own way. ${NO}`, `What they did: ${x.what.slice(0, 400)}`, 100, "work");
+      if (!said) return null;
+      const id = s.endorse(me, { to: `lane:${x.to}`, for: x.what.replace(/\s+/g, " ").slice(0, 60), words: readPost(said).words.slice(0, 400), evidence: x.evidence });
+      return `endorsed ${x.to} (${id})`;
+    }
+    const mine = w.milestones().filter((x) => x.lane === d.lane && now - Date.parse(x.at) < 7 * DAY);
+    const mates = w.colleagues(d.lane).flatMap((l) => { const h = s.profile(`lane:${l}`).handle; return h ? [`@${h}`] : []; });
+    const topic = mine.length && this.rnd() < 0.6 ? `something you did at work this week: ${mine[0].words}`
+      : mates.length && this.rnd() < 0.5 ? `thanks to a colleague (${mates[Math.floor(this.rnd() * mates.length)]}) for something they helped with`
+      : "one thing you learned at work this week";
+    const said = await this.words(d, `You are at work, between tasks, writing a short post for your colleagues: one to three sentences about ${topic}. ` +
+      `If you thank a colleague, write their @handle as given. Nothing private: no pay, no reviews, nobody's time off. ${NO}`, `Your colleagues: ${mates.join(" ") || "none yet"}`, 120, "work");
+    if (!said) return null;
+    const id = s.makePost(me, { words: readPost(said).words.slice(0, 1200) || "Back to it.", side: "work" });
+    return `posted ON THE CLOCK ${id}`;
+  }
+
   /** a trip, if one is due: booked (where, and its SPEND for the AWAY), a check-in a day while away, a post on the way home */
   private async trip(d: LaneDaemon, m: Mind): Promise<string | null> {
     const money = this.o.money!, s = this.o.social, me = `lane:${d.lane}`, now = this.now();
@@ -471,12 +709,15 @@ export class SocialClock {
     if (ahead) {
       const b = tripBand(money.bank(d.lane).balance);
       if (!b) return null;
+      const towns = this.o.places?.towns() ?? [];
       const said = await this.words(d, "You have time off from work coming, " + `${ahead.from} to ${ahead.to}, and you are booking a trip. ` +
-        "Answer in exactly four lines: " + (ahead.where ? `'PLACE: ${ahead.where}'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
+        "Answer in exactly four lines: " + (ahead.where ? `'PLACE: ${ahead.where}'`
+          : towns.length ? `'PLACE: <one of these towns, as written: ${towns.join(", ")}>'` : "'PLACE: <a place of your own choosing, a few words, invented or real>'") +
         `, 'PRICE: <a whole number of staters from ${b.lo} to ${b.hi}>', 'POST: <one or two sentences for your social feed, plain words, no ` +
         "hashtags, no emoji>', 'PICTURE: <one sentence: the place>'. Never write the word 'demon'.", postAsk(d, m, { topic: "your trip", mark: null, aboutName: null, picture: false, place: null }).about, 200);
       const r = said ? readBuy(said) : null;
-      const place = ahead.where ?? r?.place;
+      // THE MAP: a trip goes to one of the game's towns, so it can be pinned there; the model's town, or one drawn for it
+      const place = ahead.where ?? (towns.length ? (this.o.places!.match(r?.place)?.name ?? towns[Math.floor(this.rnd() * towns.length)]) : r?.place);
       if (!r || !place || !r.post) return null;
       const price = Math.max(b.lo, Math.min(b.hi, r.price ?? b.lo));
       if (!money.spend(d.lane, price, `a trip to ${place}`, `social:trip:${ahead.id}`, ahead.id)) return null;

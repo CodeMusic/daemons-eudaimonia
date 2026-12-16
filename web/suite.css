@@ -1,0 +1,41 @@
+/* THE d-SUITE's button and panel (suite.js). Its own file, as spot.js styles its own: some pages load no style.css. */
+/* THE HIVE (the user, 2026-12-14): the button is one hexagon, and each app a hexagon cell, PRAXIS's orb the heart.
+   Rows of three, every other row set half a cell over, so the cells nest. */
+.suite-open { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px;
+  border: 1px solid #2be66e88; background: #07140c; cursor: pointer; box-shadow: 0 0 10px #2be66e33; }
+.suite-open i, .suite-open b { grid-area: 1 / 1; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.suite-open i { width: 22px; height: 25px; background: #8ff0b4; }
+.suite-open b { width: 16px; height: 18.5px; background: radial-gradient(circle at 50% 45%, #c8ffdc, #0f3a22 70%); }
+.suite-open:hover, .suite-open:focus-visible, .suite-open[aria-expanded="true"] { box-shadow: 0 0 18px #2be66e99; outline: none; border-color: #c8ffdc; }
+.suite-open.corner { position: fixed; top: 10px; right: 12px; z-index: 50; }
+.suite-panel { position: fixed; z-index: 60; width: min(380px, calc(100vw - 16px)); box-sizing: border-box; padding: 16px; border-radius: 16px;
+  background: #11161d; color: #ece7da; border: 1px solid #3a4150; box-shadow: 0 18px 50px #000a; font: 14px/1.35 system-ui, sans-serif; }
+.suite-panel[hidden] { display: none; }
+.suite-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; letter-spacing: .12em; }
+.suite-head a, .suite-foot a { color: #8ff0b4; text-decoration: none; }
+.suite-who { color: #a8a49a; font-size: 12px; letter-spacing: .04em; }
+.suite-grid { --s: 96px; --g: 6px; display: grid; grid-template-columns: repeat(3, var(--s)); column-gap: var(--g);
+  justify-content: center; padding-bottom: calc(var(--s) * .29); }
+.suite-tile { position: relative; box-sizing: border-box; width: var(--s); height: calc(var(--s) * 1.1547);
+  margin-bottom: calc(var(--g) * .866 - var(--s) * .2887);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #3a4150;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 12%;
+  color: inherit; text-decoration: none; text-align: center; transition: background .15s; }
+.suite-tile::before { content: ""; position: absolute; inset: 2px; clip-path: inherit; background: #1b222c; z-index: 0; }
+.suite-tile > * { position: relative; z-index: 1; }
+.suite-grid > :nth-child(6n+1), .suite-grid > :nth-child(6n+2), .suite-grid > :nth-child(6n+3) { transform: translateX(calc((var(--s) + var(--g)) * -.25)); }
+.suite-grid > :nth-child(6n+4), .suite-grid > :nth-child(6n+5), .suite-grid > :nth-child(6n+6) { transform: translateX(calc((var(--s) + var(--g)) * .25)); }
+a.suite-tile:hover, a.suite-tile:focus-visible { background: #2be66e; outline: none; }
+a.suite-tile:hover::before, a.suite-tile:focus-visible::before { background: #14243a; }
+.suite-tile img { image-rendering: pixelated; border-radius: 8px; background: #0b0f14; width: 32px; height: 32px; }
+.suite-tile b { font-size: 9px; letter-spacing: .05em; line-height: 1.15; }
+.suite-tile > span:not(.suite-orb) { display: none; }
+.suite-tile.locked img, .suite-tile.soon img { opacity: .55; filter: grayscale(.6); }
+.suite-tile.locked b::after { content: " \1F512"; font-size: .85em; }
+.suite-tile.orb-tile { background: linear-gradient(135deg, #2be66e, #9a5fd0, #f0c060); }
+.suite-tile.orb-tile::before { background: radial-gradient(circle at 50% 45%, #0f3a22, #11161d 75%); }
+.suite-orb { position: relative; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; border: 2px solid #2be66e;
+  background: radial-gradient(circle at 50% 40%, #0f3a22, #010603 72%); box-shadow: 0 0 14px #2be66e99; }
+.suite-orb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.suite-foot { display: flex; gap: 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #3a4150; font-size: 13px; }
+.suite-note { margin: 10px 0 0; font-size: 11px; color: #8d897f; }

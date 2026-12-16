@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- HELP (the user, 2026-12-13): one search over every page of the wiki, the house words and how the company works.
+     help.js fills it from /api/help (src/help.ts), which reads them where they are kept. For anyone. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HELP · EUDAIMONIA</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/help.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="help">
+<header class="top">
+  <div class="brand">
+    <h1><a href="/">EUDAIMONIA</a></h1>
+    <p class="sub">HELP</p>
+  </div>
+  <nav class="help-back"><a href="/dashboard">THE DASHBOARD</a> · <a href="/home">HOME</a></nav>
+</header>
+<main class="help-main">
+  <form id="help-form" role="search" class="help-search" autocomplete="off">
+    <label class="visually-hidden" for="help-q">Search HELP</label>
+    <input id="help-q" name="q" type="search" placeholder="Search: a word, a page, a question" autofocus spellcheck="false">
+    <div id="help-groups" class="chip-row" role="group" aria-label="Look in"></div>
+  </form>
+  <p id="help-count" class="dim small" aria-live="polite"></p>
+  <ol id="help-results" class="help-results"></ol>
+  <section id="help-browse" aria-label="Everything in HELP"></section>
+  <article id="help-entry" class="panel help-entry" hidden></article>
+</main>
+</body>
+</html>

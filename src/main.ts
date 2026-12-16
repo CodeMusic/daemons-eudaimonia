@@ -34,10 +34,11 @@ import { MetronomeChoices } from "./metronome.ts";   // E-57
 import { Stops } from "./stop.ts";   // E-58
 import { CodeReader, secretsFrom } from "./code.ts";   // E-81
 import { Frm } from "./frm.ts";   // E-27
+import { Help } from "./help.ts";   // HELP
 import { Accounts } from "./accounts.ts";
 import { Avatars } from "./avatars.ts";
 import { Egg, firstEggPassword } from "./egg.ts";
-import { RedmineReader, redmineEnv } from "./redmine.ts";
+import { LANES, RedmineReader, redmineEnv } from "./redmine.ts";
 import { Answers, answersEnv, ticketQuestion } from "./answers.ts";
 import { Speaker } from "./speak.ts";
 import { Releases } from "./releases.ts";
@@ -49,16 +50,36 @@ import { Spaces } from "./spaces.ts";
 import { Tenancies } from "./tenancies.ts";
 import { CompanyLog } from "./company_log.ts";   // E-61
 import { Social } from "./social.ts";   // SOCIAL
-import { offDuty, SocialClock } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)
+import { Drive, type Made } from "./drive.ts";
+import { Sheets } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
+import { CULTURES, charterPage, Commons, readKeel } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
+import { Places } from "./places.ts";   // THE MAP (DAEBOOK)
+import { Decks } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
+import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
+import { OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
+import { Resonance } from "./resonance.ts";   // E-106: RESONANCE
+import { SocialClock, homeHour, pictureBytes, quiet } from "./social_clock.ts";   // SOCIAL stage 4: the engine of the daemons' life away from work
+import { SocialVoices, saidIn } from "./social_voice.ts";   // HEAR IT: posts and comments in their speakers' voices
+import { DaemonStudy } from "./daemon_study.ts";   // the daemon apps 5.3: the daemons learn, in their own time
 import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
-import { Fields } from "./company.ts";
+import { Fields, Reporting, lines } from "./company.ts";
+import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
+import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
+import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
+import { Courses, type Teacher } from "./courses.ts";   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
+import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
+import { SALARIED } from "./hr.ts";
 import { WorkingHours } from "./hours.ts";   // E-88
 import { Sight } from "./sight.ts";   // E-80
 import { Ceremonies } from "./ceremonies.ts";   // E-90
 import { Seen } from "./seen.ts";   // E-90
+import { adhocPy, LiveOneOnes, oneonePy, parallaxPy } from "./oneones.ts";   // E-97, E-98, E-100, E-101
+import { PlanChanges } from "./parallax.ts";   // E-100
+import { Latent } from "./latent.ts";   // E-102
 import { Hr, HrSettings } from "./hr.ts";   // E-65
 import { Tests } from "./tests.ts";   // E-54
 import { laneKeys, Minds } from "./mind.ts";
@@ -84,6 +105,8 @@ const name = (cmd: string, a: string[], pick: (out: string) => string | null) =>
 
 const accounts = new Accounts(join(data, "accounts.json"));
 const avatars = new Avatars(join(COMPANION, "server", "data", "index_cards.json"), DAEMONS);
+// THE MAP (DAEBOOK): the game's region grid, as the companion keeps it (regions.json, C-127)
+const places = Places.read(join(COMPANION, "server", "data", "regions.json"));
 if (await accounts.open()) say("the first account is admin, its password admin: sign in from this Mac or the tailnet and change it");
 if (!avatars.count) say(`no daemons to pick from: the companion's INDEX cards are not at ${COMPANION}/server/data/index_cards.json`);
 
@@ -185,7 +208,42 @@ const notices = new Notices({ log: companyLog, file: join(data, "notices.json") 
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
 sodb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
-const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }));
+const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }), {
+  // a lane's daemon's own name, for its @handle (impulses design, section 5)
+  names: (who) => { const id = who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) : null; return id == null ? null : avatars.daemon(id)?.name ?? null; },
+  // DAEBOOK: an endorsement stands on evidence ON THE CLOCK's record holds between the two (worklife.ts)
+  evidence: (from, to, ev) => workLife.evidence(from, to, ev),
+  // FAMILIES (DAEMONS families design): a daemon's species, for a child's (one parent's, decided), and how many children
+  // the world may hold (decided, the user, 2026-12-13: at most one a lane)
+  species: (who) => (who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) ?? null : null),
+  cap: () => accounts.agents().size,
+});
+// DOCS (d-Suite stage 3), in a database of its own: the workspace's, signed in only, and given to no replica (docs.ts)
+const wsdb = new DatabaseSync(join(data, "workspace.sqlite"));
+wsdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const docs = new Docs(new px.Praxis(wsdb as unknown as Db, { actor: "eudaimonia" }));
+// THE COMMONS (d-Suite stage 6): the cultures' lines in the workspace's database, a space of their own; THE KEEL read from
+// DAEMONS' FRM/COMMONS.md each time it is asked, so the user's change to it holds at once (commons.ts)
+// 6.3: a dial line is checked by THE DIALS (held by each Field, a value it allows)
+const commons = new Commons(docs.p, { keel: () => readKeel(join(DAEMONS, "FRM", "COMMONS.md")), dial: (d, v) => dials.forField(d, v) });
+// DRIVE: THE HOARD's MANIFOLD files on the hub, by MANIFOLD's own key (made once in THE ENGINE ROOM), never a household key
+const manifoldKey = process.env.HOARD_MANIFOLD_KEY
+  || (existsSync(envFile) ? /^HOARD_MANIFOLD_KEY=(.+)$/m.exec(readFileSync(envFile, "utf8"))?.[1]?.trim() : undefined);
+// d-Suite 4.3: what a daemon makes is read where it was made (drive.ts); a picture from SOCIAL's, a certificate from the school
+const drive = new Drive(docs, { hoard: hub && manifoldKey ? { url: hub.url, key: manifoldKey } : null, made: (source) => {
+  const pic = /^picture:([0-9a-f]{16})$/.exec(source);
+  if (pic) { const bytes = pictureBytes(SOCIAL_PICTURES, pic[1]); return bytes ? { bytes, mime: "image/png" } : null; }
+  const cert = /^certificate:(CS-\d{1,6})$/.exec(source);
+  if (cert) { const c = school.check(cert[1]); return c ? { bytes: Buffer.from(checkPage(c, cert[1])), mime: "text/html; charset=utf-8" } : null; }
+  const charter = /^charter:([a-z0-9-]{1,40})$/.exec(source);   // 6.3: a culture's CHARTER, drawn from its lines as they stand
+  if (charter && CULTURES.some((c) => c.id === charter[1])) {
+    const names = new Map(dials.view().map((d) => [d.id, d.name] as const));
+    return { bytes: Buffer.from(charterPage(commons.charter(charter[1]), (id) => names.get(id) ?? id)), mime: "text/html; charset=utf-8" };
+  }
+  return null;
+} });
+say(drive.kept ? "DRIVE keeps its files on THE HOARD, as MANIFOLD's" : `no DRIVE yet: no HOARD_MANIFOLD_KEY in ${envFile} (THE ENGINE ROOM makes one)`);
+const events = new OwnEvents(docs);
 const SOCIAL_PICTURES = join(data, "social-pictures");
 const exchange = async () => { await takeFromReplica(); await giveToReplica(); };
 void exchange();
@@ -233,21 +291,125 @@ say(hub ? "THE DASHBOARD's daemons speak through the hub: its thinkers and their
 
 // SOCIAL stage 4: THE CLOCK -- every half hour each daemon off duty may answer, react, comment, post or befriend, drawn from
 // its nature and moods on the hub's ONE MIND; the hub writes the words and paints the pictures (social_clock.ts)
+const resonance = new Resonance({ root: DAEMONS });   // E-106: RESONANCE (and E-108's SOLOS for SOCIAL)
+// DAEBOOK (DAEMONS docs/superpowers/specs/2026-12-14-daebook-design.md): ON THE CLOCK's record, read off the company log,
+// the Fields, the reporting line, HR and RESONANCE; and the app's door, its visitors kept in a database of their own
+const reporting = new Reporting(join(data, "reporting.json"));
+const workLife = new WorkLife({
+  lanes: LANES,
+  entries: () => companyLog.view("user").entries,
+  roleOf: (l) => companyLog.role(l),
+  fieldOf: (l) => { const f = companyLog.field(l); return f ? { id: f.id, name: fields.view().find((x) => x.id === f.id)?.name ?? f.name } : null; },
+  lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence()),
+  releases: () => new Releases(egg).list(),
+  solos: () => resonance.solos(),
+  joined: (l) => accounts.list().find((a) => a.kind === "agent" && a.name === l)?.made ?? null,
+  wage: (r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? null,
+  wages: () => SALARIED.map((r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? 0),
+  daysOff: (l) => { const d = companyLog.daysOff(l); return { taken: d.taken, allowance: d.allowance }; },
+  pairs: () => consultPairs,   // colleagues by the record: two lanes that consulted each other (AGENTS TALKING)
+  // the daemon apps, stage 5: CALLOW SCHOOL's record on the work side (read when asked, so the school, made below, is there)
+  school: {
+    certificates: () => school.daemonCertificates(),
+    enrolled: () => school.daemonEnrolments(),
+    taught: () => { const byId = new Map([...accounts.agents()].flatMap(([lane, id]) => (id == null ? [] : [[id, lane] as const])));
+                    return courses.taught().flatMap((t) => { const lane = byId.get(t.teacher); return lane ? [{ lane, at: t.at, id: t.id }] : []; }); },
+    jobs: (l) => { const j = companyLog.job(l); return j ? [{ employer: "CALLOW SCHOOL", post: j.post }] : []; },
+    staffRoom: (l) => { const all = companyLog.staff("callow").flatMap((x) => (x.lane ? [x.lane] : [])); return all.includes(l) ? all : []; },
+  },
+});
+// a consult answered is two colleagues working together; read from the tickets every ten minutes, never per request
+let consultPairs: { a: string; b: string; id: string; what: string }[] = [];
+const readPairs = () => (tickets?.talk ? tickets.talk() : Promise.resolve([])).then((all) => {
+  consultPairs = all.filter((t) => t.from && t.answer).map((t) => ({ a: t.from as string, b: t.to, id: t.key, what: t.title }));
+}).catch(() => {});
+void readPairs();
+setInterval(readPairs, 10 * 60_000).unref();
+// words DAEBOOK refuses from members, kept beside the data and never in this public repository (one a line, # comments)
+const blockedFile = join(data, "daebook-words.txt");
+if (existsSync(blockedFile)) setBlockedWords(readFileSync(blockedFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
+const dbdb = new DatabaseSync(join(data, "daebook.sqlite"));
+dbdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const daebook = new Daebook({ db: dbdb, social, work: workLife });
+// CALLOW SCHOOL (the daemon apps, stage 3): learners' courses and the certificates, in a database of their own, given to
+// no replica; the house course is DAEMONS tools/school_export.py's school/house.json
+const scdb = new DatabaseSync(join(data, "school.sqlite"));
+scdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const schoolPx = new px.Praxis(scdb as unknown as Db, { actor: "eudaimonia" });
+const school = new School(schoolPx, readHouse(new URL("../school/house.json", import.meta.url).pathname));
+// CALLOW SCHOOL stage 4: a member's own course, its teacher asked at the hub (courses.ts). The teachers are the school's own
+// staff and the lanes moonlighting there (company log, stage 2), and the house teacher always
+const dials = new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json"));   // T-786; CALLOW SCHOOL's two read here too
+const dialNumber = (id: string, start: number) => { try { const v = dials.view().find((d) => d.id === id)?.value; return typeof v === "number" ? v : start; } catch { return start; } };
+const lanesDaemon = () => new Map([...accounts.agents()].map(([lane, id]) => [lane, id] as const));
+const courses = new Courses(schoolPx, {
+  house: readHouse(new URL("../school/house.json", import.meta.url).pathname).title,
+  certify: { make: (l, course, mark, teacher) => school.certifyCourse(l, course, mark, teacher), of: (l, course) => school.certificateFor(l, course) },
+  dials: () => ({ coursesAWeek: dialNumber("callow-courses-week", 2), regeneratesADay: dialNumber("callow-regenerates-day", 10) }),
+  teachers: () => {
+    const byLane = lanesDaemon(), out: Teacher[] = [];
+    for (const s of companyLog.staff("callow")) {
+      const id = s.daemon ?? (s.lane ? byLane.get(s.lane) ?? null : null), d = id == null ? null : avatars.daemon(id);
+      if (d && !out.some((x) => x.id === d.id)) out.push({ id: d.id, name: d.name, types: d.types, nature: null, staff: s.daemon != null });
+    }
+    if (!out.some((x) => x.id === HOUSE_TEACHER.id)) out.push({ ...HOUSE_TEACHER, types: avatars.daemon(HOUSE_TEACHER.id)?.types ?? [], nature: null, staff: true });
+    return out;
+  },
+  hub: hub ? async (m, p, b, ms) => {
+    const r = await fetch(hub.url + p, { method: m, body: b === null ? undefined : JSON.stringify(b), signal: AbortSignal.timeout(ms),
+                                         headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } });
+    return r.ok ? r.json() : null;
+  } : null,
+});
+const socialDaemons = () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; });
 const socialClock = new SocialClock({
-  social, pictures: SOCIAL_PICTURES, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
-  daemons: () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; }),
-  // off duty: outside THE COMPANY's hours or sent home by the DUTY toggle (hours.ts), or by the lane's own shift or time off
-  off: () => offDuty(hours.now(), companyLog.available(), [...accounts.agents().keys()]),
+  social, pictures: SOCIAL_PICTURES, places: places.regions.length ? places : null, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
+  daemons: socialDaemons,
+  off: () => companyLog.available(),
+  company: () => hours.now().on,             // THE COMPANY's hours and the DUTY toggle count as off duty too (impulses design, section 2)
+  presence: (lane) => presence.of(lane).state,   // at a task it focuses; between tasks it may look
   money: companyLog,   // HR's bank and time away (PR 30): buying, trips and check-ins
+  kudos: (lane) => resonance.kudos(lane),   // E-108: a SOLO from the LINER NOTES, posted about once
+  work: workLife,   // DAEBOOK stage 3: ON THE CLOCK between tasks, and endorsements on evidence
+  crowd: (since) => daebook.crowdSince(since),   // DAEBOOK card E: the crowd's reactions, felt lightly
+  study: new DaemonStudy(school),   // the daemon apps 5.3: off duty, a daemon drawn to it takes CALLOW SCHOOL's house course
   ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
     headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null,
 });
+// d-Suite 4.3: a sweep, at start and each hour, brings what daemons made into their DRIVEs (once each; drive.ts gather)
+const madeNow = (): Made[] => [
+  ...social.pictures().map((p) => ({ source: `picture:${p.picture}`, maker: `agent:${p.by.slice(5)}`, folder: "", mime: "image/png",
+    name: `SOCIAL ${p.at.slice(0, 10)} ${p.words.replace(/\s+/g, " ").slice(0, 40).trim() || p.picture.slice(0, 6)}.png`,
+    share: { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] } })),
+  ...school.certificates().filter((c) => c.who.startsWith("person:")).map((c) => ({ source: `certificate:${c.number}`, maker: c.who,
+    folder: "CALLOW SCHOOL", mime: "text/html", name: `${c.number} ${c.course}.html`,
+    share: { everyone: false, public: false, actors: [], fields: [], employers: [], editors: [] } })),
+  // 6.3: each culture's CHARTER, a page in THE COMMONS folder that anyone in the company opens
+  ...CULTURES.map((c) => ({ source: `charter:${c.id}`, maker: "eudaimonia", folder: "THE COMMONS", mime: "text/html", name: `${c.name} CHARTER.html`,
+    share: { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] } })),
+];
+const gatherMade = () => { try { const n = drive.gather(madeNow()); if (n) say(`DRIVE: ${n} made thing${n === 1 ? "" : "s"} kept`); } catch (e) { say(`DRIVE's sweep: ${(e as Error).message}`); } };
+setInterval(gatherMade, 60 * 60_000).unref();
+setTimeout(gatherMade, 60_000).unref();
 const socialTick = () => void socialClock.tick().then((did) => { for (const d of did) say(`SOCIAL: ${d}`); }).catch((e) => say(`SOCIAL's clock: ${(e as Error).message}`));
 setInterval(socialTick, socialClock.dials.everyMinutes * 60_000).unref();
 setTimeout(socialTick, 90_000).unref();
 // the start and end of THE COMPANY's day: every daemon gets a check-in, likely to post, its own choice (social_clock.ts)
 setInterval(() => void socialClock.watch(hours.now().on).then((did) => { for (const d of did) say(`SOCIAL: ${d}`); })
   .catch((e) => say(`SOCIAL's check-ins: ${(e as Error).message}`)), 60_000).unref();
+// HEAR IT (card A, the user 2026-12-14: "ahead, and on a tap"): every ten minutes, out of the quiet hours, the newest words
+// of SOCIAL are voiced ahead, a few a round, so most taps play at once
+const socialVoices = new SocialVoices({ dir: join(data, "social-voices"), say, daemons: socialDaemons,
+  ask: hub ? (m, p, b, ms) => fetch(hub.url + p, { method: m, body: b, signal: AbortSignal.timeout(ms),
+    headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } }) : null });
+const voiceAhead = () => {
+  if (quiet(homeHour(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone), socialClock.dials)) return;
+  const newest = (["life", "work"] as const).flatMap((side) => saidIn([social.view("visitor:", { side, most: 10 })]))
+    .sort((a, b) => b.id.localeCompare(a.id));
+  void socialVoices.ahead(newest).catch((e) => say(`HEAR IT: ${(e as Error).message}`));
+};
+setInterval(voiceAhead, 10 * 60_000).unref();
+setTimeout(voiceAhead, 3 * 60_000).unref();
 
 // T-661: THE TIINY IN REDMINE -- the house's model, and the Redmine users who may ask it (by their own keys)
 const model = houseModel();
@@ -278,16 +440,39 @@ const pay = async () => {
 void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
+// DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
+const experiment: ExperimentSource = {
+  lineage: () => commons.lineage(),   // d-Suite 6.9: THE CULTURES
+  lanes: LANES,
+  happened: () => social.happened(),
+  fieldOf: (l) => { const f = companyLog.field(l); return f ? fields.view().find((x) => x.id === f.id)?.name ?? f.name : null; },
+  moods: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, m.mood] as const)),
+  trips: () => companyLog.away().filter((a) => a.state === "approved").map((a) => ({ lane: a.lane, from: a.from, to: a.to, where: a.where })),
+  bank: (l) => companyLog.bank(l),
+};
 // E-24: the private files Syncthing keeps in step between the machines (T-636), and its names for them
 const merges = new PrivateMerges({ repos: [{ name: "DAEMONS", root: DAEMONS }, { name: "daemons-companion", root: COMPANION }], kept: join(data, "private-merges"),
   machines: () => { try { return machinesOf(readFileSync(join(homedir(), "Library", "Application Support", "Syncthing", "config.xml"), "utf8")); } catch { return new Map(); } } });
-const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials: new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json")), commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), ceremonies: new Ceremonies({ root: DAEMONS }), seen: new Seen(join(data, "seen.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, socialPictures: SOCIAL_PICTURES, notices, fields, hours, hr: new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() }), presence, changes, tests,
+// SHEETS (d-Suite 7): tables a live range may read, from the record, read-only; never pay, never a ranking
+const hr = new Hr({ log: companyLog, fields, settings: hrSettings, releases: () => new Releases(egg).list() });
+const sheets = new Sheets(docs, { tables: {
+  company: { name: "THE COMPANY", rows: () => [["LANE", "ROLE", "FIELD", "TRUSTED TO", "FEATS"],
+    ...hr.view(false).people.map((p) => [p.lane, p.role, p.field ?? "", p.rungs.length, p.feats.length])] },
+  revolution: { name: "RESONANCE: the Revolution", rows: () => {
+    const rev = resonance.view().revolution, fs = [...new Set(rev.flatMap((c) => Object.keys(c.fields)))].sort();
+    return [["CYCLE", ...fs.map((f) => `${f} PHRASE`)], ...rev.map((c) => [c.cycle, ...fs.map((f) => c.fields[f]?.phrase ?? null)])];
+  } },
+} });
+
+const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
                            hub,   // C-507
+                           contact: process.env.EUDAIMONIA_CONTACT ?? null,   // the daemon apps 8.2: /privacy's contact
                            fieldsUrl: (process.env.EUDAIMONIA_FIELDS ?? "http://127.0.0.1:4743") || null,   // E-78 ("" for none)
+                           laneMoods: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, m.mood] as const)),   // COMMS's faces
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)
