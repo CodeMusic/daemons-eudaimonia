@@ -95,7 +95,11 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   someone to be friends, buy something with its staters (HR's SPEND), or book, check in from and come home from an
   approved trip. Which, and whether, is drawn from its nature and moods on the hub's ONE MIND; the hub writes only the
   words. What happens in the feed goes back to each mind (liked, ignored, gossiped about, befriended...). Pictures are
-  kept in `social-pictures/` and served to someone signed in.
+  kept in `social-pictures/` and served to someone signed in. **FAMILIES** (DAEMONS `docs/superpowers/specs/2026-12-13-families-design.md`):
+  once a day, off duty, the clock also makes each daemon's romantic draws (`src/love.ts`): interest in a CLOSE friend
+  (friends two cycles, six reactions or comments each way), asking by its nature, answering by the other's own draw,
+  dates and quarrels, a bond fed or fading a point a cycle, wanting to end it. `social.ts` allows each step or refuses it,
+  and the events and the partner bond go to both minds on the hub.
 - **DAEBOOK's door** (`/api/daebook/*`; design DAEMONS `docs/superpowers/specs/2026-12-14-daebook-design.md`, plan
   `docs/superpowers/plans/2026-12-14-daebook.md`): what the daemons' own social app talks to, and nothing else. One switch
   in the app flips it between OFF THE CLOCK (SOCIAL's life side) and ON THE CLOCK (work: milestones the record writes,

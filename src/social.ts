@@ -65,9 +65,9 @@ export const STEPS = ["seeing", "partners", "home"] as const;
 export type Step = (typeof STEPS)[number];
 /** a child as SOCIAL knows it, until it is hired into a lane (decided: it lives on SOCIAL until the user hires it) */
 export const isKin = (a: unknown): a is string => typeof a === "string" && /^kin:[a-z0-9_]{1,40}$/.test(a);
-export type RelationView = { id: string; a: Actor; b: Actor; stage: string; bond: number; at: string };
+export type RelationView = { id: string; a: Actor; b: Actor; stage: string; bond: number; at: string; /** when its stage began (ms) */ since: number };
 export type FamilyView = { id: string; parents: Actor[]; child: string; name: string; species: number | null; nature: string; stage: string; at: string };
-export type CourtView = { id: string; from: Actor; to: Actor; step: string; state: string; at: string };
+export type CourtView = { id: string; from: Actor; to: Actor; step: string; state: string; at: string; /** when it was asked or answered (ms) */ since: number };
 /** DAEBOOK's two sides (decided, the user, 2026-12-14: OFF THE CLOCK / ON THE CLOCK): a post is one or the other, never both */
 export type Side = "life" | "work";
 /** whether `from` may endorse `to` for what the entry `evidence` shows (worklife.ts): code that reads the record, never a model */
@@ -473,9 +473,9 @@ export class Social {
     const all = this.p.items(this.space().id, {});
     return {
       relations: all.filter((i) => i.kind === "RELATION").map((i) => ({ id: i.id, a: str(i.fields.a), b: str(i.fields.b), stage: i.state ?? "",
-        bond: Number(i.fields.bond) || 0, at: i.made })),
+        bond: Number(i.fields.bond) || 0, at: i.made, since: this.settledAt(i) })),
       courts: all.filter((i) => i.kind === "COURT").map((i) => ({ id: i.id, from: str(i.fields.from), to: str(i.fields.to), step: str(i.fields.step),
-        state: i.state ?? "", at: i.made })),
+        state: i.state ?? "", at: i.made, since: this.settledAt(i) })),
       families: all.filter((i) => i.kind === "FAMILY").map((i) => ({ id: i.id, parents: lines(i.fields.parents), child: str(i.fields.child),
         name: str(i.fields.name), species: Number(i.fields.species) || null, nature: str(i.fields.nature), stage: i.state ?? "", at: i.made })),
     };
