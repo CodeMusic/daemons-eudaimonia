@@ -46,16 +46,44 @@ const user = [
   `\nTHE DIFF:\n${diff}`, `\nTHE FILES IT CHANGED:${changedFiles()}`,
 ].join("\n");
 
+// Streamed (E-68): Node's fetch gives up when no headers come for five minutes, whatever the signal says, and an answer
+// asked for whole sends none until the model has finished thinking and writing. Streamed, they come with its first word.
 const res = await fetch(`${url}/chat/completions`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.REVIEW_MODEL_KEY ?? ""}` },
   // this model or none (LiteLLM): a fallback would be a small model signing as a large one, or a paid one (E-68)
-  body: JSON.stringify({ model, temperature: 0.2, max_tokens: 8000, disable_fallbacks: true,
+  body: JSON.stringify({ model, temperature: 0.2, max_tokens: 12_000, stream: true, disable_fallbacks: true,
                          messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
   signal: AbortSignal.timeout(30 * 60_000),
 });
-if (!res.ok) { console.error(`review: the model said ${res.status}: ${(await res.text()).slice(0, 300)}`); process.exit(3); }
-const content: string = ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "";
+if (!res.ok || !res.body) { console.error(`review: the model said ${res.status}: ${(await res.text()).slice(0, 300)}`); process.exit(3); }
+
+/** a streamed answer put together: its words (never its thinking), and why it stopped (null: it was cut off) */
+async function together(body: ReadableStream<Uint8Array>): Promise<{ content: string; finish: string | null }> {
+  const decoder = new TextDecoder();
+  let rest = "", content = "", finish: string | null = null;
+  const take = (line: string) => {
+    const data = /^data:\s*(.*)$/.exec(line.trim())?.[1];
+    if (!data || data === "[DONE]") return;
+    const v = JSON.parse(data) as { error?: { message?: string }; choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[] };
+    if (v.error) throw new Error(`the model stopped: ${String(v.error.message ?? "an error").slice(0, 200)}`);
+    content += v.choices?.[0]?.delta?.content ?? "";
+    finish = v.choices?.[0]?.finish_reason ?? finish;
+  };
+  for await (const chunk of body) {
+    const lines = (rest + decoder.decode(chunk, { stream: true })).split("\n");
+    rest = lines.pop() ?? "";
+    lines.forEach(take);
+  }
+  take(rest);
+  return { content, finish };
+}
+const { content, finish } = await together(res.body);
+// no review rather than half of one: what is left here is posted under the daemon's name
+if (finish !== "stop" || !content.trim()) {
+  console.error(`review: no whole answer came (${finish === "length" ? "it ran out of room" : finish ?? "cut off"}, ${content.length} characters)`);
+  process.exit(4);
+}
 
 /** the model's JSON, wherever it put it; else its words as the summary */
 function read(text: string): { verdict: string; summary: string; findings: Finding[] } {
