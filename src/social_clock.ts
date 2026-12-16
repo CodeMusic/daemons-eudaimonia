@@ -386,13 +386,21 @@ export class SocialClock {
   }
 
   private wasOn: boolean | null = null;
+  private due: { kind: CheckIn; until: number } | null = null;
   /** THE COMPANY's day turning (hours.ts, the DUTY toggle too): on to off is the end of the day, off to on its start, and
-   *  every daemon gets a check-in. Called often (each minute); it does something only when the day turns. */
+   *  every daemon gets a check-in. Called often (each minute); it does something only when the day turns. While the hub
+   *  doesn't answer (a deploy) the check-in waits for it, an hour at most: without it no daemon has a mood or any words. */
   async watch(on: boolean): Promise<string[]> {
-    const was = this.wasOn;
+    const was = this.wasOn, now = this.now();
     this.wasOn = on;
-    if (was === null || was === on) return [];
-    return this.checkIns(on ? "SOD" : "EOD");
+    if (was !== null && was !== on) this.due = { kind: on ? "SOD" : "EOD", until: now + 3_600_000 };
+    const due = this.due, d = this.o.daemons()[0];
+    if (!due || !this.o.ask) return [];
+    if (now > due.until) { this.due = null; return [`no ${due.kind} check-ins: the hub didn't answer for an hour`]; }
+    if (d && !(await this.hub("GET", `/api/mind/lane/${d.lane}?species=${d.species}`, null, 15_000))?.state) return [];
+    if (this.due !== due) return [];   // the day turned again meanwhile
+    this.due = null;
+    return this.checkIns(due.kind);
   }
 
   /** a check-in for every daemon: each draws against its own chance, from its nature and mood, and posts if it chooses to */
