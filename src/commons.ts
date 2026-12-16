@@ -244,6 +244,26 @@ export class Commons {
   }
 }
 
+// ---- 6.5 THE TALK: each member's hand, from its nature and its mood now (no model; a model only fills words) -----------
+
+export type Hand = { lane: string; say: "consent" | "concern" | "object"; why: string };
+/** a mind as the site last read it from the hub (social_clock's lastMinds): OCEAN, and the eight moods, each -10..10 */
+export type HandMind = { nature: { O: number; C: number; E: number; A: number; N: number }; mood: Record<string, number> };
+/** one member's hand on one line (DRAFT weights): openness, extraversion, engagement and excitement lean toward trying it;
+ *  conscientiousness (on a line that changes how the work is done), neuroticism, fear and anger lean against; agreeableness
+ *  softens. A CONCERN is said and does not block; an OBJECTION would stand at THE CALL unless it is answered. */
+export function hand(lane: string, m: HandMind, l: { kind: string }): Hand {
+  const n = m.nature, mo = (a: string) => m.mood[a] ?? 0, work = l.kind === "dial" || l.kind === "ritual" || l.kind === "norm";
+  const toward = 0.5 * n.O + 0.2 * n.E + 0.2 * mo("engagement") + 0.3 * mo("excitement");
+  const parts = { careful: work ? 0.3 * n.C : 0, wary: 0.3 * n.N, uneasy: 0.4 * mo("afraid") + 0.3 * mo("mad") };
+  const net = toward - parts.careful - parts.wary - parts.uneasy + 0.3 * n.A;
+  const say = net >= -3 ? "consent" : net >= -6 ? "concern" : "object";
+  const top = (Object.entries(parts) as [keyof typeof parts, number][]).sort((a, b) => b[1] - a[1])[0];
+  const why = say === "consent" ? (toward >= 3 ? "open to trying it" : "can live with it for a Revolution")
+    : { careful: "careful about how the work is done", wary: "wary of change, by nature", uneasy: "uneasy today" }[top[0]];
+  return { lane, say, why };
+}
+
 export type Charter = { id: string; name: string; dials: LineView[]; norms: LineView[]; rituals: LineView[]; tools: LineView[]; words: LineView[] };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -271,8 +291,19 @@ ${part("WORDS", ch.words, (l) => esc(l.line))}
 export type Asker = { actor: string; admin: boolean; lane: string | null };
 
 /** /api/commons: GET the cultures; POST { do: propose | call | rule | look-back } */
-export function commonsAnswer(c: Commons, a: Asker, method: string, body: Record<string, any>): object {
-  if (method === "GET") return { ...c.view(), waiting: a.admin ? c.waiting() : null, admin: a.admin };
+/** 6.5: who sits at a culture's COMMONS: a Field's lanes; MANIFOLD's, every lane */
+export const membersOf = (culture: string): string[] =>
+  culture === "manifold" ? FIELDS.flatMap((f) => [...f.lanes]) : [...(FIELDS.find((f) => f.id === culture)?.lanes ?? [])];
+
+/** 6.5: THE TABLE's lines with each member's hand, for the minds the site has read (a member not read yet raises none) */
+export function withHands(v: ReturnType<Commons["view"]>, minds: Map<string, HandMind> | null) {
+  if (!minds) return v;
+  return { cultures: v.cultures.map((c) => ({ ...c, table: c.table.map((l) => ({ ...l,
+    hands: membersOf(c.id).flatMap((lane) => { const m = minds.get(lane); return m ? [hand(lane, m, l)] : []; }) })) })) };
+}
+
+export function commonsAnswer(c: Commons, a: Asker, method: string, body: Record<string, any>, minds: (() => Map<string, HandMind>) | null = null): object {
+  if (method === "GET") return { ...withHands(c.view(), minds?.() ?? null), waiting: a.admin ? c.waiting() : null, admin: a.admin };
   if (method !== "POST") throw new Refused("GET or POST.", 405);
   const runs = a.admin || !!a.lane;
   switch (body.do) {

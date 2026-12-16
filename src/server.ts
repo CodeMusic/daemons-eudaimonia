@@ -307,6 +307,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         fieldsUrl?: string | null;
                         /** COMMS: each lane's moods as the social clock last read them at the hub, for GET /fields/api/faces */
                         laneMoods?: () => Map<string, Record<string, number>>;
+                        /** d-Suite 6.5: each lane's mind as last read (nature and mood), for its hand at THE COMMONS */
+                        laneMinds?: () => Map<string, import("./commons.ts").HandMind>;
                         /** the daemon apps 8.2: who to write to about one's data (/privacy); $EUDAIMONIA_CONTACT, never in the repository */
                         contact?: string | null;
                         /** C-767: the file with the key the project lead's texts come by (bytext.ts; null: none) */
@@ -668,7 +670,7 @@ export function makeServer(o: Options): Server {
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no lane's.", 403);
       const b = method === "POST" ? await read(req) : {};
-      const r = commonsAnswer(o.commons, { actor: `agent:${lane}`, admin: false, lane }, method, b);
+      const r = commonsAnswer(o.commons, { actor: `agent:${lane}`, admin: false, lane }, method, b, o.laneMinds ?? null);
       if (method === "POST") log(`${lane} in THE COMMONS: ${String(b.do)}`);   // never the words
       return json(res, r);
     }
@@ -1621,7 +1623,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/commons") {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.commons) throw new Refused("This site keeps no COMMONS.", 503);
-      return json(res, commonsAnswer(o.commons, { actor: actorOf(me), admin: !!me.admin, lane: null }, method, body));
+      return json(res, commonsAnswer(o.commons, { actor: actorOf(me), admin: !!me.admin, lane: null }, method, body, o.laneMinds ?? null));
     }
     // DRIVE (d-Suite 4.2, drive.ts): the folders, a folder's files and docs, a file's bytes and versions; mayOpen on each
     if (path === "/api/workspace/drive" || path.startsWith("/api/workspace/drive/")) {

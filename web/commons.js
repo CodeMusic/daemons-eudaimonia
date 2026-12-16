@@ -11,9 +11,16 @@ let at = null;   // the culture shown
 const say = (l) => [el("span", { class: `cm-kind cm-${l.kind}` }, KINDS[l.kind] ?? l.kind), " ", l.line,
   l.dial ? el("span", { class: "dim" }, ` (${l.dial} = ${l.value})`) : "", " ", el("span", { class: "dim" }, `${l.from}${l.trial ? `, trial from ${l.trial}` : ""}`)];
 
+// 6.5 THE TALK: each member's hand on a line on THE TABLE, from its nature and mood now (commons.ts hand); an OBJECTION
+// would stand at THE CALL unless answered, so it is what AN OBJECTION STANDS starts from
+const HANDS = { consent: "consents", concern: "raises a hand", object: "objects" };
+const objecting = (l) => (l.hands ?? []).filter((h) => h.say === "object").map((h) => `${h.lane}: ${h.why}`).join("; ");
+const talk = (l) => (l.hands?.length ? el("p", { class: "dim cm-talk" }, "THE TALK: ",
+  ...l.hands.flatMap((h, i) => [i ? " · " : "", el("span", { class: `cm-hand cm-${h.say}` }, `${h.lane} ${HANDS[h.say]}`), ` (${h.why})`])) : "");
+
 function lineRow(l, admin, act) {
   const b = (label, body, ask) => el("button", { type: "button", onclick: async () => {
-    const extra = ask ? prompt(ask) : null;
+    const extra = ask ? prompt(ask, body.do === "call" ? objecting(l) : "") : null;
     if (ask && !extra) return;
     await act({ id: l.id, ...body, ...(ask ? { [body.do === "call" ? "objections" : "changed"]: extra } : {}) });
   } }, label);
@@ -21,7 +28,7 @@ function lineRow(l, admin, act) {
     : l.state === "proposed" || l.state === "parked" ? [b("PASSES", { do: "call", passed: true }), b("AN OBJECTION STANDS", { do: "call", passed: false }, "The objection that stood:")]
     : l.state === "trial" ? [b("KEPT", { do: "look-back", to: "kept" }), b("DROPPED", { do: "look-back", to: "dropped" }), b("CHANGED", { do: "look-back", to: "changed" }, "What it becomes:")] : [];
   return el("li", {}, ...say(l), l.objections ? el("p", { class: "dim cm-obj" }, `Objections: ${l.objections}`) : "",
-    l.why ? el("p", { class: "dim cm-why" }, l.why) : "", tools.length ? el("span", { class: "cm-acts" }, ...tools) : "");
+    l.why ? el("p", { class: "dim cm-why" }, l.why) : "", talk(l), tools.length ? el("span", { class: "cm-acts" }, ...tools) : "");
 }
 
 // THE LINEAGE (d-Suite 6.9): this culture's lines as a tree -- a CHANGED line grows from the one it changed; a line SPREAD

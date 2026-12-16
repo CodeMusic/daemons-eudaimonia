@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { px, type Db } from "../src/praxis.ts";
-import { Commons, KEEL_DEFAULT, charterPage, commonsAnswer, keel, readKeel } from "../src/commons.ts";
+import { Commons, KEEL_DEFAULT, charterPage, commonsAnswer, hand, keel, membersOf, readKeel } from "../src/commons.ts";
 
 const DAY = 86_400_000;
 const make = () => {
@@ -140,4 +140,25 @@ test("6.3 THE CHARTER: drawn from the lines on trial and kept, the later dial wi
   assert.match(page, /A design note &lt;first&gt;\./, "words are escaped");
   assert.match(page, /on TRIAL since/);
   assert.doesNotMatch(page, /Only proposed/);
+});
+
+test("6.5 THE TALK: each member's hand from its nature and mood, never a model's; only the culture's own members raise one", () => {
+  const calm = { glad: 0, mad: 0, sad: 0, afraid: 0, companionship: 0, belonging: 0, engagement: 0, excitement: 0 };
+  const open = { nature: { O: 8, C: 0, E: 4, A: 2, N: 0 }, mood: { ...calm, excitement: 5 } };
+  const careful = { nature: { O: -4, C: 9, E: 0, A: 0, N: 6 }, mood: calm };
+  const scared = { nature: { O: 0, C: 0, E: 0, A: 0, N: 2 }, mood: { ...calm, afraid: 10, mad: 8 } };
+  assert.deepEqual(hand("art", open, { kind: "norm" }), { lane: "art", say: "consent", why: "open to trying it" });
+  assert.equal(hand("game", careful, { kind: "dial" }).say, "object");
+  assert.match(hand("game", careful, { kind: "dial" }).why, /careful|wary/);
+  assert.notEqual(hand("game", careful, { kind: "word" }).say, "object", "a WORD does not change how the work is done");
+  assert.deepEqual(hand("audio", scared, { kind: "word" }), { lane: "audio", say: "object", why: "uneasy today" });
+  assert.deepEqual(membersOf("field-1"), ["game", "story", "audio", "art"]);
+  assert.equal(membersOf("manifold").length, 12);
+  const { c } = make();
+  c.propose("agent:game", { culture: "field-1", kind: "norm", line: "A design note first." });
+  const minds = new Map([["game", careful], ["art", open], ["hub", open]]);
+  const v = commonsAnswer(c, { actor: "person:lead", admin: true, lane: null }, "GET", {}, () => minds) as any;
+  const hands = v.cultures.find((x: any) => x.id === "field-1").table[0].hands;
+  assert.deepEqual(hands.map((h: any) => h.lane), ["game", "art"], "hub is another Field's; story and audio were not read yet");
+  assert.equal((commonsAnswer(c, { actor: "person:lead", admin: true, lane: null }, "GET", {}) as any).cultures[0].table[0].hands, undefined);
 });
