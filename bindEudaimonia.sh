@@ -14,6 +14,7 @@
 #   ./bindEudaimonia.sh never           stop doing that
 #   ./bindEudaimonia.sh replica [--port N]  PRAXIS's always-on replica alone, mirroring Redmine (E-9; roverbyteseer, 4742)
 #   ./bindEudaimonia.sh replica always|never  keep the replica running as a login agent, or stop doing that
+#       since the cut-over (E-11): replica always --door 3333 --cutover
 #   ./bindEudaimonia.sh sandbox scope|run --lane L --ticket T-n [...] -- command   an agent in its sandbox (E-15)
 #   ./bindEudaimonia.sh review --all | --repo R --pr N [--dry-run]   the lanes' daemons review pull requests (E-16)
 #   ./bindEudaimonia.sh review always|never   do that every quarter of an hour, as a login agent
@@ -160,6 +161,7 @@ PLIST
         need_engine; exec "$NODE" src/main.ts "$@" ;;
   replica) shift
         if [[ "${1:-}" == always ]]; then
+          shift; more=""; for x in "$@"; do more+="<string>$x</string>"; done
           mkdir -p data "$(dirname "$REPLICA_AGENT")"
           NODE="$(site_node)" || { echo "bindEudaimonia: the replica needs Node 22.18 or newer" >&2; exit 69; }
           cat > "$REPLICA_AGENT" <<PLIST
@@ -169,7 +171,7 @@ PLIST
 <dict>
   <key>Label</key><string>ca.codemusic.praxis-replica</string>
   <key>ProgramArguments</key>
-  <array><string>/bin/bash</string><string>$PWD/bindEudaimonia.sh</string><string>replica</string></array>
+  <array><string>/bin/bash</string><string>$PWD/bindEudaimonia.sh</string><string>replica</string>$more</array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>30</integer>
