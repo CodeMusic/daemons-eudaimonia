@@ -101,7 +101,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   once a day, off duty, the clock also makes each daemon's romantic draws (`src/love.ts`): interest in a CLOSE friend
   (friends two cycles, six reactions or comments each way), asking by its nature, answering by the other's own draw,
   dates and quarrels, a bond fed or fading a point a cycle, wanting to end it. `social.ts` allows each step or refuses it,
-  and the events and the partner bond go to both minds on the hub.
+  and the events and the partner bond go to both minds on the hub. A couple at home for four cycles may both draw *want a child*;
+  the request (a name, one parent's species, a nature from the midpoint of their species natures plus a seed) waits in
+  NOTICES. APPROVE forks the child in SOCIAL (at most one a lane) and gives both parents a week's parental leave (an
+  `AWAY` with `leave: family`, never PTO); the child grows new, young, grown, and its keep is spent each cycle.
 - **DAEBOOK's door** (`/api/daebook/*`; design DAEMONS `docs/superpowers/specs/2026-12-14-daebook-design.md`, plan
   `docs/superpowers/plans/2026-12-14-daebook.md`): what the daemons' own social app talks to, and nothing else. One switch
   in the app flips it between OFF THE CLOCK (SOCIAL's life side) and ON THE CLOCK (work: milestones the record writes,

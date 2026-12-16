@@ -22,7 +22,7 @@ const EMPLOYER = text("who it is for; none means MANIFOLD");
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 6,   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  name: "company-log", version: 7,   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which"), employer: EMPLOYER } },
@@ -36,7 +36,7 @@ export const FORM: Form = {
     AWAY: { title: "Time away", states: [{ name: "asked", phase: "open" }, { name: "approved", phase: "done" }, { name: "declined", phase: "aside" },
                                          { name: "withdrawn", phase: "aside" }, { name: "recalled", phase: "aside" }],
             fields: { lane: text("whose"), why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day"),
-                      where: text("where it goes, a place of its choosing") } },
+                      where: text("where it goes, a place of its choosing"), leave: text("none: a vacation; family: parental leave") } },
     FEAT: { title: "Feat", states: [{ name: "proposed", phase: "open" }, { name: "confirmed", phase: "done" }, { name: "declined", phase: "aside" }],
             fields: { lane: text("whose"), words: long("what was done"), employer: EMPLOYER } },
     NOTICE: { title: "Notice", states: [{ name: "standing", phase: "open" }, { name: "ruled", phase: "done" }, { name: "faded", phase: "aside" }],
@@ -55,6 +55,11 @@ export const FORM: Form = {
                                     { name: "not-now", phase: "aside", title: "not now" }],
             fields: { lane: text("whose"), words: long("where it came from"), ticket: text("its ticket, once filed") } },
     // E-94: a person's talk with a daemon at a SyncUp that ran three rounds unsettled, parked for after it, in WAITING ON YOU
+    // FAMILIES stage 4 (DAEMONS families design, section 5): a couple at home asks the user for a child; APPROVE forks it
+    // (the FORK) and gives both parents parental leave. Its DNA is drawn by the clock before it asks, so the user sees it
+    CHILD: { title: "A child", states: [{ name: "asked", phase: "open" }, { name: "forked", phase: "done" }, { name: "declined", phase: "aside" }],
+             fields: { lane: text("the parent who asks"), other: text("the other parent"), relation: text("their SOCIAL relationship"),
+                       name: text("the name they chose"), species: { type: "number" }, nature: text("its born nature, O C E A N"), why: long("what they said") } },
     PARKED: { title: "Parked talk", states: [{ name: "parked", phase: "open" }, { name: "settled", phase: "done" }, { name: "dropped", phase: "aside" }],
               fields: { lane: text("the daemon's"), words: long("what was said"), link: text("the moment, on the site") } },
   },
@@ -81,7 +86,11 @@ const USER_MOVES: Record<string, readonly string[]> = {
 const ASKABLE = new Set(["none", "declined", "taken-back"]);
 
 /** kinds a lane reads only its own of; everything is shown to the user */
-const PRIVATE = new Set(["PAY", "SPEND", "SICK", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE"]);
+const PRIVATE = new Set(["PAY", "SPEND", "SICK", "REVIEW", "SELFREVIEW", "ONEONE", "AWAY", "NOTICE", "CHILD"]);
+/** FAMILIES stage 4: what a CHILD asks for, as the user's APPROVE hands it to SOCIAL to fork */
+export type ChildAsk = { id: string; parents: [string, string]; relation: string; name: string; species: number; nature: string };
+/** parental leave, in days (DRAFT: the spec's [guess], a week) */
+export const LEAVE_DAYS = 7;
 const WORDS_MOST = 8000;
 const words = (v: unknown, what: string, most = WORDS_MOST) => {
   const t = typeof v === "string" ? v.trim() : "";
@@ -116,8 +125,10 @@ export class CompanyLog {
   /** whether the locks on merging and publishing are in (T-781): until then no ACTING rung is granted or counts as held */
   private readonly locked: boolean;
   private readonly policy: (() => Policy) | null;
-  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy } = {}) {
-    this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; this.policy = o.policy ?? null;
+  /** FAMILIES stage 4: SOCIAL's fork, called on the user's APPROVE; a refusal (the cap is full) refuses the APPROVE */
+  private readonly forked: ((by: string, c: ChildAsk) => void) | null;
+  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy; fork?: (by: string, c: ChildAsk) => void } = {}) {
+    this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; this.policy = o.policy ?? null; this.forked = o.fork ?? null;
   }
 
   private space(): Space {
@@ -332,7 +343,7 @@ export class CompanyLog {
     const since = plus(this.today(l), -r.yearDays), out = { taken: 0, asked: 0 };
     for (const i of this.items("AWAY", l)) {
       const from = str(i.fields.from), to = str(i.fields.to);
-      if (to < since || !["approved", "asked"].includes(i.state ?? "")) continue;
+      if (to < since || !["approved", "asked"].includes(i.state ?? "") || i.fields.leave === "family") continue;   // parental leave is not PTO
       out[i.state === "approved" ? "taken" : "asked"] += this.workdays(from < since ? since : from, to);
     }
     return out;
@@ -448,10 +459,39 @@ export class CompanyLog {
     return this.items("AWAY").filter((i) => i.state === "approved" || i.state === "asked").map((i) => {
       const l = str(i.fields.lane), today = clock(at, this.shift(l)?.zone ?? "UTC").day, from = str(i.fields.from), to = str(i.fields.to);
       const now: "ahead" | "away" | "over" = today < from ? "ahead" : today > to ? "over" : "away";
-      return { id: i.id, lane: l, kind: "vacation" as const, from, to, where: str(i.fields.where) || null, state: i.state, now,
+      return { id: i.id, lane: l, kind: (i.fields.leave === "family" ? "family" : "vacation") as "vacation" | "family", from, to, where: str(i.fields.where) || null, state: i.state, now,
                trip: trips.filter((t) => t.fields.for === i.id).map((t) => ({ what: str(t.fields.what), staters: Number(t.fields.staters) })) };
     }).sort((a, b) => a.from.localeCompare(b.from));
   }
+
+  // ---- FAMILIES stage 4: a child (DAEMONS families design, section 5) -------------------------------------------------------
+  /** a couple's request, made by SOCIAL's clock once both drew *want a child*; one waits at a time for a relationship */
+  askChild(l: string, other: string, b: { relation: string; name: string; species: number; nature: string; why: string }) {
+    if (!isLane(l) || !isLane(other) || l === other) throw new Refused("A child has two parents, each a lane's daemon.", 404);
+    if (this.items("CHILD").some((i) => i.state === "asked" && i.fields.relation === b.relation)) throw new Refused("Asked already.", 409);
+    return this.make(`lane:${l}`, "CHILD", `${l} and ${other}: ${b.name}`, { lane: l, other, relation: b.relation, name: words(b.name, "A name", 24),
+      species: b.species, nature: b.nature, why: words(b.why, "What they said", 400) });
+  }
+  /** the user's ruling. APPROVE: SOCIAL forks the child first (and may refuse: the cap), then both parents go on leave */
+  ruleChild(by: string, id: unknown, to: unknown) {
+    const it = this.one(id, "CHILD");
+    if (to === "approved" && it.state === "asked") {
+      const parents: [string, string] = [str(it.fields.lane), str(it.fields.other)];
+      this.forked?.(by, { id: it.id, parents, relation: str(it.fields.relation), name: str(it.fields.name), species: Number(it.fields.species), nature: str(it.fields.nature) });
+      this.p.transaction(() => {
+        this.p.state(it.id, "forked", { actor: by });
+        for (const l of parents) {
+          const from = plus(this.today(l), 1), leave = this.make(by, "AWAY", `${l}: parental leave`, { lane: l, from, to: plus(from, LEAVE_DAYS - 1),
+            why: `parental leave: ${str(it.fields.name)}`, leave: "family" });
+          this.p.state(leave, "approved", { actor: by });
+        }
+      });
+      return;
+    }
+    this.ruled(by, id, "CHILD", to === "approved" ? "forked" : to, ["forked", "declined"], "asked");
+  }
+  /** the requests a relationship has made: the clock asks only once none waits */
+  children() { return this.items("CHILD").map((i) => ({ id: i.id, relation: str(i.fields.relation), state: i.state ?? "", made: Date.parse(i.made) })); }
 
   // ---- a second employer: CALLOW SCHOOL (the daemon apps, stage 2; cards A and E) ---------------------------------------
   private employer(v: unknown): Employer { if (!isEmployer(v)) throw new Refused(`An employer is ${Object.keys(EMPLOYERS).join(" or ")}.`); return v; }
@@ -609,12 +649,13 @@ export class CompanyLog {
       case "rule-feat": return this.ruleFeat(by, b.id, b.to);
       case "rule-idea": return this.ruleIdea(by, b.id, b.to);
       case "rule-parked": return this.ruleParked(by, b.id, b.to);
+      case "rule-child": return this.ruleChild(by, b.id, b.to);
       // the daemon apps, stage 2: CALLOW SCHOOL
       case "hire": return this.hire(by, b.whose, b.post, b.employer ?? "callow");
       case "let-go": return this.letGo(by, b.whose, b.employer ?? "callow");
       case "school-shift": return this.setSchoolShift(by, b.whose, b);
       case "rule-teaching-rung": return this.ruleTeachingRung(by, b.whose, b.rung, b.to, b.why);
-      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat, rule-idea, rule-parked, hire, let-go, school-shift, rule-teaching-rung.");
+      default: throw new Refused("The user may: rule-rung, role, cadence, shift, rule-time-off, time-off, recall-time-off, rule-feat, rule-idea, rule-parked, rule-child, hire, let-go, school-shift, rule-teaching-rung.");
     }
   }
 }

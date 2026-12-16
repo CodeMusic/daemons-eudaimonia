@@ -20,9 +20,17 @@ export type LoveDials = {
   endCycles: number;       // for this long makes *want to end it* likely
   endChance: number;       // a day's chance of wanting to end it, then, before nature bends it
   healCycles: number;      // after a breakup, no interest for this long
+  // FAMILIES stage 4: a child (section 5)
+  childCycles: number;     // together this long (from seeing each other) before *want a child* may be drawn
+  wantChance: number;      // a day's chance each draws *want a child*, before nature and mood bend it
+  keep: number;            // a child's keep, staters a cycle to the household, half from each parent, until hired
+  newCycles: number;       // a child is new this long
+  youngCycles: number;     // then young this long, then grown
+  familyBond: number;      // a parent's family bond (0..10), which only moves belonging's resting value
 };
 export const LOVE: LoveDials = { cycleDays: 14, closeCycles: 2, closeTouches: 6, interestChance: 0.06, askChance: 0.2, seeingCycles: 3,
-  partnersCycles: 2, homeRent: 40, dateChance: 0.1, quarrelChance: 0.15, endBond: 3, endCycles: 2, endChance: 0.08, healCycles: 2 };
+  partnersCycles: 2, homeRent: 40, dateChance: 0.1, quarrelChance: 0.15, endBond: 3, endCycles: 2, endChance: 0.08, healCycles: 2,
+  childCycles: 4, wantChance: 0.05, keep: 10, newCycles: 1, youngCycles: 4, familyBond: 5 };
 
 const DAY = 86_400_000;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -93,3 +101,26 @@ export function endChance(m: Mind, bond: number, lowFor: number, d: LoveDials = 
 /** a day's chance of a quarrel: one of them mad or low; agreeable natures quarrel less */
 export const quarrelChance = (m: Mind, d: LoveDials = LOVE): number =>
   m.mood.mad >= 5 || m.mood.sad >= 6 ? clamp(d.quarrelChance * (1 - m.nature.A / 20), 0, 0.5) : 0;
+
+/** a day's chance of *want a child* (section 5): warm, caring, settled and glad; low N helps; sad or afraid, never */
+export function wantChildChance(m: Mind, d: LoveDials = LOVE): number {
+  const md = m.mood;
+  if (md.sad >= 5 || md.afraid >= 5) return 0;
+  return clamp(d.wantChance * (1 + m.nature.A / 20 - m.nature.N / 20 + (md.companionship + md.belonging + md.glad) / 30), 0, 0.5);
+}
+
+const TRAITS = ["O", "C", "E", "A", "N"] as const;
+/** the DNA (section 5, decided): each trait the midpoint of the parents' SPECIES natures (never their drift), rounded half
+ *  away from zero, plus a seed of -2..2 of its own, held to -10..10. The companion's forkNature does the same. */
+export function childNature(a: Nature, b: Nature, seed: readonly number[]): Nature {
+  const mid = (x: number) => Math.sign(x) * Math.round(Math.abs(x));
+  return Object.fromEntries(TRAITS.map((t, i) => [t, clamp(mid((a[t] + b[t]) / 2) + clamp(Math.round(seed[i] ?? 0), -2, 2), -10, 10)])) as Nature;
+}
+/** a seed of five, each -2..2, from a draw */
+export const childSeed = (r: () => number): number[] => TRAITS.map(() => Math.min(2, Math.floor(r() * 5) - 2));
+/** a name as the parents' words gave it: one or two plain words, at most 24 characters, never the word it is mistaken for */
+export function readName(said: string | null): string | null {
+  const t = (said ?? "").replace(/^\s*NAME\s*:\s*/i, "").split("\n")[0].replace(/["“”.!]/g, "").trim();
+  if (!t || !/^[A-Za-z][A-Za-z' -]{0,23}$/.test(t) || /\bdemon/i.test(t) || t.split(/\s+/).length > 2) return null;
+  return t;
+}

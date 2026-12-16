@@ -19,13 +19,14 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PICTURE, type Actor, type Face, type Happened, type Social } from "./social.ts";
 import { drawnToStudy, type DaemonStudy } from "./daemon_study.ts";
-import { LOVE, answerChance, askChance, close, cycle, endChance, interestChance, quarrelChance, touches, withdrawChance, type LoveDials } from "./love.ts";
+import { LOVE, answerChance, askChance, childNature, childSeed, close, cycle, endChance, interestChance, quarrelChance, readName, touches, wantChildChance,
+         withdrawChance, type LoveDials } from "./love.ts";
 
 export type Axis = "glad" | "mad" | "sad" | "afraid" | "companionship" | "belonging" | "engagement" | "excitement";
 export type Nature = { O: number; C: number; E: number; A: number; N: number };
 /** what the clock reads of a mind: the hub's State, or a quiet one where there is no hub */
 export type Mind = { nature: Nature; mood: Record<Axis, number>; restless: number; thought: { axis: Axis; why: string } | null;
-                     causes: { kind: string; why: string; axis: Axis }[] };
+                     causes: { kind: string; why: string; axis: Axis }[]; /** its species' nature, before life moved it (a child's DNA) */ species?: Nature };
 export type LaneDaemon = { lane: string; species: number; name: string };
 export type MindEvent = { kind: string; at: number; why?: string };
 export type Ask = (method: string, path: string, body: string | null, ms: number) => Promise<Response>;
@@ -73,9 +74,10 @@ const clampN = (v: unknown, lo = -10, hi = 10) => { const n = Number(v); return 
 /** a mind as the hub sent it, held to what the clock reads */
 export function mindOf(state: unknown): Mind {
   const s = (state && typeof state === "object" ? state : {}) as Record<string, any>;
-  const nat = s.nature ?? {};
+  const nat = s.nature ?? {}, sp = s.species ?? nat;
   return {
     nature: { O: clampN(nat.O), C: clampN(nat.C), E: clampN(nat.E), A: clampN(nat.A), N: clampN(nat.N) },
+    species: { O: clampN(sp.O), C: clampN(sp.C), E: clampN(sp.E), A: clampN(sp.A), N: clampN(sp.N) },
     mood: Object.fromEntries(AXES.map((a) => [a, clampN(s.mood?.[a])])) as Record<Axis, number>,
     restless: clampN(s.restless, 0, 10),
     thought: s.thought && AXES.includes(s.thought.axis) && typeof s.thought.why === "string" ? { axis: s.thought.axis, why: s.thought.why.slice(0, 140) } : null,
@@ -99,11 +101,14 @@ export function draw(seed: number): () => number {
 export type Choice = "answer" | "react" | "comment" | "post" | "befriend" | "buy";
 
 /** a time away as HR keeps it (company_log.ts away()): approved vacations only are travelled; sick days are never posted */
-export type Away = { id: string; lane: string; from: string; to: string; where: string | null; state: string | null; now: "ahead" | "away" | "over";
+export type Away = { id: string; lane: string; kind?: "vacation" | "family"; from: string; to: string; where: string | null; state: string | null; now: "ahead" | "away" | "over";
                      trip: { what: string; staters: number }[] };
 /** HR's money and time away (PR 30): the bank is PAY minus SPEND, and nothing goes below zero */
 export type Money = { bank(lane: string): { balance: number }; spend(lane: string, staters: number, what: string, key: string, forAway?: string | null): boolean;
-                      away(): Away[] };
+                      away(): Away[];
+                      /** FAMILIES stage 4: a couple's request for a child (company_log.ts), and the requests made */
+                      askChild?(lane: string, other: string, b: { relation: string; name: string; species: number; nature: string; why: string }): string;
+                      children?(): { relation: string; state: string }[] };
 
 /** a price band for a thing, from the bank and the nature (section 6): a tenth to a half of the bank, high C staying low, at most 200 */
 export function band(balance: number, C: number): { lo: number; hi: number } | null {
@@ -256,6 +261,8 @@ export function homeHour(at: number, zone: string): number {
   const h = new Intl.DateTimeFormat("en", { timeZone: zone, hourCycle: "h23", hour: "2-digit" }).format(at);
   return Number(h) % 24;
 }
+/** names a couple falls back on when the hub has no words (DRAFT) */
+const NAMES = ["Wren", "Fern", "Juniper", "Moss", "Ember", "Quill", "Sorrel", "Tansy", "Rook", "Linnet"];
 /** the day at home, YYYY-MM-DD */
 export const homeDay = (at: number, zone: string): string => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(at);
 export const quiet = (hour: number, d: ClockDials) => d.quietFrom <= d.quietTo ? hour >= d.quietFrom && hour < d.quietTo : hour >= d.quietFrom || hour < d.quietTo;
@@ -324,7 +331,10 @@ export class SocialClock {
   private readonly fed = new Map<string, number>();                          // relation -> when its bond was last fed
   private readonly low = new Map<string, number>();                          // relation -> since when its bond has run low
   private readonly quarrels = new Set<string>();                             // relations with a quarrel not made up
-  private readonly toldBond = new Map<string, number>();                        // lane -> the partner bond its mind was last told
+  private readonly toldBond = new Map<string, string>();                        // lane -> the bonds its mind was last told
+  private readonly wants = new Map<string, Set<string>>();                   // relation -> who has drawn *want a child*
+  private readonly born = new Set<string>();                                 // families whose forking the parents have felt
+  private kinDay = "";                                                       // the home day children last grew and were kept
 
   constructor(o: ClockOptions) {
     this.o = o; this.d = { ...DIALS, ...(o.dials ?? {}) }; this.now = o.now ?? Date.now; this.l = { ...LOVE, ...(o.love ?? {}) };
@@ -340,7 +350,7 @@ export class SocialClock {
       return r.ok ? await r.json() : null;
     } catch { return null; }
   }
-  private async mind(d: LaneDaemon, events: MindEvent[] = [], bonds?: { partner: number }): Promise<Mind> {
+  private async mind(d: LaneDaemon, events: MindEvent[] = [], bonds?: { partner: number; family: number }): Promise<Mind> {
     const r = events.length || bonds ? await this.hub("POST", `/api/mind/lane/${d.lane}`, { species: d.species, events, ...(bonds ? { bonds } : {}) }, 15_000)
                             : await this.hub("GET", `/api/mind/lane/${d.lane}?species=${d.species}`, null, 15_000);
     if (!r?.state) return QUIET;
@@ -440,12 +450,16 @@ export class SocialClock {
         minds.set(d.lane, m);
         did.push(...(await this.love(d, m, owed, byLane).catch((e) => [`could not (${(e as Error).message})`])).map((x) => `${d.lane}: ${x}`));
       }
-      const bonds = new Map(this.o.social.family().relations.filter((r) => r.stage !== "ended").flatMap((r) => [[r.a, r.bond], [r.b, r.bond]] as const));
+      // FAMILIES stage 4: once a day, children grow and are kept, and their parents feel them arrive and grow up
+      if (this.kinDay !== homeDay(now, this.o.zone)) { this.kinDay = homeDay(now, this.o.zone); did.push(...this.kin(owed, byLane)); }
+      const fam = this.o.social.family(), parents = new Set(fam.families.flatMap((x) => x.parents));
+      const bonds = new Map(fam.relations.filter((r) => r.stage !== "ended").flatMap((r) => [[r.a, r.bond], [r.b, r.bond]] as const));
       for (const d of daemons) {
-        const partner = bonds.get(`lane:${d.lane}`) ?? 0, events = owed.get(d.lane) ?? [], changed = partner !== (this.toldBond.get(d.lane) ?? 0);
+        const b = { partner: bonds.get(`lane:${d.lane}`) ?? 0, family: parents.has(`lane:${d.lane}`) ? this.l.familyBond : 0 };
+        const events = owed.get(d.lane) ?? [], key = `${b.partner} ${b.family}`, changed = key !== (this.toldBond.get(d.lane) ?? "0 0");
         if (!events.length && !changed) continue;
-        this.toldBond.set(d.lane, partner);
-        minds.set(d.lane, await this.mind(d, events, changed ? { partner } : undefined));
+        this.toldBond.set(d.lane, key);
+        minds.set(d.lane, await this.mind(d, events, changed ? b : undefined));
       }
       for (const d of out) {
         const m = minds.get(d.lane) ?? await this.mind(d);
@@ -526,6 +540,26 @@ export class SocialClock {
       const next = rel.stage === "seeing" && now - rel.since >= L.seeingCycles * cycle(L) ? "partners"
         : rel.stage === "partners" && now - rel.since >= L.partnersCycles * cycle(L) && rich(me) && rich(other) ? "home" : null;
       if (next && bond >= 5 && !pending && this.rnd() < askChance(m, L) && tried(() => s.court(me, other, next))) did.push(`asked ${other}: ${next}`);
+      // FAMILIES stage 4: *want a child*, drawn in each mind alone; once both have drawn it, the user is asked in NOTICES
+      const money = this.o.money, afford = (a: string) => (money?.bank(a.slice(5)).balance ?? 0) >= L.keep;
+      if (rel.stage === "home" && money?.askChild && money.children && now - Date.parse(rel.at) >= L.childCycles * cycle(L)
+          && !money.children().some((c) => c.relation === rel.id && c.state === "asked")
+          && !f.families.some((x) => x.parents.includes(me) && x.stage !== "grown")   // one child growing at a time
+          && afford(me) && afford(other) && this.rnd() < wantChildChance(m, L)) {
+        const want = this.wants.get(rel.id) ?? new Set<string>(), fresh = !want.has(me);
+        this.wants.set(rel.id, want.add(me));
+        if (want.size < 2) { if (fresh) did.push(`wants a child with ${other}`); return did; }
+        this.wants.delete(rel.id);
+        const them = await theirs(other), o = byLane.get(other.slice(5));
+        const said = await this.words(d, `You and ${name(other)}, your partner, are asking to have a child together. Answer with one line: ` +
+          "'NAME: <a first name for the child, one or two plain words>'. Not the name of anyone real or famous. Never write the word 'demon'.", "", 20);
+        const kid = readName(said) ?? NAMES[Math.floor(this.rnd() * NAMES.length)];
+        const species = o && this.rnd() < 0.5 ? o.species : d.species;   // one parent's species, 50/50 (decided)
+        const nature = childNature(m.species ?? m.nature, them.species ?? them.nature, childSeed(this.rnd));
+        if (tried(() => money.askChild!(d.lane, other.slice(5), { relation: rel.id, name: kid, species, nature: [nature.O, nature.C, nature.E, nature.A, nature.N].join(" "),
+                                                                 why: `${name(me)} and ${name(other)} would like a child, ${kid}.` })))
+          did.push(`asked with ${other} for a child, ${kid}`);
+      }
       return did;
     }
     // 4. no one yet: interest in a CLOSE friend (never the org chart), and in time, asking
@@ -547,6 +581,34 @@ export class SocialClock {
       feel(me, "interest", `I keep thinking about ${name(a)}`);
       did.push(`felt interest in ${a}`);
       break;
+    }
+    return did;
+  }
+
+  /** FAMILIES stage 4: each child, once a day: its parents feel it arrive, it grows (new, young, grown), and its keep is
+   *  spent each cycle, half from each parent, until the user hires it (not yet built: until then, always) */
+  private kin(owed: Map<string, MindEvent[]>, byLane: Map<string, LaneDaemon>): string[] {
+    const s = this.o.social, L = this.l, now = this.now(), did: string[] = [];
+    const feel = (who: string, kind: string, why: string) => {
+      if (who.startsWith("lane:")) owed.set(who.slice(5), [...(owed.get(who.slice(5)) ?? []), { kind, at: now, why }]);
+    };
+    for (const fam of s.family().families) {
+      if (!this.born.has(fam.id)) {
+        this.born.add(fam.id);
+        if (now - Date.parse(fam.at) < 2 * DAY) for (const p of fam.parents) feel(p, "child-forked", `${fam.name} was forked`);
+      }
+      const span = fam.stage === "new" ? L.newCycles : fam.stage === "young" ? L.youngCycles : null;
+      if (span !== null && now - fam.since >= span * cycle(L)) {
+        try { s.grow(fam.id); } catch { continue; }
+        did.push(`${fam.child} is ${fam.stage === "new" ? "young" : "grown"}`);
+        if (fam.stage === "young") for (const p of fam.parents) feel(p, "child-grown", `${fam.name} is grown`);
+      }
+      const n = Math.floor((now - Date.parse(fam.at)) / cycle(L));
+      if (this.o.money) for (const p of fam.parents.filter((x) => x.startsWith("lane:") && byLane.has(x.slice(5)))) {
+        try {
+          if (this.o.money.spend(p.slice(5), Math.ceil(L.keep / 2), `${fam.name}'s keep`, `keep:${fam.id}:${n}:${p.slice(5)}`)) did.push(`${p.slice(5)}: kept ${fam.child}`);
+        } catch { /* not enough staters this cycle: the household is short, never below nothing */ }
+      }
     }
     return did;
   }
@@ -577,7 +639,7 @@ export class SocialClock {
     const trip = this.o.ask && this.o.money ? await this.trip(d, m) : null;
     if (trip) return trip;
     const balance = this.o.money?.bank(d.lane).balance ?? 0;
-    const tripAhead = this.o.money?.away().some((a) => a.lane === d.lane && a.state === "approved" && a.now === "ahead") ?? false;
+    const tripAhead = this.o.money?.away().some((a) => a.lane === d.lane && a.state === "approved" && a.now === "ahead" && (a.kind ?? "vacation") === "vacation") ?? false;
     const can: Record<Choice, boolean> = { answer: waiting.length > 0, react: unreacted.length > 0,
       comment: !!this.o.ask && (recent.length > 0 || owed.length > 0), post: !!this.o.ask, befriend: strangers.length > 0,
       buy: !!this.o.ask && !!this.o.money && !tripAhead && band(balance, m.nature.C) !== null };
@@ -703,7 +765,7 @@ export class SocialClock {
   private async trip(d: LaneDaemon, m: Mind): Promise<string | null> {
     const money = this.o.money!, s = this.o.social, me = `lane:${d.lane}`, now = this.now();
     const today = new Date(now).toISOString().slice(0, 10);
-    const mine = money.away().filter((a) => a.lane === d.lane && a.state === "approved");
+    const mine = money.away().filter((a) => a.lane === d.lane && a.state === "approved" && (a.kind ?? "vacation") === "vacation");   // parental leave is no trip
     // booked: an approved vacation ahead with nothing bought for it
     const ahead = mine.find((a) => a.now === "ahead" && !a.trip.length);
     if (ahead) {
