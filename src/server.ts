@@ -25,7 +25,7 @@
 //   GET  /api/social/family  (signed in)   FAMILIES: relationships, askings and children, for the family tree (social.ts)
 //   GET  /api/social[?before=&by=]  (signed in, or a lane by its Redmine key)  POST /api/social {do}   SOCIAL (social.ts): a person as themselves, a lane's daemon as itself
 //   POST /api/daebook/visitor {avatar?}   DAEBOOK (daebook.ts): a visitor's profile, made on the app's first open: {handle, token}
-//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | experiment | map | picture/<id>.png   (a visitor's
+//   GET  /api/daebook/me | feed?side=life|work&before= | profile/<lane> | people | family (members) | experiment | map | picture/<id>.png   (a visitor's
 //        token in X-Daebook-Visitor, or an account by its key, cookie or DAEBOOK app token)   POST /api/daebook {do}: react,
 //        follow, save, report, block, rename, avatar, join {name, password, why} (a visitor), claim {visitor}, and a member's
 //        comment, post, befriend, unfriend, remove   DELETE /api/daebook/me   (a visitor)   GET /api/daebook/joins (admin)
@@ -791,6 +791,7 @@ export function makeServer(o: Options): Server {
         if (!viewer) throw new Refused("Open DAEBOOK first: a visitor's profile is made then.", 401);
         if (method === "GET" || method === "HEAD") {
           if (path === "/api/daebook/me") return json(res, { me: db.me(viewer) });
+          if (path === "/api/daebook/family") return json(res, { family: db.family(viewer) });   // FAMILIES: members only
           if (path === "/api/daebook/people") return json(res, { people: laneCards().map((c) => ({ ...c, followers: db.followers(c.who) })) });
           if (path === "/api/daebook/feed") {
             const side = url.searchParams.get("side") === "work" ? "work" : "life", before = url.searchParams.get("before") ?? undefined;
