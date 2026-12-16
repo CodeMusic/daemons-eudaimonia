@@ -263,3 +263,21 @@ test("the day turning gives every daemon a check-in; most post, each its own cho
   t += 8 * 3_600_000;
   assert.ok((await clock.watch(true)).some((x) => x.includes("SOD posted")));
 });
+
+test("a check-in waits for a hub that doesn't answer, an hour at most", async () => {
+  let t = Date.UTC(2026, 11, 16, 13), up = false;
+  const ask: Ask = async (_m, p) => !up ? Promise.reject(new Error("down"))
+    : p === "/api/ai/say" ? Response.json({ answer: "Morning. Coffee first." }) : Response.json({ state: { nature: { E: 10 }, mood: {} } });
+  const clock = new SocialClock({ social: make(() => t), pictures: tmpdir(), zone: "UTC", now: () => t, seed: 11, ask,
+    daemons: () => ["game", "art", "audio"].map((lane, i) => ({ lane, species: i + 1, name: lane })), off: () => ({}) });
+  await clock.watch(false);
+  assert.deepEqual(await clock.watch(true), []);
+  t += 60_000; assert.deepEqual(await clock.watch(true), []);
+  up = true; t += 60_000;
+  assert.equal((await clock.watch(true)).length, 3);
+  assert.deepEqual(await clock.watch(true), []);              // once
+  up = false; await clock.watch(false);
+  up = true; t += 3_600_001;
+  assert.match((await clock.watch(false)).join(), /no EOD check-ins/);
+  assert.deepEqual(await clock.watch(false), []);
+});
