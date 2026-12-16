@@ -42,6 +42,11 @@ function standing(e: Entry): Omit<Notice, "id" | "standing" | "at"> | null {
     const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-idea", id: e.id, to: v } });
     return { lane, said: str(e.fields.words), title: `offers an idea for the next ThinkUp: ${e.title}`, rulings: [rule("TAKE IT", "taken"), rule("NOT NOW", "not-now")] };
   }
+  if (e.kind === "CHILD" && e.state === "asked") {   // FAMILIES stage 4: a couple at home asks for a child (decided: the user approves each)
+    const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-child", id: e.id, to: v } });
+    return { lane, said: str(e.fields.why), title: `asks with ${str(e.fields.other)} for a child, ${str(e.fields.name)}`,
+             rulings: [rule("APPROVE", "approved"), rule("DECLINE", "declined")] };
+  }
   if (e.kind === "PARKED" && e.state === "parked") {   // E-94: your talk at a SyncUp, parked for after it
     const rule = (label: string, v: string): Ruling => ({ label, words: "no", send: { do: "rule-parked", id: e.id, to: v } });
     return { lane, said: str(e.fields.words), title: `parked your talk at ${e.title}`, link: str(e.fields.link), rulings: [rule("SETTLED", "settled"), rule("DROP IT", "dropped")] };
