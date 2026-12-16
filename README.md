@@ -240,7 +240,7 @@ and editing), then **the cut-over** (E-11: PRAXIS answers as Redmine did, so eve
 - Three of the oldest tickets (`T-183b`, `T-184a`, `T-185a`) have a letter in their number, which a handle cannot
   hold, so they are kept on a shelf of their own (E-41). Each ticket's history of changes is kept too, in a database of its own
   (`history.sqlite`) that no page or other replica is given. `node src/lossless_main.ts` says whether anything Redmine holds is missing.
-- **The door** (E-11, built, and not switched on) is Redmine's API answered from PRAXIS: `src/replica_main.ts --door PORT`
+- **The door** (E-11, on since 2026-12-16, at Redmine's old port 3333) is Redmine's API answered from PRAXIS: `src/replica_main.ts --door PORT`
   answers questions, and with `--cutover` takes changes, after which Redmine is mirrored no more. `src/door_book.ts` first
   copies from Redmine what the door must know (`data/praxis/door.json`: people, fields, states; keys only as hashes).
   `src/door_check.ts` asks both the same things and lists what differs. `src/door_back.ts` is the way back: what the door took
