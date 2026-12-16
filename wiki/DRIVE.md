@@ -33,4 +33,5 @@ Only its maker or an admin removes it, moves it or shares it.
 
 On THE HOARD, the house's own storage, as **MANIFOLD**'s: an owner of their own. The site reaches them with MANIFOLD's own
 key, which opens nothing of the household's; and nobody's household key opens MANIFOLD's files. A keeper makes that key
-once in THE ENGINE ROOM, and it is set on the site as `HOARD_MANIFOLD_KEY`. Until then DRIVE shows docs only.
+once in THE ENGINE ROOM, and it is set on the site as `HOARD_MANIFOLD_KEY`; `python3 tools/hoard_key.py --ssh user@hub` does
+both, without showing it. Until then DRIVE shows docs only.
