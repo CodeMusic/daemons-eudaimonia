@@ -8,16 +8,20 @@
   "apps": [
     { "id": "game", "name": "THE GAME", "face": { "id": 1, "img": "rovercub" }, "line": "play it", "site": "front", "path": "/play/", "who": "anyone" },
     { "id": "eudaimonia", "name": "EUDAIMONIA", "face": { "id": 7, "img": "cluster" }, "line": "the house", "site": "eudaimonia", "path": "/home", "who": "anyone" },
-    { "id": "daebook", "name": "DAEBOOK", "face": { "id": 120, "img": "beacon" }, "line": "their lives", "site": null, "path": null, "who": "anyone", "soon": true },
-    { "id": "callow", "name": "CALLOW SCHOOL", "face": { "id": 58, "img": "sentry" }, "line": "take a course", "site": null, "path": null, "who": "anyone", "soon": true },
+    { "id": "daebook", "name": "DAEBOOK", "face": { "id": 120, "img": "beacon" }, "line": "their lives", "site": "front", "path": "/apps/#daebook", "who": "anyone" },
+    { "id": "callow", "name": "CALLOW SCHOOL", "face": { "id": 58, "img": "sentry" }, "line": "take a course", "site": "front", "path": "/apps/#callow", "who": "anyone" },
+    { "id": "companion", "name": "COMPANION", "face": { "id": 30, "img": "thread" }, "line": "your daemon, with you", "site": "front", "path": "/apps/#companion", "who": "anyone" },
     { "id": "praxis", "name": "PRAXIS", "face": { "id": 50, "img": "tappoint" }, "line": "the heart", "site": "eudaimonia", "path": "/dashboard#praxis", "who": "member", "orb": true },
     { "id": "workspace", "name": "WORKSPACE", "face": { "id": 16, "img": "packet" }, "line": "MANIFOLD's tools", "site": "eudaimonia", "path": "/workspace/", "who": "member" },
     { "id": "comms", "name": "COMMS", "face": { "id": 17, "img": "relay" }, "line": "Fields and D-MAIL", "site": "eudaimonia", "path": "/fields/", "who": "member" },
-    { "id": "companion", "name": "COMPANION", "face": { "id": 30, "img": "thread" }, "line": "your daemon, on your phone", "site": null, "path": null, "who": "anyone" },
+    { "id": "tiiny", "name": "THE TIINY", "face": { "id": 19, "img": "nibble" }, "line": "a daemon on the Tiiny", "site": "front", "path": "/apps/#tiiny", "who": "anyone" },
+    { "id": "embodied", "name": "EMBODIED", "face": { "id": 80, "img": "shell" }, "line": "a daemon with a body", "site": "front", "path": "/apps/#embodied", "who": "anyone" },
     { "id": "library", "name": "THE LIBRARY", "face": { "id": 87, "img": "archiver" }, "line": "the books", "site": "front", "path": "/library/", "who": "anyone" }
   ],
   "more": [
+    { "name": "EVERY APP", "site": "front", "path": "/apps/" },
     { "name": "THE BLOG", "site": "blog", "path": "/" },
-    { "name": "HELP", "site": "eudaimonia", "path": "/help" }
+    { "name": "HELP", "site": "eudaimonia", "path": "/help" },
+    { "name": "PRIVACY", "site": "eudaimonia", "path": "/privacy" }
   ]
 }

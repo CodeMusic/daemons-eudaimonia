@@ -39,8 +39,14 @@ test("a visitor sees the members' apps locked, leading to the sign-in; a member 
 });
 
 test("an app still to come is never a link, and never locked", () => {
-  const d = tiles(data, visitor, "front").find((t: { id: string }) => t.id === "daebook");
+  const soon = { ...data, apps: data.apps.map((a: { id: string }) => (a.id === "daebook" ? { ...a, site: null, path: null, soon: true } : a)) };
+  const d = tiles(soon, visitor, "front").find((t: { id: string }) => t.id === "daebook");
   assert.deepEqual([d.href, d.locked, d.soon, d.line], [null, false, true, "soon"]);
+});
+
+test("every cell of THE HIVE opens something: the apps on phones lead to their page on the front door", () => {
+  for (const t of tiles(data, visitor, "front")) assert.ok(t.href, `${t.id} leads nowhere`);
+  assert.equal(tiles(data, visitor, "eudaimonia").find((t: { id: string }) => t.id === "daebook").href, "https://daemons.codemusic.ca/apps/#daebook");
 });
 
 test("a row on the site the panel is on is a path; elsewhere the whole address; faces by the site's own door", () => {
@@ -49,5 +55,5 @@ test("a row on the site the panel is on is a path; elsewhere the whole address; 
   assert.equal(hrefOf(data, game, "eudaimonia"), "https://daemons.codemusic.ca/play/");
   assert.equal(tiles(data, visitor, "eudaimonia")[0].face, "/sprite/1.png");
   assert.equal(tiles(data, visitor, "front")[0].face, "/img/daemons/rovercub.png");
-  assert.deepEqual(more(data, "eudaimonia").map((m: { href: string }) => m.href), ["https://blog.daemons.codemusic.ca/", "/help"]);
+  assert.deepEqual(more(data, "eudaimonia").map((m: { href: string }) => m.href), ["https://daemons.codemusic.ca/apps/", "https://blog.daemons.codemusic.ca/", "/help", "/privacy"]);
 });
