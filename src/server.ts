@@ -44,7 +44,7 @@
 //   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
-//   GET  /api/dials (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786
+//   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
@@ -325,6 +325,14 @@ export function makeServer(o: Options): Server {
   const publics = (o.publicHosts ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
   // E-19: a request by a public name, through the proxy in the house: the Host is that name and the hops are said
   const isPublic = (req: IncomingMessage) => proxied(req.headers) && publicName(req.headers.host, publics);
+  // d-Suite 6.3: THE DIALS read for a Field (?field=field-1 or its name): the values its CHARTER holds
+  const heldBy = (url: URL) => {
+    const want = url.searchParams.get("field");
+    if (!want) return null;
+    const f = FIELDS.find((x) => x.id === want || x.name.toLowerCase() === want.toLowerCase());
+    if (!f) throw new Refused("There is no such Field.", 404);
+    return { name: f.name, held: o.commons ? o.commons.held(f.id) : {} };
+  };
   const tiinyJobs = new Jobs();   // T-661
   const enhanceJobs = new Jobs();   // INITIATIVES: the sparkles' rewrites, each the asking account's alone
   const secure = (req: IncomingMessage) => (isPublic(req) ? "; Secure" : "");
@@ -684,7 +692,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/dials" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
-      return json(res, { dials: o.dials.view() });
+      return json(res, { dials: o.dials.view(heldBy(url)) });
     }
     // E-102: a lane reads whether the next cycle was called LATENT
     if (path === "/api/latent" && req.headers["x-redmine-key"] !== undefined) {
@@ -1897,7 +1905,7 @@ export function makeServer(o: Options): Server {
     }
     // T-786: THE DIALS -- anyone signed in sees them, an admin (a person) turns one
     if (path === "/api/dials" && o.dials) {
-      if (method === "GET") return json(res, { dials: o.dials.view() });
+      if (method === "GET") return json(res, { dials: o.dials.view(heldBy(url)) });
       if (method === "POST") {
         if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
         const dials = o.dials.turn(body, me.name);

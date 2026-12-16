@@ -12,7 +12,7 @@ import { makeServer } from "../src/server.ts";
 
 const LIST = { dials: [
   { id: "revolution", group: "Rhythm", name: "Shape", kind: "shape", start: "F2 F2 H2", when: "revolution" },
-  { id: "retros", group: "Ceremonies", name: "Retros", kind: "choice", start: "cycle", choices: [["cycle", "Every"], ["revolution", "One"]], when: "cycle" },
+  { id: "retros", group: "Ceremonies", name: "Retros", kind: "choice", start: "cycle", choices: [["cycle", "Every"], ["revolution", "One"]], when: "cycle", byField: true },
   { id: "hands", group: "Daemons", name: "Hands", kind: "number", start: 4, min: 1, max: 6, when: "cycle" }] };
 function made() {
   const dir = mkdtempSync(join(tmpdir(), "eud-dials-")), list = join(dir, "list.json"), file = join(dir, "deep", "dials.json");
@@ -44,6 +44,20 @@ test("a dial starts where it starts, and keeps each turn: what it was, who and w
   }
 });
 
+test("6.3: a dial held by each Field reads the Field's value, the company's beside it; others are the company's alone", () => {
+  const { dials } = made();
+  assert.equal(dials.forField("retros", "revolution"), "revolution");
+  assert.throws(() => dials.forField("retros", "never"), /one of/);
+  assert.throws(() => dials.forField("hands", "3"), /company's/);
+  assert.throws(() => dials.forField("nothing", "1"), /no dial/);
+  const v = dials.view({ name: "Worlds", held: { retros: "revolution", hands: "2" } });
+  const r = v.find((d) => d.id === "retros")!, h = v.find((d) => d.id === "hands")!;
+  assert.deepEqual([r.value, r.company, r.heldBy], ["revolution", "cycle", "Worlds"]);
+  assert.deepEqual([h.value, h.heldBy], [4, null], "a dial not held by each Field ignores a Field's value");
+  assert.equal(dials.view({ name: "Worlds", held: { retros: "gone" } }).find((d) => d.id === "retros")!.value, "cycle", "a value no longer allowed falls back");
+  assert.equal(dials.view().find((d) => d.id === "retros")!.heldBy, undefined);
+});
+
 test("over HTTP: a lane reads by its key, an admin turns, anyone else signed in looks", async () => {
   const web = mkdtempSync(join(tmpdir(), "eud-dials-web-"));
   writeFileSync(join(web, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
@@ -66,6 +80,9 @@ test("over HTTP: a lane reads by its key, an admin turns, anyone else signed in 
     assert.equal((await go("GET", {})).status, 401);
     for (const h of [contributor, observer, adminIn, { "x-redmine-key": "ops-key" }]) assert.equal((await go("GET", h)).status, 200);
     assert.equal((await go("GET", { "x-redmine-key": "another" })).status, 403);
+    const forField = (q: string) => fetch(base + "/api/dials?field=" + q, { headers: { "x-redmine-key": "ops-key" } });
+    assert.equal((await (await forField("Worlds")).json()).dials[1].heldBy, null, "no COMMONS here: the company's value");
+    assert.equal((await forField("nowhere")).status, 404);
     for (const h of [contributor, observer, { "x-redmine-key": "ops-key" }]) assert.equal((await go("POST", h, turn)).status, 403);
     const r = await go("POST", adminIn, turn);
     assert.equal(r.status, 200);

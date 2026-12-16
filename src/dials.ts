@@ -1,17 +1,22 @@
 // T-786: THE DIALS (DAEMONS' FRM/DIALS.md; the user, 2026-12-07): how the work is done, as settings. DAEMONS' FRM/dials.json says
 // what each dial is and may be; here is kept every turn of one -- what it was, what it became, who and why -- so a dial's value is
 // its last turn's, or where it starts. A person turns them; a lane reads them by its key. The list is read when it is asked for.
+// d-Suite 6.3: a dial marked `byField` may be held by each Field's CHARTER (THE COMMONS); read for a Field, it shows that
+// Field's value, and the company's beside it.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 
 export type Value = string | number;
 type Base = { id: string; group: string; name: string; line?: string; when: "cycle" | "revolution" | "year";
-               /** something reads it: until then a turn is kept, and the page says nothing reads it */ wired?: boolean; /** the daemons may not turn it */ person?: boolean };
+               /** something reads it: until then a turn is kept, and the page says nothing reads it */ wired?: boolean; /** the daemons may not turn it */ person?: boolean;
+               /** d-Suite 6.3: each Field's CHARTER may hold its own value */ byField?: boolean };
 export type Dial = Base & ({ kind: "choice"; start: string; choices: [string, string][] }
   | { kind: "number"; start: number; min: number; max: number; unit?: string } | { kind: "shape"; start: string; examples?: string[] });
 export type Turn = { dial: string; from: Value; to: Value; by: string; why: string; at: string };
-export type DialView = Dial & { value: Value; turns: Omit<Turn, "dial">[] };
+export type DialView = Dial & { value: Value; turns: Omit<Turn, "dial">[]; /** read for a Field (6.3): the company's value, and whose it is */ company?: Value; heldBy?: string | null };
+/** a Field, as THE DIALS are read for it: its name and the values its CHARTER holds */
+export type HeldBy = { name: string; held: Record<string, string> };
 const WHY_MOST = 300, SHOWN = 10;
 
 /** A Revolution's shape, as it is written, or why it can't be: F2 F2 H2 */
@@ -59,14 +64,26 @@ export class Dials {
     } catch { throw new Refused("The dials' turns can't be read.", 503); }   // never written over
   }
 
-  view(): DialView[] {
+  view(field?: HeldBy | null): DialView[] {
     const turns = this.turns();
     return this.dials().map((d) => {
       const mine = turns.filter((t) => t.dial === d.id).reverse();
       let value: Value = d.start;
       try { if (mine.length) value = allowed(d, mine[0].to); } catch { /* the list changed, and no longer allows it */ }
-      return { ...d, value, turns: mine.slice(0, SHOWN).map(({ dial: _, ...t }) => t) };
+      const v: DialView = { ...d, value, turns: mine.slice(0, SHOWN).map(({ dial: _, ...t }) => t) };
+      if (!field) return v;
+      const h = d.byField ? field.held[d.id] : undefined;
+      if (h !== undefined) try { return { ...v, value: allowed(d, d.kind === "number" ? Number(h) : h), company: value, heldBy: field.name }; } catch { /* no longer allowed */ }
+      return { ...v, company: value, heldBy: null };
     });
+  }
+
+  /** 6.3: a value a Field's CHARTER may hold for this dial, as it is kept (a string), or why it may not */
+  forField(id: string, value: string): string {
+    const d = this.dials().find((x) => x.id === id);
+    if (!d) throw new Refused(`There is no dial ${id}.`, 404);
+    if (!d.byField || d.person) throw new Refused(`${d.name} is the company's, not each Field's.`);
+    return String(allowed(d, d.kind === "number" ? Number(value) : value));
   }
 
   turn(b: Record<string, unknown>, by: string): DialView[] {

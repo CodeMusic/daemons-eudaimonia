@@ -53,7 +53,7 @@ import { Social } from "./social.ts";   // SOCIAL
 import { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { Drive, type Made } from "./drive.ts";
 import { Sheets } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
-import { Commons, readKeel } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
+import { CULTURES, charterPage, Commons, readKeel } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
 import { Places } from "./places.ts";   // THE MAP (DAEBOOK)
 import { Decks } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
@@ -220,7 +220,8 @@ wsdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const docs = new Docs(new px.Praxis(wsdb as unknown as Db, { actor: "eudaimonia" }));
 // THE COMMONS (d-Suite stage 6): the cultures' lines in the workspace's database, a space of their own; THE KEEL read from
 // DAEMONS' FRM/COMMONS.md each time it is asked, so the user's change to it holds at once (commons.ts)
-const commons = new Commons(docs.p, { keel: () => readKeel(join(DAEMONS, "FRM", "COMMONS.md")) });
+// 6.3: a dial line is checked by THE DIALS (held by each Field, a value it allows)
+const commons = new Commons(docs.p, { keel: () => readKeel(join(DAEMONS, "FRM", "COMMONS.md")), dial: (d, v) => dials.forField(d, v) });
 // DRIVE: THE HOARD's MANIFOLD files on the hub, by MANIFOLD's own key (made once in THE ENGINE ROOM), never a household key
 const manifoldKey = process.env.HOARD_MANIFOLD_KEY
   || (existsSync(envFile) ? /^HOARD_MANIFOLD_KEY=(.+)$/m.exec(readFileSync(envFile, "utf8"))?.[1]?.trim() : undefined);
@@ -230,6 +231,11 @@ const drive = new Drive(docs, { hoard: hub && manifoldKey ? { url: hub.url, key:
   if (pic) { const bytes = pictureBytes(SOCIAL_PICTURES, pic[1]); return bytes ? { bytes, mime: "image/png" } : null; }
   const cert = /^certificate:(CS-\d{1,6})$/.exec(source);
   if (cert) { const c = school.check(cert[1]); return c ? { bytes: Buffer.from(checkPage(c, cert[1])), mime: "text/html; charset=utf-8" } : null; }
+  const charter = /^charter:([a-z0-9-]{1,40})$/.exec(source);   // 6.3: a culture's CHARTER, drawn from its lines as they stand
+  if (charter && CULTURES.some((c) => c.id === charter[1])) {
+    const names = new Map(dials.view().map((d) => [d.id, d.name] as const));
+    return { bytes: Buffer.from(charterPage(commons.charter(charter[1]), (id) => names.get(id) ?? id)), mime: "text/html; charset=utf-8" };
+  }
   return null;
 } });
 say(drive.kept ? "DRIVE keeps its files on THE HOARD, as MANIFOLD's" : `no DRIVE yet: no HOARD_MANIFOLD_KEY in ${envFile} (THE ENGINE ROOM makes one)`);
@@ -374,6 +380,9 @@ const madeNow = (): Made[] => [
   ...school.certificates().filter((c) => c.who.startsWith("person:")).map((c) => ({ source: `certificate:${c.number}`, maker: c.who,
     folder: "CALLOW SCHOOL", mime: "text/html", name: `${c.number} ${c.course}.html`,
     share: { everyone: false, public: false, actors: [], fields: [], employers: [], editors: [] } })),
+  // 6.3: each culture's CHARTER, a page in THE COMMONS folder that anyone in the company opens
+  ...CULTURES.map((c) => ({ source: `charter:${c.id}`, maker: "eudaimonia", folder: "THE COMMONS", mime: "text/html", name: `${c.name} CHARTER.html`,
+    share: { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] } })),
 ];
 const gatherMade = () => { try { const n = drive.gather(madeNow()); if (n) say(`DRIVE: ${n} made thing${n === 1 ? "" : "s"} kept`); } catch (e) { say(`DRIVE's sweep: ${(e as Error).message}`); } };
 setInterval(gatherMade, 60 * 60_000).unref();
