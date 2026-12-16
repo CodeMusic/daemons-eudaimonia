@@ -63,8 +63,9 @@ test("the filter: nothing private to anyone; gossip and money figures for member
   assert.equal(visible("life", USER, { kind: "POST", side: "work" }), false);
   assert.equal(visible("work", USER, { kind: "POST", side: "life" }), false);
   // every SOCIAL kind is one the filter has been told about
-  for (const k of Object.keys(SOCIAL_FORM.kinds)) assert.ok(["PROFILE", "POST", "COMMENT", "REACTION", "FRIEND", "ENDORSE"].includes(k) || NEVER.has(k), k);
-  for (const k of ["COURT", "RELATION", "FAMILY"]) for (const who of VIEWERS) assert.equal(visible("life", who, { kind: k }), false, `${k} to ${who.kind}`);
+  for (const k of Object.keys(SOCIAL_FORM.kinds)) assert.ok(["PROFILE", "POST", "COMMENT", "REACTION", "FRIEND", "ENDORSE"].includes(k) || NEVER.has(k) || MEMBERS.has(k), k);
+  for (const who of VIEWERS) assert.equal(visible("life", who, { kind: "COURT" }), false, `COURT to ${who.kind}`);
+  for (const k of ["RELATION", "FAMILY"]) { assert.equal(visible("life", VISITOR, { kind: k }), false); assert.equal(visible("life", MEMBER, { kind: k }), true); }
   assert.equal(unpriced("A green bicycle for 240 staters, and 1,000 st more."), "A green bicycle for some staters, and some staters more.");
 });
 
@@ -337,4 +338,18 @@ test("THE MAP: the game's grid, and OFF THE CLOCK's posts pinned where their pla
   assert.equal(m.pins[0].section, "A");
   assert.equal(m.pins[0].count, 2);
   assert.deepEqual(m.pins[0].posts.map((p) => p.place), ["the docks of Doldrum", "DOLDRUM CITY"]);
+});
+
+test("FAMILIES in the app: members see who is together and the family trees; a visitor never; who asked whom, no one", () => {
+  const { social, book } = world();
+  for (const [a, b] of [["lane:game", "lane:audio"], ["lane:audio", "lane:game"]]) social.befriend(a, b);
+  social.courtAnswer("lane:audio", social.court("lane:game", "lane:audio", "seeing"), true);
+  social.courtAnswer("lane:game", social.court("lane:audio", "lane:game", "partners"), false);   // a no: never shown
+  assert.throws(() => book.family(VISITOR), /for members/);
+  for (const v of [MEMBER, USER]) {
+    const f = book.family(v);
+    assert.deepEqual(f.together.map((r) => [r.a, r.b, r.stage]), [["lane:game", "lane:audio", "seeing"]]);
+    assert.deepEqual(f.families, []);
+    assert.ok(!JSON.stringify(f).includes("partners") && !("courts" in f) && !JSON.stringify(f).includes("bond"));
+  }
 });

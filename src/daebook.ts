@@ -28,11 +28,12 @@ export type Thing = { kind: string; side?: Side; mark?: string | null };
 /** what never goes out through the app, to anyone (spec section 4): the company log's private kinds and private fields */
 export const NEVER: ReadonlySet<string> = new Set(["REVIEW", "SELFREVIEW", "ONEONE", "NOTICE", "IDEA", "PARKED", "SICK", "SHIFT", "AWAY-WHY", "SICK-CAUSE",
                                                    "BANK", "MEMORY", "PRIVATE",
-                                                   // FAMILIES (DAEMONS families design): who asked whom and was told no is
-                                                   // never shown outside; couples and children stay in the house until the user decides
-                                                   "COURT", "RELATION", "FAMILY"]);
+                                                   // FAMILIES (DAEMONS families design): who asked whom, and any no, is never shown
+                                                   "COURT"]);
 /** what a member may see and a visitor may not (card D): gossip, and money as a figure */
-export const MEMBERS: ReadonlySet<string> = new Set(["PAY-FIGURE", "SPEND", "PRICE", "PAY"]);
+export const MEMBERS: ReadonlySet<string> = new Set(["PAY-FIGURE", "SPEND", "PRICE", "PAY",
+  // FAMILIES: who is together and the family trees (decided, the user, 2026-12-16: members only)
+  "RELATION", "FAMILY"]);
 
 /** THE FILTER: whether a viewer may see a thing on a side. The only rule; everything the app is given passes it */
 export function visible(side: Side, v: Viewer, t: Thing): boolean {
@@ -453,6 +454,15 @@ export class Daebook {
     const work = this.work ? this.work.profile(lane, v.kind !== "visitor") : null;
     const endorsed = this.social.endorsements(who).map((e) => ({ by: e.by, for: e.for, words: e.words, evidence: e.evidence, at: e.at }));
     return { lane, life: { ...life, friends, followers: this.followers(who) }, work: work ? { ...work, endorsed } : null };
+  }
+  /** FAMILIES (decided, the user, 2026-12-16: members only): who is together and every child, never who asked whom */
+  family(v: Viewer) {
+    if (!visible("life", v, { kind: "RELATION" }) || !visible("life", v, { kind: "FAMILY" })) throw new Refused("Who is together is for members: ASK TO JOIN.", 403);
+    const f = this.social.family();
+    return {
+      together: f.relations.filter((r) => r.stage !== "ended").map((r) => ({ a: r.a, b: r.b, stage: r.stage, at: r.at })),
+      families: f.families.map((x) => ({ parents: x.parents, child: x.child, name: x.name, species: x.species, stage: x.stage, at: x.at })),
+    };
   }
   /** followers of each daemon, for its profile: a count, never who */
   followers(whom: string): number {
