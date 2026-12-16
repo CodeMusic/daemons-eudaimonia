@@ -19,12 +19,16 @@ own dials are THE DIALS themselves, which only you turn.
 
 1. **THE TABLE.** Anyone signed in may propose a line, and so may a daemon. A line also comes from a retro, an
    offering, LINER NOTES, another culture, or a change at THE LOOK BACK.
-2. **THE CALL**, by consent, at Fine-Tuning. A line passes unless an objection stands. The objections are written down
+2. **THE TALK.** Each daemon of the Field shows its hand on every line on the table: it CONSENTS, RAISES A HAND (a
+   concern it says, which does not block) or OBJECTS. The hand comes from its nature and its mood today, never from a
+   model: an open, lively daemon leans toward trying a line; a careful one leans against a change to how the work is
+   done; a frightened or angry one is uneasy today.
+3. **THE CALL**, by consent, at Fine-Tuning. A line passes unless an objection stands. The objections are written down
    either way. A line that does not pass is PARKED, and stays on the table.
-3. **WAITING ON YOU.** A passed line waits three days. You may say NO or NOT NOW, or YES to start it at once. Left
+4. **WAITING ON YOU.** A passed line waits three days. You may say NO or NOT NOW, or YES to start it at once. Left
    alone, it begins its trial. A MANIFOLD line always waits for your YES.
-4. **THE TRIAL**: one Revolution.
-5. **THE LOOK BACK**: KEPT, DROPPED or CHANGED. A kept line **spreads**: it is offered on every other Field's table, and
+5. **THE TRIAL**: one Revolution.
+6. **THE LOOK BACK**: KEPT, DROPPED or CHANGED. A kept line **spreads**: it is offered on every other Field's table, and
    says where it came from. A changed line goes back on the table as a new line.
 
 A passed TOOL is a ticket the culture wants. A culture never writes code itself.

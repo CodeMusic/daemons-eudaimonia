@@ -473,6 +473,7 @@ const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedi
                            contact: process.env.EUDAIMONIA_CONTACT ?? null,   // the daemon apps 8.2: /privacy's contact
                            fieldsUrl: (process.env.EUDAIMONIA_FIELDS ?? "http://127.0.0.1:4743") || null,   // E-78 ("" for none)
                            laneMoods: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, m.mood] as const)),   // COMMS's faces
+                           laneMinds: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, { nature: m.nature, mood: m.mood }] as const)),   // 6.5 THE TALK's hands
                            gamePlayer: new GamePlayer({ hub }),
                            machines, machinesKey: machinesConf?.key ?? null,   // E-26   // E-8: WAITING ON YOU's player, as the household's game chose
                            // E-20: where the egg's player is from away ("" for none)
