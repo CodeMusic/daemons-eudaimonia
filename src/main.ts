@@ -394,6 +394,9 @@ setTimeout(gatherMade, 60_000).unref();
 const socialTick = () => void socialClock.tick().then((did) => { for (const d of did) say(`SOCIAL: ${d}`); }).catch((e) => say(`SOCIAL's clock: ${(e as Error).message}`));
 setInterval(socialTick, socialClock.dials.everyMinutes * 60_000).unref();
 setTimeout(socialTick, 90_000).unref();
+// the start and end of THE COMPANY's day: every daemon gets a check-in, likely to post, its own choice (social_clock.ts)
+setInterval(() => void socialClock.watch(hours.now().on).then((did) => { for (const d of did) say(`SOCIAL: ${d}`); })
+  .catch((e) => say(`SOCIAL's check-ins: ${(e as Error).message}`)), 60_000).unref();
 // HEAR IT (card A, the user 2026-12-14: "ahead, and on a tap"): every ten minutes, out of the quiet hours, the newest words
 // of SOCIAL are voiced ahead, a few a round, so most taps play at once
 const socialVoices = new SocialVoices({ dir: join(data, "social-voices"), say, daemons: socialDaemons,
