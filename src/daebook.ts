@@ -27,7 +27,10 @@ export type Thing = { kind: string; side?: Side; mark?: string | null };
 
 /** what never goes out through the app, to anyone (spec section 4): the company log's private kinds and private fields */
 export const NEVER: ReadonlySet<string> = new Set(["REVIEW", "SELFREVIEW", "ONEONE", "NOTICE", "IDEA", "PARKED", "SICK", "SHIFT", "AWAY-WHY", "SICK-CAUSE",
-                                                   "BANK", "MEMORY", "PRIVATE"]);
+                                                   "BANK", "MEMORY", "PRIVATE",
+                                                   // FAMILIES (DAEMONS families design): who asked whom and was told no is
+                                                   // never shown outside; couples and children stay in the house until the user decides
+                                                   "COURT", "RELATION", "FAMILY"]);
 /** what a member may see and a visitor may not (card D): gossip, and money as a figure */
 export const MEMBERS: ReadonlySet<string> = new Set(["PAY-FIGURE", "SPEND", "PRICE", "PAY"]);
 

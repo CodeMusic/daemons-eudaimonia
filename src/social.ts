@@ -24,7 +24,7 @@ export type Face = (typeof FACES)[number];
 export const MARKS = ["FACT", "HEARD", "TAKE"] as const;
 
 export const FORM: Form = {
-  name: "social", version: 4,   // 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
+  name: "social", version: 5,   // 5: FAMILIES (DAEMONS families design, stage 2): RELATION, COURT and FAMILY; 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
   kinds: {
     PROFILE: { title: "Profile", states: [kept], fields: { who: text("whose"), nickname: text("nickname"), about: long("about"),
       likes: long("likes, one a line"), status: text("status"), cover: text("cover colour"), at: text("its @handle"),
@@ -42,12 +42,32 @@ export const FORM: Form = {
       evidence: text("the entry that shows it") } },
     FRIEND: { title: "Friendship", states: [{ name: "asked", phase: "open" }, { name: "accepted", phase: "doing" }, { name: "declined", phase: "aside" },
       { name: "ended", phase: "aside" }], fields: { from: text("who asked"), to: text("who was asked") } },
+    // FAMILIES (DAEMONS docs/superpowers/specs/2026-12-13-families-design.md; plan stage 2). A COURT is one daemon asking
+    // another for the next step, answered only by the other (decided: both draw at every step); a RELATION is what two
+    // daemons have said yes to; a FAMILY is a child forked from a couple at home, with the user's yes. Never explicit.
+    COURT: { title: "Asking", states: [{ name: "asked", phase: "open" }, { name: "yes", phase: "done" }, { name: "no", phase: "aside" },
+      { name: "withdrawn", phase: "aside" }], fields: { from: text("who asked"), to: text("who was asked"), step: text("seeing, partners or home") } },
+    RELATION: { title: "Relationship", states: [{ name: "seeing", phase: "doing" }, { name: "partners", phase: "doing" }, { name: "home", phase: "doing" },
+      { name: "ended", phase: "aside" }], fields: { a: text("one"), b: text("the other"), bond: text("its bond, 0 to 10") } },
+    FAMILY: { title: "Family", states: [{ name: "new", phase: "doing" }, { name: "young", phase: "doing" }, { name: "grown", phase: "done" }],
+      fields: { parents: long("its two parents, one a line"), child: text("the child, kin:<handle>"), name: text("its name"),
+        species: text("its species' number: one parent's"), nature: text("its born nature, as O C E A N"), approved: text("who said yes") } },
   },
 };
 
 // limits (the plan's): what the record holds anyone to. How often a daemon acts is the clock's (social_clock.ts)
 export const LIMITS = { postsADay: 3, commentsADay: 10, peoplesADay: 100, words: 2000, comment: 1000, nickname: 24, about: 280,
-  like: 40, likes: 5, status: 80, place: 60, askAgainDays: 7, workPostsADay: 1, endorseFor: 60, endorseWords: 400, endorsementsADay: 1 } as const;
+  like: 40, likes: 5, status: 80, place: 60, askAgainDays: 7, workPostsADay: 1, endorseFor: 60, endorseWords: 400, endorsementsADay: 1,
+  // FAMILIES: after a no, not again for a cycle (DRAFT: 14 days); after two noes, never; a child's name
+  courtAgainDays: 14, noesEnd: 2, childName: 24 } as const;
+/** FAMILIES: the steps two daemons say yes to, in order (decided, 2026-12-13: both draw at every step) */
+export const STEPS = ["seeing", "partners", "home"] as const;
+export type Step = (typeof STEPS)[number];
+/** a child as SOCIAL knows it, until it is hired into a lane (decided: it lives on SOCIAL until the user hires it) */
+export const isKin = (a: unknown): a is string => typeof a === "string" && /^kin:[a-z0-9_]{1,40}$/.test(a);
+export type RelationView = { id: string; a: Actor; b: Actor; stage: string; bond: number; at: string };
+export type FamilyView = { id: string; parents: Actor[]; child: string; name: string; species: number | null; nature: string; stage: string; at: string };
+export type CourtView = { id: string; from: Actor; to: Actor; step: string; state: string; at: string };
 /** DAEBOOK's two sides (decided, the user, 2026-12-14: OFF THE CLOCK / ON THE CLOCK): a post is one or the other, never both */
 export type Side = "life" | "work";
 /** whether `from` may endorse `to` for what the entry `evidence` shows (worklife.ts): code that reads the record, never a model */
@@ -101,8 +121,14 @@ export class Social {
   private readonly evidence: Evidence;
   /** `names`: a daemon's own name (its species'), for its handle; a person's is their account's. `evidence`: what an
    *  endorsement must stand on (worklife.ts); without it, none is taken */
-  constructor(p: Praxis, o: { now?: () => number; names?: (who: Actor) => string | null; evidence?: Evidence } = {}) {
+  private readonly speciesOf: (who: Actor) => number | null;
+  private readonly cap: () => number;
+  /** FAMILIES: `species`, a daemon's species number (a child takes one parent's, decided); `cap`, how many children the
+   *  world may hold (decided: at most one per lane), 0 when it is not given */
+  constructor(p: Praxis, o: { now?: () => number; names?: (who: Actor) => string | null; evidence?: Evidence;
+                              species?: (who: Actor) => number | null; cap?: () => number } = {}) {
     this.p = p; this.now = o.now ?? Date.now; this.nameOf = o.names ?? (() => null); this.evidence = o.evidence ?? (() => false);
+    this.speciesOf = o.species ?? (() => null); this.cap = o.cap ?? (() => 0);
   }
 
   private space(): Space {
@@ -331,6 +357,130 @@ export class Social {
       .map((f) => str(f.fields.from === who ? f.fields.to : f.fields.from));
   }
 
+  // ---- FAMILIES (DAEMONS docs/superpowers/specs/2026-12-13-families-design.md; plan stage 2) ------------------------------
+  // The DNA as rules, here so a model's answer meets them as a hand does: any two grown daemons, never a person, a child
+  // or family; friends first; one partner at a time; every step asked by one and answered by the other; a no waits a
+  // cycle and two end it; a child only for a couple at home, with the user's yes, and never past the cap.
+  private families(): Item[] { return this.items("FAMILY"); }
+  /** a daemon that may love: a lane's daemon, or a child of the family that has grown */
+  private grown(a: Actor): boolean {
+    if (isActor(a) && isDaemon(a)) return true;
+    return isKin(a) && this.families().some((f) => f.fields.child === a && f.state === "grown");
+  }
+  private parentsOf(a: Actor): Actor[] { const f = this.families().find((x) => x.fields.child === a); return f ? lines(f.fields.parents) : []; }
+  private childrenOf(a: Actor): Actor[] { return this.families().filter((f) => lines(f.fields.parents).includes(a)).map((f) => str(f.fields.child)); }
+  /** within two steps of each other in the family tree: parent, child, sibling, grandparent, grandchild */
+  kin(a: Actor, b: Actor): boolean {
+    const near = new Set<Actor>([...this.parentsOf(a), ...this.childrenOf(a)]);
+    if (near.has(b)) return true;
+    for (const x of [...near]) for (const y of [...this.parentsOf(x), ...this.childrenOf(x)]) if (y === b) return true;
+    return false;
+  }
+  private relations(): Item[] { return this.items("RELATION").filter((r) => r.state !== "ended"); }
+  private relationOf(a: Actor): Item | undefined { return this.relations().find((r) => r.fields.a === a || r.fields.b === a); }
+  private relationBetween(a: Actor, b: Actor): Item | undefined {
+    return this.relations().find((r) => (r.fields.a === a && r.fields.b === b) || (r.fields.a === b && r.fields.b === a));
+  }
+  private courts(from: Actor, to: Actor) { return this.items("COURT").filter((c) => c.fields.from === from && c.fields.to === to); }
+  private settledAt(i: Item) { const h = this.p.log(i.id).filter((e) => e.op === "state").at(-1)?.hlc; return Date.parse(h ? px.hlcIso(h) : i.made); }
+  /** one daemon asks another for the next step: seeing each other, partners, a home */
+  court(from: Actor, to: unknown, step: unknown): string {
+    if (!isActor(from) && !isKin(from)) throw new Refused("No such someone.", 404);
+    if (!isDaemon(from) && !isKin(from)) throw new Refused("Only a daemon asks another daemon; a person is a friend here and nothing more.", 403);
+    if (typeof to !== "string" || (!isActor(to) && !isKin(to)) || (!isDaemon(to) && !isKin(to))) throw new Refused("A daemon asks another daemon.", 403);
+    if (from === to) throw new Refused("That takes two.");
+    if (!this.grown(from) || !this.grown(to)) throw new Refused("Only between grown daemons.", 403);
+    if (this.kin(from, to)) throw new Refused("Never within a family.", 403);
+    if (!STEPS.includes(step as Step)) throw new Refused(`A step is one of: ${STEPS.join(", ")}.`);
+    const mine = this.courts(from, to);
+    if (mine.filter((c) => c.state === "no").length >= LIMITS.noesEnd) throw new Refused("Asked and answered no twice: never again.", 403);
+    const lastNo = Math.max(-Infinity, ...mine.filter((c) => c.state === "no").map((c) => this.settledAt(c)));
+    if (this.now() - lastNo < LIMITS.courtAgainDays * DAY) throw new Refused("Not yet: a no waits a cycle.", 429);
+    if ([...mine, ...this.courts(to as Actor, from)].some((c) => c.state === "asked")) throw new Refused("Asked already.");
+    const rel = this.relationBetween(from, to as Actor), at = rel ? STEPS.indexOf(rel.state as Step) : -1;
+    if (STEPS.indexOf(step as Step) !== at + 1) throw new Refused(rel ? `The next step is ${STEPS[at + 1] ?? "none: they have a home"}.` : "First, seeing each other.");
+    if (!rel) {
+      // a grown child makes friends once it has a profile of its own (plan stage 4); until then it is never one
+      if (!this.friendsOf(from).includes(to as Actor)) throw new Refused("Friends first.", 403);
+      if (this.relationOf(from) || this.relationOf(to as Actor)) throw new Refused("One partner at a time.", 403);
+    }
+    return this.make(from, "COURT", { from, to, step });
+  }
+  /** the one asked answers, by its own draw: yes takes the step, no is kept */
+  courtAnswer(by: Actor, id: unknown, yes: unknown) {
+    const it = typeof id === "string" ? this.p.item(id) : null;
+    if (!it || it.kind !== "COURT" || it.archived || it.home !== this.space().id || it.state !== "asked") throw new Refused("No such asking.", 404);
+    if (it.fields.to !== by) throw new Refused("Only the one asked answers.", 403);
+    if (yes !== true) { this.p.state(it.id, "no", { actor: isActor(by) ? by : "eudaimonia" }); return; }
+    const from = str(it.fields.from), step = str(it.fields.step), rel = this.relationBetween(from, by);
+    this.p.transaction(() => {
+      this.p.state(it.id, "yes", { actor: isActor(by) ? by : "eudaimonia" });
+      if (step === "seeing") {
+        if (this.relationOf(from) || this.relationOf(by)) throw new Refused("One partner at a time.", 403);
+        const r = this.make(from, "RELATION", { a: from, b: by, bond: "3" });
+        this.p.state(r, "seeing", { actor: "eudaimonia" });
+      } else if (rel && STEPS.indexOf(step as Step) === STEPS.indexOf(rel.state as Step) + 1) this.p.state(rel.id, step, { actor: "eudaimonia" });
+      else throw new Refused("That step is no longer the next one.");
+    });
+  }
+  /** either one ends it: one no is enough (consent works both ways); the asker may take back an asking */
+  part(by: Actor, other: unknown) {
+    const ask = typeof other === "string" ? this.courts(by, other).find((c) => c.state === "asked") : undefined;
+    if (ask) { this.p.state(ask.id, "withdrawn", { actor: isActor(by) ? by : "eudaimonia" }); return; }
+    const rel = typeof other === "string" ? this.relationBetween(by, other) : undefined;
+    if (!rel) throw new Refused("Nothing between them to end.", 404);
+    this.p.state(rel.id, "ended", { actor: isActor(by) ? by : "eudaimonia" });
+  }
+  /** a relationship's bond, kept by the clock (stage 3): fed, fading, worn; 0 to 10 */
+  setBond(id: string, bond: number) {
+    const it = this.p.item(id);
+    if (!it || it.kind !== "RELATION" || it.state === "ended") throw new Refused("No such relationship.", 404);
+    this.p.set(id, "bond", String(Math.max(0, Math.min(10, Math.round(Number.isFinite(bond) ? bond : 0)))), { actor: "eudaimonia" });
+  }
+  /** a child forked from a couple at home: only by the user's yes (a person's, an admin), and never past the cap */
+  fork(by: Actor, admin: boolean, b: Record<string, unknown>): string {
+    if (!admin || !by.startsWith("person:")) throw new Refused("A new daemon needs the user's yes.", 403);
+    const rel = typeof b.relation === "string" ? this.p.item(b.relation) : null;
+    if (!rel || rel.kind !== "RELATION" || rel.home !== this.space().id) throw new Refused("No such couple.", 404);
+    if (rel.state !== "home") throw new Refused("Only a couple with a home.", 403);
+    if (this.families().length >= this.cap()) throw new Refused("The world holds as many children as it may: one a lane.", 403);
+    const parents = [str(rel.fields.a), str(rel.fields.b)];
+    const name = line(b.name, "A name", LIMITS.childName, false);
+    const species = Number(b.species), theirs = parents.map((x) => this.speciesOf(x));
+    if (!Number.isInteger(species) || !theirs.includes(species)) throw new Refused("A child takes one parent's species.");
+    const nature = str(b.nature).trim().split(/\s+/).map(Number);
+    if (nature.length !== 5 || nature.some((n) => !Number.isInteger(n) || n < -10 || n > 10)) throw new Refused("A born nature is five whole numbers, -10 to 10 (O C E A N).");
+    const taken = new Set([...this.handles().keys(), ...this.families().map((f) => str(f.fields.child).slice(4))]);
+    let h = handleFrom(name) || "kin";
+    for (let n = 2; taken.has(h); n++) h = `${h.replace(/_\d+$/, "")}_${n}`;
+    const child = `kin:${h}`;
+    return this.p.transaction(() => {
+      const id = this.make(by, "FAMILY", { parents: parents.join("\n"), child, name, species: String(species), nature: nature.join(" "), approved: by });
+      this.p.state(id, "new", { actor: by });
+      return id;
+    });
+  }
+  /** a child grows: new, then young, then grown; never back */
+  grow(id: string) {
+    const it = this.p.item(id);
+    if (!it || it.kind !== "FAMILY" || it.home !== this.space().id) throw new Refused("No such family.", 404);
+    const next = it.state === "new" ? "young" : it.state === "young" ? "grown" : null;
+    if (!next) throw new Refused("Grown already.");
+    this.p.state(id, next, { actor: "eudaimonia" });
+  }
+  /** everything FAMILIES holds, for the family tree and the clock: who is with whom, who asked whom, and every child */
+  family(): { relations: RelationView[]; courts: CourtView[]; families: FamilyView[] } {
+    const all = this.p.items(this.space().id, {});
+    return {
+      relations: all.filter((i) => i.kind === "RELATION").map((i) => ({ id: i.id, a: str(i.fields.a), b: str(i.fields.b), stage: i.state ?? "",
+        bond: Number(i.fields.bond) || 0, at: i.made })),
+      courts: all.filter((i) => i.kind === "COURT").map((i) => ({ id: i.id, from: str(i.fields.from), to: str(i.fields.to), step: str(i.fields.step),
+        state: i.state ?? "", at: i.made })),
+      families: all.filter((i) => i.kind === "FAMILY").map((i) => ({ id: i.id, parents: lines(i.fields.parents), child: str(i.fields.child),
+        name: str(i.fields.name), species: Number(i.fields.species) || null, nature: str(i.fields.nature), stage: i.state ?? "", at: i.made })),
+    };
+  }
+
   // ---- reading -----------------------------------------------------------------------------------------------------------
   private reactions(on: string, all: Item[], me: Actor): Reactions {
     const counts: Partial<Record<Face, number>> = {};
@@ -443,7 +593,11 @@ export class Social {
       case "answer": return this.answer(me, b.id, b.yes);
       case "unfriend": return this.unfriend(me, b.to);
       case "seen": return this.markSeen(me);
-      default: throw new Refused("SOCIAL takes: profile, post, endorse, comment, react, remove, befriend, answer, unfriend, seen.");
+      case "court": return { id: this.court(me, b.to, b.step) };
+      case "court-answer": return this.courtAnswer(me, b.id, b.yes);
+      case "part": return this.part(me, b.to);
+      case "fork": return { id: this.fork(me, admin, b) };
+      default: throw new Refused("SOCIAL takes: profile, post, endorse, comment, react, remove, befriend, answer, unfriend, seen, court, court-answer, part, fork.");
     }
   }
 }

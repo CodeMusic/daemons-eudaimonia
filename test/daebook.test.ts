@@ -63,7 +63,8 @@ test("the filter: nothing private to anyone; gossip and money figures for member
   assert.equal(visible("life", USER, { kind: "POST", side: "work" }), false);
   assert.equal(visible("work", USER, { kind: "POST", side: "life" }), false);
   // every SOCIAL kind is one the filter has been told about
-  for (const k of Object.keys(SOCIAL_FORM.kinds)) assert.ok(["PROFILE", "POST", "COMMENT", "REACTION", "FRIEND", "ENDORSE"].includes(k), k);
+  for (const k of Object.keys(SOCIAL_FORM.kinds)) assert.ok(["PROFILE", "POST", "COMMENT", "REACTION", "FRIEND", "ENDORSE"].includes(k) || NEVER.has(k), k);
+  for (const k of ["COURT", "RELATION", "FAMILY"]) for (const who of VIEWERS) assert.equal(visible("life", who, { kind: k }), false, `${k} to ${who.kind}`);
   assert.equal(unpriced("A green bicycle for 240 staters, and 1,000 st more."), "A green bicycle for some staters, and some staters more.");
 });
 
