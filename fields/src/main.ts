@@ -1,4 +1,4 @@
-// FIELDS. node src/main.ts [--port 4743] [--data DIR]. EUDAIMONIA is $EUDAIMONIA_URL, or port 4741 on this machine.
+// FIELDS. ./bindEudaimonia.sh fields, or node fields/src/main.ts [--port 4743] [--data DIR]. EUDAIMONIA is $EUDAIMONIA_URL, or port 4741 on this machine.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";

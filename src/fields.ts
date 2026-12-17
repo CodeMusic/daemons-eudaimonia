@@ -1,4 +1,4 @@
-// E-78 (the user, 2026-12-07): FIELDS and D-MAIL on THE DASHBOARD, at /fields/. Fields' own server (daemons-fields, port
+// E-78 (the user, 2026-12-07): FIELDS and D-MAIL on THE DASHBOARD, at /fields/. Fields' own server (fields/ here, port
 // 4743) answers the house and the tailnet only; this site serves its pages to the signed in and relays only the calls
 // those pages make (server.ts decides who). It is asked with the person's own sign-in cookie, so it knows whose chats
 // are whose, and with nothing else they sent: no lane's key, no address, no other cookie.

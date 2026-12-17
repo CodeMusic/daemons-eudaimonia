@@ -12,7 +12,7 @@ import type { DMail } from "./dmail/routes.ts";
 import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
 import { type Account, byText, type Eudaimonia, isText, Unreachable } from "./eudaimonia.ts";
-import { allowed, ourHost, proxied } from "./reach.ts";
+import { allowed, ourHost, proxied } from "../../src/reach.ts";
 import type { Store } from "./store.ts";
 
 class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }

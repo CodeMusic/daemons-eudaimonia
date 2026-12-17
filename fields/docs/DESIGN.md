@@ -1,6 +1,6 @@
 # FIELDS: talking with the Engineers of the Band -- design
 
-*DRAFT, 2026-12-06. Designed with the user in one session (brainstorming). **Built so far**: the text app (Challenges 2 to 5), in `~/Projects/daemons-fields`,
+*DRAFT, 2026-12-06. Designed with the user in one session (brainstorming). **Built so far**: the text app (Challenges 2 to 5), in `fields/` here,
 running on roverbyteseer, port 4743 (T-788): its daemons answer through the hub, remember a long comm as a summary, and know
 their role from THE COMPANY's log (T-791; THE SCORE waits for a source). D-Mail and its real email run there too (T-793). **Not
 built**: the embedded chat and voices (E-28, then T-792), which wait for the demo page (E-27, T-648); Hermes's route (C-767); the companion screen (C-768). Every in-app word is
@@ -95,6 +95,8 @@ and builds nothing for it.
 ## 3. Constraints (from the project as it is)
 
 - **Repo**: its own, public, **CodeMusic/daemons-fields** (the user chose its own repo; the name is our call).
+  **Reversed 2026-12-16 (the user)**: it lives in daemons-eudaimonia, as `fields/`, still its own server; the rest of this
+  point no longer applies.
   Nothing personal goes in it, and no key. CLAUDE.md's new-repo rule applies: clone it into
   `~/Projects/daemons-fields` on the laptop and on roverbyteseer, add it to GitHub Desktop on both, and add a `fields/`
   symlink and a `setup.sh` line in DAEMONS. A `LAYOUT.md` map is kept true from the first commit.

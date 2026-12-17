@@ -9,6 +9,8 @@
 #   ./bindEudaimonia.sh --no-companion  no companion of the playground's own: the tab shows its site's own server
 #   ./bindEudaimonia.sh --companion-port 4731   the first of its own companions' four ports (4731-4734)
 #   ./bindEudaimonia.sh site [--port N] EUDAIMONIA alone (Node 22.18 or newer; 4741 unless told, or $EUDAIMONIA_PORT)
+#   ./bindEudaimonia.sh fields [--port N]   FIELDS and D-MAIL alone (fields/; 4743), which the site shows at /fields/
+#   ./bindEudaimonia.sh fields always [--email]|never   keep it running as a login agent (--email: real email goes out), or stop
 #   ./bindEudaimonia.sh playground ...  the playground alone, with the options above
 #   ./bindEudaimonia.sh always          keep both running: started at login, started again if they stop (a login agent)
 #   ./bindEudaimonia.sh never           stop doing that
@@ -29,7 +31,7 @@
 # first is admin, its password admin, taken only from home and changed at once. Ctrl-C stops them all.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")"
-case "${1:-}" in -h|--help|help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in -h|--help|help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 
 # -- always / never: the playground's server as a login agent (2026-10-28: it had stopped, and a tester's link went nowhere).
 # launchd starts it at login and again if it stops; its output goes to data/playground.log, where a tester's device
@@ -159,6 +161,39 @@ PLIST
     exec "$NODE" src/sandbox_main.ts "$@" ;;
   site) shift; NODE="$(site_node)" || { echo "bindEudaimonia: EUDAIMONIA needs Node 22.18 or newer" >&2; exit 69; }
         need_engine; exec "$NODE" src/main.ts "$@" ;;
+  fields) shift; NODE="$(site_node)" || { echo "bindEudaimonia: FIELDS needs Node 22.18 or newer" >&2; exit 69; }
+    FIELDS_AGENT="$HOME/Library/LaunchAgents/ca.codemusic.daemons-fields.plist"
+    if [[ "${1:-}" == always ]]; then
+      email=off; [[ "${2:-}" == --email ]] && email=on
+      mkdir -p "$(dirname "$FIELDS_AGENT")"; mkdir -p -m 700 fields/data
+      cat > "$FIELDS_AGENT" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>ca.codemusic.daemons-fields</string>
+  <key>ProgramArguments</key>
+  <array><string>$NODE</string><string>$PWD/fields/src/main.ts</string><string>--port</string><string>4743</string></array>
+  <key>WorkingDirectory</key><string>$PWD</string>
+  <key>EnvironmentVariables</key><dict><key>FIELDS_EMAIL</key><string>$email</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>$PWD/fields/data/fields.log</string>
+  <key>StandardErrorPath</key><string>$PWD/fields/data/fields.log</string>
+</dict>
+</plist>
+PLIST
+      plutil -lint "$FIELDS_AGENT" >/dev/null
+      launchctl bootout "gui/$(id -u)/ca.codemusic.daemons-fields" 2>/dev/null || true
+      launchctl bootstrap "gui/$(id -u)" "$FIELDS_AGENT"
+      echo "bindEudaimonia: FIELDS now runs whenever you are logged in (email $email). Log: fields/data/fields.log   Undo: ./bindEudaimonia.sh fields never"
+      exit 0
+    elif [[ "${1:-}" == never ]]; then
+      launchctl bootout "gui/$(id -u)/ca.codemusic.daemons-fields" 2>/dev/null || true
+      rm -f "$FIELDS_AGENT"; echo "bindEudaimonia: FIELDS no longer starts by itself."; exit 0
+    fi
+    exec "$NODE" fields/src/main.ts "$@" ;;
   replica) shift
         if [[ "${1:-}" == always ]]; then
           shift; more=""; for x in "$@"; do more+="<string>$x</string>"; done
