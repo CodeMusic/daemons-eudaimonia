@@ -219,10 +219,11 @@ const notices = new Notices({ log: companyLog, file: join(data, "notices.json") 
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
 sodb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const personNow = (who: string) => (who.startsWith("person:") ? accounts.aliases().shown.get(who.slice(7)) ?? null : null);   // E-128
 const daemonNow = (who: string) => (who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) ?? null : who.startsWith("daemon:") ? Number(who.slice(7)) : null);
 const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }), {
   // a lane's daemon's own name, for its @handle (impulses design, section 5)
-  names: (who) => { const id = daemonNow(who); return id == null ? null : avatars.daemon(id)?.name ?? null; },
+  names: (who) => { const id = daemonNow(who); return id == null ? personNow(who) : avatars.daemon(id)?.name ?? null; },
   // DAEBOOK: an endorsement stands on evidence ON THE CLOCK's record holds between the two (worklife.ts)
   evidence: (from, to, ev) => workLife.evidence(from, to, ev),
   // FAMILIES (DAEMONS families design): a daemon's species, for a child's (one parent's, decided), and how many children
@@ -351,7 +352,7 @@ daebook.nameDaemons();   // E-125
 const scdb = new DatabaseSync(join(data, "school.sqlite"));
 scdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const schoolPx = new px.Praxis(scdb as unknown as Db, { actor: "eudaimonia" });
-const school = new School(schoolPx, readHouse(new URL("../school/house.json", import.meta.url).pathname));
+const school = new School(schoolPx, readHouse(new URL("../school/house.json", import.meta.url).pathname), { called: personNow });
 // CALLOW SCHOOL stage 4: a member's own course, its teacher asked at the hub (courses.ts). The teachers are the school's own
 // staff and the lanes moonlighting there (company log, stage 2), and the house teacher always
 const dials = new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json"));   // T-786; CALLOW SCHOOL's two read here too
@@ -379,7 +380,7 @@ const courses = new Courses(schoolPx, {
 const socialDaemons = () => [...accounts.agents()].flatMap(([lane, id]) => { const d = id == null ? null : avatars.daemon(id); return d ? [{ lane, species: d.id, name: d.name }] : []; });
 const socialClock = new SocialClock({
   social, pictures: SOCIAL_PICTURES, places: places.regions.length ? places : null, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, say,
-  daemons: socialDaemons,
+  daemons: socialDaemons, called: personNow,
   off: () => companyLog.available(),
   company: () => hours.now().on,             // THE COMPANY's hours and the DUTY toggle count as off duty too (impulses design, section 2)
   presence: (lane) => presence.of(lane).state,   // at a task it focuses; between tasks it may look

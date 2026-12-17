@@ -140,6 +140,9 @@ async function openAccount() {
     await refresh(); line();
   });
   $("account-password").hidden = me.kind !== "person";
+  $("account-alias-section").hidden = me.kind !== "person";
+  $("account-alias").value = me.alias ?? "";
+  $("account-alias-said").textContent = me.alias ? `Sign in as ${me.login} or ${me.alias}. People see ${me.alias}.` : "";
   drawPlayer();
   $("account").showModal();
 }
@@ -159,6 +162,17 @@ function drawPlayer() {
       el("img", { src: `/art/player/${p.toLowerCase()}.png`, width: 64, height: 64, alt: "", class: "sprite" }), p)));
 }
 $("account-change").addEventListener("click", () => openChange(false));
+/** E-128: YOUR ALIAS */
+$("account-alias-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const said = $("account-alias-said"), want = $("account-alias").value.trim();
+  try {
+    me = (await api("POST", "/api/alias", { alias: want || null })).account;
+    await refresh();
+    $("account-line").textContent = $("account-line").textContent.replace(/^[^·]+/, `${me.name.toUpperCase()} `);
+    said.textContent = me.alias ? `Done. Sign in as ${me.login} or ${me.alias}. People see ${me.alias}.` : `No alias now. People see ${me.name}.`;
+  } catch (e) { said.textContent = e.message; }
+});
 
 // ---- the admin's ACCOUNTS ------------------------------------------------------------------------------------------
 
@@ -205,7 +219,7 @@ async function drawAccounts() {
     if (a.level === "guest") return el("li", { class: "row" }, sprite(null), el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, `looks round, changes nothing · seen ${when(a.seen)}`)),
       el("button", { onclick: () => { $("admin").close(); document.dispatchEvent(new CustomEvent("open-settings", { detail: "guest" })); } }, "GUEST ACCESS"));
     return el("li", { class: "row" }, sprite(a.avatar),
-      el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, line)),
+      el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, a.alias ? `shown as ${a.alias} · ${line}` : line)),
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
       el("button", { onclick: act("reset") }, a.kind !== "person" ? "NEW KEY" : "NEW PASSWORD"),
       (a.kind === "person" || a.kind === "daemon") && a.id !== me.id && levels({ "aria-label": `${a.name}'s level`, onchange: async (ev) => {
@@ -213,6 +227,7 @@ async function drawAccounts() {
         if (level !== "admin" || confirm(`Make ${a.name} an admin? An admin can do everything you can.`)) await act("level", { level })();
         await drawAccounts();   // as it now stands, whether or not it changed
       } }, a.level, a.kind === "daemon" ? LEVELS.slice(1, 3) : LEVELS),
+      a.alias && a.id !== me.id && el("button", { onclick: () => confirm(`Take back the alias ${a.alias}? People see ${a.name} again.`) && act("unalias")() }, "NO ALIAS"),
       a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"),
       a.disabled && a.kind !== "agent" && a.id !== me.id && el("button", { onclick: () => confirm(`Remove ${a.name} for good? Their sign-in goes, and what they wrote on SOCIAL and did at the school. This can't be undone.`) && act("remove")() }, "REMOVE"));
   };

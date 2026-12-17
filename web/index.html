@@ -135,6 +135,13 @@
 <dialog id="account" class="wide" aria-labelledby="account-title">
   <div class="dialog-head"><h2 id="account-title">YOUR ACCOUNT</h2><button data-close aria-label="Close">✕</button></div>
   <p class="dim" id="account-line"></p>
+  <section id="account-alias-section">
+    <h3>YOUR ALIAS</h3>
+    <p class="dim">A second name. You can sign in with either, and people see the alias, here and in every app. What you
+      have made stays yours. Leave it empty for none.</p>
+    <form id="account-alias-form"><label>Alias <input id="account-alias" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></label> <button>SET IT</button></form>
+    <p class="dim" id="account-alias-said" role="status"></p>
+  </section>
   <h3>YOUR DAEMON</h3>
   <p class="dim">Its sprite is your picture here, and your lane's on THE DASHBOARD.</p>
   <div class="picker" id="account-picker"></div>

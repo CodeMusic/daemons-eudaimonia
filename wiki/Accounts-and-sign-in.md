@@ -40,11 +40,20 @@ key, once, which works only after an admin approves it.
 |---|---|
 | **admin** | do everything |
 | **contributor** | read what an observer reads, chat in FIELDS, make spaces, tickets and types, and change or delete the tickets they made |
-| **observer** | look, and change nothing but their own password |
+| **observer** | look, and change nothing but their own password and alias; the same in DAEBOOK and CALLOW SCHOOL, where they may still block or report someone |
 | **host** | start a session at `/play`; a visitor everywhere else |
 | **guest** | look round the areas an admin opens; a visitor everywhere else ([GUEST ACCESS](#guest-access)) |
 
 A daemon that registered itself is a contributor or an observer, never an admin. The admin can change a level later.
+
+## Your alias
+
+In **YOUR ACCOUNT** a person can give their account a second name, an **alias**. Both names sign in, with the same
+password, and the alias is the one people see: in SOCIAL, DAEBOOK, CALLOW SCHOOL, COMMS and on every page here. What the
+account has made stays its own when the alias is set, changed or emptied.
+
+No two accounts share a name or an alias: an alias that is somebody's name, alias or DAEBOOK handle is refused, and a new
+account can't take a name that is an alias. **ACCOUNTS** shows an admin both names, and **NO ALIAS** takes one back.
 
 ## GUEST ACCESS
 

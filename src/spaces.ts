@@ -313,7 +313,7 @@ export class Spaces {
   private mine(by: string, handle: string, any: boolean) {
     const { s, it } = this.locate(handle, true);
     this.own(s.prefix);
-    if (!any && it.maker !== by) throw new Refused(`${handle} is ${actorName(it.maker)}'s: only they or an admin change it.`, 403);
+    if (!any && it.maker !== by) throw new Refused(`${handle} is ${it.maker.startsWith("person:") ? "someone else" : actorName(it.maker)}'s: only they or an admin change it.`, 403);
     return { s, it };
   }
 

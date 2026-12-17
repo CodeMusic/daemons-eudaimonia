@@ -19,6 +19,7 @@
 //
 // Passwords are kept as scrypt hashes, sessions and keys as SHA-256 hashes of 32 random bytes: nothing here can be read
 // back. The file is data/eudaimonia/accounts.json, written whole through a temporary file and renamed (mode 0600).
+import type { Aliases } from "./alias.ts";
 import { APP_TOKEN, isApp } from "./apps.ts";
 import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -34,6 +35,7 @@ export type Account = {
   host?: boolean;             // E-66: a HOST, who may start a session at /play and is a visitor everywhere else (server.ts)
   observer?: boolean;         // E-78: an OBSERVER, who looks and changes nothing (server.ts)
   guest?: boolean;            // E-127: GUEST ACCESS's one shared sign-in (guest.ts)
+  alias?: string;             // E-128: a person's second name: it signs in too, and is the one shown (alias.ts)
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
@@ -83,10 +85,14 @@ export type Player = (typeof PLAYERS)[number];
 export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
 
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
+  return { id: a.id, name: a.name, alias: a.alias ?? null, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
+
+/** E-128: an account as its own person, and their apps, see it: called by its alias, `login` its own name */
+export const shownToSelf = (a: Account) => ({ ...shown(a), name: calledOf(a), login: a.name });
+export const calledOf = (a: Account) => a.alias ?? a.name;
 
 export class Accounts {
   private data: Data;
@@ -119,7 +125,12 @@ export class Accounts {
     return new Map(this.data.accounts.filter((a) => a.kind === "agent" && !a.disabled).map((a) => [a.name, a.avatar]));
   }
   get(id: string) { return this.data.accounts.find((a) => a.id === id) ?? null; }
-  byName(name: string) { return this.data.accounts.find((a) => a.name === name.trim().toLowerCase()) ?? null; }
+  /** by its name or its alias (E-128): no two accounts share either */
+  byName(name: string) { const n = name.trim().toLowerCase(); return this.data.accounts.find((a) => a.name === n || a.alias === n) ?? null; }
+  aliases(): Aliases {
+    const has = this.data.accounts.filter((a) => a.alias);
+    return { shown: new Map(has.map((a) => [a.name, a.alias!])), real: new Map(has.map((a) => [a.alias!, a.name])) };
+  }
 
   /** A person's sign-in. `home` is whether the request came from home with no proxy between (reach.ts). */
   async signIn(name: string, password: string, home: boolean) {
@@ -260,6 +271,7 @@ export class Accounts {
     if (a.guest) throw new Refused("The guest's password is an admin's to set, in SETTINGS.", 403);
     if (!(await this.check(old, a.password))) throw new Refused("The present password is not that.", 401);
     this.strong(next, a.name);
+    if (a.alias) this.strong(next, a.alias);
     if (await this.check(next, a.password)) throw new Refused("Choose a new password, not the same one.");
     a.password = await this.hash(next);
     delete a.firstPassword;
@@ -275,6 +287,22 @@ export class Accounts {
     if (player) a.player = player; else delete a.player;
     this.save();
     return shown(a);
+  }
+
+  /** E-128: a person's alias, or none (null). Never anybody's name or alias, nor one that waits; an admin may take back another's. */
+  setAlias(by: Account, id: string, alias: unknown) {
+    const a = this.mustChangeable(id);
+    if (by.id !== a.id) { this.mustBeAdmin(by); if (alias !== null) throw new Refused("An alias is its own person's to choose.", 403); }
+    if (a.kind !== "person") throw new Refused("Only a person has an alias.");
+    if (alias === null) delete a.alias;
+    else {
+      const n = this.named(alias), has = this.byName(n);
+      if (n === a.name) throw new Refused("That is your account's name already.");
+      if (kept(n) || (has && has.id !== a.id) || this.waitingBy(n)) throw new Refused("That name is taken.", 409);
+      a.alias = n;
+    }
+    this.save();
+    return a;
   }
 
   setAvatar(a: Account, species: number | null) {

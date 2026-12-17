@@ -83,7 +83,8 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     if (method === "GET") {
       // read before the messages: a turn that ends between the two leaves one more poll, never a lost answer
       const thinking = o.engine.thinking(comm.id);
-      return json(res, { thinking, messages: o.store.read(comm.id, Math.max(0, Number(url.searchParams.get("after")) || 0)) });
+      return json(res, { thinking, messages: o.store.read(comm.id, Math.max(0, Number(url.searchParams.get("after")) || 0))
+        .map((m) => (m.from.kind === "person" && m.from.id === me.id ? { ...m, from: { ...m.from, name: me.name } } : m)) });   // E-128: by what they are called now
     }
     const b = await body(req), text = typeof b.text === "string" ? b.text.trim() : "";
     if (!text) throw new Refused("Say something.");

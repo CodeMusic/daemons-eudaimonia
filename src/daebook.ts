@@ -126,6 +126,8 @@ export class Daebook {
     const r = this.db.prepare("SELECT handle FROM visitors WHERE token = ?").get(sha(token)) as { handle: string } | undefined;
     return r ? { kind: "visitor", handle: r.handle } : null;
   }
+  /** whether a visitor goes by this handle */
+  isVisitor(h: string) { return !!this.db.prepare("SELECT 1 FROM visitors WHERE handle = ?").get(h); }
   me(v: Viewer) {
     const follows0 = (k: string) => (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(k) as { whom: string }[]).map((x) => this.social.seat(x.whom));
     const saved0 = (k: string) => (this.db.prepare("SELECT post FROM saves WHERE handle = ? ORDER BY at DESC").all(k) as { post: string }[]).map((x) => x.post);

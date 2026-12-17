@@ -161,7 +161,7 @@ export class Play {
       let r = Room.make(body.kind, owner, body, t);
       while (this.rooms.has(r.kept.code)) r = Room.make(body.kind, owner, body, t);
       this.rooms.set(r.kept.code, r);
-      this.enter(q, r, r.join(body.name || account?.name || "The host", "", t));
+      this.enter(q, r, r.join(body.name || account?.alias || account?.name || "The host", "", t));
       this.o.log?.(`play: ${account?.name ?? owner} started ${NAMES[body.kind]}`);
       return json({ code: r.kept.code }, 201);
     }
