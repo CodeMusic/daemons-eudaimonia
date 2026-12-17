@@ -147,3 +147,6 @@ C-439, which stay there, Superseded, each pointing here. Each one's See names it
 | ~~**E-124**~~ | **A daemon's record is its own: rungs, shift, time off, pay, feats and reviews follow the daemon, not its lane** (*the user, 2026-12-17*) |  |  |
 | ~~**E-125**~~ | **SOCIAL and DAEBOOK follow the daemon: its profile, posts, friends, family and followers are its own, not its lane's** (*the user, 2026-12-17*) |  |  |
 | ~~**E-126**~~ | **FRM REFINEMENT in CEREMONIES: the picks page reachable from the public dashboard** (*the user, 2026-12-17*): An item in the CEREMONIES fly-out, for an admin, that opens the private FRM Refinement page; the site's own words say refinement too. |  |  |
+| ~~**E-127**~~ | **GUEST ACCESS: a shared, read-only sign-in an admin switches on in SETTINGS, and removing an account in ACCOUNTS** (*the user, 2026-12-17*) |  |  |
+| ~~**E-128**~~ | **ALIAS: a person's account may have a second name, which signs in too and is the name shown everywhere; and an observer writes nothing in DAEBOOK or CALLOW SCHOOL** (*the user, 2026-12-17*) |  |  |
+| ~~**E-129**~~ | **FRM REFINEMENT on EUDAIMONIA: its own page, the picks kept on the site, read there by the tool** (*the user, 2026-12-17*) |  |  |
