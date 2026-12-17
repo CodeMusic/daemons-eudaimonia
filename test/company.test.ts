@@ -84,3 +84,67 @@ test("E-95: an engineer reports to its Conductor, or the Navigator as set; a Fie
   assert.equal(new Reporting(file).engineers, "navigator");
   assert.throws(() => r.set("ceo"));
 });
+
+// THE ORG (2026-12-17): MANIFOLD > band > Field > lane
+test("the org: bands and Fields added, renamed, removed; a lane moved, described, linked; kept", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "eud-org-")), "fields.json"), f = new Fields(file);
+  assert.deepEqual(f.bands().map((b) => [b.name, b.fields]), [["Engineering", 3], ["Design", 0], ["Product", 0]]);
+  f.act({ do: "band-add", name: "Sales", about: "who it reaches" });
+  f.act({ do: "band-edit", band: "band-4", name: "Reach", about: "" });
+  f.act({ do: "field-add", band: "band-2", name: "Studio", about: "pictures" });
+  f.act({ do: "lane-move", lane: "art", field: "field-4" });
+  f.act({ do: "lane-edit", lane: "art", about: "every sprite", session: "https://claude.ai/code/session_01abc" });
+  f.act({ do: "lane-add", field: "field-4", lane: "Motion", about: "animation" });
+  const again = new Fields(file), studio = again.view().find((x) => x.id === "field-4")!;
+  assert.deepEqual([studio.band, studio.lanes, studio.planned], ["band-2", ["art"], [{ lane: "motion", about: "animation" }]]);
+  assert.deepEqual(again.note("art"), { about: "every sprite", session: "https://claude.ai/code/session_01abc" });
+  assert.equal(again.bands().find((b) => b.id === "band-4")!.name, "Reach");
+  assert.deepEqual(again.view().flatMap((x) => x.lanes).sort(), [...LANES].sort());   // still: every lane in exactly one Field
+  for (const b of [{ do: "band-remove", band: "band-2" },                          // it has a Field
+                   { do: "field-remove", field: "field-4" },                       // it has lanes
+                   { do: "lane-remove", lane: "art" },                             // a harnessed lane is moved, never removed
+                   { do: "lane-add", field: "field-4", lane: "game" }, { do: "lane-add", field: "field-4", lane: "motion" }, { do: "lane-add", field: "field-4", lane: "9x" },
+                   { do: "lane-edit", lane: "art", session: "https://example.com/x" }, { do: "lane-move", lane: "nobody", field: "field-1" },
+                   { do: "field-add", band: "band-9", name: "x" }, { do: "band-add", name: "design" }, { do: "nothing" }])
+    assert.throws(() => again.act(b), JSON.stringify(b));
+  again.act({ do: "lane-remove", lane: "motion" }); again.act({ do: "lane-move", lane: "art", field: "field-1" });
+  again.act({ do: "field-remove", field: "field-4" }); again.act({ do: "band-remove", band: "band-4" });
+  assert.deepEqual(new Fields(file).bands().map((b) => b.id), ["band-1", "band-2", "band-3"]);
+});
+
+test("the org: E-59's file is read as it was, and a file that lost a lane gets it back", () => {
+  const dir = mkdtempSync(join(tmpdir(), "eud-org-")), old = join(dir, "old.json"), lost = join(dir, "lost.json");
+  writeFileSync(old, JSON.stringify({ "field-2": { name: "Friends", about: "y" } }));
+  assert.deepEqual(new Fields(old).view().map((x) => [x.name, x.band]), [["Worlds", "band-1"], ["Friends", "band-1"], ["Platform", "band-1"]]);
+  writeFileSync(lost, JSON.stringify({ v: 2, bands: [{ id: "band-1", name: "Eng", about: "" }], fields: [{ id: "field-7", name: "All", about: "", band: "band-x", lanes: ["game", "game", "nope"], planned: [] }], notes: {} }));
+  const v = new Fields(lost).view();
+  assert.deepEqual(v.flatMap((x) => x.lanes).sort(), [...LANES].sort());
+  assert.equal(v[0].band, "band-1");
+});
+
+test("the org over HTTP: an admin changes it and reads it whole; a lane's agent cannot", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "eud-org-http-"));
+  writeFileSync(join(dir, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
+  const accounts = new Accounts(null, 1 << 10);
+  await accounts.open();
+  const server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), dir), web: dir, fields: new Fields(), reporting: new Reporting(), log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  const agent = await accounts.make(admin, "art", "agent", false, null);
+  try {
+    const signin = await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) });
+    const cookie = signin.headers.get("set-cookie")!.split(";")[0];
+    const post = (h: Record<string, string>, b: unknown) => fetch(base + "/api/company", { method: "POST", headers: { "content-type": "application/json", origin: base, ...h }, body: JSON.stringify(b) });
+    assert.equal((await post({ authorization: `Bearer ${agent.secret}` }, { do: "band-add", name: "x" })).status, 403);
+    assert.equal((await post({ cookie }, { do: "field-add", band: "band-2", name: "Studio", about: "" })).status, 200);
+    const moved = await (await post({ cookie }, { do: "lane-move", lane: "art", field: "field-4" })).json();
+    const design = moved.org.bands.find((b: { id: string }) => b.id === "band-2");
+    assert.deepEqual([moved.org.company, design.fields[0].name, design.fields[0].lanes.map((l: { lane: string }) => l.lane)], ["MANIFOLD", "Studio", ["art"]]);
+    assert.equal(design.fields[0].lanes[0].account, agent.account.id);
+    assert.equal((await post({ cookie }, { do: "band-remove", band: "band-2" })).status, 409);
+    const read = await (await fetch(base + "/api/company", { headers: { cookie } })).json();
+    assert.deepEqual(read.bands.map((b: { fields: number }) => b.fields), [3, 1, 0]);
+  } finally { server.close(); }
+});

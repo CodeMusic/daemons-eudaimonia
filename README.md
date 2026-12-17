@@ -347,6 +347,29 @@ agent), sending its sample with the machines' key from `~/.eudaimonia-machines.e
 random secret on every machine; `EUDAIMONIA_SITE`; `EUDAIMONIA_MACHINE_NAME`). Numbers only: never a file's words, never a
 path beyond a repository's name (`src/machines.ts`, `src/machine_report.ts`, `web/machines.js`).
 
+### THE ORG: MANIFOLD > band > Field > lane (DRAFT, 2026-12-17)
+
+On THE COMPANY an admin walks the company down: **MANIFOLD** is made of **bands** (a division: Engineering, Design,
+Product at first), a band of **Fields** (a long-standing team), a Field of **lanes** (a daemon and its work harness).
+Bands and Fields are added, renamed, described and removed (one with anything in it is refused). A lane is moved between
+Fields, described, given its daemon, and linked to its session's page on claude.ai: the page its heartbeat said
+(`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A lane with a harness is never removed
+here and is always in exactly one Field; **PLAN A LANE** keeps a name and a place for one that has no harness yet (a
+Redmine user and key are still made by hand). A Field's Resolution Conductor gives its role away before it moves.
+`POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
+lane-edit | lane-add | lane-remove}`; `GET /api/company` returns it whole as `org` (`src/company.ts`, `web/company.js`).
+The company log and THE COMMONS' members follow it. **Not yet**: the ceremonies, RESONANCE and a culture's own COMMONS
+still know the first three Fields by name.
+
+**THE ROUTE** (DRAFT, `src/routing.ts`): a ticket goes to a band, whose Navigator gives it to a Field, whose Resolution
+Conductor gives it to a lane. Each place on THE ORG lists what WAITS HERE with where it may be sent next, and BACK UP
+returns it a step. Redmine still holds every ticket and its lane until the cut-over, and the site does not write
+there: the route is where a ticket has been **sent**. A ticket Redmine already gives a lane is that lane's; one sent to
+a lane here is listed as *not yet taken* until that lane's tools take it in Redmine. `GET /api/routing` (an admin: the
+whole chain; a lane by its Redmine key: what it was sent, and a Conductor what waits at its Field);
+`POST /api/routing {ticket, band | field | lane | back}` (an admin anything; a Conductor only its own Field's tickets
+to its own Field's lanes). **Not yet**: DAEMONS' tools reading it, and a Product band's own way from a spec to tickets.
+
 ### THE REVIEWS: the lanes' daemons read the pull requests (E-16)
 
 Each open pull request that names a ticket is reviewed by **the daemon of that ticket's lane**, in the lane's own

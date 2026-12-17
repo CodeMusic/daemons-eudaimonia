@@ -81,3 +81,16 @@ test("the API: only the lane itself beats, with its own key; the board says wher
   const waits = await (await fetch(base + "/api/presence/app", { method: "POST", headers: as(APP), body: JSON.stringify({ session: "abc", beat: "waiting" }) })).json();
   assert.equal(waits.presence.state, "idle", "its turn ended: waiting on the user, not working");
 });
+
+test("a session's page: said once by its hook, kept for the session, never another site's, gone when it ends", async () => {
+  const { Presences } = await import("../src/presence.ts");
+  let t = 1_000_000; const p = new Presences({ now: () => t });
+  p.beat("hub", "s1", "working", "https://claude.ai/code/session_01abc");
+  p.beat("hub", "s1", "working");
+  assert.equal(p.link("hub"), "https://claude.ai/code/session_01abc");
+  p.beat("hub", "s2", "working", "https://evil.example/claude.ai/code/x");
+  assert.equal(p.link("hub"), "https://claude.ai/code/session_01abc");
+  p.beat("hub", "s1", "ended");
+  assert.equal(p.link("hub"), null);
+  assert.equal(p.link("game"), null);
+});

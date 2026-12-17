@@ -18,7 +18,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { Refused } from "./accounts.ts";
 import { cycles } from "./calendar.ts";
-import { FIELDS } from "./company.ts";
+import { FIELDS, fieldsNow } from "./company.ts";
 import type { Form, Item, Praxis } from "./praxis.ts";
 
 export const CULTURES = [...FIELDS.map((f) => ({ id: f.id, name: f.name })), { id: "manifold", name: "MANIFOLD" }] as const;
@@ -293,7 +293,7 @@ export type Asker = { actor: string; admin: boolean; lane: string | null };
 /** /api/commons: GET the cultures; POST { do: propose | call | rule | look-back } */
 /** 6.5: who sits at a culture's COMMONS: a Field's lanes; MANIFOLD's, every lane */
 export const membersOf = (culture: string): string[] =>
-  culture === "manifold" ? FIELDS.flatMap((f) => [...f.lanes]) : [...(FIELDS.find((f) => f.id === culture)?.lanes ?? [])];
+  culture === "manifold" ? fieldsNow().flatMap((f) => [...f.lanes]) : [...(fieldsNow().find((f) => f.id === culture)?.lanes ?? [])];
 
 /** 6.5: THE TABLE's lines with each member's hand, for the minds the site has read (a member not read yet raises none) */
 export function withHands(v: ReturnType<Commons["view"]>, minds: Map<string, HandMind> | null) {

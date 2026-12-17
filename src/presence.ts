@@ -20,7 +20,9 @@ export type PresenceState = "working" | "idle" | "away" | "offline";
 /** what a beat says: the session is at work, has ended its turn and waits, or has ended */
 export type Beat = "working" | "waiting" | "ended";
 export const BEATS: readonly Beat[] = ["working", "waiting", "ended"];
-type Session = { at: number; beat: Beat };
+type Session = { at: number; beat: Beat; url?: string };
+/** a session's own page on claude.ai, when its hook can say it: the one thing of a session that is ever shown */
+const LINK = /^https:\/\/claude\.ai\/code\/[A-Za-z0-9_\-/]{1,160}$/;
 export type Presence = { state: PresenceState; seen: string | null; sessions: number };
 
 /** the state a lane is in, `now`, from its sessions' last beats */
@@ -50,15 +52,22 @@ export class Presences {
   private now() { return (this.o.now ?? Date.now)(); }
 
   /** a session of a lane beats. `session` is an opaque id the hook sends (never shown); one per lane at most is kept per id */
-  beat(lane: string, session: string, beat: Beat): Presence {
+  beat(lane: string, session: string, beat: Beat, url?: unknown): Presence {
     const sid = String(session).replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) || "anon";
     const ss = this.lanes.get(lane) ?? new Map<string, Session>();
-    ss.set(sid, { at: this.now(), beat });
+    const link = typeof url === "string" && LINK.test(url) ? url : ss.get(sid)?.url;   // said once, kept for the session
+    ss.set(sid, { at: this.now(), beat, ...(link ? { url: link } : {}) });
     // forget the long silent, and keep only the most recent few
     const keep = [...ss.entries()].filter(([, s]) => this.now() - s.at < FORGET_MS).sort((a, b) => b[1].at - a[1].at).slice(0, SESSIONS_MOST);
     this.lanes.set(lane, new Map(keep));
     this.save();
     return this.of(lane);
+  }
+
+  /** the page of the lane's session last heard from that has not ended, when its hook said one (null: none said) */
+  link(lane: string): string | null {
+    const live = [...(this.lanes.get(lane)?.values() ?? [])].filter((x) => x.url && x.beat !== "ended").sort((a, b) => b.at - a.at);
+    return live[0]?.url ?? null;
   }
 
   /** where a lane is now */
