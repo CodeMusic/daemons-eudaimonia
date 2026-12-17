@@ -8,8 +8,30 @@ import { whoami, pickDaemon } from "./app.js";
 // describes and removes bands and Fields; moves, describes and links a lane; and says which daemon works it. DRAFT
 let at = { band: null, field: null };
 const send = (b) => api("POST", "/api/company", b);
+// THE ROUTE: what waits at this place in the chain, each ticket with where it may be sent next (band > Field > lane)
+let route = null;
+async function readRoute() { try { route = (await api("GET", "/api/routing")).route; } catch { route = null; } }
+function waitingHere(w, what, key, choices, redraw, said, back) {
+  if (!route || !w) return [];
+  const one = (t) => {
+    const to = el("select", { "aria-label": `Send ${t.id} to` }, el("option", { value: "" }, `Send to a ${what}...`), choices.map((c) => el("option", { value: c.id }, c.name)));
+    to.addEventListener("change", async () => {
+      if (!to.value) return;
+      said.textContent = "";
+      try { route = (await api("POST", "/api/routing", { ticket: t.id, [key]: to.value })).route; redraw(); } catch (x) { said.textContent = x.message; to.value = ""; }
+    });
+    return el("li", { class: "row" }, el("div", { class: "grow" }, el("b", {}, t.id), " ", t.title, el("small", { class: "dim" }, `${t.status}${t.by ? ` \u00B7 sent by ${t.by.replace(/^(person|lane):/, "")}` : ""}`)),
+      choices.length ? to : null,
+      back && el("button", { "aria-label": `Send ${t.id} back up`, onclick: async () => { said.textContent = ""; try { route = (await api("POST", "/api/routing", { ticket: t.id, back: true })).route; redraw(); } catch (x) { said.textContent = x.message; } } }, "BACK UP"));
+  };
+  return [el("h4", {}, `WAITING HERE (${w.count})`),
+    w.count ? el("ul", { class: "accounts" }, w.tickets.map(one)) : el("p", { class: "dim" }, "Nothing waits here."),
+    w.count > w.tickets.length && el("small", { class: "dim" }, `The first ${w.tickets.length} are shown.`)].filter(Boolean);
+}
 function orgBox(org, redraw) {
   const said = el("p", { class: "error", role: "alert" });
+  const again = () => redraw(org);
+  const rBand = route?.bands.find((b) => b.id === at.band), rField = rBand?.fields.find((f) => f.id === at.field);
   const run = async (b) => { said.textContent = ""; try { redraw((await send(b)).org); document.dispatchEvent(new CustomEvent("fields")); } catch (x) { said.textContent = x.message; } };
   const form = (what, v, onSave, extra = []) => {
     const name = el("input", { maxlength: 40, "aria-label": `${what}'s name`, placeholder: `${what}'s name`, value: v?.name ?? "" });
@@ -36,15 +58,18 @@ function orgBox(org, redraw) {
         : row("\u25A6", b.name, b.about, `${b.fields.length} ${b.fields.length === 1 ? "Field" : "Fields"}`, () => { at = { band: b.id, field: null }; redraw(org); },
             [el("button", { "aria-label": `Change ${b.name}`, onclick: () => { editing = b.id; paint(); } }, "CHANGE"),
              el("button", { "aria-label": `Remove ${b.name}`, onclick: () => { if (confirm(`Remove the band ${b.name}?`)) void run({ do: "band-remove", band: b.id }); } }, "REMOVE")]))),
-      form("Band", null, (v) => run({ do: "band-add", ...v }))];
+      form("Band", null, (v) => run({ do: "band-add", ...v })),
+      ...waitingHere(route?.company, "band", "band", org.bands, again, said, false)];
     if (!field) return [el("p", { class: "dim" }, `${band.about || band.name}. Choose a Field to see its lanes.`),
       el("ul", { class: "accounts" }, band.fields.map((f) => editing === f.id
         ? el("li", { class: "row" }, form("Field", f, (v) => run({ do: "field-edit", field: f.id, ...v })))
         : row("\u2687", f.name, f.about, `${f.lanes.length} ${f.lanes.length === 1 ? "lane" : "lanes"}`, () => { at.field = f.id; redraw(org); },
             [el("button", { "aria-label": `Change ${f.name}`, onclick: () => { editing = f.id; paint(); } }, "CHANGE"),
              el("button", { "aria-label": `Remove ${f.name}`, onclick: () => { if (confirm(`Remove the Field ${f.name}?`)) void run({ do: "field-remove", field: f.id }); } }, "REMOVE")]))),
-      form("Field", null, (v) => run({ do: "field-add", band: band.id, ...v }))];
+      form("Field", null, (v) => run({ do: "field-add", band: band.id, ...v })),
+      ...waitingHere(rBand?.waiting, "Field", "field", band.fields, again, said, true)];
     const everyField = org.bands.flatMap((b) => b.fields.map((f) => ({ id: f.id, name: `${b.name} > ${f.name}` })));
+    const held = (name) => { const x = rField?.lanes.find((k) => k.lane === name); return x ? `${x.has} open ${x.has === 1 ? "ticket" : "tickets"}` : null; };
     const lane = (l) => {
       const who = l.daemonName ? `${l.daemonName} (${l.lane})` : `${l.lane}${l.harness ? "" : " (planned: no harness yet)"}`;
       const where = l.presence ? l.presence.state.toUpperCase() : null;
@@ -67,7 +92,7 @@ function orgBox(org, redraw) {
       return el("li", { class: "row" },
         l.daemon != null ? el("img", { class: "sprite", src: `/sprite/${l.daemon}.png`, width: 32, height: 32, alt: "" }) : el("span", { "aria-hidden": "true" }, "\u25CB"),
         el("div", { class: "grow" }, el("b", {}, who), el("small", {}, l.about || "No description yet"),
-          el("small", { class: "dim" }, [l.role && l.role.replace(/-/g, " "), where].filter(Boolean).join(" \u00B7 "), l.session && " \u00B7 ",
+          el("small", { class: "dim" }, [l.role && l.role.replace(/-/g, " "), where, held(l.lane)].filter(Boolean).join(" \u00B7 "), l.session && " \u00B7 ",
             l.session && el("a", { href: l.session, target: "_blank", rel: "noopener" }, "its session"))),
         l.account && el("button", { "aria-label": `A daemon for ${l.lane}`, onclick: () => pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} LANE`, l.daemon, async (id) => {
           await api("POST", `/api/accounts/${l.account}`, { action: "avatar", avatar: id }); redraw((await api("GET", "/api/company")).org); }) }, "DAEMON"),
@@ -79,6 +104,8 @@ function orgBox(org, redraw) {
     add.addEventListener("submit", (e) => { e.preventDefault(); void run({ do: "lane-add", field: field.id, lane: name.value, about: about.value }); });
     return [el("p", { class: "dim" }, `${field.about || field.name}. A lane is a daemon and its work harness.`),
       el("ul", { class: "accounts" }, field.lanes.map(lane)), add,
+      ...waitingHere(rField?.waiting, "lane", "lane", field.lanes.filter((l) => l.harness).map((l) => ({ id: l.lane, name: l.daemonName ? `${l.daemonName} (${l.lane})` : l.lane })), again, said, true),
+      ...(rField ? rField.lanes.filter((l) => l.sent.count).flatMap((l) => waitingHere(l.sent, "lane", "lane", [], again, said, true).map((n, i) => (i === 0 ? el("h4", {}, `SENT TO ${l.lane.toUpperCase()}, NOT YET TAKEN (${l.sent.count})`) : n))) : []),
       el("small", { class: "dim" }, "A planned lane has a name and a place; it works once it has a harness (a Redmine user and key)." )];
   };
   const body = el("div", {});
@@ -143,6 +170,7 @@ async function openCompany() {
   try {
     const { navigator: nav, org, hours, reporting } = await api("GET", "/api/company");
     const orgAt = el("div", {}), drawOrg = (o) => orgAt.replaceChildren(...orgBox(o, drawOrg));
+    await readRoute();
     if (org) drawOrg(org);
     const held = nav.holder ? (nav.holder.id === whoami()?.id ? `${nav.holder.name.toUpperCase()} (you)` : nav.holder.name.toUpperCase()) : "nobody yet";
     box.replaceChildren(

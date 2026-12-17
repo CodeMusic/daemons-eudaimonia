@@ -15,6 +15,8 @@ import type { Corpus } from "./tiiny.ts";
  *  in every ticket's notes, which Redmine's reader does not hold. */
 export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { /** false: what was read last is still what is shown */ forget(id: string): void | boolean | Promise<void | boolean>;
   talk?(): Promise<Talk[]>;
+  /** THE ROUTE: every open ticket, for the chain band > Field > lane (routing.ts); only PRAXIS lists them all */
+  open?(): Promise<Ticket[]>;
   /** T-661: a project's tickets as THE TIINY reads them to answer a question (only PRAXIS holds the notes) */
   corpus?(project: string): Promise<Corpus | null> };
 /** the questions between lanes are read again at most this often */
@@ -75,6 +77,8 @@ export class PraxisTickets implements Tickets {
     for (const p of PROJECTS) { const s = this.spaces().get(p.ident); if (s) out.push({ ident: p.ident, name: p.name, space: s, rows: this.rows(s, p.ident) }); }
     return out;
   }
+
+  async open(): Promise<Ticket[]> { return this.all().flatMap((p) => p.rows.filter((r) => !r.closed).map((r) => r.t)); }
 
   async board(): Promise<Board> {
     const all = this.all();
@@ -194,6 +198,7 @@ export function eitherTickets(praxis: PraxisTickets | null, redmine: Tickets | n
     ticket: (id) => pick().ticket(id),
     lane: (name) => pick().lane(name),
     talk: async () => (praxis.ready() ? praxis.talk() : []),
+    open: async () => (praxis.ready() ? praxis.open() : []),
     corpus: async (project) => (praxis.ready() ? praxis.corpus(project) : null),
     forget: async (id) => { redmine?.forget(id); return await praxis.forget(id); },
   };

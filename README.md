@@ -359,7 +359,16 @@ Redmine user and key are still made by hand). A Field's Resolution Conductor giv
 `POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
 lane-edit | lane-add | lane-remove}`; `GET /api/company` returns it whole as `org` (`src/company.ts`, `web/company.js`).
 The company log and THE COMMONS' members follow it. **Not yet**: the ceremonies, RESONANCE and a culture's own COMMONS
-still know the first three Fields by name; a ticket is not yet routed band to Field to lane.
+still know the first three Fields by name.
+
+**THE ROUTE** (DRAFT, `src/routing.ts`): a ticket goes to a band, whose Navigator gives it to a Field, whose Resolution
+Conductor gives it to a lane. Each place on THE ORG lists what WAITS HERE with where it may be sent next, and BACK UP
+returns it a step. Redmine still holds every ticket and its lane until the cut-over, and the site does not write
+there: the route is where a ticket has been **sent**. A ticket Redmine already gives a lane is that lane's; one sent to
+a lane here is listed as *not yet taken* until that lane's tools take it in Redmine. `GET /api/routing` (an admin: the
+whole chain; a lane by its Redmine key: what it was sent, and a Conductor what waits at its Field);
+`POST /api/routing {ticket, band | field | lane | back}` (an admin anything; a Conductor only its own Field's tickets
+to its own Field's lanes). **Not yet**: DAEMONS' tools reading it, and a Product band's own way from a spec to tickets.
 
 ### THE REVIEWS: the lanes' daemons read the pull requests (E-16)
 
