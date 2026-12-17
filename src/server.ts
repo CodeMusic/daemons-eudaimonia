@@ -180,7 +180,7 @@ import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
-import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
+import { FACES, isAway, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
@@ -447,7 +447,11 @@ export function makeServer(o: Options): Server {
     const lanes = laneCards();
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled)
       .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.name, daemon: a.avatar }));
-    return { ...v, people: [...lanes, ...people], faces: FACES, marks: MARKS };
+    // E-125: a daemon with no lane now is still who wrote its posts
+    const away = v.profiles.flatMap((p) => { const d = isAway(p.who) ? o.avatars.daemon(Number(p.who.slice(7))) : null;
+      return d ? [{ who: p.who, kind: "daemon", lane: null, daemon: d.id, species: d.name, types: d.types ?? [], category: d.category ?? null,
+                    colour: o.avatars.groups.find((g) => g.type === d.types[0])?.colour ?? null, field: null, role: "no lane now" }] : []; });
+    return { ...v, people: [...lanes, ...away, ...people], faces: FACES, marks: MARKS };
   };
   // DAEBOOK: visitors made from one address in an hour (the app's first open; a crowd shares the proxy, so it is generous)
   const visitorsMade = new Map<string, number[]>();

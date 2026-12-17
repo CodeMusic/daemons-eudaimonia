@@ -99,6 +99,13 @@ export class Daebook {
     `);
   }
 
+  /** E-125: follows, reactions and reports of a lane are its daemon's now. Run as the site starts; nothing the next time. */
+  nameDaemons() {
+    for (const [t, c] of [["follows", "whom"], ["reactions", "owner"], ["reports", "author"]])
+      for (const { a } of this.db.prepare(`SELECT DISTINCT ${c} AS a FROM ${t} WHERE ${c} LIKE 'lane:%'`).all() as { a: string }[])
+        if (this.social.keep(a) !== a) this.db.prepare(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`).run(this.social.keep(a), a);
+  }
+
   // ---- visitors (plan 1.1) ---------------------------------------------------------------------------------------------
   /** a visitor, made on the app's first open: a handle and a token, shown this once */
   visitor(avatar: unknown): { handle: string; token: string } {
@@ -120,7 +127,7 @@ export class Daebook {
     return r ? { kind: "visitor", handle: r.handle } : null;
   }
   me(v: Viewer) {
-    const follows0 = (k: string) => (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(k) as { whom: string }[]).map((x) => x.whom);
+    const follows0 = (k: string) => (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(k) as { whom: string }[]).map((x) => this.social.seat(x.whom));
     const saved0 = (k: string) => (this.db.prepare("SELECT post FROM saves WHERE handle = ? ORDER BY at DESC").all(k) as { post: string }[]).map((x) => x.post);
     if (v.kind !== "visitor") {
       const friends = this.social.friendsOf(v.actor);
@@ -128,7 +135,7 @@ export class Daebook {
                follows: follows0(v.actor), saved: saved0(v.actor), friends };
     }
     const r = this.db.prepare("SELECT handle, avatar, renamed, paused FROM visitors WHERE handle = ?").get(v.handle) as { handle: string; avatar: number | null; renamed: number; paused: number };
-    const follows = (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(v.handle) as { whom: string }[]).map((x) => x.whom);
+    const follows = (this.db.prepare("SELECT whom FROM follows WHERE handle = ? ORDER BY at").all(v.handle) as { whom: string }[]).map((x) => this.social.seat(x.whom));
     const saved = (this.db.prepare("SELECT post FROM saves WHERE handle = ? ORDER BY at DESC").all(v.handle) as { post: string }[]).map((x) => x.post);
     return { kind: "visitor", handle: r.handle, avatar: r.avatar, mayRename: !r.renamed, follows, saved };
   }
@@ -198,13 +205,13 @@ export class Daebook {
     const n = (this.db.prepare("SELECT COUNT(*) AS n FROM reactions WHERE handle = ? AND at > ?").get(k, this.now() - DAY) as { n: number }).n;
     if (n >= DAEBOOK_LIMITS.reactionsADay) throw new Refused("Enough reactions for today.", 429);
     this.db.prepare("INSERT INTO reactions (handle, item, face, owner, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (handle, item) DO UPDATE SET face = excluded.face")
-      .run(k, id, String(face), owner, this.now());
+      .run(k, id, String(face), this.social.keep(owner), this.now());
   }
   follow(v: Viewer, whom: unknown, on: boolean) {
     const w = String(whom ?? "");
     if (!/^lane:[a-z0-9-]{1,30}$/.test(w)) throw new Refused("In DAEBOOK you follow a daemon.");
-    if (on) this.db.prepare("INSERT OR IGNORE INTO follows (handle, whom, at) VALUES (?, ?, ?)").run(this.keyOf(v), w, this.now());
-    else this.db.prepare("DELETE FROM follows WHERE handle = ? AND whom = ?").run(this.keyOf(v), w);
+    if (on) this.db.prepare("INSERT OR IGNORE INTO follows (handle, whom, at) VALUES (?, ?, ?)").run(this.keyOf(v), this.social.keep(w), this.now());
+    else this.db.prepare("DELETE FROM follows WHERE handle = ? AND whom = ?").run(this.keyOf(v), this.social.keep(w));
   }
   save(v: Viewer, post: unknown, on: boolean) {
     const id = String(post ?? "");
@@ -262,7 +269,7 @@ export class Daebook {
     const asked = this.db.prepare("SELECT name FROM joins WHERE handle = ?").get(v.handle) as { name: string } | undefined;
     if (!asked || `person:${asked.name}` !== member.actor.toLowerCase()) throw new Refused("That visitor asked to join by another name.", 403);
     let moved = 0;
-    for (const f of this.db.prepare("SELECT whom FROM follows WHERE handle = ?").all(v.handle) as { whom: string }[]) { this.follow(member, f.whom, true); moved++; }
+    for (const f of this.db.prepare("SELECT whom FROM follows WHERE handle = ?").all(v.handle) as { whom: string }[]) { this.db.prepare("INSERT OR IGNORE INTO follows (handle, whom, at) VALUES (?, ?, ?)").run(member.actor, f.whom, this.now()); moved++; }
     for (const p of this.db.prepare("SELECT post FROM saves WHERE handle = ?").all(v.handle) as { post: string }[]) { this.db.prepare("INSERT OR IGNORE INTO saves (handle, post, at) VALUES (?, ?, ?)").run(member.actor, p.post, this.now()); moved++; }
     for (const r of this.db.prepare("SELECT item, face FROM reactions WHERE handle = ?").all(v.handle) as { item: string; face: string }[]) {
       try { this.react(member, (WORK_MARKS as readonly string[]).includes(r.face) ? "work" : "life", r.item, r.face); moved++; } catch { /* gone, or a day's limit */ }
@@ -283,7 +290,7 @@ export class Daebook {
     if (this.db.prepare("SELECT 1 FROM reports WHERE by = ? AND item = ?").get(by, id)) throw new Refused("Reported already: thank you.");
     const n = (this.db.prepare("SELECT COUNT(*) AS n FROM reports WHERE by = ? AND at > ?").get(by, this.now() - DAY) as { n: number }).n;
     if (n >= DAEBOOK_LIMITS.reportsADay) throw new Refused("Enough reports for today.", 429);
-    const r = this.db.prepare("INSERT INTO reports (by, item, author, why, at) VALUES (?, ?, ?, ?, ?)").run(by, id, author, w, this.now());
+    const r = this.db.prepare("INSERT INTO reports (by, item, author, why, at) VALUES (?, ?, ?, ?, ?)").run(by, id, this.social.keep(author), w, this.now());
     const against = (this.db.prepare("SELECT COUNT(DISTINCT by) AS n FROM reports WHERE author = ? AND state = 'open'").get(author) as { n: number }).n;
     if (author.startsWith("person:") && against >= DAEBOOK_LIMITS.pauseAfterReports)
       this.db.prepare("INSERT OR IGNORE INTO paused (who, at) VALUES (?, ?)").run(author, this.now());
@@ -466,12 +473,12 @@ export class Daebook {
   }
   /** followers of each daemon, for its profile: a count, never who */
   followers(whom: string): number {
-    return (this.db.prepare("SELECT COUNT(*) AS n FROM follows WHERE whom = ?").get(whom) as { n: number }).n;
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM follows WHERE whom = ?").get(this.social.keep(whom)) as { n: number }).n;
   }
   /** the crowd's reactions to each daemon's things since `since` (card E: felt lightly, `crowdLikes`) */
   crowdSince(since: number): Map<string, number> {
-    const rows = this.db.prepare("SELECT owner, COUNT(*) AS n FROM reactions WHERE at >= ? AND owner LIKE 'lane:%' GROUP BY owner").all(since) as { owner: string; n: number }[];
-    return new Map(rows.map((r) => [r.owner.slice(5), r.n]));
+    const rows = this.db.prepare("SELECT owner, COUNT(*) AS n FROM reactions WHERE at >= ? GROUP BY owner").all(since) as { owner: string; n: number }[];
+    return new Map(rows.map((r) => ({ ...r, owner: this.social.seat(r.owner) })).filter((r) => r.owner.startsWith("lane:")).map((r) => [r.owner.slice(5), r.n]));
   }
 }
 

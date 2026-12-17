@@ -218,16 +218,19 @@ const notices = new Notices({ log: companyLog, file: join(data, "notices.json") 
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
 sodb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
+const daemonNow = (who: string) => (who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) ?? null : who.startsWith("daemon:") ? Number(who.slice(7)) : null);
 const social = new Social(new px.Praxis(sodb as unknown as Db, { actor: "eudaimonia" }), {
   // a lane's daemon's own name, for its @handle (impulses design, section 5)
-  names: (who) => { const id = who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) : null; return id == null ? null : avatars.daemon(id)?.name ?? null; },
+  names: (who) => { const id = daemonNow(who); return id == null ? null : avatars.daemon(id)?.name ?? null; },
   // DAEBOOK: an endorsement stands on evidence ON THE CLOCK's record holds between the two (worklife.ts)
   evidence: (from, to, ev) => workLife.evidence(from, to, ev),
   // FAMILIES (DAEMONS families design): a daemon's species, for a child's (one parent's, decided), and how many children
   // the world may hold (decided, the user, 2026-12-13: at most one a lane)
-  species: (who) => (who.startsWith("lane:") ? accounts.agents().get(who.slice(5)) ?? null : null),
+  species: (who) => daemonNow(who),
   cap: () => accounts.agents().size,
+  daemonOf: (l) => accounts.agents().get(l) ?? null,   // E-125
 });
+social.nameDaemons();
 // DOCS (d-Suite stage 3), in a database of its own: the workspace's, signed in only, and given to no replica (docs.ts)
 const wsdb = new DatabaseSync(join(data, "workspace.sqlite"));
 wsdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
@@ -341,6 +344,7 @@ if (existsSync(blockedFile)) setBlockedWords(readFileSync(blockedFile, "utf8").s
 const dbdb = new DatabaseSync(join(data, "daebook.sqlite"));
 dbdb.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000");
 const daebook = new Daebook({ db: dbdb, social, work: workLife });
+daebook.nameDaemons();   // E-125
 // CALLOW SCHOOL (the daemon apps, stage 3): learners' courses and the certificates, in a database of their own, given to
 // no replica; the house course is DAEMONS tools/school_export.py's school/house.json
 const scdb = new DatabaseSync(join(data, "school.sqlite"));

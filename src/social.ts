@@ -10,9 +10,14 @@
 // Who is who: a lane's daemon writes as `lane:<lane>` (its Redmine key says which), a person as `person:<name>`. Friendships
 // are made here and only here -- never from a Field, a lane or a reporting line (the user, 2026-12-13: "networks separate
 // from work"). Every word DRAFT.
+//
+// E-125: what a daemon is and does here is its own, and goes with it to another lane. The record keeps it as `daemon:<id>`;
+// everything that asks or answers says `lane:<lane>`, the seat that daemon has now. One with no lane reads as `daemon:<id>`:
+// its posts and friends stay, and it can do nothing until it has a lane again.
 import { Refused } from "./accounts.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
+import { LANES } from "./redmine.ts";
 
 const text = (title: string) => ({ type: "text" as const, title }), long = (title: string) => ({ type: "long" as const, title });
 const kept = { name: "kept", phase: "doing" as const };
@@ -24,7 +29,7 @@ export type Face = (typeof FACES)[number];
 export const MARKS = ["FACT", "HEARD", "TAKE"] as const;
 
 export const FORM: Form = {
-  name: "social", version: 5,   // 5: FAMILIES (DAEMONS families design, stage 2): RELATION, COURT and FAMILY; 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
+  name: "social", version: 6,   // 6: a daemon is kept as daemon:<id> (E-125); 5: FAMILIES (DAEMONS families design, stage 2): RELATION, COURT and FAMILY; 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
   kinds: {
     PROFILE: { title: "Profile", states: [kept], fields: { who: text("whose"), nickname: text("nickname"), about: long("about"),
       likes: long("likes, one a line"), status: text("status"), cover: text("cover colour"), at: text("its @handle"),
@@ -88,7 +93,11 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const isPerson = (a: string) => /^person:[^\s:]{1,40}$/.test(a);
 /** who may write here at all: a lane's daemon or a person */
 export const isActor = (a: unknown): a is Actor => typeof a === "string" && (isPerson(a) || (a.startsWith("lane:") && isLane(a.slice(5))));
-const isDaemon = (a: Actor) => a.startsWith("lane:");
+const isDaemon = (a: Actor) => /^(lane|daemon):/.test(a);
+/** a daemon with no lane now (E-125) */
+export const isAway = (a: Actor) => a.startsWith("daemon:");
+/** the fields that say who, and those that say it a line each; `about` is a lane's bare name */
+const WHO = ["who", "by", "from", "to", "a", "b"], WHOS = ["tags", "parents"];
 /** a picture's id, as the hub names it (POST /api/ai/social/picture) */
 export const PICTURE = /^[0-9a-f]{16}$/;
 /** what happened in SOCIAL, for the clock (social_clock.ts): every row as it stands, with when it was made */
@@ -123,12 +132,15 @@ export class Social {
    *  endorsement must stand on (worklife.ts); without it, none is taken */
   private readonly speciesOf: (who: Actor) => number | null;
   private readonly cap: () => number;
+  private readonly daemonOf: ((lane: string) => number | null) | null;
   /** FAMILIES: `species`, a daemon's species number (a child takes one parent's, decided); `cap`, how many children the
    *  world may hold (decided: at most one per lane), 0 when it is not given */
   constructor(p: Praxis, o: { now?: () => number; names?: (who: Actor) => string | null; evidence?: Evidence;
-                              species?: (who: Actor) => number | null; cap?: () => number } = {}) {
+                              species?: (who: Actor) => number | null; cap?: () => number;
+                              /** E-125: the daemon employed in a lane; without it a lane is whoever it is */
+                              daemonOf?: (lane: string) => number | null } = {}) {
     this.p = p; this.now = o.now ?? Date.now; this.nameOf = o.names ?? (() => null); this.evidence = o.evidence ?? (() => false);
-    this.speciesOf = o.species ?? (() => null); this.cap = o.cap ?? (() => 0);
+    this.speciesOf = o.species ?? (() => null); this.cap = o.cap ?? (() => 0); this.daemonOf = o.daemonOf ?? null;
   }
 
   private space(): Space {
@@ -136,12 +148,53 @@ export class Social {
     if (s && (s.form?.version ?? 0) < FORM.version) { this.p.adopt(s.id, FORM, { actor: "eudaimonia" }); return this.p.space(s.id)!; }
     return s ?? this.p.space(this.p.makeSpace({ title: "SOCIAL", prefix: "SO", form: FORM, reach: "home", actor: "eudaimonia" }))!;
   }
-  private items(kind: string): Item[] { return this.p.items(this.space().id, { kind, archived: false }); }
+  private items(kind: string): Item[] { return this.rows({ kind, archived: false }); }
+  private rows(o: { kind?: string; archived?: boolean }): Item[] { const seat = this.seats(); return this.p.items(this.space().id, o).map((i) => this.told(i, seat)); }
+  private item(id: string): Item | null { const i = this.p.item(id); return i && this.told(i, this.seats()); }
   private make(actor: Actor, kind: string, fields: Record<string, unknown>) {
     if (kind !== "PROFILE") this.account(actor);   // section 5: the first thing done here makes the account
-    return this.p.make(this.space().id, kind, { title: kind.toLowerCase(), ...fields }, { actor });
+    return this.p.make(this.space().id, kind, { title: kind.toLowerCase(), ...this.named(fields) }, { actor });
   }
-  private profileItem(who: Actor) { return this.items("PROFILE").find((i) => i.fields.who === who); }
+  private profileItem(who: Actor) { const d = this.keep(who); return this.items("PROFILE").find((i) => this.keep(str(i.fields.who)) === d); }
+
+  // ---- a daemon, and the seat it has now (E-125) ------------------------------------------------------------------------
+  /** who someone is, as the record keeps them */
+  keep(a: Actor): Actor { const d = a.startsWith("lane:") ? this.daemonOf?.(a.slice(5)) ?? null : null; return d === null ? a : `daemon:${d}`; }
+  /** and as everyone reads them */
+  seat(a: Actor): Actor { return this.seats()(a); }
+  private seats(): (a: Actor) => Actor {
+    if (!this.daemonOf) return (a) => a;
+    const at = new Map<string, Actor>();
+    for (const l of LANES) { const d = this.daemonOf(l); if (d !== null && !at.has(`daemon:${d}`)) at.set(`daemon:${d}`, `lane:${l}`); }
+    return (a) => at.get(a) ?? a;
+  }
+  private each(f: Record<string, unknown>, one: (a: Actor) => Actor): Record<string, unknown> {
+    const out = { ...f };
+    for (const k of WHO) if (str(f[k])) out[k] = one(str(f[k]));
+    for (const k of WHOS) if (str(f[k])) out[k] = lines(f[k]).map(one).join("\n");
+    if (str(f.about) && f.who === undefined) out.about = one(/^daemon:/.test(str(f.about)) ? str(f.about) : `lane:${f.about}`).replace(/^lane:/, "");
+    return out;
+  }
+  private told(i: Item, seat: (a: Actor) => Actor): Item { return this.daemonOf ? { ...i, fields: this.each(i.fields, seat) } : i; }
+  private named(f: Record<string, unknown>): Record<string, unknown> {
+    if (!this.daemonOf) return f;
+    return this.each(f, (a) => {
+      const d = this.keep(a);
+      if (d.startsWith("lane:")) throw new Refused("No daemon works in that lane yet.", 409);
+      return d;
+    });
+  }
+  /** E-125: what was kept by lane is now the daemon's employed in it. Run as the site starts; does nothing the next time. */
+  nameDaemons() {
+    if (!this.daemonOf) return;
+    this.p.transaction(() => {
+      for (const i of this.p.items(this.space().id, {})) {
+        const now = this.each(i.fields, (a) => this.keep(a));
+        // an `about` whose lane has no daemon comes back as the bare lane it was
+        for (const [k, v] of Object.entries(now)) if (v !== i.fields[k]) this.p.set(i.id, k, v, { actor: "eudaimonia" });
+      }
+    });
+  }
 
   // ---- handles and tags (impulses design, sections 5 and 6) -----------------------------------------------------------
   /** the profile, and its handle, made the first time someone does anything here; a handle once given is kept */
@@ -155,7 +208,7 @@ export class Social {
     if (taken.has(h) && isDaemon(who)) h = `${h}_${handleFrom(who.slice(5))}`.slice(0, 40);
     for (let n = 2; taken.has(h); n++) h = `${h.replace(/_\d+$/, "")}_${n}`;
     this.p.transaction(() => {
-      const id = it?.id ?? this.p.make(this.space().id, "PROFILE", { title: "profile", who }, { actor: who });
+      const id = it?.id ?? this.p.make(this.space().id, "PROFILE", { title: "profile", ...this.named({ who }) }, { actor: who });
       this.p.set(id, "at", h, { actor: who });
     });
     return h;
@@ -173,7 +226,7 @@ export class Social {
   private madeAt(i: Item) { return Date.parse(i.made); }
   private today(by: Actor, kind: string) { return this.items(kind).filter((i) => i.fields.by === by && this.now() - this.madeAt(i) < DAY).length; }
   private post(id: unknown): Item {
-    const it = typeof id === "string" ? this.p.item(id) : null;
+    const it = typeof id === "string" ? this.item(id) : null;
     if (!it || it.kind !== "POST" || it.archived || it.home !== this.space().id) throw new Refused("No such post.", 404);
     return it;
   }
@@ -260,7 +313,7 @@ export class Social {
     const on = this.post(b.on), w = words(b.words, "A comment", LIMITS.comment);
     let reply = "";
     if (b.reply !== undefined && b.reply !== null && b.reply !== "") {
-      const r = this.p.item(str(b.reply));
+      const r = this.item(str(b.reply));
       // one level of replies: an answer is to a comment on this post that is not itself an answer
       if (!r || r.kind !== "COMMENT" || r.archived || r.fields.on !== on.id || str(r.fields.reply)) throw new Refused("No such comment to answer.", 404);
       reply = r.id;
@@ -273,7 +326,7 @@ export class Social {
   /** one face each, on a post or a comment; a new one takes the old one's place, and none takes it away */
   react(by: Actor, on: unknown, face: unknown) {
     if (!isActor(by)) throw new Refused("No such someone.", 404);
-    const it = typeof on === "string" ? this.p.item(on) : null;
+    const it = typeof on === "string" ? this.item(on) : null;
     if (!it || it.archived || !["POST", "COMMENT"].includes(it.kind) || it.home !== this.space().id) throw new Refused("Nothing like that to react to.", 404);
     if (face !== null && face !== "" && !(FACES as readonly unknown[]).includes(face)) throw new Refused(`A face is one of ${FACES.join(", ")}.`);
     this.p.transaction(() => {
@@ -288,14 +341,14 @@ export class Social {
    *  profile). PRAXIS's log keeps its history; nothing of it is shown again. */
   forget(who: Actor): number {
     const mine = (i: Item) => [i.fields.by, i.fields.who, i.fields.from, i.fields.to].includes(who);
-    const all = this.p.items(this.space().id, { archived: false }).filter(mine);
+    const all = this.rows({ archived: false }).filter(mine);
     this.p.transaction(() => { for (const i of all) this.p.archive(i.id, true, { actor: "eudaimonia" }); });
     return all.length;
   }
 
   /** a post or comment taken down: by whoever wrote it, or an admin */
   remove(by: Actor, id: unknown, admin = false) {
-    const it = typeof id === "string" ? this.p.item(id) : null;
+    const it = typeof id === "string" ? this.item(id) : null;
     if (!it || it.archived || !["POST", "COMMENT"].includes(it.kind) || it.home !== this.space().id) throw new Refused("Nothing like that.", 404);
     if (it.fields.by !== by && !admin) throw new Refused("Only whoever wrote it takes it down.", 403);
     this.p.archive(it.id, true, { actor: by });
@@ -341,14 +394,14 @@ export class Social {
   }
   /** the one asked answers */
   answer(by: Actor, id: unknown, yes: unknown) {
-    const it = typeof id === "string" ? this.p.item(id) : null;
+    const it = typeof id === "string" ? this.item(id) : null;
     if (!it || it.kind !== "FRIEND" || it.archived || it.home !== this.space().id || it.state !== "asked") throw new Refused("No such request.", 404);
     if (it.fields.to !== by) throw new Refused("Only the one asked answers.", 403);
     this.p.state(it.id, yes === true ? "accepted" : "declined", { actor: by });
   }
   /** either friend ends it; or the asker takes back a request */
   unfriend(by: Actor, other: unknown) {
-    const f = isActor(other) ? this.between(by, other).find((x) => x.state === "accepted" || (x.state === "asked" && x.fields.from === by)) : null;
+    const f = typeof other === "string" && (isActor(other) || isAway(other)) ? this.between(by, other).find((x) => x.state === "accepted" || (x.state === "asked" && x.fields.from === by)) : null;
     if (!f) throw new Refused("Not friends.", 404);
     this.p.state(f.id, "ended", { actor: by });
   }
@@ -408,7 +461,7 @@ export class Social {
   }
   /** the one asked answers, by its own draw: yes takes the step, no is kept */
   courtAnswer(by: Actor, id: unknown, yes: unknown) {
-    const it = typeof id === "string" ? this.p.item(id) : null;
+    const it = typeof id === "string" ? this.item(id) : null;
     if (!it || it.kind !== "COURT" || it.archived || it.home !== this.space().id || it.state !== "asked") throw new Refused("No such asking.", 404);
     if (it.fields.to !== by) throw new Refused("Only the one asked answers.", 403);
     if (yes !== true) { this.p.state(it.id, "no", { actor: isActor(by) ? by : "eudaimonia" }); return; }
@@ -433,14 +486,14 @@ export class Social {
   }
   /** a relationship's bond, kept by the clock (stage 3): fed, fading, worn; 0 to 10 */
   setBond(id: string, bond: number) {
-    const it = this.p.item(id);
+    const it = this.item(id);
     if (!it || it.kind !== "RELATION" || it.state === "ended") throw new Refused("No such relationship.", 404);
     this.p.set(id, "bond", String(Math.max(0, Math.min(10, Math.round(Number.isFinite(bond) ? bond : 0)))), { actor: "eudaimonia" });
   }
   /** a child forked from a couple at home: only by the user's yes (a person's, an admin), and never past the cap */
   fork(by: Actor, admin: boolean, b: Record<string, unknown>): string {
     if (!admin || !by.startsWith("person:")) throw new Refused("A new daemon needs the user's yes.", 403);
-    const rel = typeof b.relation === "string" ? this.p.item(b.relation) : null;
+    const rel = typeof b.relation === "string" ? this.item(b.relation) : null;
     if (!rel || rel.kind !== "RELATION" || rel.home !== this.space().id) throw new Refused("No such couple.", 404);
     if (rel.state !== "home") throw new Refused("Only a couple with a home.", 403);
     if (this.families().length >= this.cap()) throw new Refused("The world holds as many children as it may: one a lane.", 403);
@@ -462,7 +515,7 @@ export class Social {
   }
   /** a child grows: new, then young, then grown; never back */
   grow(id: string) {
-    const it = this.p.item(id);
+    const it = this.item(id);
     if (!it || it.kind !== "FAMILY" || it.home !== this.space().id) throw new Refused("No such family.", 404);
     const next = it.state === "new" ? "young" : it.state === "young" ? "grown" : null;
     if (!next) throw new Refused("Grown already.");
@@ -470,7 +523,7 @@ export class Social {
   }
   /** everything FAMILIES holds, for the family tree and the clock: who is with whom, who asked whom, and every child */
   family(): { relations: RelationView[]; courts: CourtView[]; families: FamilyView[] } {
-    const all = this.p.items(this.space().id, {});
+    const all = this.rows({});
     return {
       relations: all.filter((i) => i.kind === "RELATION").map((i) => ({ id: i.id, a: str(i.fields.a), b: str(i.fields.b), stage: i.state ?? "",
         bond: Number(i.fields.bond) || 0, at: i.made, since: this.settledAt(i) })),
@@ -492,15 +545,15 @@ export class Social {
   /** the feed as one reader sees it: newest first, `before` an id to read on from, at most `most` */
   /** every picture a daemon has posted and not taken down, oldest first: DRIVE keeps a copy in its maker's (d-Suite 4.3) */
   pictures(): { picture: string; by: Actor; at: string; words: string }[] {
-    return this.p.items(this.space().id, { kind: "POST", archived: false })
-      .filter((p) => PICTURE.test(str(p.fields.picture)) && isDaemon(str(p.fields.by) as Actor))
+    return this.rows({ kind: "POST", archived: false })
+      .filter((p) => PICTURE.test(str(p.fields.picture)) && str(p.fields.by).startsWith("lane:"))
       .sort((a, b) => a.made.localeCompare(b.made))
       .map((p) => ({ picture: str(p.fields.picture), by: str(p.fields.by) as Actor, at: p.made, words: str(p.fields.words) }));
   }
 
   view(me: Actor, o: { before?: string; most?: number; by?: Actor; side?: Side } = {}) {
     const side: Side = o.side ?? "life", onSide = (p: Item) => (p.fields.side === "work" ? "work" : "life") === side;
-    const all = this.p.items(this.space().id, {});
+    const all = this.rows({});
     const live = all.filter((i) => !i.archived);
     const reacts = live.filter((i) => i.kind === "REACTION"), comments = live.filter((i) => i.kind === "COMMENT");
     const posts = all.filter((i) => i.kind === "POST").sort((a, b) => b.made.localeCompare(a.made) || b.id.localeCompare(a.id));
@@ -534,7 +587,7 @@ export class Social {
   // ---- alerts (impulses design, section 4) -------------------------------------------------------------------------------
   /** what happened to someone, newest first, and how much of it is since they last looked */
   inbox(who: Actor): { unread: number; items: (Alert & { unread: boolean })[] } {
-    const all = this.p.items(this.space().id, { archived: false });
+    const all = this.rows({ archived: false });
     const byId = new Map(all.map((i) => [i.id, i]));
     const seen = Date.parse(str(this.profileItem(who)?.fields.seen)) || 0;
     const out: Alert[] = [];
@@ -565,7 +618,7 @@ export class Social {
 
   /** every row, for the clock to read what changed (it keeps its own cursor) */
   happened(): Happened {
-    const all = this.p.items(this.space().id, {}), t = (i: Item) => this.madeAt(i);
+    const all = this.rows({}), t = (i: Item) => this.madeAt(i);
     const live = (k: string) => all.filter((i) => i.kind === k && !i.archived);
     return {
       posts: all.filter((i) => i.kind === "POST").map((i) => ({ id: i.id, by: str(i.fields.by), made: t(i), mark: str(i.fields.mark), about: str(i.fields.about), gone: i.archived,

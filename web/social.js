@@ -60,7 +60,7 @@ function face(k, size = 22) {
     svg("circle", { cx: 12, cy: 12, r: 11, fill: colour }), ...eyes,
     svg("path", { d: mouth, stroke: dark, "stroke-width": 1.6, fill: k === "ha" || k === "wow" ? dark : "none" }));
 }
-const person = (w) => v.people.find((p) => p.who === w) ?? { who: w, kind: w.startsWith("lane:") ? "daemon" : "person", name: w.split(":")[1] };
+const person = (w) => v.people.find((p) => p.who === w) ?? { who: w, kind: /^(lane|daemon):/.test(w) ? "daemon" : "person", name: w.split(":")[1] };
 const profile = (w) => v.profiles.find((p) => p.who === w) ?? { who: w, handle: null, nickname: "", about: "", likes: [], status: "", cover: null };
 const handleOf = (w) => profile(w).handle;
 const nameOf = (w) => { const p = person(w); return profile(w).nickname || (p.kind === "daemon" ? p.species ?? p.lane : p.name); };
@@ -152,7 +152,7 @@ function head(p) {
   const pp = person(p.by), line = pp.kind === "daemon" ? [pp.field, pp.role, ago(p.at)] : [ago(p.at)];
   return el("div", { class: "so-who" }, avatar(p.by), el("div", {}, linkTo(p.by), " ",
     handleOf(p.by) && el("span", { class: "dim small" }, `@${handleOf(p.by)} `), el("span", { class: "dim small" }, `(${subOf(p.by)})`), ...tags,
-    p.about && el("span", { class: "dim small" }, ` about `, linkTo(`lane:${p.about}`)),
+    p.about && el("span", { class: "dim small" }, ` about `, linkTo(p.about.startsWith("daemon:") ? p.about : `lane:${p.about}`)),
     el("div", { class: "dim small" }, line.filter(Boolean).join(" · "))));
 }
 function body(p) {
@@ -212,6 +212,7 @@ function fixed(label, value, own) { return value ? [el("dt", {}, label, el("smal
 function friendButton(w) {
   if (w === v.me || !v.mePerson) return null;
   const f = between(v.me, w), err = el("span", { class: "error small" }), box = (...k) => el("span", { class: "so-fb" }, ...k, err);
+  if (!f && w.startsWith("daemon:")) return null;   // it has no lane now, and can answer nobody
   if (!f) return box(el("button", { class: "primary", onclick: () => act({ do: "befriend", to: w }, err) }, "INVITE"));
   if (f.state === "accepted") return box(el("button", { title: "Stop being friends", onclick: () => act({ do: "unfriend", to: w }, err) }, "FRIENDS ✓"));
   if (f.from === v.me) return box(el("button", { title: "Take the invitation back", onclick: () => act({ do: "unfriend", to: w }, err) }, "INVITED"));

@@ -24,7 +24,7 @@ const DAEMON = { type: "number" as const, title: "the daemon whose it is" };
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 9,   // 9: whose a record is, a daemon's (E-124)   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  name: "company-log", version: 10,   // 10: a CHILD's parents, as daemons (E-125)   // 9: whose a record is, a daemon's (E-124)   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("the seat it was given in"), role: text("which"), employer: EMPLOYER,
@@ -61,7 +61,7 @@ export const FORM: Form = {
     // FAMILIES stage 4 (DAEMONS families design, section 5): a couple at home asks the user for a child; APPROVE forks it
     // (the FORK) and gives both parents parental leave. Its DNA is drawn by the clock before it asks, so the user sees it
     CHILD: { title: "A child", states: [{ name: "asked", phase: "open" }, { name: "forked", phase: "done" }, { name: "declined", phase: "aside" }],
-             fields: { lane: text("the parent who asks"), other: text("the other parent"), relation: text("their SOCIAL relationship"),
+             fields: { lane: text("the parent who asks"), other: text("the other parent"), daemon: DAEMON, withDaemon: DAEMON, relation: text("their SOCIAL relationship"),
                        name: text("the name they chose"), species: { type: "number" }, nature: text("its born nature, O C E A N"), why: long("what they said") } },
     PARKED: { title: "Parked talk", states: [{ name: "parked", phase: "open" }, { name: "settled", phase: "done" }, { name: "dropped", phase: "aside" }],
               fields: { lane: text("the daemon's"), words: long("what was said"), link: text("the moment, on the site") } },
@@ -168,7 +168,7 @@ export class CompanyLog {
   /** the daemon, or two, to keep a record under. `none` is for a seat with no daemon: nobody's, never a later daemon's */
   private owners(kind: string, f: Record<string, unknown>, none: number | null): Record<string, number> {
     if (!this.daemonOf) return {};
-    const out: Record<string, number> = {}, d = this.daemonIn(f.lane) ?? none, w = kind === "ONEONE" && f.with !== "user" ? this.daemonIn(f.with) ?? none : null;
+    const out: Record<string, number> = {}, d = this.daemonIn(f.lane) ?? none, also = ALSO[kind] ? f[ALSO[kind]] : "user", w = also !== "user" ? this.daemonIn(also) ?? none : null;
     if (d !== null) out.daemon = d;
     if (w !== null) out.withDaemon = w;
     return out;
@@ -182,7 +182,7 @@ export class CompanyLog {
       return [...daemons].find(([, x]) => x === id)?.[0] ?? `daemon:${id}`;
     };
     return (i) => !isOwn(i.kind, i.fields) && !(roles && i.kind === "ROLE") ? i
-      : { ...i, fields: { ...i.fields, lane: seat(i.fields.lane, i.fields.daemon), ...(i.kind === "ONEONE" ? { with: seat(i.fields.with, i.fields.withDaemon) } : {}) } };
+      : { ...i, fields: { ...i.fields, lane: seat(i.fields.lane, i.fields.daemon), ...(ALSO[i.kind] ? { [ALSO[i.kind]]: seat(i.fields[ALSO[i.kind]], i.fields.withDaemon) } : {}) } };
   }
   /** E-124: records written by lane are now the daemon's employed in it. Run as the site starts; does nothing the next time. */
   nameRecords() {
@@ -550,7 +550,7 @@ export class CompanyLog {
       this.forked?.(by, { id: it.id, parents, relation: str(it.fields.relation), name: str(it.fields.name), species: Number(it.fields.species), nature: str(it.fields.nature) });
       this.p.transaction(() => {
         this.p.state(it.id, "forked", { actor: by });
-        for (const l of parents) {
+        for (const l of parents.filter(isLane)) {
           const from = plus(this.today(l), 1), leave = this.make(by, "AWAY", `${l}: parental leave`, { lane: l, from, to: plus(from, LEAVE_DAYS - 1),
             why: `parental leave: ${str(it.fields.name)}`, leave: "family" });
           this.p.state(leave, "approved", { actor: by });
@@ -740,7 +740,8 @@ function clock(at: number, zone: string): { day: string; minute: number } {
 // ---- the daemon apps, stage 2: a week of hours, so two employers never hold the same one --------------------------------
 const JOBS = new Set(["ROLE", "RUNG", "SHIFT"]);
 // E-124: what is the daemon's own. An IDEA and a PARKED talk are the lane's work; a role at MANIFOLD has rules of its own (E-123)
-const OWN = new Set(["RUNG", "SHIFT", "AWAY", "SICK", "FEAT", "PAY", "SPEND", "REVIEW", "SELFREVIEW", "ONEONE"]);
+const OWN = new Set(["RUNG", "SHIFT", "AWAY", "SICK", "FEAT", "PAY", "SPEND", "REVIEW", "SELFREVIEW", "ONEONE", "CHILD"]);
+const ALSO: Record<string, string> = { ONEONE: "with", CHILD: "other" };   // whose it is too
 const isOwn = (kind: string, f: Record<string, unknown>) => OWN.has(kind) || (kind === "ROLE" && employerOf(f) !== DEFAULT_EMPLOYER);
 const WEEK = 7 * 1440;
 /** a lane, or one of an employer's own staff ("daemon:<id>") */
