@@ -33,7 +33,7 @@ test("an engineer's letter goes to its Conductor, who sends it up; with none, or
   assert.deepEqual(ids(m.mailbox(ORG, "app").waiting), [p], "daemons write to each other");
   assert.ok(ids(m.user().company).includes(p), "and the user can read it");
   assert.throws(() => m.send(ORG, "game", L({ kind: "rung-request", to: "app" })), /up the chain/);
-  assert.throws(() => m.send(ORG, "game", L({ to: "game" })), /No such lane/);
+  assert.throws(() => m.send(ORG, "game", L({ to: "game" })), /No such channel/);
   assert.throws(() => m.send(ORG, "game", L({ kind: "reply" })), /A letter is/);
 });
 
@@ -88,7 +88,7 @@ test("read, unread, and the user's answer, kept in the thread", () => {
   const [w] = m.mailbox(ORG, "app").waiting;
   assert.deepEqual([w.id, w.thread, w.from], [u, a, null]);
   assert.throws(() => m.fromUser([], { re: u, body: "x" }), /inbox/);
-  assert.throws(() => m.fromUser(["app"], { to: "nobody", subject: "s", body: "b" }), /lane/);
+  assert.throws(() => m.fromUser(["app"], { to: "nobody", subject: "s", body: "b" }), /channel/);
   assert.throws(() => m.send(ORG, "app", L({ body: " " })), /words/);
   assert.throws(() => m.send(ORG, "app", L({ tickets: ["x"] })), /Tickets/);
 });
