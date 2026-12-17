@@ -176,6 +176,7 @@ const TIP = {
   start: "Hour (0 to 23, roverbyteseer's local time) from which lanes may be woken. The same start and end is the whole day.",
   end: "Hour (0 to 23) from which no new lane is woken. A lane already running finishes its ticket. If it is before the start, the day runs past midnight.",
   usageCap: "When your Claude plan's weekly usage reaches this percent, the metronome stops waking lanes until usage drops or resets.",
+  wakes: "How many times a day the metronome may wake a lane, all lanes together: work, answers and reviews all count. 0 wakes nobody.",
   creditCap: "The same stop, for your usage credits beyond the plan: the percent of this month's credit limit spent. Checked only while usage credits are turned on.",
 };
 function workingHours(h) {
@@ -213,6 +214,8 @@ function workingHours(h) {
     el("p", {}, el("label", { title: TIP.usageCap }, "Usage cap ", hourBox("usageCap", "Usage cap", 99, "a percent"), " %"), "  ",
       el("label", { title: TIP.creditCap }, "Credit usage cap ", hourBox("creditCap", "Credit usage cap", 99, "a percent"), " %")),
     el("small", { class: "dim" }, "No daemon is woken once the plan's week, or its usage credits, is used this far. FERMATA does not lift these."),
+    el("p", {}, el("label", { title: TIP.wakes }, "Wakes a day ", hourBox("wakes", "Wakes a day", 99, "a number"))),
+    el("small", { class: "dim" }, "Every lane together. Work, answers and reviews all count."),
     said];
 }
 
