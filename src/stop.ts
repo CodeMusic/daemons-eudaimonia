@@ -18,7 +18,7 @@ export class Stops {
 
   private file(which: string) {
     if (which === "all") return join(this.dir, "STOP");
-    if (!(LANES as readonly string[]).includes(which)) throw new Refused("STOP is for everything (all) or one lane.");
+    if (!(LANES as readonly string[]).includes(which)) throw new Refused("STOP is for everything (all) or one channel.");
     return join(this.dir, `STOP-${which}`);
   }
 

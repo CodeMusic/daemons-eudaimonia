@@ -32,7 +32,7 @@ test("a deck starts with its title slide; slides are added, edited, moved and re
   decks.remove(rowan, h, sp);
   assert.equal(decks.read(rowan, h).slides.length, 3);
   assert.throws(() => decks.add(rowan, h, { kind: "picture", file: "../etc" }), /DRIVE file/);
-  assert.throws(() => decks.add(rowan, h, { kind: "speaker", lane: "Not A Lane" }), /lane/);
+  assert.throws(() => decks.add(rowan, h, { kind: "speaker", lane: "Not A Lane" }), /channel/);
 });
 
 test("a chart slide draws its sheet's chart, and nothing for one who may not open the sheet", () => {

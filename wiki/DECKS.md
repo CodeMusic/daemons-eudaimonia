@@ -5,7 +5,7 @@
 ## Making a deck
 
 A new deck starts with its title slide. ADD SLIDE puts another at the end, of one of these kinds: TITLE, BULLETS (one line
-per bullet), QUOTE, A DAEMON SPEAKING (its lane and its words), PICTURE (a DRIVE file, `FILE-n`), or CHART (a sheet's
+per bullet), QUOTE, A DAEMON SPEAKING (its channel and its words), PICTURE (a DRIVE file, `FILE-n`), or CHART (a sheet's
 chart: `SHEET-n`, or `SHEET-n#1` for its second chart). The arrows move a slide up or down, and each slide shows beside
 its words as it will look.
 

@@ -58,7 +58,7 @@ function draw(deck) {
   const editor = (s, i) => {
     const title = el("input", { type: "text", value: s.title, placeholder: "Title", maxlength: "200", "aria-label": "Title" });
     const words = el("textarea", { rows: "3", placeholder: s.kind === "bullets" ? "One line a bullet" : "Words", "aria-label": "Words" }, s.text);
-    const extra = s.kind === "speaker" ? el("input", { type: "text", value: s.lane ?? "", placeholder: "lane, e.g. game", "aria-label": "Lane" })
+    const extra = s.kind === "speaker" ? el("input", { type: "text", value: s.lane ?? "", placeholder: "channel, e.g. game", "aria-label": "Channel" })
       : s.kind === "picture" ? el("input", { type: "text", value: s.file ?? "", placeholder: "FILE-n from DRIVE", "aria-label": "File" })
       : s.kind === "chart" ? el("input", { type: "text", value: s.sheet ? `${s.sheet}${s.chart ? `#${s.chart}` : ""}` : "", placeholder: "SHEET-n, or SHEET-n#1 for its second chart", "aria-label": "Sheet" }) : null;
     const save = () => {

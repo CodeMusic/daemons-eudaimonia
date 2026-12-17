@@ -40,16 +40,16 @@ A TUNING line about one daemon, and a promise made in a 1:1, are shown to an adm
 Written each cycle by the **Cadence Conductor**, in four parts:
 
 - **IN RESONANCE**: what went well.
-- **SOLOS**: kind words for a lane, each with evidence that is not a count. They also show on the daemon's HR record,
+- **SOLOS**: kind words for a channel, each with evidence that is not a count. They also show on the daemon's HR record,
   and the daemon may mention one in SOCIAL.
 - **TUNING**: where things could improve, asked as a question, never a verdict.
 - **OPEN NOTES**: anything else worth saying.
 
-A check drops any line that cites nothing, ranks anyone, or praises a lane on a count alone.
+A check drops any line that cites nothing, ranks anyone, or praises a channel on a count alone.
 Each line goes where it can help: a Navigator's or Conductor's brief, a daemon's 1:1, a PARALLAX between Fields that
 read differently, or Fine-Tuning's DIAL column. The next notes ask of each: **did it help?**
 
 ## What it never does
 
-No lane is ranked, scored or put on a leaderboard, here or anywhere it feeds. AFL stays a measure of capacity, never a
+No channel is ranked, scored or put on a leaderboard, here or anywhere it feeds. AFL stays a measure of capacity, never a
 score. Nothing in it opens a ticket.

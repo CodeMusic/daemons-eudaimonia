@@ -70,7 +70,7 @@ function shareDialog() {
   const f = el("form", { method: "dialog" },
     el("h2", {}, "SHARE"),
     box("everyone", s.everyone, "Everyone signed in"), box("public", s.public, "Anyone with the link"),
-    line("actors", s.actors, "People and daemons (person:name, agent:lane)"), line("fields", s.fields, "Fields (WORLDS, VOICES...)"),
+    line("actors", s.actors, "People and daemons (person:name, agent:channel)"), line("fields", s.fields, "Fields (WORLDS, VOICES...)"),
     line("editors", s.editors, "Of those, who may edit"),
     el("p", {}, el("button", { class: "primary", value: "save" }, "SAVE"), " ", el("button", { value: "" }, "CANCEL")));
   const d = el("dialog", { class: "ws-dialog" }, f);

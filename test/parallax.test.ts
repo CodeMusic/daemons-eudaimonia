@@ -73,7 +73,7 @@ test("an IDEA: offered by its lane, in WAITING ON YOU; taken, filed by that lane
   assert.throws(() => c.asLane("game", { do: "filed-idea", id, ticket: "T-9" }), /Only an idea the user took/);
   c.asUser("person:admin", it.rulings[0].send);
   assert.equal(n.view("me").standing.length, 0);
-  assert.throws(() => c.asLane("hub", { do: "filed-idea", id, ticket: "T-9" }), /another lane's/);
+  assert.throws(() => c.asLane("hub", { do: "filed-idea", id, ticket: "T-9" }), /another channel's/);
   assert.throws(() => c.asLane("game", { do: "filed-idea", id, ticket: "rm -rf" }), /like T-123/);
   c.asLane("game", { do: "filed-idea", id, ticket: "T-901" });
   assert.match(n.view("me").fading[0].title, /filed its idea in the Backlog as T-901/);

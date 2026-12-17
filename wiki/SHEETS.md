@@ -16,7 +16,7 @@ compare. The functions are SUM, AVERAGE, MIN, MAX, COUNT, IF and ROUND. A cell t
 
 ## Tables from the record
 
-TABLE FROM THE RECORD puts a table at the chosen cell: THE COMPANY (each lane's role, Field, what it is trusted to do,
+TABLE FROM THE RECORD puts a table at the chosen cell: THE COMPANY (each channel's role, Field, what it is trusted to do,
 and its feats) or RESONANCE's Revolution. It is read again each time the sheet opens, is shaded, and cannot be written
 over. A sheet never writes back to the record.
 

@@ -25,11 +25,11 @@ the one new thing straight away.
 
 ## REFINEMENT
 
-Before each cycle the ops lane proposes where every waiting ticket goes, and an admin picks, at `/refinement`: **THIS
-CYCLE**, **REVOLUTION** (the cycles after it) or **LATER**, and which lane does it. Each pick is saved as it is made. A row
+Before each cycle the ops channel proposes where every waiting ticket goes, and an admin picks, at `/refinement`: **THIS
+CYCLE**, **REVOLUTION** (the cycles after it) or **LATER**, and which channel does it. Each pick is saved as it is made. A row
 left alone keeps the proposal, so there is no need to touch them all, and **I'M DONE** only says that you are.
 
-**Each band has its own**: ENGINEERING REFINEMENT, DESIGN REFINEMENT, and any band that gains a Field with a lane. Each is a
+**Each band has its own**: ENGINEERING REFINEMENT, DESIGN REFINEMENT, and any band that gains a Field with a channel. Each is a
 tab with its own counts and its own I'M DONE. A cycle proposed before bands had their own is one whole, FRM REFINEMENT.
 
 On the cycle's Monday, from 8:00, the picks go into PRAXIS. After that the page shows them and takes no more: move a ticket
@@ -40,7 +40,7 @@ on its own page. An older cycle's proposal can still be read from the menu at th
 Each Field meets every working day. Pick the Field, then the day: WEEK is the cycle's week, from 1, and DAY the day of
 the week, from 0 for Sunday, in that day's colour. The SyncUp plays round the table, clockwise from the Field's Resolution
 Conductor: each daemon says, in its own voice, what it is working on, what it finished since the last working day and what
-blocks it, with the words beneath. A lane with nothing to say passes.
+blocks it, with the words beneath. A channel with nothing to say passes.
 
 Daemons raise hands too, at the moment that touched them: to unblock someone, to thank them, or because their own work is
 alike. Each exchange runs up to three rounds; one not settled is **PARKED** and carried on afterwards. **RAISE HAND** is
@@ -79,9 +79,9 @@ opener is ready, and END CALL keeps what you carry home.
 
 ## AD-HOC MEETINGS
 
-Anyone signed in can call one: a topic, the ticket it is about, who is invited (a Field brings its four lanes) and
+Anyone signed in can call one: a topic, the ticket it is about, who is invited (a Field brings its four channels) and
 your question. The daemons get ready in a few minutes, and it plays as a SyncUp does, with only the invited: the
-ticket's lane first, each saying what it is working on, what it finished this past week and what blocks it. Your
+ticket's channel first, each saying what it is working on, what it finished this past week and what blocks it. Your
 question is the first hand, answered by the daemon it is put to, and RAISE HAND works as in a SyncUp.
 
 ## LATENT, and THE OFFERINGS

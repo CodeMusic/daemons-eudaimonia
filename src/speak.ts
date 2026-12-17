@@ -213,9 +213,9 @@ export class Speaker {
   /** what the lane's daemon says at a depth: kept words while its work stands still, else new ones */
   async speak(laneName: string, depth: Depth, o: { inside: boolean; client: string }): Promise<Spoken> {
     const d = this.o.daemon(laneName);
-    if (!d) throw new Refused(`The ${laneName} lane has no daemon to speak yet.`, 409);
+    if (!d) throw new Refused(`The ${laneName} channel has no daemon to speak yet.`, 409);
     const l = await this.o.lane(laneName);
-    if (!l) throw new Refused(`No lane ${laneName} here.`, 404);
+    if (!l) throw new Refused(`No channel ${laneName} here.`, 404);
     const mine = (await this.o.waiting()).filter((t) => t.lane === laneName);
     const mind = o.inside ? this.o.mind?.(laneName) ?? [] : [];
     const where = this.o.presence?.(laneName) ?? null;   // E-48: its words change when where it is changes

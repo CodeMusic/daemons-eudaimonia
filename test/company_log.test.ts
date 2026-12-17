@@ -69,7 +69,7 @@ test("nothing that merges or publishes before the locks; one rung at a time, and
 test("a Conductor is the daemon, not its lane: the role goes with it, and never to whoever is employed after it (E-123)", () => {
   const seats: Record<string, number | null> = { game: 1, story: 2, audio: 3, app: 4 }, p = praxis();
   const c = new CompanyLog(p, { daemonOf: (l) => seats[l] ?? null }), who = () => ["game", "story", "audio", "app"].filter((l) => c.role(l) === "resolution-conductor");
-  assert.throws(() => c.setRole(U, "art", "resolution-conductor"), /employ one in that lane first/);
+  assert.throws(() => c.setRole(U, "art", "resolution-conductor"), /employ one in that channel first/);
   c.setRole(U, "game", "resolution-conductor");
   seats.game = 9;
   assert.deepEqual(who(), [], "another daemon in the seat is an engineer");
@@ -172,7 +172,7 @@ test("a Field has one Resolution Conductor, and losing the role loses its rungs"
   assert.equal(c.holds("game", "groom-field"), false);
   c.ruleRung(U, "game", "groom-field", "taken-back");
   assert.throws(() => c.ruleRung(U, "game", "groom-field", "granted"), /ladder/);
-  assert.throws(() => c.setRole(U, "nobody", "engineer"), /No such lane/);
+  assert.throws(() => c.setRole(U, "nobody", "engineer"), /No such channel/);
   assert.throws(() => c.setRole(U, "game", "king"), /role/);
 });
 
@@ -186,7 +186,7 @@ test("T-777: one Cadence Conductor, a daemon with no lane; nobody's role moves",
   assert.equal(c.view("user").entries.filter((e) => e.kind === "ROLE").length, 1);
   assert.ok(c.view({ lane: "game" }).daemons.every((d) => d.role === "engineer"));
   for (const d of [undefined, "25", 0, -1, 1.5, NaN]) assert.throws(() => c.setCadence(U, d), /daemon/);
-  assert.throws(() => c.asLane("game", { do: "cadence", daemon: 25 }), /A lane may/);
+  assert.throws(() => c.asLane("game", { do: "cadence", daemon: 25 }), /A channel may/);
   c.setCadence(U, null);
   assert.equal(c.cadence(), null);
 });

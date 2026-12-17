@@ -18,9 +18,9 @@ export async function list(box, v, open, seen) {
   const cs = await dayColours();
   const by = Object.fromEntries(GROUPS.map((g) => [g, v.rows.filter((r) => r.group === g)]));
   if (!openGroup) openGroup = GROUPS.find((g) => by[g].length) ?? "CONDUCTORS";
-  const who = (lane) => (lane === "navigator" ? "you (the Navigator)" : `the ${lane} lane`);
+  const who = (lane) => (lane === "navigator" ? "you (the Navigator)" : `the ${lane} channel`);
   const req = el("form", { class: "ask-hand" },
-    el("label", {}, "REQUEST a 1:1 for ", el("input", { name: "report", placeholder: "a lane, e.g. game", size: "10", required: true })),
+    el("label", {}, "REQUEST a 1:1 for ", el("input", { name: "report", placeholder: "a channel, e.g. game", size: "10", required: true })),
     el("label", {}, " with ", el("input", { name: "manager", placeholder: "its manager (blank: as the lines say)", size: "18" })),
     el("button", { class: "chip" }, "REQUEST"), el("small", { class: "dim", role: "status" }));
   req.addEventListener("submit", async (ev) => {

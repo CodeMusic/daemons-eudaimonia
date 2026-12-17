@@ -53,7 +53,7 @@ function gauges(m, span) {
           m.pitch.share == null ? ["nothing was refined into it", "dim"] : m.pitch.share >= 0.7 ? ["in tune", "ok"] : ["under 70%", "bad"], "ok"),
     gauge(m.sustain.hours == null ? 0 : Math.min(1, m.sustain.hours / 24), "SUSTAIN", m.sustain.hours == null ? "-" : `${m.sustain.hours}h`,
           "median, claimed to closed (cycle time)", [`RING, asked to closed: ${m.ring.days ?? "-"} days`, "dim"]),
-    gauge(Math.min(1, m.chord.mean / Math.max(1, m.chord.dial * 2)), "CHORD", m.chord.mean, "tickets a lane holds at once (work in progress)",
+    gauge(Math.min(1, m.chord.mean / Math.max(1, m.chord.dial * 2)), "CHORD", m.chord.mean, "tickets a channel holds at once (work in progress)",
           m.chord.over ? [`over the dial of ${m.chord.dial}`, "bad"] : [`within the dial of ${m.chord.dial}`, "ok"], m.chord.over ? "bad" : "accent"));
 }
 
@@ -183,7 +183,7 @@ function draw() {
     el("header", { class: "res-top" },
       el("div", {}, el("p", { class: "dim small" }, `${n.long} · ${from.start} to ${from.end}${n.final ? " · ended" : ` · counted ${n.at.replace("T", " ")}`}`),
         el("h2", { class: "res-headline" }, v.liner?.headline || `The numbers for ${n.long}`),
-        el("p", { class: "dim" }, "Counted by a script from the tickets; the notes below cite a number or a ticket for every line. Fields are compared; no lane is ranked.")),
+        el("p", { class: "dim" }, "Counted by a script from the tickets; the notes below cite a number or a ticket for every line. Fields are compared; no channel is ranked.")),
       el("div", { class: "res-controls" }, pick, ranges, scopes)),
     gauges(m, span),
     el("div", { class: "res-two" }, span ? revolution(v.revolution) : swell(m.swell), tempoByField(n)),

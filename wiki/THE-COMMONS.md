@@ -35,7 +35,7 @@ A passed TOOL is a ticket the culture wants. A culture never writes code itself.
 
 ## THE KEEL
 
-Some things no culture may change: pay, rungs and reviews; that no lane is scored by throughput and nothing is ranked;
+Some things no culture may change: pay, rungs and reviews; that no channel is scored by throughput and nothing is ranked;
 the safety rules (STOP, THE METRONOME's caps, the D-MAIL cap); that a model's words never act; the never-lists; and the
 game's design. A line that touches THE KEEL is refused before THE CALL, and kept as REFUSED so the refusal is part of the
 story. THE KEEL's list is in DAEMONS' `FRM/COMMONS.md`, and it is yours to change.

@@ -89,7 +89,7 @@ try {
 
 /** E-102: LATENT cycles in credit, and CALL THE NEXT CYCLE LATENT (an admin), spending one */
 function latent(v) {
-  const why = el("input", { type: "text", maxlength: "300", placeholder: "why (for the lanes, optional)", "aria-label": "Why" });
+  const why = el("input", { type: "text", maxlength: "300", placeholder: "why (for the channels, optional)", "aria-label": "Why" });
   const said = el("small", { class: "dim", role: "status" });
   const box = el("section", { id: "latent" }, el("h2", {}, "LATENT"),
     el("p", {}, `${v.credit} in credit. `, v.called ? el("b", {}, `The next cycle is LATENT: called by ${v.called.by}.`) : `The next is planned for ${v.next}, then ${v.planned[1] ?? "the year after"}.`),

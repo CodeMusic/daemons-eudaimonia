@@ -29,4 +29,4 @@ work out yourself.
 ## Giving feedback
 
 A signed-in admin ticks a feature, writes, and presses **SUBMIT**. A change asked for becomes a ticket for that feature's
-lane. Praise or a thought becomes a note on the feature's own ticket.
+channel. Praise or a thought becomes a note on the feature's own ticket.

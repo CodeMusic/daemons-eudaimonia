@@ -152,7 +152,7 @@ export class Play {
     if (path === "/api/play" && method === "GET") return json({ mayHost: mayHost(account), names: NAMES });
     if (path === "/api/play" && method === "POST") {
       // the daemons' own retros: lane ops makes the rooms, and any lane joins one
-      if (q.lane && (q.lane !== "ops" || body.kind === "gameplan")) throw new Refused("Only lane ops makes a room, and only for a retro.", 403);
+      if (q.lane && (q.lane !== "ops" || body.kind === "gameplan")) throw new Refused("Only channel ops makes a room, and only for a retro.", 403);
       if (!account && !q.lane) throw new Refused("Sign in first.", 401);
       if (!q.lane && !mayHost(account)) throw new Refused("Ask an admin to let you start a session.", 403);
       if (!isKind(body.kind)) throw new Refused("Choose what to play.");

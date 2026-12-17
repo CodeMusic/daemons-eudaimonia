@@ -50,7 +50,7 @@ export function initiativeForm({ space, it = null, done, cancel }) {
       input(b))),
     el("div", { class: "row-fields" },
       el("label", {}, "Status ", el("select", { name: "state" }, STATES.map(([v, t]) => el("option", { value: v, selected: v === (it?.state ?? "proposed") }, t)))),
-      el("label", {}, "Owner ", el("input", { name: "owner", value: it?.owner ?? "", placeholder: "a lane or a person", maxlength: 80 })),
+      el("label", {}, "Owner ", el("input", { name: "owner", value: it?.owner ?? "", placeholder: "a channel or a person", maxlength: 80 })),
       el("label", {}, "Target ", el("input", { name: "target", value: it?.target ?? "", placeholder: "R2, or a date", maxlength: 40 }))),
     el("p", { class: "error", role: "alert" }),
     el("div", { class: "actions" }, el("button", { type: "button", onclick: () => cancel?.() }, "NOT NOW"),

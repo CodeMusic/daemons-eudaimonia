@@ -68,7 +68,7 @@ function cadence() {
     daemons = r.groups.flatMap((g) => g.daemons).sort((a, b) => a.name.localeCompare(b.name));
     if (tab === "fields") draw();
   }, () => {});
-  return [el("article", { class: "panel" }, el("h3", {}, "EVERY FIELD"), el("p", { class: "dim" }, "Keeps them all on time, and has no lane of its own."),
+  return [el("article", { class: "panel" }, el("h3", {}, "EVERY FIELD"), el("p", { class: "dim" }, "Keeps them all on time, and has no channel of its own."),
     el("p", { class: "small" }, el("span", { class: "dim" }, "CADENCE CONDUCTOR "), v.cadence.daemonName ?? "nobody yet"),
     daemons && appoint("The Cadence Conductor", now, daemons.map((d) => el("option", { value: d.id }, d.name)), (x) => [{ do: "cadence", daemon: x ? Number(x) : null }]))];
 }
@@ -183,7 +183,7 @@ const DRAW = {
       dial("A daemon's year", "in Revolutions", s.year, d.year, { dial: "year" }), dial("Letters to you", "a week, at most", s.letters, d.letters, { dial: "letters" }),
       dial("A raise", "per cent", s.raise, d.raise, { dial: "raise" }),
       dial("Vacation days", "a daemon year", s.pto, d.pto, { dial: "pto" }), dial("Notice", "working days ahead, at least", s.notice, d.notice, { dial: "notice" }),
-      dial("Longest time off", "working days at once", s.most, d.most, { dial: "most" }), dial("A Field kept on", "per cent of its lanes, at least", s.share, d.share, { dial: "share" }),
+      dial("Longest time off", "working days at once", s.most, d.most, { dial: "most" }), dial("A Field kept on", "per cent of its channels, at least", s.share, d.share, { dial: "share" }),
       ...Object.entries(s.salaries).map(([r, n]) => dial(ROLES[r] ?? r, "staters a week", n, d.salary, { dial: "salary", role: r })), error];
   },
 };

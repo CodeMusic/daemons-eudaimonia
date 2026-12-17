@@ -237,7 +237,7 @@ export class Spaces {
 
   private own(prefix: string): Space {
     const s = this.space(prefix, true);
-    if (this.mirrored(s)) throw new Refused(`${s.title} is the lanes' own: its tickets are changed with DAEMONS' tools/tickets.py.`, 409);
+    if (this.mirrored(s)) throw new Refused(`${s.title} is the channels' own: its tickets are changed with DAEMONS' tools/tickets.py.`, 409);
     return s;
   }
 

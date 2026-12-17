@@ -38,7 +38,7 @@ export function sendTo(at: Placed, to: Record<string, unknown>, org: Org, may: M
   if (to.back === true) next = at.lane ? { ...was, lane: null } : at.field ? { ...was, field: null } : { band: null, field: null, lane: null };
   else if (to.lane !== undefined) {
     const f = none(to.lane) ? null : org.fields.find((x) => x.lanes.includes(String(to.lane)));
-    if (f === undefined) throw new Refused("No such lane with a harness.", 404);
+    if (f === undefined) throw new Refused("No such channel with a harness.", 404);
     next = f ? { band: f.band, field: f.id, lane: String(to.lane) } : { ...was, lane: null };
   } else if (to.field !== undefined) {
     const f = none(to.field) ? null : org.fields.find((x) => x.id === to.field);
@@ -50,13 +50,13 @@ export function sendTo(at: Placed, to: Record<string, unknown>, org: Org, may: M
     next = b ? (b.id === at.band ? was : { band: b.id, field: null, lane: null }) : { band: null, field: null, lane: null };
   } else throw new Refused("Send {ticket, band | field | lane | back}.");
   if (!may.all && (!may.field || at.field !== may.field || next.field !== may.field))
-    throw new Refused("A Conductor gives its own Field's tickets to its own Field's lanes.", 403);
+    throw new Refused("A Conductor gives its own Field's tickets to its own Field's channels.", 403);
   if (next.lane !== at.lane) inHand(at.id, at.status, at.lane, to.sure === true);
   return next;
 }
 /** work in hand is not taken off its lane unless the asker is sure: a 409, which a page asks about */
 function inHand(id: string, status: string, lane: string | null, sure: boolean) {
-  if (lane && isWorking(status) && !sure) throw new Refused(`${id} is ${status} with the ${lane} lane. Moving it takes work in hand away from that lane.`, 409);
+  if (lane && isWorking(status) && !sure) throw new Refused(`${id} is ${status} with the ${lane} channel. Moving it takes work in hand away from that channel.`, 409);
 }
 
 /** a place in words: Engineering > Platform > ops */
@@ -90,7 +90,7 @@ export class Sends {
     if (!found) throw new Refused(`No open ticket ${id} here.`, 404);
     // the site's copy can be a minute old: the door says whose it is now
     const now = /^Lane (.+)$/.exec(found.assigned_to?.name ?? "")?.[1] ?? null;
-    if (now !== was.lane) throw new Refused(`${id} has just gone to ${now ? `the ${now} lane` : "no lane"}: look again.`, 409);
+    if (now !== was.lane) throw new Refused(`${id} has just gone to ${now ? `the ${now} channel` : "no channel"}: look again.`, 409);
     if (p.lane !== now) inHand(id, found.status?.name ?? "", now, sure);
     const custom = (name: string) => found.custom_fields?.find((f) => f.name === name)?.id;
     const band = custom("Band"), field = custom("Field");
@@ -99,7 +99,7 @@ export class Sends {
     if (p.lane) {
       const { memberships } = await this.call<{ memberships: { user?: { id: number; name: string } }[] }>("GET", `/projects/${project.ident}/memberships.json?limit=100`);
       const u = memberships.find((m) => m.user?.name === `Lane ${p.lane}`)?.user;
-      if (!u) throw new Refused(`The ${p.lane} lane takes no ${project.name} tickets.`, 409);
+      if (!u) throw new Refused(`The ${p.lane} channel takes no ${project.name} tickets.`, 409);
       user = u.id;
     }
     await this.call("PUT", `/issues/${found.id}.json`, { issue: { assigned_to_id: user, notes: note,

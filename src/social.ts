@@ -180,7 +180,7 @@ export class Social {
     if (!this.daemonOf) return f;
     return this.each(f, (a) => {
       const d = this.keep(a);
-      if (d.startsWith("lane:")) throw new Refused("No daemon works in that lane yet.", 409);
+      if (d.startsWith("lane:")) throw new Refused("No daemon works in that channel yet.", 409);
       return d;
     });
   }
@@ -502,7 +502,7 @@ export class Social {
     const rel = typeof b.relation === "string" ? this.item(b.relation) : null;
     if (!rel || rel.kind !== "RELATION" || rel.home !== this.space().id) throw new Refused("No such couple.", 404);
     if (rel.state !== "home") throw new Refused("Only a couple with a home.", 403);
-    if (this.families().length >= this.cap()) throw new Refused("The world holds as many children as it may: one a lane.", 403);
+    if (this.families().length >= this.cap()) throw new Refused("The world holds as many children as it may: one a channel.", 403);
     const parents = [str(rel.fields.a), str(rel.fields.b)];
     const name = line(b.name, "A name", LIMITS.childName, false);
     const species = Number(b.species), theirs = parents.map((x) => this.speciesOf(x));

@@ -18,14 +18,14 @@ async function load() {
 }
 
 function pull(p) {
-  const who = p.reviewer ? (p.daemonName ?? `lane ${p.reviewer}`).toUpperCase() : null;
+  const who = p.reviewer ? (p.daemonName ?? `channel ${p.reviewer}`).toUpperCase() : null;
   return el("li", { class: "pull" },
     p.daemon != null ? el("img", { class: "sprite small", src: `/sprite/${p.daemon}.png`, width: 32, height: 32, alt: "" })
       : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),
     el("span", { class: "pull-body" },
       el("a", { href: p.url, target: "_blank", rel: "noopener" }, `#${p.number} ${p.subject}`),
       el("small", { class: "dim" }, [p.title, p.draft && "a draft", ago(p.at),
-        p.review ? null : who ? `for ${who} to review` : "no ticket named, so no lane to review it"]
+        p.review ? null : who ? `for ${who} to review` : "no ticket named, so no channel to review it"]
         .filter(Boolean).join(" · ")),
       p.review && el("a", { class: `review v-${p.review.verdict.toLowerCase().replace(/\s+/g, "-")}`, href: p.review.url, target: "_blank",
         rel: "noopener" }, `${who ?? p.review.lane.toUpperCase()} REVIEWED IT: ${p.review.verdict}`,
@@ -47,7 +47,7 @@ function draw() {
   box.replaceChildren(
     el("h4", {}, "PULL REQUESTS"),
     changes.pulls.length ? el("ul", { class: "pulls" }, changes.pulls.map(pull))
-      : el("p", { class: "dim small" }, changes.pullsWhy ? `None read: ${changes.pullsWhy}.` : "None open: the lanes push to main."),
+      : el("p", { class: "dim small" }, changes.pullsWhy ? `None read: ${changes.pullsWhy}.` : "None open: the channels push to main."),
     el("h4", {}, "PUSHED LATELY"),
     shown.length ? el("ul", { class: "changes" }, shown.map(commit)) : el("p", { class: "dim small" }, "Nothing pushed yet."),
     changes.commits.length > SHOWN && el("button", { class: "link", onclick: () => { all = !all; draw(); } },

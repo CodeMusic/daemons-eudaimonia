@@ -154,7 +154,7 @@ export class Fields {
       }
       case "lane-move": {
         const to = field(b.field), l = String(b.lane), from = s.fields.find((f) => f.lanes.includes(l) || f.planned.some((p) => p.lane === l));
-        if (!from) throw new Refused("No such lane.", 404);
+        if (!from) throw new Refused("No such channel.", 404);
         if (from === to) break;
         if (from.lanes.includes(l)) { from.lanes = from.lanes.filter((k) => k !== l); to.lanes.push(l); }
         else { const p = from.planned.find((k) => k.lane === l)!; from.planned = from.planned.filter((k) => k !== p); to.planned.push(p); }
@@ -162,7 +162,7 @@ export class Fields {
       }
       case "lane-edit": {
         const l = String(b.lane), about = line(b.about), session = line(b.session);
-        if (!everyLane().includes(l)) throw new Refused("No such lane.", 404);
+        if (!everyLane().includes(l)) throw new Refused("No such channel.", 404);
         if (about.length > ABOUT_MOST) throw new Refused(`What it works on is ${ABOUT_MOST} letters at most.`);
         if (session && !SESSION_LINK.test(session)) throw new Refused("A session's link begins https://claude.ai/code/ .");
         const had = this.note(l), kept = (k: "title" | "role" | "worker") => (b[k] === undefined ? had[k] : line(b[k])), title = kept("title"), role = kept("role"), worker = kept("worker");
@@ -175,16 +175,16 @@ export class Fields {
       }
       case "lane-add": {
         const to = field(b.field), l = line(b.lane).toLowerCase(), about = line(b.about);
-        if (!/^[a-z][a-z0-9-]{0,19}$/.test(l)) throw new Refused("A lane's name is 1 to 20 small letters, digits and dashes, a letter first.");
+        if (!/^[a-z][a-z0-9-]{0,19}$/.test(l)) throw new Refused("A channel's name is 1 to 20 small letters, digits and dashes, a letter first.");
         if (about.length > ABOUT_MOST) throw new Refused(`What it works on is ${ABOUT_MOST} letters at most.`);
-        if (everyLane().includes(l) || (LANES as readonly string[]).includes(l)) throw new Refused("Another lane has that name.", 409);
-        if (s.fields.reduce((n, f) => n + f.planned.length, 0) >= PLANNED_MOST) throw new Refused(`${PLANNED_MOST} planned lanes at most.`, 409);
+        if (everyLane().includes(l) || (LANES as readonly string[]).includes(l)) throw new Refused("Another channel has that name.", 409);
+        if (s.fields.reduce((n, f) => n + f.planned.length, 0) >= PLANNED_MOST) throw new Refused(`${PLANNED_MOST} planned channels at most.`, 409);
         to.planned.push({ lane: l, about }); s.notes[l] = { title: "", role: "", about, session: "", worker: CLAUDE }; break;
       }
       case "lane-remove": {
         const l = String(b.lane), from = s.fields.find((f) => f.planned.some((p) => p.lane === l));
-        if ((LANES as readonly string[]).includes(l)) throw new Refused("That lane has a harness and work in hand: it is moved, never removed here.", 409);
-        if (!from) throw new Refused("No such lane.", 404);
+        if ((LANES as readonly string[]).includes(l)) throw new Refused("That channel has a harness and work in hand: it is moved, never removed here.", 409);
+        if (!from) throw new Refused("No such channel.", 404);
         from.planned = from.planned.filter((p) => p.lane !== l); delete s.notes[l]; break;
       }
       case "provider-add": case "provider-edit": {

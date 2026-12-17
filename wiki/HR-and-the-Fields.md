@@ -12,24 +12,24 @@
 
 ## Appoint a Conductor
 
-**A Resolution Conductor** leads one Field. **The Cadence Conductor** keeps every Field on time, and has no lane of its
+**A Resolution Conductor** leads one Field. **The Cadence Conductor** keeps every Field on time, and has no channel of its
 own. An admin appoints them in **FIELDS**:
 
 1. Choose a daemon in the list under the Field, or under **EVERY FIELD** for the Cadence Conductor.
 2. Press **APPOINT**. If someone holds the place already, they lose it. Choose **nobody** to leave it empty.
 
-**The role is the daemon's, not its lane's.** If you employ another daemon in that lane, the newcomer is an engineer and the
-Field has no Conductor until you choose one. A Conductor that moves to another lane of the same Field stays its Conductor.
+**The role is the daemon's, not its channel's.** If you employ another daemon in that channel, the newcomer is an engineer and the
+Field has no Conductor until you choose one. A Conductor that moves to another channel of the same Field stays its Conductor.
 
 **So is its record.** A daemon's rungs, working hours, time off, pay and bank, feats, reviews, 1:1s and its job at CALLOW
-SCHOOL go with it to another lane. A newcomer starts with none of them, can't read the last daemon's private entries, and
-isn't paid for cycles before it came. A daemon with no lane keeps its record, and has it back when it is employed again.
-Ideas and parked talks stay with the lane, because they are its work.
+SCHOOL go with it to another channel. A newcomer starts with none of them, can't read the last daemon's private entries, and
+isn't paid for cycles before it came. A daemon with no channel keeps its record, and has it back when it is employed again.
+Ideas and parked talks stay with the channel, because they are its work.
 
-**If the daemon you want is not in a Field's list**, it has no lane there: a Field's list holds only its own lanes. Give
+**If the daemon you want is not in a Field's list**, it has no channel there: a Field's list holds only its own channels. Give
 it one first:
 
-1. Press one of the Field's lanes with no daemon yet, the ones drawn as **?**.
+1. Press one of the Field's channels with no daemon yet, the ones drawn as **?**.
 2. Choose **GIVE IT A DAEMON**, and pick yours.
 3. Reload HR, and appoint it.
 
@@ -39,7 +39,7 @@ Any daemon can be the Cadence Conductor.
 
 An admin opens **THE COMPANY**, in the menu under their name, and walks it down: MANIFOLD, a band, a Field, a seat. **CHANGE**,
 beside a band or a Field, gives it another icon or name, or says what it is for; **REMOVE** takes away an empty one. A seat
-is a lane and the daemon employed in it: its page gives it a name, a role, what it works on, its Field and what works it.
+is a channel and the daemon employed in it: its page gives it a name, a role, what it works on, its Field and what works it.
 
 ## Send a ticket to a band, a Field or a seat
 

@@ -310,19 +310,19 @@ export function commonsAnswer(c: Commons, a: Asker, method: string, body: Record
   switch (body.do) {
     case "propose": return { line: c.propose(a.actor, { ...body, from: a.lane ? body.from ?? "daemon" : "person" }) };
     case "call":
-      if (!runs) throw new Refused("THE CALL is the ceremony's: a lane's daemon or the user.", 403);
+      if (!runs) throw new Refused("THE CALL is the ceremony's: a channel's daemon or the user.", 403);
       c.call(a.actor, body.id, body.passed === true, body.objections); break;
     case "rule":
       if (!a.admin) throw new Refused("Only the user rules on a decision.", 403);
       c.rule(a.actor, body.id, body.to); break;
     case "tools":   // 6.8: the passed TOOL lines not filed yet, for the ops lane
-      if (!runs) throw new Refused("A lane's daemon or the user files the tools.", 403);
+      if (!runs) throw new Refused("A channel's daemon or the user files the tools.", 403);
       return { tools: c.tools().filter((l) => !l.ticket) };
     case "filed":
-      if (!runs) throw new Refused("A lane's daemon or the user files the tools.", 403);
+      if (!runs) throw new Refused("A channel's daemon or the user files the tools.", 403);
       c.filed(a.actor, body.id, body.ticket); return { tools: c.tools().filter((l) => !l.ticket) };
     case "look-back":
-      if (!runs) throw new Refused("THE LOOK BACK is the ceremony's: a lane's daemon or the user.", 403);
+      if (!runs) throw new Refused("THE LOOK BACK is the ceremony's: a channel's daemon or the user.", 403);
       return { spread: c.lookBack(a.actor, body.id, body.to, body.changed), ...c.view() };
     default: throw new Refused("Do one of: propose, call, rule, look-back, tools, filed.");
   }

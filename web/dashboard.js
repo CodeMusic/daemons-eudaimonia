@@ -130,7 +130,7 @@ function laneTile(l) {
   const tile = el("button", { class: `lane ${w.cls}`, onclick: () => openLane(l.lane),
                         "aria-label": `${l.daemonName ?? l.lane}, the ${l.lane} lane: ${what}` },
     scene,
-    el("span", { class: "who" }, el("b", {}, (l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `lane ${l.lane}`)),
+    el("span", { class: "who" }, el("b", {}, (l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `channel ${l.lane}`)),
     el("span", { class: "what" }, working && held ? inline(`${held.id} ${held.title}`) : what),
     el("span", { class: `seen st-${w.state}` }, working ? (w.seen ? `AT WORK · SEEN ${w.seen.toUpperCase()}` : "AT WORK") : `${w.word.toUpperCase()}${w.when.toUpperCase()}`),
     l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words || RESTRICTED).join("\n") }, `IN MIND · ${l.mind[0].words || garble(l.mind[0])}`) : null);
@@ -184,7 +184,7 @@ function caption(v, text, error) {
 /** one daemon at a time: another still preparing is stopped only if you say so */
 function proceedOver(v) {
   const d = $("speak-wait");
-  $("speak-wait-line").textContent = `${v.name.toUpperCase()} in the ${v.lane} lane is still preparing your response; if you proceed here, the other request will be stopped.`;
+  $("speak-wait-line").textContent = `${v.name.toUpperCase()} in the ${v.lane} channel is still preparing your response; if you proceed here, the other request will be stopped.`;
   return new Promise((done) => { d.addEventListener("close", () => done(d.returnValue === "proceed"), { once: true }); d.returnValue = ""; d.showModal(); });
 }
 
@@ -284,7 +284,7 @@ async function turnStop(which, on) {
 }
 function stopButton(which, after) {
   const on = which === "all" ? stop.all : stop.lanes[which], b = el("button", { class: on ? "" : "danger" },
-    which === "all" ? (on ? "LET THEM WORK AGAIN" : "STOP EVERYTHING") : on ? "LET THIS LANE WORK AGAIN" : "STOP THIS LANE");
+    which === "all" ? (on ? "LET THEM WORK AGAIN" : "STOP EVERYTHING") : on ? "LET THIS CHANNEL WORK AGAIN" : "STOP THIS CHANNEL");
   b.addEventListener("click", async () => { b.disabled = true; after?.(await turnStop(which, !on)); });
   return b;
 }
@@ -294,7 +294,7 @@ function drawStop(error) {
   if (box.hidden) return;
   box.classList.toggle("on", !!(stop.all || lanes.length));
   box.replaceChildren(...[
-    stop.all ? el("p", {}, el("b", {}, "STOP is on for every lane"), `, ${ago(stop.all)}. No lane is woken, and one at work ends after the step it is on.`)
+    stop.all ? el("p", {}, el("b", {}, "STOP is on for every channel"), `, ${ago(stop.all)}. No channel is woken, and one at work ends after the step it is on.`)
       : lanes.length ? el("p", {}, el("b", {}, "STOP is on for: "), lanes.join(", ")) : null,
     admin && stopButton("all"), error && el("p", { class: "error", role: "alert" }, error)].filter(Boolean));
 }
@@ -336,7 +336,7 @@ function drawWaiting() {
     merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
       p.daemon != null ? sprite(p.daemon, 32, "sprite small") : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),
       el("span", { class: "pull-body" }, el("a", { href: p.url, target: "_blank", rel: "noopener" }, `#${p.number} ${p.subject}`),
-        el("small", { class: "dim" }, `${p.title} · lane ${p.woken.lane} · ${p.verdicts.map((x) => `${x.lane}: ${x.verdict}`).join(", ")} `,
+        el("small", { class: "dim" }, `${p.title} · channel ${p.woken.lane} · ${p.verdicts.map((x) => `${x.lane}: ${x.verdict}`).join(", ")} `,
           el("button", { class: "link tid", onclick: () => openTicket(p.ticket) }, p.ticket))))))) : null,
     w.length ? el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))
       : all.length && el("p", { class: "dim small" }, "None of these wait on you.")].filter(Boolean));
@@ -369,7 +369,7 @@ function drawTalking() {
   const consults = talk.consults ?? 0, reviews = talk.reviews ?? 0;
   const says = consults
     ? `${plural(consults, "daemon is consulting", "daemons are consulting")}${reviews ? `, ${plural(reviews, "review waits", "reviews wait")}` : ""}.`
-    : `${plural(talk.active, "question waits", "questions wait")} between the lanes.`;
+    : `${plural(talk.active, "question waits", "questions wait")} between the channels.`;
   $("talking").replaceChildren(el("button", { class: "talking", onclick: () => openTalk(),
       "aria-label": `${says} See them` },
     el("span", { class: "pair", "aria-hidden": "true" }, sprite(last?.asker.daemon ?? null, 48),
@@ -377,7 +377,7 @@ function drawTalking() {
       sprite(last?.answerer.daemon ?? null, 48)),
     el("span", {}, el("b", { class: "count" }, String(consults || talk.active)), " ", says.replace(/^\d+ /, "")),
     el("small", { class: "dim" }, talk.why ? talk.why : talk.talk.length ? `${talk.talk.length} asked in all · see them`
-      : "No lane has asked another anything yet.")));
+      : "No channel has asked another anything yet.")));
 }
 
 /** the modal's view changes in place: in a FULL VIEW tab the address follows it, so a reload opens the same view */
@@ -397,13 +397,13 @@ function openTalk(key) {
   $("talk-back").hidden = true;
   $("talk-title").textContent = "AGENTS TALKING";
   $("talk-body").replaceChildren(...[
-    el("p", { class: "dim small" }, "A lane's daemon asks another's in the ticket itself, and the other answers there. A consult asks the daemon who worked there before."),
+    el("p", { class: "dim small" }, "A channel's daemon asks another's in the ticket itself, and the other answers there. A consult asks the daemon who worked there before."),
     el("div", { class: "filters", role: "group", "aria-label": "Show" },
       chip(`ACTIVE ${talk.active}`, !talkAll && !talkKind, () => { talkAll = false; talkKind = null; }),
       ...TALK_KINDS.map(([kind, words]) => chip(`${words} ${count(kind)}`, talkKind === kind, () => { talkKind = kind; })),
       chip(`ALL ${talk.talk.length}`, talkAll && !talkKind, () => { talkAll = true; talkKind = null; })),
     rows.length ? el("ul", { class: "talks" }, rows.map(talkRow))
-      : el("p", { class: "dim" }, talkKind ? "None of these yet." : talkAll ? "No lane has asked another anything yet." : "No question waits between the lanes just now.")]);
+      : el("p", { class: "dim" }, talkKind ? "None of these yet." : talkAll ? "No channel has asked another anything yet." : "No question waits between the channels just now.")]);
   showTalk(talkAll && !talkKind ? "#talk=all" : "#talk");
 }
 
@@ -435,7 +435,7 @@ function talkRow(t) {
 
 function speech(who, lane, verb, at, words, choices = [], side = "", sure = "") {
   return el("article", { class: `speech${side ? ` ${side}` : ""}` }, sprite(who.daemon, 48),
-    el("div", {}, el("small", { class: "dim" }, `${laneName(who, lane)}${lane ? ` (lane ${lane})` : ""} ${verb} · ${ago(at)}`,
+    el("div", {}, el("small", { class: "dim" }, `${laneName(who, lane)}${lane ? ` (channel ${lane})` : ""} ${verb} · ${ago(at)}`,
         sure ? el("span", { class: "sure" }, sure.replace(/\*/g, "")) : null),
       el("div", { class: "md" }, md(words)),
       choices.length ? el("ol", { class: "talk-choices" }, choices.map((c) => el("li", {}, inline(c)))) : null));
@@ -509,7 +509,7 @@ async function openLane(name) {
   const head = (v) => {
     // the admin changes a lane's daemon by clicking it -- or its ? -- right where it is drawn (the user, 2026-11-23)
     const pick = me()?.admin && !me()?.mustChange && l
-      ? el("button", { class: "sprite-pick", title: "Choose this lane's daemon", "aria-label": `Choose the ${name} lane's daemon`,
+      ? el("button", { class: "sprite-pick", title: "Choose this channel's daemon", "aria-label": `Choose the ${name} channel's daemon`,
                        onclick: () => giveDaemon(l) }, sprite(v.daemon, 96))
       : sprite(v.daemon, 96);
     // E-29: the modal's depth, or the full view's when it fills the tab
@@ -519,7 +519,7 @@ async function openLane(name) {
     paintVoices();
     $("lane-title").textContent = (v.daemonName ?? v.lane).toUpperCase();
     const w = whereIs(v);
-    $("lane-line").textContent = [`The ${v.lane} lane`, v.presence && `${w.word}${w.when}`, v.since && `on the tickets since ${day(v.since)}`, v.last && `last moved ${ago(v.last)}`,
+    $("lane-line").textContent = [`The ${v.lane} channel`, v.presence && `${w.word}${w.when}`, v.since && `on the tickets since ${day(v.since)}`, v.last && `last moved ${ago(v.last)}`,
       v.stale && "the tickets can't be reached: as they last stood"].filter(Boolean).join(" · ");
   };
   if (l) head(l);
@@ -571,7 +571,7 @@ async function openLane(name) {
 
 /** The admin picks a lane's daemon: its agent account's avatar, the account made if there is none yet. */
 async function giveDaemon(l) {
-  await pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} LANE`, l.daemon, async (id) => {
+  await pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, l.daemon, async (id) => {
     if (l.account) {
       const { accounts } = await api("GET", "/api/accounts");
       const a = accounts.find((x) => x.kind === "agent" && x.name === l.lane);
@@ -634,7 +634,7 @@ function answerForm(t) {
       const r = await api("POST", `/api/ticket/${encodeURIComponent(t.id)}/answer`, { text: form.text.value, choice: chosen, keep: form.keep.checked });
       if (r.kept) { form.replaceWith(el("p", { class: "answered" }, KEPT)); return; }
       form.replaceWith(el("p", { class: "answered" }, (form.keep.checked ? "Your note is on it. It still waits on you."
-        : `Answered. It is back with its lane, ${r.status}.`) + (r.behind ? " The board can't show it yet: it will when it next reads the tickets." : "")));
+        : `Answered. It is back with its channel, ${r.status}.`) + (r.behind ? " The board can't show it yet: it will when it next reads the tickets." : "")));
       await load();
       if (r.behind) return;   // what it would show again is from before the answer
       setTimeout(() => { if ($("ticket").open && shown === t.id) openTicket(t.id); }, 1200);
@@ -652,7 +652,7 @@ function optIn(id) {
     box.replaceChildren(el("label", { class: "check" }, el("input", { type: "checkbox", checked: m.tickets.includes(id), onchange: async (e) => {
       err.textContent = "";
       try { await api("POST", "/api/metronome", { ticket: id, on: e.target.checked }); } catch (x) { e.target.checked = !e.target.checked; err.textContent = x.message; }
-    } }), " Its lane may be woken for it with nobody watching"), err);
+    } }), " Its channel may be woken for it with nobody watching"), err);
   }).catch(() => {});
   return box;
 }
@@ -681,7 +681,7 @@ function drawTicket(t) {
   $("ticket-title").textContent = `${t.id} · ${t.status.toUpperCase()}`;
   $("ticket-body").replaceChildren(...[
     el("h2", { class: "ticket-title" }, inline(t.title)),
-    el("p", { class: "dim small" }, [t.lane ? `lane ${t.lane}` : "no lane", `updated ${ago(t.updated)}`, t.closed && `closed ${day(t.closed)}`]
+    el("p", { class: "dim small" }, [t.lane ? `channel ${t.lane}` : "no channel", `updated ${ago(t.updated)}`, t.closed && `closed ${day(t.closed)}`]
       .filter(Boolean).join(" · ")),
     el("div", { class: "md" }, md(t.description)),
     t.fields.length ? el("dl", { class: "fields" }, t.fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
@@ -707,7 +707,7 @@ function drawItem(it, canEdit, t) {
   $("ticket-title").textContent = `${it.id} · ${it.status.toUpperCase()}`;
   const serves = it.initiative && el("p", { class: "small serves" }, "Serves ",
     el("button", { class: "link", onclick: () => openTicket(it.initiative.id) }, `${it.initiative.id} ${it.initiative.title}`));
-  const meta = el("p", { class: "dim small" }, [it.spaceTitle, it.lane ? `lane ${it.lane}` : "no lane",
+  const meta = el("p", { class: "dim small" }, [it.spaceTitle, it.lane ? `channel ${it.lane}` : "no channel",
     it.priority && it.priority !== "Normal" && it.priority.toLowerCase(), it.order != null && `order ${it.order}`,
     `opened ${day(it.opened)} by ${it.by}`, `updated ${ago(it.updated)}`, it.closedAt && `closed ${day(it.closedAt)}`,
     it.arete && `${it.arete} ARETE paid`].filter(Boolean).join(" · "));
@@ -734,7 +734,7 @@ function drawItem(it, canEdit, t) {
   const controls = canEdit && el("div", { class: "controls" },
     el("label", {}, "State ", el("select", { onchange: (e) => change({ action: "state", state: e.target.value }, err) },
       it.states.map((s) => el("option", { value: s.name, selected: s.name === it.state }, s.title)))),
-    el("label", {}, "Lane ", el("input", { value: it.lane ?? "", list: "ticket-lanes", size: 10,
+    el("label", {}, "Channel ", el("input", { value: it.lane ?? "", list: "ticket-lanes", size: 10,
       onchange: (e) => change({ action: "set", field: "lane", value: e.target.value }, err) })),
     el("label", {}, "Priority ", el("select", { onchange: (e) => change({ action: "set", field: "priority", value: e.target.value }, err) },
       ["Low", "Normal", "High", "Urgent"].map((p) => el("option", { value: p, selected: p === (it.priority ?? "Normal") }, p)))),
@@ -789,7 +789,7 @@ function drawItem(it, canEdit, t) {
     ...notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text)))),
     it.history.length && el("details", { class: "changes" }, el("summary", {}, `ITS HISTORY (${it.history.length})`),
       el("ol", {}, [...it.history].reverse().map((h) => el("li", {}, el("small", { class: "dim" }, `${day(h.at)} · ${h.by} `), h.what)))),
-    gone, it.mirrored && el("p", { class: "dim small" }, "PRAXIS keeps it: its lane writes its notes and its status with tools/tickets.py.")]
+    gone, it.mirrored && el("p", { class: "dim small" }, "PRAXIS keeps it: its channel writes its notes and its status with tools/tickets.py.")]
     .filter(Boolean));
 }
 
