@@ -86,6 +86,7 @@ import { laneKeys, Minds } from "./mind.ts";
 import { Presences } from "./presence.ts";
 import { eitherTickets, PraxisTickets } from "./tickets.ts";
 import { houseModel, redmineUsers, Tiiny } from "./tiiny.ts";
+import { Copilot, hubSay } from "./copilot.ts";
 
 const ROOT = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
 const args = process.argv.slice(2);
@@ -175,6 +176,7 @@ const giveToReplica = async () => {
   if (REPLICA === "off") return;
   try {
     const own = [...spaces.list(true).filter((s) => !s.mirrored).map((s) => s.id), ...minds.ids(),   // E-12: the lanes' minds too
+                 ...copilot.ids(),                                                                 // T-662: each person's talks
                  ...tenancies.ids()];                                                              // E-35: the types and tenancies
     const r = await give(local, REPLICA, own, { key: readReplicaEnv().mine });
     if (r.sent) say(`PRAXIS: gave ${r.sent} events of the site's own spaces to ${REPLICA}`);
@@ -191,6 +193,10 @@ const spaces = new Spaces(local, { changed: soon });
 const tenancies = new Tenancies(local, { changed: soon });
 // E-12: each lane's WORKING MEMORY, written by tools/tickets.py as the lane -- its Redmine key asked of Redmine
 const minds = new Minds(local, { changed: soon });
+// T-662: THE COPILOT -- each person's conversations with a daemon, kept here privately, thought by the hub
+const copilot = new Copilot(local, { say: hubSay(hub), tickets, changed: soon });
+say(hub ? "THE COPILOT's daemons think through the hub, and each person's talks are kept here" : "THE COPILOT: no hub to think with");
+
 const laneOf = rm ? laneKeys(rm.url) : null;
 // E-48: each lane's PRESENCE, from the heartbeats its sessions post -- kept beside the accounts, so a restart still knows
 // when each lane was last seen
@@ -467,7 +473,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

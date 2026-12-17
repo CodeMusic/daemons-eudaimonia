@@ -56,6 +56,8 @@
 //   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
 //   GET  /api/resonance[?cycle=R1C3H]         E-106: (signed in) RESONANCE's numbers, its LINER NOTES and its Revolution
+//   POST /api/copilot/say {species, context, talk?, text}   GET /api/copilot/talks[?context=]  /api/copilot/talks/:id
+//                                             T-662: (a person signed in, from home) a daemon talks with you about a ticket or a project
 //   GET  /api/resonance/solos                 E-108: (signed in) each lane's SOLOS, newest first, for HR
 //   GET  /api/ceremonies                          E-90: (signed in) each CEREMONIES item, its rows and how many are NEW to you
 //   GET  /api/ceremonies/:kind                    E-90: (signed in) one item's rows, newest first, each NEW or not to you
@@ -175,7 +177,7 @@ import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
-import type { Resonance } from "./resonance.ts";   // E-106: RESONANCE
+import { type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
 import type { Daebook, Viewer } from "./daebook.ts";
@@ -184,6 +186,7 @@ import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
+import { type Copilot, Refusal } from "./copilot.ts";
 import type { Changes } from "./changes.ts";
 import type { Tests } from "./tests.ts";   // E-54
 import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // E-24
@@ -273,6 +276,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
                         tiiny?: Tiiny | null; redmineUser?: ((key: string) => Promise<string | null>) | null;
+                        /** T-662: THE COPILOT's conversations, each person's own (null: no hub or no PRAXIS here) */
+                        copilot?: Copilot | null;
                         /** E-1's last slice: the commits pushed and the pull requests open (null: none read here) */
                         changes?: Changes | null;
                         /** E-54: each suite's latest result */ tests?: Tests | null;
@@ -1318,6 +1323,26 @@ export function makeServer(o: Options): Server {
       o.daebook.rule(rep[1], body.remove === true, (item) => o.social!.remove(`person:${who.account.name}`, item, true));
       log(`${addr} ${who.account.name} ruled on a DAEBOOK report: ${body.remove === true ? "removed" : "kept"}`);
       return json(res, { ok: true });
+    }
+    // T-662: THE COPILOT -- a signed-in person's own conversations with a daemon about a ticket or a project; from home only
+    const copilotAt = /^\/api\/copilot\/(say|talks)(?:\/([0-9A-Za-z_-]{6,64}))?$/.exec(path);
+    if (copilotAt && ((method === "POST" && copilotAt[1] === "say" && !copilotAt[2]) || (method === "GET" && copilotAt[1] === "talks"))) {
+      if (isPublic(req)) return notFound(res);
+      if (me.kind !== "person" || me.host) throw new Refused("THE COPILOT is for a person of this house.", 403);
+      if (!o.copilot) throw new Refused("This site keeps no copilot (it needs PRAXIS and the hub).", 503);
+      try {
+        if (method === "GET" && copilotAt[2]) {
+          const t = o.copilot.talk(me.name, copilotAt[2]);
+          if (!t) throw new Refused("No such conversation of yours.", 404);
+          return json(res, t);
+        }
+        if (method === "GET") return json(res, { talks: o.copilot.talks(me.name, url.searchParams.get("context") ?? undefined) });
+        log(`${me.name} talks with a daemon`);   // never the words: they may be private
+        return json(res, await o.copilot.say(me.name, body as Parameters<Copilot["say"]>[1]));
+      } catch (e) {
+        if (e instanceof Refusal) throw new Refused(e.message, e.status);
+        throw e;
+      }
     }
     // E-106: RESONANCE, signed in only; no rank of lanes (resonance.ts takes out any key that would make one)
     if (path === "/api/resonance/solos" && method === "GET") {   // E-108: each lane's SOLOS, for HR
