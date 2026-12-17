@@ -80,7 +80,7 @@ export class Notices {
   private all(): NoticesView {
     const out: NoticesView = { standing: [], fading: [] };
     for (const e of this.log.view("user").entries) {
-      const s = standing(e);
+      const s = /^daemon:/.test(str(e.fields.lane)) ? null : standing(e);   // E-124: nothing to rule on for a daemon with no lane now
       if (s && e.kind === "RUNG") {   // GRANT only when the log would take it now (E-64)
         const can = this.log.switches(s.lane).flat().find((r) => r.rung === e.fields.rung)?.can ?? [];
         s.rulings = s.rulings.filter((r) => r.send.to !== "granted" || can.includes(String(r.send.to)));

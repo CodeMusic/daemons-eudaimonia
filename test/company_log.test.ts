@@ -97,6 +97,68 @@ test("a Conductor appointed as a lane becomes the daemon employed in it, once (E
   assert.equal(c.role("game"), "engineer", "and never whoever came after");
 });
 
+test("a daemon's record is its own: it goes with the daemon, and a newcomer in its seat starts with none (E-124)", () => {
+  const seats: Record<string, number | null> = { game: 1, story: 2, art: 3 };
+  const c = new CompanyLog(praxis(), { daemonOf: (l) => seats[l] ?? null });
+  c.ruleRung(U, "game", "open-tickets", "granted");
+  c.pay("game", 100, "salary one"); c.spend("game", 30, "a lamp", "lamp");
+  c.setShift(U, "game", { zone: "UTC", start: "09:00" });
+  c.askTimeOff("game", "2030-01-02", "2030-01-03", "rest");
+  c.proposeFeat("game", "A feat", "done");
+  c.oneOnOne("game", "art", "said between them");
+  c.offerIdea("game", "An idea", "the lane's");
+  c.hire(U, "game", "teacher");
+  seats.game = 9; seats.story = 1;
+  assert.equal(c.holds("game", "open-tickets"), false);
+  assert.equal(c.holds("story", "open-tickets"), true);
+  assert.deepEqual([c.bank("game").balance, c.bank("story").balance], [0, 70]);
+  assert.deepEqual([c.shift("game"), c.shift("story")?.start], [null, "09:00"]);
+  assert.deepEqual(c.away().map((a) => a.lane), ["story"]);
+  assert.deepEqual([c.job("game"), c.job("story")?.post], [null, "teacher"]);
+  const kinds = (l: string) => c.view({ lane: l }).entries.filter((e) => e.fields.lane === l).map((e) => e.kind).sort();
+  assert.deepEqual(kinds("game"), ["IDEA"], "an idea is the lane's work; nothing private is the newcomer's to read");
+  assert.ok(["AWAY", "FEAT", "ONEONE", "RUNG"].every((k) => kinds("story").includes(k)));
+  assert.equal(c.view({ lane: "art" }).entries.find((e) => e.kind === "ONEONE")?.fields.lane, "story", "art still reads its own 1:1");
+  seats.story = 2;
+  assert.equal(c.bank("story").balance, 0, "with no lane, its record waits for it");
+  assert.equal(c.bank("daemon:1").balance, 70);
+  assert.doesNotThrow(() => { c.view("user"); c.available(); c.away(); });
+  seats.game = 1;
+  assert.deepEqual([c.holds("game", "open-tickets"), c.bank("game").balance], [true, 70], "back, it has what it earned");
+});
+
+test("a 1:1's other side goes with its daemon too (E-124)", () => {
+  const seats: Record<string, number | null> = { game: 1, art: 3 }, c = new CompanyLog(praxis(), { daemonOf: (l) => seats[l] ?? null });
+  c.oneOnOne("game", "art", "said between them"); c.oneOnOne("game", "user", "to the user");
+  seats.art = 9;
+  assert.equal(c.view({ lane: "art" }).entries.length, 0, "the newcomer does not read it");
+  assert.deepEqual(c.view("user").entries.map((e) => e.fields.with).sort(), ["daemon:3", "user"]);
+});
+
+test("a cycle is paid once for a seat and once for a daemon (E-124)", () => {
+  const seats: Record<string, number | null> = { game: 1, story: 2 }, c = new CompanyLog(praxis(), { daemonOf: (l) => seats[l] ?? null });
+  assert.equal(c.pay("game", 100, "salary one"), true);
+  seats.game = 9;
+  assert.equal(c.pay("game", 100, "salary one"), false, "a newcomer is not paid for a cycle before it came");
+  seats.story = 1;
+  assert.equal(c.pay("story", 100, "salary one"), false, "nor a daemon twice for moving");
+  assert.equal(c.pay("game", 100, "salary two"), true);
+  assert.deepEqual([c.bank("game").balance, c.bank("story").balance], [100, 100]);
+});
+
+test("records kept by lane become the daemon's, once, and an empty seat's never become a later daemon's (E-124)", () => {
+  const seats: Record<string, number | null> = { game: 1 }, p = praxis(), old = new CompanyLog(p);
+  old.ruleRung(U, "game", "open-tickets", "granted"); old.oneOnOne("game", "art", "words");
+  const c = new CompanyLog(p, { daemonOf: (l) => seats[l] ?? null });
+  c.nameRecords(); c.nameRecords();
+  assert.equal(c.holds("game", "open-tickets"), true);
+  c.proposeFeat("docs", "A feat", "by no one");
+  seats.game = 2; seats.docs = 5;
+  c.nameRecords();
+  assert.equal(c.holds("game", "open-tickets"), false);
+  assert.equal(c.view({ lane: "docs" }).entries.filter((e) => e.fields.lane === "docs").length, 0);
+});
+
 test("a Field has one Resolution Conductor, and losing the role loses its rungs", () => {
   const c = fresh();
   assert.equal(c.role("game"), "engineer");

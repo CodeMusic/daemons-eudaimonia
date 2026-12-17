@@ -19,10 +19,12 @@ import { LANES } from "./redmine.ts";
 const text = (title: string) => ({ type: "text" as const, title }), long = (title: string) => ({ type: "long" as const, title });
 // the daemon apps, stage 2: who a row is for. None means MANIFOLD, so every row written before it still reads (src/employers.ts)
 const EMPLOYER = text("who it is for; none means MANIFOLD");
+// E-124: the daemon a record belongs to; `lane` is the seat it had when it was written
+const DAEMON = { type: "number" as const, title: "the daemon whose it is" };
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 8,   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  name: "company-log", version: 9,   // 9: whose a record is, a daemon's (E-124)   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("the seat it was given in"), role: text("which"), employer: EMPLOYER,
@@ -30,27 +32,27 @@ export const FORM: Form = {
     RUNG: { title: "Rung", states: [
       { name: "requested", phase: "open" }, { name: "granted", phase: "doing" }, { name: "used", phase: "doing" }, { name: "kept", phase: "done" },
       { name: "suspended", phase: "aside" }, { name: "taken-back", phase: "aside", title: "taken back" }, { name: "declined", phase: "aside" }],
-      fields: { lane: text("whose"), rung: text("which"), employer: EMPLOYER } },
+      fields: { lane: text("whose"), daemon: DAEMON, rung: text("which"), employer: EMPLOYER } },
     SHIFT: { title: "Shift", states: [{ name: "kept", phase: "doing" }, { name: "cleared", phase: "aside" }],
-             fields: { lane: text("whose"), zone: text("its home timezone"), start: text("when it starts, HH:MM there"), hours: { type: "number" },
+             fields: { lane: text("whose"), daemon: DAEMON, zone: text("its home timezone"), start: text("when it starts, HH:MM there"), hours: { type: "number" },
                        employer: EMPLOYER, days: text("a second job's weekdays, mon to sun") } },
     AWAY: { title: "Time away", states: [{ name: "asked", phase: "open" }, { name: "approved", phase: "done" }, { name: "declined", phase: "aside" },
                                          { name: "withdrawn", phase: "aside" }, { name: "recalled", phase: "aside" }],
-            fields: { lane: text("whose"), why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day"),
+            fields: { lane: text("whose"), daemon: DAEMON, why: text("time off; sick days are T-787's"), from: text("the first day"), to: text("the last day"),
                       where: text("where it goes, a place of its choosing"), leave: text("none: a vacation; family: parental leave") } },
     FEAT: { title: "Feat", states: [{ name: "proposed", phase: "open" }, { name: "confirmed", phase: "done" }, { name: "declined", phase: "aside" }],
-            fields: { lane: text("whose"), words: long("what was done"), employer: EMPLOYER } },
+            fields: { lane: text("whose"), daemon: DAEMON, words: long("what was done"), employer: EMPLOYER } },
     NOTICE: { title: "Notice", states: [{ name: "standing", phase: "open" }, { name: "ruled", phase: "done" }, { name: "faded", phase: "aside" }],
               fields: { to: text("who it is for"), about: text("what it is about") } },
-    PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), staters: { type: "number" }, key: text("what it was for, once"), employer: EMPLOYER } },
+    PAY: { title: "Pay", states: [{ name: "paid", phase: "done" }], fields: { lane: text("whose"), daemon: DAEMON, staters: { type: "number" }, key: text("what it was for, once"), employer: EMPLOYER } },
     // a sick day, called in by THE METRONOME from a real cause (HR's time off design, card C); never shown with its cause
-    SICK: { title: "Sick", states: [{ name: "called", phase: "done" }], fields: { lane: text("whose"), day: text("the day"), cause: text("why, the user's alone") } },
+    SICK: { title: "Sick", states: [{ name: "called", phase: "done" }], fields: { lane: text("whose"), daemon: DAEMON, day: text("the day"), cause: text("why, the user's alone") } },
     // money out (HR's time off design, PR 30, section 5): what SOCIAL buys, never below nothing
     SPEND: { title: "Spent", states: [{ name: "spent", phase: "done" }],
-             fields: { lane: text("whose"), staters: { type: "number" }, what: text("what was bought"), for: text("the time away it was for, if any"), key: text("what it was, once") } },
-    REVIEW: { title: "Review", states: [{ name: "drafted", phase: "open" }, { name: "signed", phase: "done" }], fields: { lane: text("whose"), words: long("the review") } },
-    SELFREVIEW: { title: "Self-review", states: [open], fields: { lane: text("whose"), words: long("its own words") } },
-    ONEONE: { title: "1:1", states: [open], fields: { lane: text("who wrote it"), with: text("who with"), words: long("what was said") } },
+             fields: { lane: text("whose"), daemon: DAEMON, staters: { type: "number" }, what: text("what was bought"), for: text("the time away it was for, if any"), key: text("what it was, once") } },
+    REVIEW: { title: "Review", states: [{ name: "drafted", phase: "open" }, { name: "signed", phase: "done" }], fields: { lane: text("whose"), daemon: DAEMON, words: long("the review") } },
+    SELFREVIEW: { title: "Self-review", states: [open], fields: { lane: text("whose"), daemon: DAEMON, words: long("its own words") } },
+    ONEONE: { title: "1:1", states: [open], fields: { lane: text("who wrote it"), daemon: DAEMON, withDaemon: DAEMON, with: text("who with"), words: long("what was said") } },
     // E-100: a PARALLAX's carry-home line that sparked, offered for the next ThinkUp; taken, a ticket in the Backlog
     IDEA: { title: "Idea", states: [{ name: "offered", phase: "open" }, { name: "taken", phase: "doing" }, { name: "filed", phase: "done" },
                                     { name: "not-now", phase: "aside", title: "not now" }],
@@ -144,7 +146,7 @@ export class CompanyLog {
   /** a kind's rows, a lane's own if named. A role, a rung and a shift are MANIFOLD's unless another employer is asked for
    *  (the daemon apps, stage 2): a second job never stands in for the first. */
   private items(kind: string, of?: string, at: Employer | "any" = JOBS.has(kind) ? DEFAULT_EMPLOYER : "any"): Item[] {
-    return this.p.items(this.space().id, { kind, archived: false })
+    return this.p.items(this.space().id, { kind, archived: false }).map(this.seated())
       .filter((i) => (of === undefined || i.fields.lane === of) && (at === "any" || employerOf(i.fields) === at));
   }
   private one(id: unknown, kind: string): Item {
@@ -153,7 +155,49 @@ export class CompanyLog {
     return it;
   }
   private make(actor: string, kind: string, title: string, fields: Record<string, unknown>) {
-    return this.p.make(this.space().id, kind, { title, ...fields }, { actor });
+    return this.p.make(this.space().id, kind, { title, ...fields, ...(isOwn(kind, fields) ? this.owners(kind, fields, 0) : {}) }, { actor });
+  }
+
+  // ---- whose a record is (E-124) ----------------------------------------------------------------------------------------
+  // A daemon's record is its own and goes with it. It is kept under the daemon, and read here with `lane` as the seat that
+  // daemon has now, so every rule below still asks by lane; one with no seat reads as "daemon:<id>".
+  private daemonIn(v: unknown): number | null {
+    const m = /^daemon:(\d+)$/.exec(str(v));
+    return m ? Number(m[1]) : isLane(str(v)) ? this.daemonOf?.(str(v)) ?? null : null;
+  }
+  /** the daemon, or two, to keep a record under. `none` is for a seat with no daemon: nobody's, never a later daemon's */
+  private owners(kind: string, f: Record<string, unknown>, none: number | null): Record<string, number> {
+    if (!this.daemonOf) return {};
+    const out: Record<string, number> = {}, d = this.daemonIn(f.lane) ?? none, w = kind === "ONEONE" && f.with !== "user" ? this.daemonIn(f.with) ?? none : null;
+    if (d !== null) out.daemon = d;
+    if (w !== null) out.withDaemon = w;
+    return out;
+  }
+  private seated(roles = false): (i: Item) => Item {
+    if (!this.daemonOf) return (i) => i;
+    const daemons = new Map(LANES.map((l) => [l as string, this.daemonOf!(l)]));
+    const seat = (was: unknown, d: unknown) => {
+      const id = typeof d === "number" ? d : /^daemon:/.test(str(was)) ? this.daemonIn(was) : null;
+      if (id === null || (isLane(str(was)) && (daemons.get(str(was)) ?? 0) === id)) return was;
+      return [...daemons].find(([, x]) => x === id)?.[0] ?? `daemon:${id}`;
+    };
+    return (i) => !isOwn(i.kind, i.fields) && !(roles && i.kind === "ROLE") ? i
+      : { ...i, fields: { ...i.fields, lane: seat(i.fields.lane, i.fields.daemon), ...(i.kind === "ONEONE" ? { with: seat(i.fields.with, i.fields.withDaemon) } : {}) } };
+  }
+  /** E-124: records written by lane are now the daemon's employed in it. Run as the site starts; does nothing the next time. */
+  nameRecords() {
+    this.p.transaction(() => {
+      for (const i of this.p.items(this.space().id, {})) {
+        if (!isOwn(i.kind, i.fields)) continue;
+        for (const [k, v] of Object.entries(this.owners(i.kind, i.fields, null)))
+          if (typeof i.fields[k] !== "number") this.p.set(i.id, k, v, { actor: "eudaimonia" });
+      }
+    });
+  }
+  /** a lane or "daemon:<id>" as sent, read as the seat that daemon has now */
+  private whose(v: unknown): string {
+    const w = whoseOf(v), d = isLane(w) ? null : this.daemonIn(w);
+    return (d !== null && LANES.find((l) => this.daemonOf?.(l) === d)) || w;
   }
 
   // ---- roles -----------------------------------------------------------------------------------------------------------
@@ -388,6 +432,7 @@ export class CompanyLog {
   }
   /** who rules on a lane's time off now: its Field's Conductor, once it holds the rung; else the user alone */
   ruler(l: string): string | null {
+    if (!isLane(l)) return null;
     const c = (this.field(l).lanes as readonly string[]).find((x) => x !== l && this.role(x) === "resolution-conductor");
     return c && this.holds(c, "approve-time-off") ? c : null;
   }
@@ -451,6 +496,8 @@ export class CompanyLog {
     // the school pays its own staff, who have no lane, as well as the lanes who teach there
     const who = employer === DEFAULT_EMPLOYER ? isLane(l) : isWhose(l) && !!this.job(l, employer);
     if (!who || !Number.isFinite(staters) || staters <= 0 || this.items("PAY", l).some((i) => i.fields.key === key)) return false;
+    // E-124: once for the seat as well as the daemon, or a newcomer would be paid for the cycles before it came
+    if (this.p.items(this.space().id, { kind: "PAY", archived: false }).some((i) => i.fields.lane === l && i.fields.key === key)) return false;
     this.make("eudaimonia", "PAY", `${l}'s pay`, { lane: l, staters, key, ...(employer !== DEFAULT_EMPLOYER ? { employer } : {}) });
     return true;
   }
@@ -479,7 +526,7 @@ export class CompanyLog {
    *  SOCIAL sees a trip start or end by watching it move. */
   away(at = this.now()) {
     const trips = this.items("SPEND");
-    return this.items("AWAY").filter((i) => i.state === "approved" || i.state === "asked").map((i) => {
+    return this.items("AWAY").filter((i) => (i.state === "approved" || i.state === "asked") && isLane(str(i.fields.lane))).map((i) => {
       const l = str(i.fields.lane), today = clock(at, this.shift(l)?.zone ?? "UTC").day, from = str(i.fields.from), to = str(i.fields.to);
       const now: "ahead" | "away" | "over" = today < from ? "ahead" : today > to ? "over" : "away";
       return { id: i.id, lane: l, kind: (i.fields.leave === "family" ? "family" : "vacation") as "vacation" | "family", from, to, where: str(i.fields.where) || null, state: i.state, now,
@@ -531,7 +578,7 @@ export class CompanyLog {
   }
   /** the user hires a daemon at the school (card E): a lane as a second job, or one of the school's own (a daemon with no lane) */
   hire(by: string, whose0: unknown, post0: unknown, employer0: unknown = "callow") {
-    const whose = whoseOf(whose0), employer = this.employer(employer0), post = POSTS.find((x) => x === post0);
+    const whose = this.whose(whose0), employer = this.employer(employer0), post = POSTS.find((x) => x === post0);
     if (employer === DEFAULT_EMPLOYER) throw new Refused("MANIFOLD's roles are given with role, not hire.");
     if (!post) throw new Refused(`A post is ${POSTS.join(" or ")}.`);
     const had = this.items("ROLE", whose, employer)[0];
@@ -540,7 +587,7 @@ export class CompanyLog {
   }
   /** the user lets a daemon go from the school: its job, its school days and its rungs there are put aside; its pay stays paid */
   letGo(by: string, whose0: unknown, employer0: unknown = "callow") {
-    const whose = whoseOf(whose0), employer = this.employer(employer0);
+    const whose = this.whose(whose0), employer = this.employer(employer0);
     if (employer === DEFAULT_EMPLOYER) throw new Refused("No one is let go from MANIFOLD here.");
     const job = this.items("ROLE", whose, employer);
     if (!job.length) throw new Refused("It does not work there.", 404);
@@ -556,7 +603,7 @@ export class CompanyLog {
   }
   /** the user sets a daemon's days at the school. Never an hour that is also its company shift's (a daemon is at one employer at a time). */
   setSchoolShift(by: string, whose0: unknown, o: { days?: unknown; start?: unknown; hours?: unknown; zone?: unknown }) {
-    const whose = whoseOf(whose0);
+    const whose = this.whose(whose0);
     if (!this.job(whose)) throw new Refused("It does not work at CALLOW SCHOOL.", 404);
     const days0 = Array.isArray(o.days) ? o.days : str(o.days).split(",");
     const days = [...new Set(days0.map((d) => str(d).trim().toLowerCase()))];
@@ -597,7 +644,7 @@ export class CompanyLog {
   }
   /** the user rules on a rung of the teaching ladder (by evidence later: the plan's stages 3 and 4). One rung at a time. */
   ruleTeachingRung(by: string, whose0: unknown, r0: unknown, to0: unknown, why?: unknown) {
-    const whose = whoseOf(whose0), to = str(to0), rung = TEACHING_LADDER.find((r) => r === r0);
+    const whose = this.whose(whose0), to = str(to0), rung = TEACHING_LADDER.find((r) => r === r0);
     if (!rung) throw new Refused("That rung is not on the teaching ladder.", 404);
     if (!this.job(whose)) throw new Refused("It does not work at CALLOW SCHOOL.", 404);
     const had = this.teachingItem(whose, rung), from = had?.state ?? "none";
@@ -626,7 +673,7 @@ export class CompanyLog {
     const see = (i: Item) => reader === "user" || !PRIVATE.has(i.kind) || i.fields.lane === reader.lane || (i.kind === "ONEONE" && i.fields.with === reader.lane)
       // a Conductor with the rung reads its engineers' time off, to rule on it
       || (i.kind === "AWAY" && this.ruler(str(i.fields.lane)) === reader.lane);
-    const entries: Entry[] = this.p.items(this.space().id, { archived: false }).filter(see).map((i) => ({
+    const entries: Entry[] = this.p.items(this.space().id, { archived: false }).map(this.seated(true)).filter(see).map((i) => ({
       id: i.id, kind: i.kind, title: i.title, state: i.state, at: i.made, fields: i.fields,
       history: this.p.log(i.id).filter((e) => e.op === "state").map((e) => ({ at: px.hlcIso(e.hlc), by: e.actor, to: String(e.value) })),
       // a rung's words are between the daemon and the user
@@ -692,6 +739,9 @@ function clock(at: number, zone: string): { day: string; minute: number } {
 
 // ---- the daemon apps, stage 2: a week of hours, so two employers never hold the same one --------------------------------
 const JOBS = new Set(["ROLE", "RUNG", "SHIFT"]);
+// E-124: what is the daemon's own. An IDEA and a PARKED talk are the lane's work; a role at MANIFOLD has rules of its own (E-123)
+const OWN = new Set(["RUNG", "SHIFT", "AWAY", "SICK", "FEAT", "PAY", "SPEND", "REVIEW", "SELFREVIEW", "ONEONE"]);
+const isOwn = (kind: string, f: Record<string, unknown>) => OWN.has(kind) || (kind === "ROLE" && employerOf(f) !== DEFAULT_EMPLOYER);
 const WEEK = 7 * 1440;
 /** a lane, or one of an employer's own staff ("daemon:<id>") */
 const isWhose = (v: unknown): v is string => typeof v === "string" && (isLane(v) || /^daemon:[1-9]\d*$/.test(v));
