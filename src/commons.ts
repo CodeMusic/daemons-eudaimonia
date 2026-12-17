@@ -18,10 +18,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { Refused } from "./accounts.ts";
 import { cycles } from "./calendar.ts";
-import { FIELDS, fieldsNow } from "./company.ts";
+import { fieldsNow } from "./company.ts";
 import type { Form, Item, Praxis } from "./praxis.ts";
 
-export const CULTURES = [...FIELDS.map((f) => ({ id: f.id, name: f.name })), { id: "manifold", name: "MANIFOLD" }] as const;
+/** every culture, as the org stands (T-875): each Field's, and MANIFOLD's */
+export const cultures = () => [...fieldsNow().map((f) => ({ id: f.id, name: f.name })), { id: "manifold", name: "MANIFOLD" }];
 export const LINE_KINDS = ["dial", "norm", "ritual", "tool", "word"] as const;
 export type LineKind = (typeof LINE_KINDS)[number];
 /** where a proposal came from (never who said what in THE TALK: that is the ceremony's) */
@@ -86,7 +87,7 @@ export type LineView = { id: string; culture: string; kind: LineKind; line: stri
                          from: string; by: string; state: string; at: string; decided: string | null; trial: string | null; parent: string | null;
                          objections: string; keel: string | null; waitsTill: string | null; ticket: string | null };
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
-const cultureOf = (v: unknown) => { const c = CULTURES.find((x) => x.id === v); if (!c) throw new Refused(`A culture is one of: ${CULTURES.map((x) => x.id).join(", ")}.`); return c.id; };
+const cultureOf = (v: unknown) => { const c = cultures().find((x) => x.id === v); if (!c) throw new Refused(`A culture is one of: ${cultures().map((x) => x.id).join(", ")}.`); return c.id; };
 
 export class Commons {
   readonly p: Praxis;
@@ -184,9 +185,9 @@ export class Commons {
     if (to === "kept") {
       this.to(it, "kept", by);
       // SPREAD: offered on each other Field's table, with where it came from (MANIFOLD's own is the company's already)
-      return v.culture === "manifold" ? [] : CULTURES.filter((c) => c.id !== v.culture && c.id !== "manifold").map((c) =>
+      return v.culture === "manifold" ? [] : cultures().filter((c) => c.id !== v.culture && c.id !== "manifold").map((c) =>
         this.propose("eudaimonia", { culture: c.id, kind: v.kind, line: v.line, dial: v.dial ?? "", value: v.value ?? "", from: "spread", parent: v.id,
-                                     why: `Kept by ${CULTURES.find((x) => x.id === v.culture)!.name} after a Revolution's trial.` }));
+                                     why: `Kept by ${cultures().find((x) => x.id === v.culture)?.name ?? v.culture} after a Revolution's trial.` }));
     }
     if (to === "dropped") { this.to(it, "dropped", by); return []; }
     if (to === "changed") {
@@ -202,14 +203,14 @@ export class Commons {
   view(): { cultures: { id: string; name: string; charter: LineView[]; table: LineView[]; waiting: LineView[] }[] } {
     this.settle();
     const all = this.items().map((i) => this.lineOf(i));
-    return { cultures: CULTURES.map((c) => ({ id: c.id, name: c.name,
+    return { cultures: cultures().map((c) => ({ id: c.id, name: c.name,
       charter: all.filter((l) => l.culture === c.id && (l.state === "trial" || l.state === "kept")),
       table: all.filter((l) => l.culture === c.id && (l.state === "proposed" || l.state === "parked")),
       waiting: all.filter((l) => l.culture === c.id && l.state === "decided") })) };
   }
   /** 6.3: a culture's CHARTER by its parts: the lines on trial and kept, and of the dials only the latest decided for each */
   charter(culture: unknown): Charter {
-    const id = cultureOf(culture), name = CULTURES.find((c) => c.id === id)!.name;
+    const id = cultureOf(culture), name = cultures().find((c) => c.id === id)!.name;
     this.settle();
     const lines = this.items().map((i) => this.lineOf(i)).filter((l) => l.culture === id && (l.state === "trial" || l.state === "kept"))
       .sort((a, b) => (a.decided ?? a.at).localeCompare(b.decided ?? b.at));
@@ -238,7 +239,7 @@ export class Commons {
   /** THE LINEAGE, public: every line, where it came from and what became of it; never who said what, never the objections */
   lineage() {
     this.settle();
-    return { cultures: CULTURES.map((c) => ({ id: c.id, name: c.name })),
+    return { cultures: cultures().map((c) => ({ id: c.id, name: c.name })),
              lines: this.items().map((i) => this.lineOf(i)).map((l) => ({ id: l.id, culture: l.culture, kind: l.kind, line: l.line, from: l.from, state: l.state,
                                                                        at: l.at.slice(0, 10), trial: l.trial, parent: l.parent })) };
   }

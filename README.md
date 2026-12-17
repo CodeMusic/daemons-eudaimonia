@@ -25,8 +25,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   progress, what is next and what it closed lately; **WAITING ON YOU**, drawn with the player, the monkey, for every
   ticket that needs the user's decision; and **THE RELEASES**, each opening its notes. A lane, a ticket or a release
   opens in a modal, and FULL VIEW opens it alone in a new tab (`/#ticket=T-465`, `/#release=v11.411.1`, `/#lane=game`).
-  It reads the tickets from PRAXIS, mirrored from Redmine (E-9, below), and Redmine itself, with the playground lane's
-  key in `~/.redmine.env`, only to answer and to follow each lane's daemon. A lane's daemon is its agent account's
+  It reads the tickets from PRAXIS (E-9, below), and asks PRAXIS's door, with the playground lane's key in
+  `~/.redmine.env`, only to answer and to follow each lane's daemon. A lane's daemon is its agent account's
   avatar: an admin gives one from the lane's modal. **A signed-in admin answers a ticket that waits on the user from
   its modal**: its choices as buttons (a lane gives them with DAEMONS' `tools/tickets.py ask`), the user's own words,
   a note in the project's way of quoting the user, and the ticket back to In progress for its lane (E-30). It uses the user's own key, `REDMINE_KEY_USER` in `~/.redmine.env`, once it is added there, and
@@ -220,26 +220,24 @@ types under `node_modules`, so `src/praxis.ts` loads it through a small hook of 
 
 ### The tickets, in PRAXIS (E-9)
 
-THE DASHBOARD draws its tickets from **PRAXIS**, not from Redmine. Getting off Redmine takes three steps, the last one
-the user's call: **the mirror** (E-9, this), **tickets here** (E-10: the list, the board, the roadmap, a ticket's page
-and editing), then **the cut-over** (E-11: PRAXIS answers as Redmine did, so every tool keeps working, and Redmine stays as a read-only archive).
+**PRAXIS keeps the tickets**, since 2026-12-16 (E-11). Redmine kept them before; it is stopped, and only an archive. Its
+API lives on as **the door**, so `tools/tickets.py`, the lanes' keys (`~/.redmine.env`) and old links work as they did.
 
-- **The always-on replica** runs on roverbyteseer beside Redmine: `./bindEudaimonia.sh replica` (port 4742;
-  `replica always` keeps it running as a login agent). Every two minutes it mirrors Redmine's four projects into
-  PRAXIS (`src/mirror.ts`): each project a space made from the WORK form (`src/work.ts`), each ticket an item that keeps
-  its id (T-581), each journal's words a note with its own time and author, each relation a link. Closing a ticket
-  pays its lane the kind's ARETE once, in PRAXIS's ledger (DRAFT numbers: a Job 5, a Bug 3). It only reads Redmine and
-  asks only for what changed since the last run.
+- **The always-on replica** runs on roverbyteseer: `./bindEudaimonia.sh replica` (port 4742; `replica always` keeps it
+  running as a login agent, with `--door 3333 --cutover`). Each project is a space made from the WORK form
+  (`src/work.ts`), each ticket an item that keeps its id (T-581), its notes and its links. Closing a ticket pays its lane
+  the kind's ARETE once, in PRAXIS's ledger (DRAFT numbers: a Job 5, a Bug 3). `src/mirror.ts` brought them from Redmine,
+  and never runs again once the door takes changes.
 - **Changing the always-on replica takes a key** (E-53), one for each site, in `~/.eudaimonia-replica.env`: on the site's
   machine `PRAXIS_KEY=...`, and on the replica's the same secret as `PRAXIS_KEY_<SITE>=...`. With none it takes no
   changes. Reading it still needs only the network.
 - **This site keeps a replica of its own** (`data/eudaimonia/praxis.sqlite`) and takes what it lacks from the always-on
   one every minute (`src/replica.ts`; `$PRAXIS_REPLICA`, default `http://roverbyteseer:4742`, `off` for none). Away from
   home, the dashboard shows the tickets as they stood at the last pull, marked stale after five minutes. Until the first
-  pull has brought all three spaces, it reads Redmine as before.
+  pull has brought every space, it asks the door.
 - Three of the oldest tickets (`T-183b`, `T-184a`, `T-185a`) have a letter in their number, which a handle cannot
   hold, so they are kept on a shelf of their own (E-41). Each ticket's history of changes is kept too, in a database of its own
-  (`history.sqlite`) that no page or other replica is given. `node src/lossless_main.ts` says whether anything Redmine holds is missing.
+  (`history.sqlite`) that no page or other replica is given. `node src/lossless_main.ts` compared them with Redmine before the switch.
 - **The door** (E-11, on since 2026-12-16, at Redmine's old port 3333) is Redmine's API answered from PRAXIS: `src/replica_main.ts --door PORT`
   answers questions, and with `--cutover` takes changes, after which Redmine is mirrored no more. `src/door_book.ts` first
   copies from Redmine what the door must know (`data/praxis/door.json`: people, fields, states; keys only as hashes).
@@ -253,8 +251,9 @@ THE SPACES, on the front page, lists every space PRAXIS holds. Each opens as a *
 state) or a **ROADMAP** (at work, next lane by lane in their order, waiting, lately done), in a modal with FULL VIEW for
 a new tab (`/#space=C&view=board`). A ticket opens as its own page: every field and note, its links and its history.
 
-- **The mirrored spaces** (DAEMONS `T-`, THE COMPANION `C-`, EUDAIMONIA `E-`) are read here by anyone and changed in
-  Redmine until the cut-over (E-11).
+- **The lanes' own spaces** (DAEMONS `T-`, THE COMPANION `C-`, EUDAIMONIA `E-`, BODIES `B-`) are read here by anyone and
+  changed by their lanes with DAEMONS' `tools/tickets.py`. An admin changes here where one is (its band, Field and lane)
+  and answers what waits on the user.
 - **A space of your own**, made here when signed in (a name and a prefix, `HOME-1`), takes its tickets here: a ticket
   made with its kind, lane, priority and order; its state, lane, priority and order changed the moment they are picked;
   its title and words by EDIT; a note at a time. Every change is an event written as the account that made it, a person
@@ -277,7 +276,7 @@ a new tab (`/#space=C&view=board`). A ticket opens as its own page: every field 
 Each lane's daemon keeps what it has in mind now -- what a session's handoff holds: in flight, waiting on the user,
 next -- in a space of PRAXIS's WORKING MEMORY form (C-469): about seven things, each about one thing and rewritten when
 held again, the least rehearsed let go when a new one comes. A session writes it as its lane with DAEMONS'
-`tools/tickets.py mind --lane L --hold "..." --about in-flight` (`--let-go` to clear), and EUDAIMONIA asks Redmine which
+`tools/tickets.py mind --lane L --hold "..." --about in-flight` (`--let-go` to clear), and EUDAIMONIA asks the door which
 lane its key is (`POST /api/mind/<lane>`, the key in `X-Redmine-Key`). It shows as **IN MIND** on the lane's page and its
 tile on THE DASHBOARD, **to an admin, or
 to everyone signed in if an admin chooses** (E-80); one held with `--private` is an admin's always, and garbled to anyone
@@ -347,28 +346,34 @@ agent), sending its sample with the machines' key from `~/.eudaimonia-machines.e
 random secret on every machine; `EUDAIMONIA_SITE`; `EUDAIMONIA_MACHINE_NAME`). Numbers only: never a file's words, never a
 path beyond a repository's name (`src/machines.ts`, `src/machine_report.ts`, `web/machines.js`).
 
-### THE ORG: MANIFOLD > band > Field > lane (DRAFT, 2026-12-17)
+### THE ORG: MANIFOLD > band > Field > seat (DRAFT, E-120)
 
-On THE COMPANY an admin walks the company down: **MANIFOLD** is made of **bands** (a division: Engineering, Design,
-Product at first), a band of **Fields** (a long-standing team), a Field of **lanes** (a daemon and its work harness).
-Bands and Fields are added, renamed, described and removed (one with anything in it is refused). A lane is moved between
-Fields, described, given its daemon, and linked to its session's page on claude.ai: the page its heartbeat said
-(`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A lane with a harness is never removed
-here and is always in exactly one Field; **PLAN A LANE** keeps a name and a place for one that has no harness yet (a
-Redmine user and key are still made by hand). A Field's Resolution Conductor gives its role away before it moves.
+On THE COMPANY an admin walks the company down a layer at a time, and back by its crumbs. **MANIFOLD** is made of
+**bands** (its sectors: Engineering, Design, Product at first), a band of **Fields** (its teams), a Field of **seats**: a
+lane and the daemon employed in it. Bands and Fields have an icon, a name and what they are for, and are added, changed
+and removed (one with anything in it is refused). A Field's page says who its Resolution Conductor is. A seat's page
+gives it a name, a role, what it works on, its daemon, its Field, what works it, and its session's page on claude.ai: the
+page its heartbeat said (`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A seat whose lane has
+a PRAXIS user and key is never removed here and is always in exactly one Field; **PLAN A SEAT** keeps a place for one that
+has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
+
+**What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. The Tiiny, and any provider
+added on MANIFOLD's page (a name, an address, a model; no key is kept), can be chosen, but nothing runs them yet: such a
+seat is not woken, and says so.
+
 `POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
-lane-edit | lane-add | lane-remove}`; `GET /api/company` returns it whole as `org` (`src/company.ts`, `web/company.js`).
-The company log and THE COMMONS' members follow it. **Not yet**: the ceremonies, RESONANCE and a culture's own COMMONS
-still know the first three Fields by name.
+lane-edit | lane-add | lane-remove | provider-add | provider-edit | provider-remove}`; `GET /api/company` returns it whole
+as `org` (`src/company.ts`, `web/company.js`). DAEMONS' tools read it by a lane's key, `GET /api/company/org`
+(`tools/org.py`, T-875), and the ceremonies, RESONANCE, THE COMMONS and the company log follow it.
 
-**THE ROUTE** (DRAFT, `src/routing.ts`): a ticket goes to a band, whose Navigator gives it to a Field, whose Resolution
-Conductor gives it to a lane. Each place on THE ORG lists what WAITS HERE with where it may be sent next, and BACK UP
-returns it a step. Redmine still holds every ticket and its lane until the cut-over, and the site does not write
-there: the route is where a ticket has been **sent**. A ticket Redmine already gives a lane is that lane's; one sent to
-a lane here is listed as *not yet taken* until that lane's tools take it in Redmine. `GET /api/routing` (an admin: the
-whole chain; a lane by its Redmine key: what it was sent, and a Conductor what waits at its Field);
-`POST /api/routing {ticket, band | field | lane | back}` (an admin anything; a Conductor only its own Field's tickets
-to its own Field's lanes). **Not yet**: DAEMONS' tools reading it, and a Product band's own way from a spec to tickets.
+**THE ROUTE** (DRAFT, E-119, `src/routing.ts`): a ticket goes to a band, whose Navigator gives it to a Field, whose
+Resolution Conductor gives it to a lane. Where it is stands **on the ticket in PRAXIS**: its lane, and its fields *Band* and
+*Field*, which hold the org's ids. A ticket with a lane is where the org has that lane now. An admin changes all three on
+the ticket's page, or from what WAITS HERE at each layer of THE ORG; sent to a lane, it is that lane's at once. Work in
+hand (In progress, Code Review) moves only after a yes. `GET /api/routing` (an admin: the whole chain; a lane by its key:
+a Conductor, what waits at its Field); `POST /api/routing {ticket, band | field | lane | back, sure?}` (an admin anything; a
+Conductor only its own Field's tickets to its own Field's lanes, and never work in hand); `GET /api/ticket/<id>/route`
+(signed in: where one is). **Not yet**: the Product band's own way from a spec to tickets (E-122).
 
 ### THE REVIEWS: the lanes' daemons read the pull requests (E-16)
 
@@ -379,7 +384,7 @@ sandbox (above), and THE CHANGES shows its verdict -- LOOKS RIGHT, NEEDS CHANGES
     ./bindEudaimonia.sh review --repo R --pr N [--dry-run]   one, again with --force
     ./bindEudaimonia.sh review always | never                every quarter of an hour, as a login agent (data/review.log)
 
-Out here, with this machine's own sign-ins, the runner reads the diff (gh), the ticket (Redmine) and the daemon's name
+Out here, with this machine's own sign-ins, the runner reads the diff (gh), the ticket (PRAXIS) and the daemon's name
 (THE DASHBOARD). In the sandbox, with only the files the pull request changed checked out at its head,
 `src/review_agent.ts` asks **the house's own model** -- LiteLLM on roverbyteseer, `tiiny-35b` unless `REVIEW_MODEL`
 says otherwise, its key read over ssh and handed in by name -- and leaves its review as a file. Out here again, only a

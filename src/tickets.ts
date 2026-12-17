@@ -66,6 +66,7 @@ export class PraxisTickets implements Tickets {
         t: { id: it.handle, project: ident, title: it.title,
              status: space.form?.kinds[it.kind]?.states.find((s) => s.name === it.state)?.title ?? it.state ?? "",
              lane: typeof it.fields.lane === "string" ? it.fields.lane : null,
+             band: text(it.fields.band) || null, field: text(it.fields.field) || null,
              order: typeof order === "number" && Number.isFinite(order) ? order : null,
              updated: text(it.fields.updated), closed: typeof it.fields.closed === "string" ? it.fields.closed : null },
       };

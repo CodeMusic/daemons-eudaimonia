@@ -76,7 +76,7 @@ test("initiatives: none in a mirrored space before the cut-over", () => {
                 form: workForm({ trackers: ["Job"], statuses: [{ name: "Ready", closed: false }], fields: [] }) });
   const s = new Spaces(p);
   assert.equal(s.view(p.spaces()[0]).hasInitiatives, false);
-  assert.throws(() => s.makeInitiative(ME, "T", { title: "x" }), /Redmine's until the cut-over/);
+  assert.throws(() => s.makeInitiative(ME, "T", { title: "x" }), /the lanes' own/);
 });
 
 test("enhance: the blocks asked for come back rewritten, nothing invented is asked, one block alone by its sparkle", async () => {

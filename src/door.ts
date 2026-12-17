@@ -28,6 +28,15 @@ const SITE = "https://eudaimonia.daemons.codemusic.ca/dashboard";
 const clean = (d: Date) => d.toISOString().slice(0, 19) + "Z";
 const blank = (v: unknown) => v === null || v === undefined || v === "";
 const text = (v: unknown) => (blank(v) ? "" : String(v));
+/** E-119: the two fields that say where a ticket is in the org, by ids of our own: Redmine's were under 100 */
+export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }];
+/** the book with PLACES in it; true when it had to be told */
+export function knowsPlaces(book: Book): boolean {
+  let told = false;
+  for (const p of Object.values(book.projects)) for (const f of PLACES)
+    if (!p.issue_custom_fields.some((x: Named) => x.name === f.name)) { p.issue_custom_fields.push({ ...f }); told = true; }
+  return told;
+}
 /** whose key this is */
 export const holderOf = (book: Book, key: unknown) =>
   typeof key === "string" && key ? book.users.find((u) => u.id === book.keys[createHash("sha256").update(key).digest("hex")]) ?? null : null;

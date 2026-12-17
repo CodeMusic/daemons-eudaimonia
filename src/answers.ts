@@ -90,10 +90,7 @@ export type Kept = Answer & { id: string; at: number };
 export type Answered = { ticket: string; status: string; kept?: true };
 
 export class Answers {
-  private readonly url: string;
-  private readonly key: string;
-  private readonly as: string | null;
-  private readonly fetch: typeof fetch;
+  private readonly call: Call;
   private readonly now: () => number;
   private readonly file: string | null;
   private readonly log: (line: string) => void;
@@ -103,8 +100,7 @@ export class Answers {
   /** `file`: where an answer Redmine can't be reached to take is kept (E-52); without one it is refused instead.
    *  `as`: a Redmine login to write as (Redmine's X-Redmine-Switch-User), when the key is an admin's; else the key's own. */
   constructor(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch; now?: () => number; file?: string | null; log?: (line: string) => void } = {}) {
-    this.url = url.replace(/\/+$/, ""); this.key = key; this.as = o.as ?? null;
-    this.fetch = o.fetch ?? fetch; this.now = o.now ?? (() => Date.now());
+    this.call = doorCall(url, key, o); this.now = o.now ?? (() => Date.now());
     this.file = o.file ?? null; this.log = o.log ?? (() => {});
     if (this.file && existsSync(this.file)) this.queue = JSON.parse(readFileSync(this.file, "utf8")) as Kept[];
   }
@@ -190,22 +186,27 @@ export class Answers {
     const d = new Date(at);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
+}
 
-  private async call<T>(method: "GET" | "PUT", path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { "X-Redmine-API-Key": this.key, Accept: "application/json" };
-    if (this.as) headers["X-Redmine-Switch-User"] = this.as;
+/** a call of the door's (or Redmine's) API with this key: its JSON, or why not, in words a page may show */
+export type Call = <T>(method: "GET" | "PUT", path: string, body?: unknown) => Promise<T>;
+export function doorCall(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch } = {}): Call {
+  const base = url.replace(/\/+$/, "");
+  return async <T>(method: "GET" | "PUT", path: string, body?: unknown): Promise<T> => {
+    const headers: Record<string, string> = { "X-Redmine-API-Key": key, Accept: "application/json" };
+    if (o.as) headers["X-Redmine-Switch-User"] = o.as;
     if (body) headers["Content-Type"] = "application/json";
     let r: Response;
     try {
-      r = await this.fetch(this.url + path, { method, headers, body: body ? JSON.stringify(body) : undefined,
-                                               signal: AbortSignal.timeout(TIMEOUT_MS) });
+      r = await (o.fetch ?? fetch)(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined,
+                                                  signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch {
       throw new Refused("The tickets can't be reached just now.", 503);
     }
     if (!r.ok) throw new Refused(`The tickets answered ${r.status}.`, r.status >= 500 ? 503 : 502);   // 503: away, and may come back
     const raw = await r.text();
     return (raw.trim() ? JSON.parse(raw) : {}) as T;
-  }
+  };
 }
 
 /** The answering key from ~/.redmine.env (the user, 2026-11-21, by multiple choice: "sessions now, mine later"): the

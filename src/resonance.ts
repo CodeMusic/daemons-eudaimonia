@@ -6,7 +6,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const FIELDS = ["Worlds", "Companions", "Platform"] as const;   // DAEMONS' FRM/COMPANY.md section 1
 const FOLDER = /^(R(\d{1,3})C(\d{1,2})([FH])) (Forward|Horizon)$/;
 const CYCLE = /^R\d{1,3}C\d{1,2}[FH]$/;
 /** a key a ranking would use: never served */
@@ -103,7 +102,7 @@ export class Resonance {
     const revolution = all.filter(([n]) => n.startsWith(`R${rev}C`)).reverse().map(([n, d]) => {
       const r = read<Numbers>(join(frm, d, "resonance.json"));
       const fields: Record<string, { phrase: number; pitch: number | null }> = {};
-      for (const f of FIELDS) fields[f] = { phrase: r?.fields?.[f]?.phrase?.count ?? 0, pitch: r?.fields?.[f]?.pitch?.share ?? null };
+      for (const f of Object.keys(r?.fields ?? {})) fields[f] = { phrase: r?.fields?.[f]?.phrase?.count ?? 0, pitch: r?.fields?.[f]?.pitch?.share ?? null };
       return { cycle: n, long: r?.long ?? n, fields };
     });
     const lanes = numbers?.lanes ? Object.fromEntries(Object.keys(numbers.lanes).sort().map((k) => [k, numbers.lanes[k]])) : {};

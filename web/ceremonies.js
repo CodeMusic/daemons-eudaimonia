@@ -82,7 +82,7 @@ async function syncups(v) {
     : el("p", { class: "dim" }, `No ${v.many} yet: the first is made at the next working day's first wake.`));
 }
 async function openSyncup(r) {
-  const [cycle, f, wd] = r.href.slice("#syncup=".length).split("/");
+  const [cycle, f, wd] = r.href.slice("#syncup=".length).split("/").map(decodeURIComponent);
   seen([r.id]).then(load);
   const s = (await api("GET", `/api/syncup/${encodeURIComponent(cycle)}/${encodeURIComponent(f)}/${encodeURIComponent(wd)}`)).syncup;
   $("ceremony-title").textContent = `SYNCUP: ${f.toUpperCase()}`;
@@ -215,8 +215,8 @@ $("ceremony").addEventListener("close", () => { delete $("ceremony").dataset.kin
 document.addEventListener("me", load);
 // a link to one SyncUp: #syncup=<cycle>/<Field>/W<w>D<d>
 async function fromHash() {
-  const m = /^#syncup=(R\d+(?:C\d+[FHL]|L))\/([A-Za-z]+)\/(W\dD\d)$/.exec(location.hash);
-  if (m) openSyncup({ id: `syncups:${m[1]}-${m[2]}-${m[3]}`, href: m[0] }).catch(() => {});
+  const m = /^#syncup=(R\d+(?:C\d+[FHL]|L))\/([^/]+)\/(W\dD\d)$/.exec(location.hash);
+  if (m) openSyncup({ id: `syncups:${m[1]}-${decodeURIComponent(m[2])}-${m[3]}`, href: m[0] }).catch(() => {});
   const o = /^#oneone=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);
   if (o) openOneone({ id: `oneones:${o[1]}-${o[2]}`, href: o[0] }).catch(() => {});
   const x = /^#parallax=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);

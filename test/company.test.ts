@@ -97,7 +97,7 @@ test("the org: bands and Fields added, renamed, removed; a lane moved, described
   f.act({ do: "lane-add", field: "field-4", lane: "Motion", about: "animation" });
   const again = new Fields(file), studio = again.view().find((x) => x.id === "field-4")!;
   assert.deepEqual([studio.band, studio.lanes, studio.planned], ["band-2", ["art"], [{ lane: "motion", about: "animation" }]]);
-  assert.deepEqual(again.note("art"), { about: "every sprite", session: "https://claude.ai/code/session_01abc" });
+  assert.deepEqual(again.note("art"), { title: "", role: "", about: "every sprite", session: "https://claude.ai/code/session_01abc", worker: "claude" });
   assert.equal(again.bands().find((b) => b.id === "band-4")!.name, "Reach");
   assert.deepEqual(again.view().flatMap((x) => x.lanes).sort(), [...LANES].sort());   // still: every lane in exactly one Field
   for (const b of [{ do: "band-remove", band: "band-2" },                          // it has a Field
@@ -147,4 +147,24 @@ test("the org over HTTP: an admin changes it and reads it whole; a lane's agent 
     const read = await (await fetch(base + "/api/company", { headers: { cookie } })).json();
     assert.deepEqual(read.bands.map((b: { fields: number }) => b.fields), [3, 1, 0]);
   } finally { server.close(); }
+});
+
+test("E-120, E-121: icons, and a seat's name, role and worker; a provider in use is kept", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "eud-seat-")), "fields.json"), f = new Fields(file);
+  assert.ok(f.bands().every((b) => b.icon) && f.view().every((x) => x.icon));
+  f.act({ do: "field-edit", field: "field-1", name: "Worlds", about: "", icon: "\u{1F468}\u200D\u{1F680}" });   // one sign, however many code points
+  f.act({ do: "field-edit", field: "field-1", name: "Worlds", about: "" });                                       // unsaid: kept
+  assert.equal(f.view()[0].icon, "\u{1F468}\u200D\u{1F680}");
+  f.act({ do: "provider-add", name: "House model", url: "http://100.80.1.2:8000/v1", model: "qwen" });
+  f.act({ do: "lane-edit", lane: "art", title: "The Painter", role: "Sprite artist", about: "every sprite", worker: "provider-1" });
+  f.act({ do: "lane-edit", lane: "art", about: "maps too" });
+  const again = new Fields(file);
+  assert.deepEqual(again.note("art"), { title: "The Painter", role: "Sprite artist", about: "maps too", session: "", worker: "provider-1" });
+  assert.deepEqual(again.workers().map((w) => [w.id, w.runs]), [["claude", true], ["tiiny", false], ["provider-1", false]]);
+  for (const b of [{ do: "field-edit", field: "field-1", name: "Worlds", icon: "two" }, { do: "lane-edit", lane: "art", worker: "provider-9" }, { do: "provider-remove", provider: "provider-1" },
+                   { do: "provider-add", name: "x", url: "http://example.com/v1" }, { do: "provider-add", name: "x", url: "https://u:p@example.com" }, { do: "provider-add", name: "x", url: "https://example.com/?key=1" },
+                   { do: "provider-add", name: "house model", url: "https://example.com/v1" }])
+    assert.throws(() => again.act(b), JSON.stringify(b));
+  again.act({ do: "lane-edit", lane: "art", about: "", worker: "claude" }); again.act({ do: "provider-remove", provider: "provider-1" });
+  assert.deepEqual(new Fields(file).providers(), []);
 });

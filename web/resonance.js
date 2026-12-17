@@ -6,7 +6,9 @@ import { $, api, el } from "./ui.js";
 import { whoami } from "./app.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-const FIELDS = ["Worlds", "Companions", "Platform"];
+/** T-875: the Fields the numbers were counted for, whatever they are called now */
+const fieldsOf = (n, rows = []) => [...new Set([...Object.keys(n?.fields ?? {}), ...rows.flatMap((r) => Object.keys(r.fields))])];
+const tone = (k) => `f${k % 6}`;
 const PARTS = [["IN RESONANCE", "ok"], ["SOLOS", "accent"], ["TUNING", "bad"], ["OPEN NOTES", "blue"]];
 const ROUTES = { navigator: "the Navigator's brief", showcase: "the ShowCase", finetuning: "the next Fine-Tuning" };
 const RANGES = [["cycle", "THIS CYCLE"], ["revolution", "THE REVOLUTION"], ["year", "THE YEAR"]];
@@ -80,7 +82,7 @@ function swell(points) {
 }
 
 function tempoByField(n) {
-  const all = FIELDS.flatMap((f) => n.fields[f]?.tempo.weeks.map((w) => w.count) ?? []), most = Math.max(1, ...all);
+  const FIELDS = fieldsOf(n), all = FIELDS.flatMap((f) => n.fields[f]?.tempo.weeks.map((w) => w.count) ?? []), most = Math.max(1, ...all);
   return el("div", { class: "res-card res-tempo" }, el("h3", {}, "TEMPO by Field"),
     el("p", { class: "dim small" }, "tickets closed a week, oldest first; the last week is still running"),
     ...FIELDS.map((f, k) => {
@@ -91,7 +93,7 @@ function tempoByField(n) {
         el("div", {}, el("b", {}, f), " ", el("span", { class: `small ${a == null ? "dim" : a >= 0 ? "ok" : "bad"}` },
           a == null ? "" : a >= 0 ? `accelerando +${Math.round(a * 100)}%` : `ritardando ${Math.round(a * 100)}%`)),
         ...m.tempo.weeks.map((w) => {
-          const b = el("span", { class: `res-bar f${k}${w.so_far ? " so-far" : ""}` });
+          const b = el("span", { class: `res-bar ${tone(k)}${w.so_far ? " so-far" : ""}` });
           b.style.width = `${Math.max(1, (100 * w.count) / most)}%`;
           return el("div", { class: "res-row", title: `week of ${w.week}` }, b, el("span", { class: "small dim" }, w.count));
         }));
@@ -143,21 +145,21 @@ function helped(n) {
 
 function healths(n) {
   return el("section", { class: "res-card" }, el("h3", {}, "Health, per Field"), el("div", { class: "res-chips" },
-    ...FIELDS.filter((f) => n.fields[f]).map((f) => el("span", { class: "res-chip", title: n.fields[f].why ?? "" },
+    ...fieldsOf(n).map((f) => el("span", { class: "res-chip", title: n.fields[f].why ?? "" },
       el("b", { class: { CONSONANT: "ok", TENSE: "accent", DISSONANT: "bad" }[n.fields[f].health] ?? "" }, n.fields[f].health ?? "-"), ` ${f}`,
       el("span", { class: "dim small" }, ` · ${n.fields[f].why ?? ""}`)))));
 }
 
 function revolution(rows) {
   if (rows.length < 2) return "";
-  const most = Math.max(1, ...rows.flatMap((r) => FIELDS.map((f) => r.fields[f].phrase)));
+  const FIELDS = fieldsOf(null, rows), most = Math.max(1, ...rows.flatMap((r) => FIELDS.map((f) => r.fields[f]?.phrase ?? 0)));
   return el("section", { class: "res-card" }, el("h3", {}, "PHRASE, cycle by cycle"),
     el("p", { class: "dim small" }, "what each cycle of this Revolution landed, per Field (velocity)"),
     ...rows.map((r) => el("div", { class: "res-rev" }, el("span", { class: "small" }, r.cycle),
       el("div", {}, ...FIELDS.map((f, k) => {
-        const b = el("span", { class: `res-bar f${k}` });
-        b.style.width = `${Math.max(1, (100 * r.fields[f].phrase) / most)}%`;
-        return el("div", { class: "res-row", title: `${f}: ${r.fields[f].phrase}, PITCH ${pct(r.fields[f].pitch)}` }, b, el("span", { class: "small dim" }, `${f} ${r.fields[f].phrase}`));
+        const b = el("span", { class: `res-bar ${tone(k)}` });
+        b.style.width = `${Math.max(1, (100 * (r.fields[f]?.phrase ?? 0)) / most)}%`;
+        return el("div", { class: "res-row", title: `${f}: ${r.fields[f]?.phrase ?? 0}, PITCH ${pct(r.fields[f]?.pitch)}` }, b, el("span", { class: "small dim" }, `${f} ${r.fields[f]?.phrase ?? 0}`));
       })))));
 }
 
@@ -169,13 +171,14 @@ function draw() {
   if (!v.numbers) return body.append(el("p", { class: "dim" }, "No numbers yet: tools/resonance.py writes them at THE METRONOME's first wake of a working day."));
   const n = v.numbers;
   if (!n.ranges) range = "cycle";                                  // numbers counted before the ranges were
-  const span = range === "cycle" ? null : n.ranges[range], from = span ?? n, m = field ? from.fields[field] : from.unified;
+  if (field && !n.fields[field]) field = null;                     // a Field this cycle did not have
+  const span = range === "cycle" ? null : n.ranges[range], from = span ?? n, m = (field && from.fields[field]) || from.unified;
   const ranges = n.ranges ? el("div", { class: "filters", role: "group", "aria-label": "Range" },
     ...RANGES.map(([k, t]) => el("button", { class: "chip", "aria-pressed": String(range === k), onclick: () => { range = k; draw(); } }, t))) : "";
   const pick = el("select", { id: "resonance-cycle", "aria-label": "Cycle", onchange: (e) => load(e.target.value) },
     ...v.cycles.map((c) => { const o = el("option", { value: c }, c); o.selected = c === v.cycle; return o; }));
   const scopes = el("div", { class: "filters", role: "group", "aria-label": "Field" },
-    ...[null, ...FIELDS].map((f) => el("button", { class: "chip", "aria-pressed": String(field === f), onclick: () => { field = f; draw(); } }, f ?? "UNIFIED FIELD")));
+    ...[null, ...fieldsOf(n)].map((f) => el("button", { class: "chip", "aria-pressed": String(field === f), onclick: () => { field = f; draw(); } }, f ?? "UNIFIED FIELD")));
   body.append(
     el("header", { class: "res-top" },
       el("div", {}, el("p", { class: "dim small" }, `${n.long} · ${from.start} to ${from.end}${n.final ? " · ended" : ` · counted ${n.at.replace("T", " ")}`}`),

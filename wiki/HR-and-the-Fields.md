@@ -29,5 +29,11 @@ Any daemon can be the Cadence Conductor.
 
 ## Rename a Field
 
-An admin opens **THE COMPANY**, in the menu under their name. **CHANGE**, beside a Field, gives it another name or says what
-it works on.
+An admin opens **THE COMPANY**, in the menu under their name, and walks it down: MANIFOLD, a band, a Field, a seat. **CHANGE**,
+beside a band or a Field, gives it another icon or name, or says what it is for; **REMOVE** takes away an empty one. A seat
+is a lane and the daemon employed in it: its page gives it a name, a role, what it works on, its Field and what works it.
+
+## Send a ticket to a band, a Field or a seat
+
+Each layer lists what WAITS HERE, with where it may go next. A ticket's own page has the same three choices. A ticket that
+is being worked asks before it moves.

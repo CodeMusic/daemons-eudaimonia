@@ -171,7 +171,7 @@ export class Spaces {
     const handleOf = (id: string) => this.px.item(id)?.handle ?? null;
     const fields = Object.entries(kind?.fields ?? {})
       // what the head shows already, and the TODO mirror's bookkeeping, are not shown again
-      .filter(([k]) => !["description", "redmine", "opened", "updated", "closed", "author", "tracker", "lane", "priority", "order",
+      .filter(([k]) => !["description", "redmine", "opened", "updated", "closed", "author", "tracker", "lane", "band", "field", "priority", "order",
                          "ticket", "run", "start", "shown_as", "extra_cells", "row_tail", "cf_state"].includes(k))
       .map(([k, f]) => ({ key: k, name: f.title ?? k, value: text(it.fields[k]) }));
     return {
@@ -237,7 +237,7 @@ export class Spaces {
 
   private own(prefix: string): Space {
     const s = this.space(prefix, true);
-    if (this.mirrored(s)) throw new Refused(`${s.title} is Redmine's until the cut-over (E-11): change its tickets there.`, 409);
+    if (this.mirrored(s)) throw new Refused(`${s.title} is the lanes' own: its tickets are changed with DAEMONS' tools/tickets.py.`, 409);
     return s;
   }
 

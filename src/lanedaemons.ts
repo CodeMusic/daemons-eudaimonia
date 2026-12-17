@@ -62,12 +62,12 @@ export class LaneDaemons {
         const name = fields.find((f) => f.name === DAEMON_FIELD)?.value?.trim();
         if (!name) continue;
         const d = this.o.avatars.byName(name);
-        if (!d) { this.say(`${lane}'s Daemon in Redmine is ${name}, which is no daemon here`); continue; }
+        if (!d) { this.say(`${lane}'s Daemon is ${name}, which is no daemon here`); continue; }
         if ((await this.o.accounts.laneDaemon(lane, d.id)) !== "same") changed.push(`${lane}: ${d.name}`);
         const want = this.spriteText(d.id, d.name);
         if (fields.find((f) => f.name === SPRITE_FIELD)?.value !== want) await this.write(key, { [SPRITE_FIELD]: want });
       } catch (e) {
-        this.say(`${lane}'s daemon can't be read from Redmine (${(e as Error).message})`);
+        this.say(`${lane}'s daemon can't be read from PRAXIS's door (${(e as Error).message})`);
       }
     }
     return changed;
