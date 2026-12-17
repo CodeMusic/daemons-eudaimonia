@@ -22,6 +22,7 @@ function make(over: Record<string, (b: any) => any> = {}) {
     paper: () => ({ questions: [{ kind: "choice", text: "Q1", choices: ["w", "x", "y", "z"], answer: 2 }, { kind: "short", text: "Q2", key: "roots" }] }),
     mark: (b) => ({ right: /root/.test(b.given) }),
     chat: () => ({ answer: "Roots drink [1].", lesson: "Spacing again" }),
+    diagram: () => ({ diagram: { kind: "flow", title: "Growth", steps: ["Seed", "Tree"] } }),
     ...over,
   };
   const hub = async (_m: string, _p: string, b: any) => { asked.push(b); return answers[b.ask](b); };
@@ -149,4 +150,31 @@ test("the dials are read each time; an exam passed at 80 is certified in the sch
   assert.equal(r.certificate?.teacher, "PACKET");
   assert.equal(c.view(rowan, id).certificate?.number, "CS-0001");
   assert.deepEqual(school.certificatesOf(rowan).map((x) => x.course), ["flow"]);
+});
+
+test("a lesson written before lessons had diagrams is given one, asked once; one that cannot be drawn is never asked again", async () => {
+  const { c, asked } = make();
+  const id = c.start(rowan, "trees").id;
+  await c.settled();
+  const first = c.view(rowan, id).modules[0].lessons[0];
+  await c.lesson(rowan, first.id); await c.settled();
+  assert.equal((await c.lesson(rowan, first.id)).lesson.diagram, undefined);   // the old lesson, while it is drawn
+  await c.settled();
+  const l = (await c.lesson(rowan, first.id)).lesson;
+  assert.deepEqual(l.diagram, { kind: "flow", title: "Growth", steps: ["Seed", "Tree"] });
+  assert.equal(l.placard, "P");
+  assert.equal(asked.filter((b) => b.ask === "diagram").length, 1);
+  const d = asked.find((b) => b.ask === "diagram");
+  assert.equal(d.lesson, first.title);
+  assert.match(d.book, /words/);
+
+  const none = make({ diagram: () => { throw new Error("no hub"); } });
+  const id2 = none.c.start(rowan, "rivers").id;
+  await none.c.settled();
+  const x = none.c.view(rowan, id2).modules[0].lessons[0];
+  await none.c.lesson(rowan, x.id); await none.c.settled();
+  await none.c.lesson(rowan, x.id); await none.c.settled();
+  assert.equal((await none.c.lesson(rowan, x.id)).lesson.diagram, null);
+  await none.c.settled();
+  assert.equal(none.asked.filter((b) => b.ask === "diagram").length, 1);
 });

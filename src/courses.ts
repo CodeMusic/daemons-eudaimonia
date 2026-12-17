@@ -228,7 +228,27 @@ export class Courses {
       });
       return { id: x.id, title: x.title, writing: true, lesson: null };
     }
-    return { id: x.id, title: x.title, writing: false, lesson: JSON.parse(String(x.fields.body)) };
+    const lesson = JSON.parse(String(x.fields.body));
+    // the user, 2026-12-16: lessons have diagrams. One written before they did is given one, asked once; a diagram that
+    // could not be drawn is kept as null, so it is never asked again
+    // (its `writing` field marks the drawing: the LEARNING form's lesson has no field of its own for it)
+    if (lesson && lesson.diagram === undefined && !x.fields.writing) {
+      this.p.set(x.id, "writing", new Date(this.now()).toISOString(), { actor: "code" });
+      this.later(async () => {
+        let diagram: unknown = null;
+        try {
+          const r = await this.ask(c, { ask: "diagram", course: c.fields.subject, module: m.title, lesson: x.title, book: bookOf(String(x.fields.body)) }, 120_000);
+          if (r && typeof r.diagram === "object") diagram = r.diagram;
+        } catch { /* left without one */ }
+        const now = this.p.item(x.id);
+        if (!now?.fields.body) return;
+        this.p.transaction(() => {
+          this.p.set(x.id, "body", JSON.stringify({ ...JSON.parse(String(now.fields.body)), diagram }), { actor: "teacher" });
+          this.p.set(x.id, "writing", "", { actor: "code" });
+        });
+      });
+    }
+    return { id: x.id, title: x.title, writing: false, lesson };
   }
   done(l: Learner, id: unknown) {
     const x = this.mine(l, id, "lesson"), m = this.p.item(x.parent!)!;
@@ -326,5 +346,13 @@ export class Courses {
 }
 /** a written lesson's book and board, as the teacher's source */
 function bookOf(body: string): string {
-  try { const b = JSON.parse(body) as { board?: string[]; book?: string[] }; return [...(b.board ?? []), ...(b.book ?? [])].join(" "); } catch { return body; }
+  try {
+    const b = JSON.parse(body) as { board?: string[]; book?: string[]; diagram?: Record<string, unknown> | null };
+    return [...(b.board ?? []), ...(b.book ?? []), ...(b.diagram ? [diagramWords(b.diagram)] : [])].join(" ");
+  } catch { return body; }
+}
+/** a lesson's diagram in words (the hub's teaching.ts diagramWords), so the teacher can cite it */
+function diagramWords(d: Record<string, unknown>): string {
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? x.join(" / ") : typeof x === "object" && x ? Object.values(x).join(" ") : String(x))) : []);
+  return [d.title, d.whole, ...list(d.steps), ...list(d.parts), ...list(d.sides), ...list(d.rows), ...list(d.links)].filter(Boolean).join(", ");
 }
