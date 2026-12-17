@@ -875,3 +875,30 @@ a.parked { text-decoration: none; }
 .guest :is(.ask-hand, .call-meeting, .hand-up, .so-compose, .so-new, .so-acts, .so-cms button.link) { display: none; }
 .guest-password { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 label.play-way input[type="checkbox"] { width: auto; }
+
+/* E-129: FRM REFINEMENT */
+.re-which select, .re-bar > select, .re-lane select { font: inherit; font-size: 14px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 100%; }
+.re-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 0; }
+.re-bar input[type=search] { flex: 1 1 160px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+.re-bar p { flex-basis: 100%; margin: 0; min-height: 1.4em; }
+.re-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.re-counts [data-place=cycle] b, .re-place input[value=cycle]:checked + span { color: var(--accent); }
+.re-counts [data-place=revolution] b, .re-place input[value=revolution]:checked + span { color: var(--ok); }
+.re-section { margin-top: 26px; }
+.re-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; border-bottom: 1px solid var(--dim); padding-bottom: 6px; }
+.re-head h2 { margin: 0; }
+.re-head button { margin-left: auto; font-size: 13px; }
+.re-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; align-items: start; padding: 10px 0 10px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+.re-row[data-place=cycle] { border-left-color: var(--accent); }
+.re-row[data-place=revolution] { border-left-color: var(--ok); }
+.re-place { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.re-place label { position: relative; margin: 0; }
+.re-place input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.re-place span { display: block; padding: 8px 10px; font-size: 12px; letter-spacing: .04em; white-space: nowrap; color: var(--dim); }
+.re-place label + label span { border-left: 1px solid var(--line); }
+.re-place input:checked + span { background: var(--raised); color: var(--text); font-weight: 700; }
+.re-place input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.re-what { overflow-wrap: anywhere; } .re-what a { color: inherit; }
+.re-lane { display: grid; justify-items: end; gap: 2px; }
+.re-what .tag { white-space: nowrap; }
+@media (max-width: 640px) { .re-bar { position: static; } .re-row { grid-template-columns: minmax(0, 1fr); } .re-place { justify-self: start; } .re-lane { display: flex; align-items: center; } }

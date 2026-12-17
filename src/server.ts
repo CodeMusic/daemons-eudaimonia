@@ -49,6 +49,7 @@
 //   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
+//   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
@@ -172,7 +173,7 @@ import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
 import { Guest } from "./guest.ts";   // E-127
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, REFINEMENT, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
 import type { Latent } from "./latent.ts";   // E-102
 import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
@@ -200,6 +201,7 @@ import type { Tests } from "./tests.ts";   // E-54
 import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // E-24
 import { toMerge } from "./merges.ts";   // E-58
 import type { Dials } from "./dials.ts";   // T-786
+import type { Refinement } from "./refinement.ts";   // E-129
 import type { Commands } from "./commands.ts";   // E-87
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
@@ -333,7 +335,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -630,6 +632,7 @@ export function makeServer(o: Options): Server {
         return;
       }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
+      if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
       if (path === "/dashboard/") { res.writeHead(308, { Location: "/dashboard", ...HEADERS }).end(); return; }
@@ -789,6 +792,17 @@ export function makeServer(o: Options): Server {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
       return json(res, { dials: o.dials.view(heldBy(url)) });
+    }
+    // E-129: tools/refinement.py reads the picks as the ops lane, and says when they are in PRAXIS; it never makes one
+    if (path === "/api/refinement" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.refinement || !o.laneOf) throw new Refused("This site keeps no FRM REFINEMENT.", 503);
+      if ((await o.laneOf(String(req.headers["x-redmine-key"]))) !== "ops") throw new Refused("Only the ops lane reads the picks.", 403);
+      if (method === "GET") return json(res, o.refinement.picks(url.searchParams.get("cycle") ?? ""));
+      const b = method === "POST" ? await read(req) : {};
+      if (b.applied !== true) throw new Refused("The ops lane says only that the picks were applied.", 403);
+      o.refinement.applied(String(b.cycle ?? ""));
+      log(`${addr} lane ops put the picks for ${String(b.cycle)} into PRAXIS`);
+      return json(res, { ok: true });
     }
     // E-102: a lane reads whether the next cycle was called LATENT
     if (path === "/api/latent" && req.headers["x-redmine-key"] !== undefined) {
@@ -1779,7 +1793,7 @@ export function makeServer(o: Options): Server {
       if (path === "/api/ceremonies")
         return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
-                           refinement: me.admin ? REFINEMENT : null });   // E-126
+                           refinement: me.admin && me.kind === "person" && o.refinement ? "/refinement" : null });   // E-126, E-129
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
@@ -2101,6 +2115,15 @@ export function makeServer(o: Options): Server {
       return json(res, { to: o.sight.to });
     }
     // T-786: THE DIALS -- anyone signed in sees them, an admin (a person) turns one
+    if (path === "/api/refinement" && o.refinement) {   // E-129: FRM REFINEMENT, an admin's
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, picks what goes into a cycle.", 403);
+      if (method === "GET") return json(res, o.refinement.view(url.searchParams.get("cycle")));
+      if (method !== "POST") return notFound(res);
+      const r = o.refinement, c = String(body.cycle ?? "");
+      const now = body.ticket !== undefined ? r.pick(c, body.ticket, body.place, body.lane) : body.reset !== undefined ? r.reset(c, body.reset) : r.done(c, body.done);
+      if (body.done !== undefined) log(`${addr} ${me.name} ${now.done ? "finished" : "reopened"} the picks for ${c}`);
+      return json(res, now);
+    }
     if (path === "/api/dials" && o.dials) {
       if (method === "GET") { const dials = o.dials.view(heldBy(url)); return json(res, { dials: guest ? unsigned(dials) : dials }); }
       if (method === "POST") {

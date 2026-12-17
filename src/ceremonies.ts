@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Feature } from "./frm.ts";
+import { proposalIn } from "./refinement.ts";   // E-129
 
 export const CEREMONIES = ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc", "offerings"] as const;   // E-102: THE OFFERINGS
 export type Ceremony = (typeof CEREMONIES)[number];
@@ -24,8 +25,6 @@ export const ITEMS: Record<Ceremony, { name: string; line: string; one: string; 
 };
 /** a 1:1 carries what HR keeps (pay, reviews): an admin's alone (spec section 7) */
 export const ADMIN_ONLY: readonly Ceremony[] = ["oneones"];
-/** E-126: where the user picks the next cycle's tickets: a private page of theirs on claude.ai */
-export const REFINEMENT = "https://claude.ai/artifact/NBjznGy4HbKQZBiAuSN35Y";
 
 export type Row = { id: string; kind: Ceremony; cycle: string; long: string; dates: string; heading: "FORWARD" | "HORIZON" | "LATENT";
                     covers: string; when: string; href: string;
@@ -252,7 +251,7 @@ export class Ceremonies {
     for (const name of readdirSync(frm)) {
       const m = FOLDER.exec(name), dir = join(frm, name), file = join(dir, page);
       if (!m || !existsSync(file)) continue;
-      const g = read<{ long?: string; dates?: string; end?: string }>(join(dir, "grooming.json")) ?? {};
+      const g = read<{ long?: string; dates?: string; end?: string }>(proposalIn(dir) ?? "") ?? {};
       const features = kind === "showcases"
         ? readdirSync(dir).filter((f) => /^[TCEB]-\d{1,5}\.json$/.test(f)).sort().map((f) => read<Feature>(join(dir, f))).filter((f): f is Feature => !!f?.name)
         : [];
