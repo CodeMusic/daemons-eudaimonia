@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- E-129 (the user, 2026-12-17): FRM REFINEMENT, where an admin picks what goes into the next cycle. refinement.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRM REFINEMENT</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/refinement.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="refinement">
+<main>
+  <h1>FRM REFINEMENT</h1>
+  <p class="error" id="re-error" role="alert"></p>
+  <div id="re-page" hidden>
+    <label class="re-which">Cycle <select id="re-cycle"></select></label>
+    <p id="re-lede"></p>
+    <details class="dim small"><summary>How the proposal was made</summary>
+      <p id="re-pace"></p>
+      <p>Priority comes first, then the marks a ticket carries, then its age. A Forward cycle takes your <b>PRIORITY</b> marks,
+        then what is <b>DECIDED</b>, then the rest. Work that is <b>BUILT</b> and waits for a check is saved for the Horizon,
+        with bugs. Tickets that wait on you, and broad ones (an area, not a job), come last.</p>
+      <p>A ticket with no lane has one suggested from its words. Change it with the lane menu. Unfinished tickets of the cycle
+        before carry over by themselves.</p>
+    </details>
+    <div class="re-bar">
+      <div class="re-counts" id="re-counts" aria-live="polite"></div>
+      <div class="chip-row" role="group" aria-label="Which tickets to show" id="re-views">
+        <button class="chip" data-view="proposed" aria-pressed="true">PROPOSED</button>
+        <button class="chip" data-view="mine" aria-pressed="false">CHANGED</button>
+        <button class="chip" data-view="all" aria-pressed="false">ALL</button>
+      </div>
+      <select id="re-lane" aria-label="Show one lane"></select>
+      <input type="search" id="re-search" placeholder="Search tickets" aria-label="Search tickets">
+      <button class="primary" id="re-done">I'M DONE</button>
+      <p class="dim small" id="re-said" role="status"></p>
+    </div>
+    <div id="re-lanes"></div>
+    <p class="dim small" id="re-foot"></p>
+  </div>
+</main>
+</body>
+</html>

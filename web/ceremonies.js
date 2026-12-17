@@ -183,7 +183,7 @@ function menu() {
     el("button", { role: "menuitem", onclick: () => show(i.kind).catch((e) => alert(e.message)) },
       i.name, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))),
     // E-126: the picks for the next cycle, on their own page
-    ...(refinement ? [el("a", { class: "fly-foot", href: refinement, target: "_blank", rel: "noopener", role: "menuitem" }, "FRM REFINEMENT: pick the next cycle's tickets")] : []),
+    ...(refinement ? [el("a", { class: "fly-foot", href: refinement, role: "menuitem" }, "FRM REFINEMENT: pick the next cycle's tickets")] : []),
     // E-102: the fly-out's foot, from THE DIALS' LATENT credit
     ...(latent ? [el("a", { class: "fly-foot", href: "/dials#latent", role: "menuitem" }, `LATENT: ${latent.credit} in credit, next ${latent.next === "the next cycle" ? "is the next cycle" : `in ${latent.next.split(" ")[0]}`}`)] : []));
 }
