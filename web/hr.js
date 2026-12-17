@@ -161,7 +161,7 @@ const DRAW = {
   people: () => [el("div", { class: "people" }, v.people.map(person))],
   fields: () => [...cadence(), ...v.fields.map((f) => el("article", { class: "panel" }, el("h3", {}, f.name.toUpperCase()), el("p", { class: "dim" }, f.about),
     el("p", { class: "small" }, el("span", { class: "dim" }, "RESOLUTION CONDUCTOR "), f.conductor ? name(of(f.conductor)) : "nobody yet"),
-    appoint(`${f.name}'s Resolution Conductor`, f.conductor ?? "", f.lanes.map((l) => el("option", { value: l }, of(l)?.daemonName ? `${name(of(l))} (${l})` : `${l}, no daemon yet`)),
+    appoint(`${f.name}'s Resolution Conductor`, f.conductor ?? "", f.lanes.map((l) => el("option", { value: l, disabled: !of(l)?.daemonName && l !== f.conductor }, of(l)?.daemonName ? `${name(of(l))} (${l})` : `${l}, no daemon yet`)),
       (x) => [x ? { do: "role", lane: x, role: "resolution-conductor" } : { do: "role", lane: f.conductor, role: "engineer" }]),
     el("div", { class: "field-lanes" }, f.lanes.map((l) => el("button", { class: "lane-chip", onclick: () => { location.hash = `lane=${l}`; } }, face(of(l), 32), el("span", {}, name(of(l)), el("small", { class: "dim" }, ` ${l}`)))))))],
   feed: () => [v.feed.length ? el("ul", { class: "pulls" }, v.feed.map((f) => el("li", { class: "pull" }, f.lane ? face(of(f.lane), 32) : null,

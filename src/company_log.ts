@@ -22,10 +22,11 @@ const EMPLOYER = text("who it is for; none means MANIFOLD");
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 7,   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  name: "company-log", version: 8,   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
-    ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("whose"), role: text("which"), employer: EMPLOYER } },
+    ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("the seat it was given in"), role: text("which"), employer: EMPLOYER,
+            daemon: { type: "number", title: "the daemon who holds it" }, field: text("the Field a Conductor conducts") } },
     RUNG: { title: "Rung", states: [
       { name: "requested", phase: "open" }, { name: "granted", phase: "doing" }, { name: "used", phase: "doing" }, { name: "kept", phase: "done" },
       { name: "suspended", phase: "aside" }, { name: "taken-back", phase: "aside", title: "taken back" }, { name: "declined", phase: "aside" }],
@@ -127,7 +128,10 @@ export class CompanyLog {
   private readonly policy: (() => Policy) | null;
   /** FAMILIES stage 4: SOCIAL's fork, called on the user's APPROVE; a refusal (the cap is full) refuses the APPROVE */
   private readonly forked: ((by: string, c: ChildAsk) => void) | null;
-  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy; fork?: (by: string, c: ChildAsk) => void } = {}) {
+  /** E-123: the daemon employed in a lane now, or null. Without it a role is the lane's own. */
+  private readonly daemonOf: ((lane: string) => number | null) | null;
+  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy; fork?: (by: string, c: ChildAsk) => void; daemonOf?: (lane: string) => number | null } = {}) {
+    this.daemonOf = o.daemonOf ?? null;
     this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; this.policy = o.policy ?? null; this.forked = o.fork ?? null;
   }
 
@@ -153,23 +157,42 @@ export class CompanyLog {
   }
 
   // ---- roles -----------------------------------------------------------------------------------------------------------
-  role(l: string): Role { return (this.items("ROLE", l)[0]?.fields.role as Role | undefined) ?? "engineer"; }
+  // E-123: a Conductor is a DAEMON, appointed to a Field; the lane is the seat it works in. The role goes with the daemon to
+  // another seat of that Field, and whoever is employed in the seat it left is an engineer.
+  role(l: string): Role { return this.conducting().some((i) => this.seatOf(i) === l) ? "resolution-conductor" : "engineer"; }
+  private conducting() { return this.items("ROLE").filter((i) => i.fields.role === "resolution-conductor"); }
+  private seatOf(i: Item): string | null {
+    const l = str(i.fields.lane), d = i.fields.daemon;
+    if (!this.daemonOf || typeof d !== "number") return l;   // given before E-123, or to a lane with no daemon known
+    const seats = (fieldsNow().find((f) => f.id === i.fields.field)?.lanes ?? []).filter((x) => this.daemonOf!(x) === d);
+    return seats.includes(l) ? l : seats[0] ?? null;
+  }
+  /** E-123: a Conductor appointed as a lane is now the daemon employed in it. Run once as the site starts. */
+  nameConductors() {
+    for (const i of this.conducting()) {
+      const l = str(i.fields.lane), d = isLane(l) ? this.daemonOf?.(l) ?? null : null;
+      if (typeof i.fields.daemon === "number" || d === null) continue;
+      this.p.transaction(() => { this.p.set(i.id, "daemon", d, { actor: "eudaimonia" }); this.p.set(i.id, "field", this.field(l).id, { actor: "eudaimonia" }); });
+    }
+  }
   field(l: string) { return fieldsNow().find((f) => f.lanes.includes(l))!; }   // the org as it stands (company.ts)
 
-  /** the user gives a lane its role. A Field has one Resolution Conductor: a new one takes the place of the last. */
+  /** the user gives the daemon in a lane its role. A Field has one Resolution Conductor: a new one takes the place of the last. */
   setRole(by: string, l0: unknown, r0: unknown) {
     const l = lane(l0), r = ROLES.find((x) => x === r0);
     if (!r) throw new Refused(`A role is ${ROLES.join(" or ")}.`);
+    const daemon = this.daemonOf?.(l) ?? null, field = this.field(l).id;
+    if (r === "resolution-conductor" && this.daemonOf && daemon === null) throw new Refused("A Conductor is a daemon: employ one in that lane first.", 409);
     this.p.transaction(() => {
-      if (r === "resolution-conductor")
-        for (const other of this.field(l).lanes) if (other !== l && this.role(other) === r) this.putRole(by, other, "engineer");
-      this.putRole(by, l, r);
+      // the Field's other appointments end, one whose daemon has left its seat too: it does not come back as Conductor
+      for (const i of this.conducting()) {
+        const its = str(i.fields.field) || fieldsNow().find((f) => f.lanes.includes(str(i.fields.lane)))?.id;
+        if (i.fields.lane !== l && (r === "resolution-conductor" ? its === field : this.seatOf(i) === l)) this.p.set(i.id, "role", "engineer", { actor: by });
+      }
+      const had = this.items("ROLE", l)[0], now = { role: r, ...(daemon === null ? {} : { daemon, field }) };
+      if (!had) this.make(by, "ROLE", `${l}'s role`, { lane: l, ...now });
+      else for (const [k, v] of Object.entries(now)) if (had.fields[k] !== v) this.p.set(had.id, k, v, { actor: by });
     });
-  }
-  private putRole(by: string, l: string, role: Role) {
-    const had = this.items("ROLE", l)[0];
-    if (!had) this.make(by, "ROLE", `${l}'s role`, { lane: l, role });
-    else if (had.fields.role !== role) this.p.set(had.id, "role", role, { actor: by });
   }
 
   /** T-777: the Cadence Conductor, a daemon with no lane, or no one. One ROLE entry: whose it is, "daemon:<its id>" ("" for no one). */
