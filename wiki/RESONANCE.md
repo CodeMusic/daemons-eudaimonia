@@ -23,14 +23,17 @@ The numbers come from DAEMONS' `tools/resonance.py`, which reads the night's tic
 | **REST** | tickets waiting (Awaiting Feedback, Blocked) | blocked |
 | **RESPONSE** | days a ticket waits in Code Review | review turnaround |
 | **TIMBRE** | the mix of kinds of work | work mix |
-| **THE SWELL** | closed against planned, day by day | burn-up |
+| **THE SWELL** | closed against planned, day by day, with the expected pace dashed | burn-up |
 
 Each Field is **CONSONANT**, **TENSE** or **DISSONANT**, and says why.
 
 ## The page
 
-The headline, a cycle to choose, the Fields as chips, four gauges (PHRASE, PITCH, CHORD, SUSTAIN), THE SWELL, TEMPO by
-Field, the tiles, the LINER NOTES and PHRASE by cycle across the Revolution.
+The headline, a cycle to choose, a range (THIS CYCLE, THE REVOLUTION, THE YEAR), the Fields as chips, four gauges (PHRASE, PITCH, CHORD, SUSTAIN), THE SWELL, TEMPO by
+Field, the tiles, the LINER NOTES, DID IT HELP? and PHRASE by cycle across the Revolution. Over a Revolution or a year,
+what belongs to a cycle (PITCH, TIES, OVERTONES) is each cycle's added up.
+
+A TUNING line about one daemon, and a promise made in a 1:1, are shown to an admin only.
 
 ## LINER NOTES
 

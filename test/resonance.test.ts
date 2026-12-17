@@ -1,13 +1,13 @@
 // E-106: RESONANCE's numbers and LINER NOTES, read from DAEMONS' FRM folders; signed in only; never a rank of lanes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
-import { Resonance, unranked } from "../src/resonance.ts";
+import { forAnyone, Resonance, unranked } from "../src/resonance.ts";
 import { makeServer } from "../src/server.ts";
 
 const measure = (phrase: number, pitch: number | null) => ({
@@ -69,6 +69,26 @@ test("E-108: each lane's SOLOS, newest first, and a kind word only while it is f
 test("unranked takes out every key that would order lanes, at any depth", () => {
   assert.deepEqual(unranked({ a: 1, ranking: [1], x: { bestLane: "hub", leaderboard: [], y: [{ score: 2, z: 3 }] } }),
                    { a: 1, x: { y: [{ z: 3 }] } });
+});
+
+test("a TUNING line about a daemon and a 1:1's promise are an admin's; the rest, and the ranges, are anyone's", () => {
+  const root = daemons(), dir = join(root, "FRM", "R1C2F Forward"), file = join(dir, "resonance.json");
+  const n = JSON.parse(readFileSync(file, "utf8"));
+  const f = (line: string, watch: string, oneone?: string) => ({ line, watch, before: 1, after: 2, verdict: "helped", ...(oneone ? { oneone } : {}) });
+  const span = { start: "2026-12-07", end: "2026-12-13", cycles: 2, unified: measure(8, 0.7), fields: { Worlds: measure(3, 0.5) } };
+  writeFileSync(file, JSON.stringify({ ...n, followups: [f("a dial", "unified.pitch"), f("hub to ops: fewer at once", "lanes.hub.chord", "2026-12-08"), f("its 1:1", "fields.Worlds.pitch", "x")],
+                                       ranges: { revolution: span, year: span } }));
+  const l = (part: string, text: string, who: string[]) => ({ part, text, field: null, daemons: who, routes: [] });
+  writeFileSync(join(dir, "liner.json"), JSON.stringify({ cycle: "R1C2F", headline: "Is app holding too many?", written: "2026-12-14T09:00",
+    lines: [l("TUNING", "Is app holding too many?", ["app"]), l("TUNING", "Worlds waits on reviews.", []), l("SOLOS", "hub answered in two hours.", ["hub"])] }));
+  const all = new Resonance({ root }).view(), v = forAnyone(all);
+  assert.equal(all.liner!.lines.length, 3);
+  assert.equal(all.numbers!.followups!.length, 3);
+  assert.deepEqual(v.liner!.lines.map((x) => x.text), ["Worlds waits on reviews.", "hub answered in two hours."]);
+  assert.equal(v.liner!.headline, null);
+  assert.deepEqual(v.numbers!.followups!.map((x) => x.line), ["a dial"]);
+  assert.equal(v.numbers!.ranges!.revolution.unified.phrase.count, 8);
+  assert.equal(forAnyone(new Resonance({ root }).view("R1C1F")).liner, null);
 });
 
 test("over HTTP: signed in only", async () => {

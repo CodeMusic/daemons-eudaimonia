@@ -21,12 +21,15 @@ export type Measure = {
   chord: { mean: number; most: number; dial: number; over: boolean };
   ties: { in: string[]; out: string[] }; overtones: { count: number }; echoes: { count: number; share: number | null };
   rests: { count: number; tickets: string[] }; response: { hours: number | null };
-  timbre: Record<string, number>; swell?: { day: string; scope: number; started: number; done: number }[];
+  timbre: Record<string, number>; swell?: { day: string; scope: number; started: number; done: number; pace?: number }[];
   health?: string; why?: string; quiet?: boolean; field?: string;
 };
+/** a Revolution or a year: the Fields and the Unified Field over several cycles, never a lane's */
+export type Span = { start: string; end: string; cycles: number; unified: Measure; fields: Record<string, Measure> };
 export type Numbers = { cycle: string; long: string; start: string; end: string; at: string; final: boolean;
                         unified: Measure; fields: Record<string, Measure>; lanes: Record<string, Measure>;
-                        followups?: { line: string; watch: string; before: number | null; after: number | null; verdict: string }[] };
+                        followups?: { line: string; watch: string; before: number | null; after: number | null; verdict: string; oneone?: string }[];
+                        ranges?: { revolution: Span; year: Span } };
 export type Liner = { cycle: string; headline: string | null; written: string;
                       lines: { part: string; text: string; field: string | null; daemons: string[]; routes: string[] }[] };
 export type View = { cycles: string[]; cycle: string | null; numbers: Numbers | null; liner: Liner | null;
@@ -41,6 +44,15 @@ export function unranked<T>(v: T): T {
     return out as T;
   }
   return v;
+}
+
+/** what anyone signed in may read (the spec's sections 2 and 6): a TUNING line about a daemon is for its own 1:1 and its
+ *  Conductor's brief, and a 1:1's promise is the 1:1's (CEREMONIES shows those to an admin alone), so neither is served */
+export function forAnyone(v: View): View {
+  return { ...v,
+    liner: v.liner && { ...v.liner, lines: (v.liner.lines ?? []).filter((l) => !(l.part === "TUNING" && l.daemons?.length)),
+                        headline: (v.liner.lines ?? []).some((l) => l.part === "TUNING" && l.daemons?.length && l.text === v.liner!.headline) ? null : v.liner.headline },
+    numbers: v.numbers && { ...v.numbers, followups: (v.numbers.followups ?? []).filter((f) => !f.oneone && !/^lanes\./.test(f.watch)) } };
 }
 
 const read = <T>(p: string): T | null => { try { return JSON.parse(readFileSync(p, "utf8")) as T; } catch { return null; } };

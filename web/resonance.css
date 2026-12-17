@@ -25,6 +25,7 @@
 .res-axis { fill: var(--dim); font-size: 11px; }
 .res-line { fill: none; stroke-width: 2.5; }
 .res-line.scope { stroke: var(--text); } .res-line.started { stroke: var(--accent); } .res-line.done { stroke: var(--ok); stroke-width: 3; }
+.res-line.pace { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 6 5; }
 .res-label { font-size: 12px; font-weight: 600; }
 .res-label.scope { fill: var(--text); } .res-label.started { fill: var(--accent); } .res-label.done { fill: var(--ok); }
 .res-field { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }

@@ -177,7 +177,7 @@ import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
 import { FACES, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
-import { type Resonance } from "./resonance.ts";   // E-106: RESONANCE
+import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
 import type { Daebook, Viewer } from "./daebook.ts";
@@ -1351,7 +1351,10 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/resonance" && method === "GET") {
       if (!o.resonance) throw new Refused("This site keeps no RESONANCE.", 503);
-      try { return json(res, { resonance: o.resonance.view(url.searchParams.get("cycle")) }); }
+      try {
+        const v = o.resonance.view(url.searchParams.get("cycle"));
+        return json(res, { resonance: me.admin && me.kind === "person" ? v : forAnyone(v) });   // a 1:1's own are an admin's, as in CEREMONIES
+      }
       catch (e) { throw new Refused((e as Error).message, 400); }
     }
     // FAMILIES (DAEMONS families design, plan stage 2): who is with whom, who asked whom, and every child, for the family tree

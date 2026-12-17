@@ -293,4 +293,5 @@ $("secret-copy").addEventListener("click", async () => {
   catch { getSelection().selectAllChildren($("secret-value")); $("secret-copy").textContent = "SELECTED: COPY IT"; }
 });
 
-refresh().catch((e) => console.error(e));
+// once every page script is listening: they load after this one, and a quick answer would say "me" to nobody
+addEventListener("DOMContentLoaded", () => refresh().catch((e) => console.error(e)), { once: true });
