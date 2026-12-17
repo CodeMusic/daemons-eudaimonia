@@ -59,7 +59,8 @@ const FOLDER = { exec(name: string): [string, string, string, string, string] | 
 } };
 /** "Revolution 1, Cycle 3"; a LATENT cycle "the LATENT cycle after Revolution 4" (DRAFT) */
 const longOf = (m: string[]): string => (m[3] ? `Revolution ${m[2]}, Cycle ${m[3]}` : `The LATENT cycle after Revolution ${m[2]}`);
-export const FIELDS = ["Worlds", "Companions", "Platform"] as const;   // DAEMONS' FRM/COMPANY.md section 1
+/** T-875: the Fields a cycle's SyncUps were made for: its folders, so one renamed or removed since is still read */
+const fieldsIn = (cycle: string): string[] => { const d = join(cycle, "syncups"); return existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name) : []; };
 const PAIR = /^([a-z0-9-]{1,24})-([a-z0-9-]{1,24})$/, PAIR_AUDIO = /^[a-z0-9-]{1,24}-[a-z0-9-]{1,24}\.mp3$/;
 const MEETING = /^[a-z0-9-]{1,40}$/, MEETING_AUDIO = /^[a-z0-9-]{1,40}-(?:[a-z0-9-]{1,24}|hand\d{1,2})\.mp3$/;
 const WD = /^W(\d)D([0-6])$/, AUDIO = /^W\dD[0-6]-(?:[a-z0-9-]{1,24}|hand\d)\.mp3$/;
@@ -102,9 +103,8 @@ export class Ceremonies {
     for (const name of readdirSync(frm)) {
       const m = FOLDER.exec(name);
       if (!m) continue;
-      for (const field of FIELDS) {
+      for (const field of fieldsIn(join(frm, name))) {
         const dir = join(frm, name, "syncups", field);
-        if (!existsSync(dir)) continue;
         for (const f of readdirSync(dir)) {
           const wd = WD.exec(f.replace(/\.json$/, ""));
           if (!wd || !f.endsWith(".json")) continue;
@@ -115,7 +115,7 @@ export class Ceremonies {
                      dates: String(s.date ?? ""), heading: HEADINGS[m[4] as "F" | "H" | "L"],
                      covers: `${said} of ${s.seats.length} lanes reported${s.hands?.length ? `, ${s.hands.length} hand${s.hands.length === 1 ? "" : "s"} raised` : ""}`,
                      when: s.date ? `${s.date}T09:00:00` : statSync(join(dir, f)).mtime.toISOString(),
-                     href: `#syncup=${m[1]}/${field}/W${wd[1]}D${wd[2]}`, field, week: Number(wd[1]), day: Number(wd[2]) });
+                     href: `#syncup=${m[1]}/${encodeURIComponent(field)}/W${wd[1]}D${wd[2]}`, field, week: Number(wd[1]), day: Number(wd[2]) });
         }
       }
     }
@@ -124,14 +124,14 @@ export class Ceremonies {
 
   /** E-93: one SyncUp, or null */
   syncup(cycle: unknown, field: unknown, wd: unknown): SyncUp | null {
-    const dir = this.folder(cycle), f = FIELDS.find((x) => x === field), w = String(wd ?? "");
+    const dir = this.folder(cycle), f = dir && fieldsIn(dir).find((x) => x === field), w = String(wd ?? "");
     if (!dir || !f || !WD.test(w)) return null;
     return read<SyncUp>(join(dir, "syncups", f, `${w}.json`));
   }
 
   /** E-93: a seat's or a hand's voice, by its file name, or null */
   audio(cycle: unknown, field: unknown, file: unknown): string | null {
-    const dir = this.folder(cycle), f = FIELDS.find((x) => x === field), n = String(file ?? "");
+    const dir = this.folder(cycle), f = dir && fieldsIn(dir).find((x) => x === field), n = String(file ?? "");
     if (!dir || !f || !AUDIO.test(n)) return null;
     const p = join(dir, "syncups", f, n);
     return existsSync(p) ? p : null;

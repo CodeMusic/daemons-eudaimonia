@@ -84,7 +84,7 @@ function drawSpace() {
   if (!current?.data) return;
   const { space: s, rows, canEdit, canReach } = current.data, f = current.filter;
   $("space-title").textContent = `${s.title} · ${s.prefix}-`;
-  $("space-line").textContent = [s.mirrored ? "Mirrored from Redmine: read here, changed there until the cut-over"
+  $("space-line").textContent = [s.mirrored ? "The lanes' own tickets, kept in PRAXIS: read here, changed by their lanes"
     : `${s.reach === "public" ? "Public: anyone who reaches the site reads it" : "Private: only the signed in read it"}, made by ${s.by} ${day(s.made)}`, `${s.open} open`, `${s.closed} closed`].join(" · ");
   $("space-full").href = `/dashboard#space=${s.prefix}&view=${current.view}`;
   // E-13: the space wears its town's palette -- picked by itself, or chosen in SETTINGS

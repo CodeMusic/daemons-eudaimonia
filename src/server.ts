@@ -19,6 +19,9 @@
 //   GET  /api/private-merges, /api/private-merges/<id>  POST /<id> {take | text, hereWas, otherWas}   (admin) private_merges.ts
 //   GET  /api/notices (admin) E-63: what the log has to tell the user   POST /api/notices {read: [id]}   the fading ones read
 //   GET  /api/company  (admin)  POST /api/company {field, name, about}   (admin) E-59: the Fields
+//   GET  /api/company/org  (a lane by its key) T-875: the bands, Fields, lanes, Conductors and workers, for DAEMONS' tools
+//   GET  /api/routing  POST /api/routing {ticket, band | field | lane | back, sure?}   (an admin; a lane by its key) E-119
+//   GET  /api/ticket/<id>/route  (signed in) E-119: where a ticket is in the org, and where it can go
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social/voice/<id>.mp3  (signed in) and /api/daebook/voice/<id>.mp3 (whoever may read it)   HEAR IT: a post or
 //        comment in its speaker's voice, kept or made now (social_voice.ts)
@@ -153,7 +156,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, FIELDS, type Fields, lines, type Reporting } from "./company.ts";   // E-59, E-95
+import { company, type Fields, fieldsNow, lines, type Reporting } from "./company.ts";   // E-59, E-95
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
@@ -161,7 +164,7 @@ import type { Hr } from "./hr.ts";   // E-65
 import { type Egg, isEdition } from "./egg.ts";
 import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
-import type { Routing } from "./routing.ts";   // THE ROUTE: band > Field > lane
+import { chain, type May, placeOf, placeSaid, type Sends, sendTo } from "./routing.ts";   // THE ROUTE: band > Field > lane
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
@@ -252,8 +255,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         sight?: Sight;   // E-80: who sees what is inside
-                        /** THE ROUTE: where each open ticket has been sent, band > Field > lane (routing.ts; null: none kept) */
-                        routing?: Routing | null;
+                        /** THE ROUTE: writes a ticket's band, Field and lane on the ticket (routing.ts; null: no key to write with) */
+                        route?: Pick<Sends, "put"> | null;
                         minds?: Minds | null; laneOf?: ((key: string) => Promise<string | null>) | null;
                         /** E-61: the company log (null: none kept here) */
                         companyLog?: CompanyLog | null;
@@ -340,7 +343,7 @@ export function makeServer(o: Options): Server {
   const heldBy = (url: URL) => {
     const want = url.searchParams.get("field");
     if (!want) return null;
-    const f = (o.fields?.view() ?? FIELDS).find((x) => x.id === want || x.name.toLowerCase() === want.toLowerCase());
+    const f = (o.fields?.view() ?? fieldsNow()).find((x) => x.id === want || x.name.toLowerCase() === want.toLowerCase());
     if (!f) throw new Refused("There is no such Field.", 404);
     return { name: f.name, held: o.commons ? o.commons.held(f.id) : {} };
   };
@@ -398,9 +401,9 @@ export function makeServer(o: Options): Server {
     });
   };
   const laneCards = () => {
-    const agents = o.accounts.agents(), fieldsNow = o.fields?.view() ?? FIELDS, fieldNames = new Map(fieldsNow.map((f) => [f.id, f.name]));
+    const agents = o.accounts.agents(), all = o.fields?.view() ?? fieldsNow(), fieldNames = new Map(all.map((f) => [f.id, f.name]));
     return LANES.map((l) => {
-      const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = fieldsNow.find((x) => (x.lanes as readonly string[]).includes(l));
+      const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = all.find((x) => (x.lanes as readonly string[]).includes(l));
       return { who: `lane:${l}`, kind: "daemon", lane: l, daemon: id, species: d?.name ?? null, types: d?.types ?? [], category: d?.category ?? null,
                colour: (d && o.avatars.groups.find((g) => g.type === d.types[0])?.colour) ?? null,
                field: f ? fieldNames.get(f.id) ?? f.name : null, role: ROLE_NAMES[o.companyLog?.role(l) ?? "engineer"] ?? "Engineer" };
@@ -414,16 +417,29 @@ export function makeServer(o: Options): Server {
       const id = agents.get(l) ?? null, n = o.fields!.note(l);
       return { lane: l, harness: true, account: accounts.find((a) => a.kind === "agent" && a.name === l)?.id ?? null, daemon: id,
                daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, role: o.companyLog?.role(l) ?? "engineer",
-               about: n.about, session: o.presence?.link(l) ?? (n.session || null), presence: o.presence?.of(l) ?? null };
+               title: n.title, duty: n.role, worker: n.worker, link: n.session, about: n.about, session: o.presence?.link(l) ?? (n.session || null), presence: o.presence?.of(l) ?? null };
     };
     const fields = o.fields!.view();
     return { company: "MANIFOLD", bands: o.fields!.bands().map((b) => ({ ...b, fields: fields.filter((f) => f.band === b.id).map((f) => ({
-      id: f.id, name: f.name, about: f.about, band: f.band, lanes: [...f.lanes.map(lane),
-        ...f.planned.map((p) => ({ lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, role: null, about: p.about, session: o.fields!.note(p.lane).session || null, presence: null }))] })) })) };
+      id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, lanes: [...f.lanes.map(lane),
+        ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, session: n.session || null, presence: null }; })] })) })),
+      workers: o.fields!.workers(), providers: o.fields!.providers() };
   };
   // THE ROUTE reads the org as it stands, and who conducts each Field
   const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view() },
     conductorOf: (f: { lanes: string[] }) => f.lanes.find((l) => o.companyLog?.role(l) === "resolution-conductor") ?? null });
+  // one ticket sent to a band, a Field or a lane: worked out against the org now, written on the ticket in PRAXIS, and read again
+  const sendTicket = async (by: string, b: Record<string, unknown>, may: May) => {
+    if (!o.route) throw new Refused("This site has no key to change a ticket with.", 503);
+    const { org } = routeNow(), t = (await o.redmine!.open!()).find((x) => x.id === b.ticket);
+    if (!t) throw new Refused("No such open ticket.", 404);
+    const at = placeOf(t, org), to = sendTo(at, b, org, may);
+    if (to.band !== at.band || to.field !== at.field || to.lane !== at.lane) {
+      await o.route.put(t.id, at, to, `Sent by ${by} on THE ROUTE: from ${placeSaid(at, org)} to ${placeSaid(to, org)}.`, b.sure === true);
+      await o.redmine!.forget(t.id);
+    }
+    return to;
+  };
   const socialView = (me: string, url: URL) => {
     const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
     const lanes = laneCards();
@@ -645,25 +661,34 @@ export function makeServer(o: Options): Server {
                                                                   from: typeof b.from === "string" ? b.from : undefined,
                                                                   private: typeof b.private === "boolean" ? b.private : undefined }) });
     }
-    // E-48: a session of a lane says it is at work, waiting, or gone -- as the lane, with its own Redmine key
-    // THE ROUTE (routing.ts), for a lane by its Redmine key: GET what it was sent and has not taken (and, a Field's
-    // Resolution Conductor, what waits at its Field); POST {ticket, lane | back}: a Conductor gives its Field's tickets on
+    // T-875: the org as it stands, for DAEMONS' tools (tools/org.py), by a lane's key
+    if (path === "/api/company/org" && method === "GET") {
+      if (!o.fields) throw new Refused("This site keeps no org.", 503);
+      if (!(await o.laneOf?.(String(req.headers["x-redmine-key"] ?? "")))) throw new Refused("That key is no lane's.", 403);
+      const { org, conductorOf } = routeNow();
+      return json(res, { company: "MANIFOLD", bands: org.bands.map((b) => ({ id: b.id, name: b.name })),
+                         fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f) })),
+                         workers: Object.fromEntries(org.fields.flatMap((f) => f.lanes).map((l) => [l, o.fields!.note(l).worker])) });   // E-121: THE METRONOME wakes only "claude"
+    }
+    // THE ROUTE (routing.ts), for a lane by its key: GET, a Field's Resolution Conductor, what waits at its Field;
+    // POST {ticket, lane | back}: a Conductor gives its Field's tickets on, and never one that is being worked.
+    // `sent` is always empty now: a ticket sent to a lane is that lane's at once (E-119)
     if (path === "/api/routing" && req.headers["x-redmine-key"] !== undefined && (method === "GET" || method === "POST")) {
-      if (!o.routing || !o.fields || !o.redmine?.open || !o.laneOf) throw new Refused("This site keeps no routes.", 503);
+      if (!o.fields || !o.redmine?.open || !o.laneOf) throw new Refused("This site keeps no routes.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no lane's.", 403);
-      const r = routeNow(), mine = r.org.fields.find((f) => f.lanes.includes(lane)) ?? null, open = await o.redmine.open();
+      const r = routeNow(), mine = r.org.fields.find((f) => f.lanes.includes(lane)) ?? null;
       if (method === "POST") {
         const b = await read(req);
         if (!mine || r.conductorOf(mine) !== lane) throw new Refused("Only a Field's Resolution Conductor gives its tickets on.", 403);
-        const t = open.find((x) => x.id === b.ticket);
-        const sent = o.routing.send(`lane:${lane}`, b.ticket, b, r.org, { all: false, field: mine.id }, t ? o.routing.place(t, r.org) : null);
+        const sent = await sendTicket(`the ${lane} lane`, { ...b, sure: false }, { all: false, field: mine.id });
         log(`${addr} the ${lane} lane sent ${String(b.ticket)} to ${sent.lane ?? "its Field"}`);
       }
-      const f = o.routing.view(open, r.org, r.conductorOf).bands.flatMap((x) => x.fields).find((x) => x.lanes.some((l) => l.lane === lane));
-      return json(res, { lane, sent: f?.lanes.find((l) => l.lane === lane)?.sent ?? { count: 0, tickets: [] },
+      const f = chain(await o.redmine.open(), r.org, r.conductorOf).bands.flatMap((x) => x.fields).find((x) => x.lanes.some((l) => l.lane === lane));
+      return json(res, { lane, sent: { count: 0, tickets: [] },
                          field: f && f.conductor === lane ? { id: f.id, name: f.name, waiting: f.waiting } : null });
     }
+    // E-48: a session of a lane says it is at work, waiting, or gone -- as the lane, with its own key
     const beatAt = /^\/api\/presence\/([a-z0-9-]{1,20})$/.exec(path);
     if (beatAt && method === "POST") {
       if (!o.presence || !o.laneOf) throw new Refused("This site keeps no presence.", 503);
@@ -1163,6 +1188,18 @@ export function makeServer(o: Options): Server {
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
                                    answerable: !!o.answers, kept: !!o.answers?.waiting(t.id) } });   // E-52
     }
+    // E-119: where a ticket is in the org, and the org to choose from; `canSend`: an admin may move it
+    const routeOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/route$/.exec(path);
+    if (routeOf && method === "GET") {
+      if (!inside) throw new Refused("Sign in first.", 401);
+      if (!o.fields || !o.redmine?.open) throw new Refused("This site keeps no routes.", 503);
+      const { org } = routeNow(), t = (await o.redmine.open()).find((x) => x.id === routeOf[1]), agents = o.accounts.agents();
+      const nameOf = (l: string) => { const d = agents.get(l); return d == null ? null : o.avatars.daemon(d)?.name ?? null; };
+      const p = t ? placeOf(t, org) : null;
+      return json(res, { at: p && { band: p.band, field: p.field, lane: p.lane, status: p.status }, canSend: !!o.route && !observer && who!.account.admin && who!.account.kind === "person",
+        bands: org.bands.map((b) => ({ id: b.id, name: b.name, icon: b.icon, fields: org.fields.filter((f) => f.band === b.id).map((f) => ({
+          id: f.id, name: f.name, icon: f.icon, lanes: f.lanes.map((l) => ({ lane: l, daemon: nameOf(l) })) })) })) });
+    }
     const lane = /^\/api\/lane\/([a-z0-9-]{1,20})$/.exec(path);
     if (lane && method === "GET") {
       if (!o.redmine) throw new Refused("This site has no key to read the tickets with.", 503);
@@ -1553,14 +1590,13 @@ export function makeServer(o: Options): Server {
     // THE ROUTE, for the Navigator (an admin, signed in): GET the whole chain; POST {ticket, band | field | lane | back}
     if (path === "/api/routing" && (method === "GET" || method === "POST")) {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
-      if (!o.routing || !o.fields || !o.redmine?.open) throw new Refused("This site keeps no routes.", 503);
-      const r = routeNow(), open = await o.redmine.open();
+      if (!o.fields || !o.redmine?.open) throw new Refused("This site keeps no routes.", 503);
       if (method === "POST") {
-        const t = open.find((x) => x.id === body.ticket);
-        const sent = o.routing.send(`person:${me.name}`, body.ticket, body, r.org, { all: true, field: null }, t ? o.routing.place(t, r.org) : null);
+        const sent = await sendTicket(me.name, body, { all: true, field: null });
         log(`${addr} ${me.name} sent ${String(body.ticket)} to ${sent.lane ?? sent.field ?? sent.band ?? "the company"}`);
-      } else o.routing.prune(new Set(open.map((t) => t.id)));
-      return json(res, { route: o.routing.view(open, r.org, r.conductorOf) });
+      }
+      const r = routeNow();
+      return json(res, { route: chain(await o.redmine.open(), r.org, r.conductorOf) });
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
@@ -1683,7 +1719,7 @@ export function makeServer(o: Options): Server {
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null });   // E-102: the fly-out's foot
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
-      return json(res, { kind: k, ...ITEMS[k], rows: rows(k) });
+      return json(res, { kind: k, ...ITEMS[k], rows: rows(k), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
     }
     // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
     // already keeps -- nothing here is written. Signed in, and not a HOST.
@@ -1822,7 +1858,7 @@ export function makeServer(o: Options): Server {
         const talked = (Array.isArray(body.history) ? body.history : []).slice(-3).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string");
         if (talked.length < 3) throw new Refused("A talk is parked after three rounds.", 409);
         const id = agents.get(seat.lane), name = (id == null ? null : o.avatars.daemon(id)?.name) ?? seat.lane.toUpperCase();
-        const link = body.adhoc != null ? `/ceremonies#adhoc=${body.cycle}/${body.adhoc}` : `/ceremonies#syncup=${body.cycle}/${s.field}/${body.wd}`;
+        const link = body.adhoc != null ? `/ceremonies#adhoc=${body.cycle}/${body.adhoc}` : `/ceremonies#syncup=${body.cycle}/${encodeURIComponent(s.field)}/${body.wd}`;
         const where = body.adhoc != null ? `the meeting ${s.long}` : `the ${s.field} SyncUp, ${s.long}, week ${s.week} day ${s.day}`;
         const words = talked.map((t, k) => `${k + 1}. You: ${t.said.slice(0, 600)}\n   ${name}: ${t.answer.slice(0, 1000)}`).join("\n");
         const parked = o.companyLog.parkTalk(seat.lane, where, words, link);
@@ -1849,7 +1885,7 @@ export function makeServer(o: Options): Server {
         const invite = Array.isArray(body.invite) ? body.invite.map(String) : [], ticket = body.ticket == null || body.ticket === "" ? "" : String(body.ticket).trim().toUpperCase();
         if (!topic || topic.length > 120) throw new Refused("A topic, 120 letters at most.");
         if (!question || question.length > 600) throw new Refused("Your question, 600 letters at most: it is the first hand.");
-        if (!invite.length || invite.length > 16 || !invite.every((x) => /^[A-Za-z0-9-]{1,24}$/.test(x))) throw new Refused("Invite a Field or a lane.");
+        if (!invite.length || invite.length > 16 || !invite.every((x) => fieldsNow().some((f) => f.name.toLowerCase() === x.toLowerCase() || f.lanes.includes(x.toLowerCase())))) throw new Refused("Invite a Field or a lane.");
         if (ticket && !/^[TCEB]-\d{1,6}$/.test(ticket)) throw new Refused("A ticket is like T-812.");
         const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "meeting"}-${Math.random().toString(36).slice(2, 6)}`;
         // every value as --name=value: nothing a person typed is ever read as a flag

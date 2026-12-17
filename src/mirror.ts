@@ -170,6 +170,16 @@ export class Mirror {
       if (ran.skipped.length) throw new Error(`PRAXIS would not take ${ran.skipped.join(", ")}`);
     });
   }
+  /** E-119: the tickets' form, with these fields too: a newer version where a space has not got them */
+  widen(titles: string[]) {
+    for (const s of this.spaces().values()) {
+      const form = structuredClone(s.form!), was = JSON.stringify(form);
+      for (const k of Object.values(form.kinds)) if (k.fields?.redmine) for (const t of titles) k.fields[fieldName(t)] ??= { type: "text", title: t };
+      if (JSON.stringify(form) === was) continue;
+      this.px.adopt(s.id, { ...form, version: form.version + 1 }, { actor: MIRROR });
+      this.log(`${s.title} takes the WORK form's version ${form.version + 1}: ${titles.join(", ")}`);
+    }
+  }
   /** a ticket kept on the shelf, whole */
   setAside(i: Issue, ticket: string, project: string) {
     const ran: Ran = { at: "", listed: 1, made: 0, changed: 0, notes: 0, links: 0, skipped: [] };

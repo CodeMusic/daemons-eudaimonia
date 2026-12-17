@@ -10,6 +10,7 @@
 // coffee (IDLE), then looks out of the window (AWAY), then sleeps (OFFLINE), each with when it was last seen. A site
 // that keeps no presence falls back to the tickets: a ticket in progress is all it knows.
 import { $, ago, api, day, el, plural } from "./ui.js";
+import { placeBox } from "./route.js";
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
 import { standingRows, writing } from "./notices.js";   // E-63
@@ -386,11 +387,7 @@ function showTalk(hash) {
   show("talk", hash);
 }
 
-function redmineLink(t, words) {
-  return t.redmine ? el("a", { class: "tid", href: `http://roverbyteseer:3333/issues/${t.redmine}`, target: "_blank", rel: "noopener",
-                               title: "Open it in Redmine" }, words ?? t.ticket)
-    : el("span", { class: "tid" }, words ?? t.ticket);
-}
+const ticketLink = (t, words) => el("button", { class: "link tid", onclick: () => openTicket(t.ticket) }, words ?? t.ticket);
 
 function openTalk(key) {
   if (key) return openOneTalk(key);
@@ -418,7 +415,7 @@ function talkRow(t) {
   const asker = laneName(t.asker, t.from), answerer = laneName(t.answerer, t.to);
   if (t.kind === "consult") {
     const turn = t.turns?.[t.turns.length - 1];
-    return el("li", { class: `talk-row consult${t.active ? " active" : ""}${t.settled ? " settled" : ""}` }, redmineLink(t),
+    return el("li", { class: `talk-row consult${t.active ? " active" : ""}${t.settled ? " settled" : ""}` }, ticketLink(t),
       el("button", { class: "talk-lines", onclick: () => openOneTalk(t.key), "aria-label": `${t.ticket}: ${asker} consults ${answerer}` },
         el("span", { class: "line" }, sprite(t.asker.daemon, 32, "sprite small"),
           el("span", { class: "words" }, el("b", {}, `${asker} asks ${answerer}: `), t.topic), dots(t)),
@@ -427,7 +424,7 @@ function talkRow(t) {
             : el("span", { class: `words${t.answer ? "" : " dim"}` },
                 t.answer ? firstLine(t.answer.text.replace(/^\s*\**consulted\**\s*\([^)]*\)\s*/i, "")) : `Waiting for ${answerer} to answer…`))));
   }
-  return el("li", { class: `talk-row${t.active ? " active" : ""}` }, redmineLink(t),
+  return el("li", { class: `talk-row${t.active ? " active" : ""}` }, ticketLink(t),
     el("button", { class: "talk-lines", onclick: () => openOneTalk(t.key), "aria-label": `${t.ticket}: ${asker} asks ${answerer}` },
       el("span", { class: "line", title: asker }, sprite(t.asker.daemon, 32, "sprite small"),
         el("span", { class: "words" }, firstLine(t.question) || "(its choices only)")),
@@ -466,7 +463,7 @@ function openOneTalk(key) {
     $("talk-title").textContent = `${t.ticket} · CONSULT · ${t.status.toUpperCase()}`;
     $("talk-body").replaceChildren(...[
       el("h2", { class: "ticket-title" }, inline(t.topic)),
-      el("p", { class: "dim small" }, inline(t.title), " · ", redmineLink(t, "Open it in Redmine ↗"), " · ",
+      el("p", { class: "dim small" }, inline(t.title), " · ", ticketLink(t, "Open the ticket"), " · ",
         el("button", { class: "link", onclick: () => openTicket(t.ticket) }, "its page here"), " · ", dots(t)),
       el("div", { class: "consult-cards" }, card("What it brought", t.brought ?? [], "Nothing named."),
         card("What it was shown", t.shown ?? [], t.answer ? "Its answer named nothing." : "Not answered yet.")),
@@ -480,7 +477,7 @@ function openOneTalk(key) {
     $("talk-title").textContent = `${t.ticket} · ${t.status.toUpperCase()}`;
     $("talk-body").replaceChildren(...[
       el("h2", { class: "ticket-title" }, inline(t.title)),
-      el("p", { class: "dim small" }, redmineLink(t, "Open it in Redmine ↗"), " · ",
+      el("p", { class: "dim small" }, ticketLink(t, "Open the ticket"), " · ",
         el("button", { class: "link", onclick: () => openTicket(t.ticket) }, "its page here")),
       speech(t.asker, t.from, "asks", t.asked, t.question, t.choices),
       t.answer ? speech(t.answerer, t.to, "answers", t.answer.at, t.answer.text)
@@ -597,7 +594,7 @@ function question(t) {
     t.choices.length ? el("ol", { class: "question-choices" }, t.choices.map((c) => el("li", {}, inline(c)))) : null);
 }
 
-const KEPT = "Your answer is kept here. Redmine can't be reached just now, so it is tried again every minute until it is on the ticket.";   // E-52, DRAFT
+const KEPT = "Your answer is kept here. PRAXIS can't be reached just now, so it is tried again every minute until it is on the ticket.";   // E-52, DRAFT
 /** A waiting ticket's answer: its choices as buttons, OTHER, the user's own words, and whether it still waits on them. */
 function answerForm(t) {
   const who = me();
@@ -679,7 +676,7 @@ async function openTicket(id) {
   $("ticket-body").replaceChildren(el("p", { class: "error" }, (ir.reason ?? tr.reason).message));
 }
 
-/** Redmine's own view of a ticket, while this site's PRAXIS has not taken it yet */
+/** the tickets' own view of one, while this site's PRAXIS has not taken it yet */
 function drawTicket(t) {
   $("ticket-title").textContent = `${t.id} · ${t.status.toUpperCase()}`;
   $("ticket-body").replaceChildren(...[
@@ -710,7 +707,7 @@ function drawItem(it, canEdit, t) {
   $("ticket-title").textContent = `${it.id} · ${it.status.toUpperCase()}`;
   const serves = it.initiative && el("p", { class: "small serves" }, "Serves ",
     el("button", { class: "link", onclick: () => openTicket(it.initiative.id) }, `${it.initiative.id} ${it.initiative.title}`));
-  const meta = el("p", { class: "dim small" }, [it.spaceTitle, it.mirrored && "from Redmine", it.lane ? `lane ${it.lane}` : "no lane",
+  const meta = el("p", { class: "dim small" }, [it.spaceTitle, it.lane ? `lane ${it.lane}` : "no lane",
     it.priority && it.priority !== "Normal" && it.priority.toLowerCase(), it.order != null && `order ${it.order}`,
     `opened ${day(it.opened)} by ${it.by}`, `updated ${ago(it.updated)}`, it.closedAt && `closed ${day(it.closedAt)}`,
     it.arete && `${it.arete} ARETE paid`].filter(Boolean).join(" · "));
@@ -781,7 +778,8 @@ function drawItem(it, canEdit, t) {
   } }, "DELETE IT"));
   const notes = [...it.notes].reverse();
   $("ticket-body").replaceChildren(...[
-    title, meta, serves, controls, edit, words, err, decide,
+    title, meta, it.mirrored && !it.closed ? placeBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
+    serves, controls, edit, words, err, decide,
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
     t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,
@@ -791,8 +789,7 @@ function drawItem(it, canEdit, t) {
     ...notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text)))),
     it.history.length && el("details", { class: "changes" }, el("summary", {}, `ITS HISTORY (${it.history.length})`),
       el("ol", {}, [...it.history].reverse().map((h) => el("li", {}, el("small", { class: "dim" }, `${day(h.at)} · ${h.by} `), h.what)))),
-    gone, it.mirrored && el("p", { class: "dim small" }, "Mirrored from Redmine: it changes there until the cut-over (E-11).",
-      it.redmine ? [" ", el("a", { href: `http://roverbyteseer:3333/issues/${it.redmine}`, target: "_blank", rel: "noopener" }, "Open it in Redmine ↗")] : null)]
+    gone, it.mirrored && el("p", { class: "dim small" }, "PRAXIS keeps it: its lane writes its notes and its status with tools/tickets.py.")]
     .filter(Boolean));
 }
 

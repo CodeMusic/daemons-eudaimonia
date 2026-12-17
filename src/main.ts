@@ -53,7 +53,7 @@ import { Social } from "./social.ts";   // SOCIAL
 import { Docs } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { Drive, type Made } from "./drive.ts";
 import { Sheets } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
-import { CULTURES, charterPage, Commons, readKeel } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
+import { cultures, charterPage, Commons, readKeel } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
 import { Places } from "./places.ts";   // THE MAP (DAEBOOK)
 import { Decks } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
 import { MemberAddresses } from "./addresses.ts";   // d-Suite stage 5   // DRIVE (d-Suite stage 4.2)
@@ -67,7 +67,7 @@ import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { Fields, useFields, Reporting, lines } from "./company.ts";
-import { Routing } from "./routing.ts";
+import { Sends } from "./routing.ts";
 import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
@@ -245,7 +245,7 @@ const drive = new Drive(docs, { hoard: hub && manifoldKey ? { url: hub.url, key:
   const cert = /^certificate:(CS-\d{1,6})$/.exec(source);
   if (cert) { const c = school.check(cert[1]); return c ? { bytes: Buffer.from(checkPage(c, cert[1])), mime: "text/html; charset=utf-8" } : null; }
   const charter = /^charter:([a-z0-9-]{1,40})$/.exec(source);   // 6.3: a culture's CHARTER, drawn from its lines as they stand
-  if (charter && CULTURES.some((c) => c.id === charter[1])) {
+  if (charter && cultures().some((c) => c.id === charter[1])) {
     const names = new Map(dials.view().map((d) => [d.id, d.name] as const));
     return { bytes: Buffer.from(charterPage(commons.charter(charter[1]), (id) => names.get(id) ?? id)), mime: "text/html; charset=utf-8" };
   }
@@ -394,7 +394,7 @@ const madeNow = (): Made[] => [
     folder: "CALLOW SCHOOL", mime: "text/html", name: `${c.number} ${c.course}.html`,
     share: { everyone: false, public: false, actors: [], fields: [], employers: [], editors: [] } })),
   // 6.3: each culture's CHARTER, a page in THE COMMONS folder that anyone in the company opens
-  ...CULTURES.map((c) => ({ source: `charter:${c.id}`, maker: "eudaimonia", folder: "THE COMMONS", mime: "text/html", name: `${c.name} CHARTER.html`,
+  ...cultures().map((c) => ({ source: `charter:${c.id}`, maker: "eudaimonia", folder: "THE COMMONS", mime: "text/html", name: `${c.name} CHARTER.html`,
     share: { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] } })),
 ];
 const gatherMade = () => { try { const n = drive.gather(madeNow()); if (n) say(`DRIVE: ${n} made thing${n === 1 ? "" : "s"} kept`); } catch (e) { say(`DRIVE's sweep: ${(e as Error).message}`); } };
@@ -450,7 +450,7 @@ void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
 useFields(fields);   // THE ORG as kept: which Field a lane is in, for the company log and the commons
-const routing = new Routing(join(data, "routing.json"));   // THE ROUTE: where each open ticket has been sent
+const route = aw ? new Sends(aw.url, aw.key, { as: aw.as }) : null;   // THE ROUTE: a ticket's band, Field and lane, written on it
 // DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
 const experiment: ExperimentSource = {
   lineage: () => commons.lineage(),   // d-Suite 6.9: THE CULTURES
@@ -476,7 +476,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, routing, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, route, hours, hr, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

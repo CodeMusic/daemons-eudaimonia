@@ -23,7 +23,7 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
 - **AGENTS TALKING** (E-31): how many questions wait between the lanes. One lane's daemon asks another's in the ticket
   itself, with a note that starts `Requesting Feedback From: @<lane>`, and the other answers there. A ticket whose
   newest question asks only lanes waits on them, not on you, so it stays out of WAITING ON YOU.
-  - **Its modal**: ACTIVE (still waiting) or ALL. Each row is the ticket's number, linking to Redmine, then two lines:
+  - **Its modal**: ACTIVE (still waiting) or ALL. Each row is the ticket's number, opening the ticket, then two lines:
     the question beside the asking daemon, and the answer beside the answering one.
   - **A row** opens in full, with a back arrow to the list.
   - **CONSULTS** (E-103): a daemon that is unsure asks the daemon whose lane worked there before, for up to three
@@ -73,29 +73,25 @@ A lane's daemon is the avatar of its **agent account**: an agent named for the l
 
 ## Where it reads from
 
-**The tickets come from PRAXIS** (E-9), not from Redmine. The always-on replica on the house's server mirrors Redmine's
-four projects into PRAXIS every two minutes, reading only; the site keeps a replica of its own and takes what it lacks
-from that one every minute. Away from the always-on replica, the site shows the tickets as they stood at the last pull,
-marked as old after five minutes. Until its first pull has brought them, it reads Redmine directly, as
-it did before.
+**The tickets are kept in PRAXIS.** The always-on replica on the house's server holds them; the site keeps a replica of
+its own and takes what it lacks from that one every minute. Away from it, the site shows the tickets as they stood at the
+last pull, marked as old after five minutes. Redmine kept them until 2026-12-16, and is now only an archive.
 
-- **Redmine is still where they are written**, until the cut-over (E-11): a mirrored ticket is read here and changed
-  there. The site reads Redmine itself only to answer what waits on you, and to follow each lane's daemon.
-  The cut-over is built and rehearsed, and not yet made.
-- **The key**: the site's server reads Redmine with the playground lane's key, from `~/.redmine.env` (`REDMINE_URL`,
-  `REDMINE_KEY_PLAYGROUND`; or another file named by `$REDMINE_ENV`). The key is never logged and never sent to a page.
+- **Who changes them**: each lane, with DAEMONS' `tools/tickets.py`. On the site an admin answers what waits on them, and
+  says which band, Field and lane a ticket is with, on the ticket's own page. One being worked asks before it moves.
+- **The key**: the site's server asks PRAXIS with the playground lane's key, from `~/.redmine.env`, a name kept from before
+  (or another file named by `$REDMINE_ENV`). The key is never logged and never sent to a page.
 - **What a page sees** is what the TODO mirrors already publish: each ticket's id, title, status, lane, fields and notes.
   A note's author is shown as its lane, *a session*, or *a person*, and never by name.
 - **The releases** come from DAEMONS' `ROM RELEASE/`, read when asked for. Only their notes are read: never a ROM.
 
-**The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each lane's working memory and THE TRIAL
-before the cut-over -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 34 pages).
+**The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each lane's working memory and THE TRIAL -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 34 pages).
 
 **INITIATIVES** sit above a space's tickets: what a group of them is *for*, with its outcome, why it matters, how we will
 know, a status, an owner and a target, numbered on their own (`HOMEI-1`). A space's modal has an INITIATIVES tab; a
 ticket's page chooses the one it serves. On an initiative's form the sparkles ask the house model to make the words
 clearer -- every block at once from the gold one, or one block from its own -- and you choose ORIGINAL, ENHANCED (your
-edits kept) or CANCEL. In a space of your own now; in the four Redmine projects from the cut-over.
+edits kept) or CANCEL. In a space of your own now; not yet in the lanes' four projects.
 
 ## Answering what waits on you
 
@@ -108,7 +104,7 @@ Sign in as an admin, and past the first password, and YOUR ANSWER appears under 
   It also moves the ticket back to **In progress**, so its lane picks it up again.
 - **It still waits on me** leaves only the note, and the ticket keeps waiting.
 
-Nobody else can answer, and nothing else on the page writes to Redmine (`src/answers.ts`).
+Nobody else can answer.
 
 **Whose name a note is under.** Until your own Redmine key is on the server, the note is written as *Claude sessions*, and
 its words say it is yours (the user, 2026-11-21, by multiple choice). Once you add your Redmine account's API key to

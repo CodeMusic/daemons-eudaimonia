@@ -73,11 +73,12 @@ test("a ShowCase a cycle, newest first, with its HEADING and what it covered; a 
 
 test("E-93: a SyncUp a Field a working day, newest first, with its WEEK and DAY; only its own files are read", () => {
   const c = new Ceremonies({ root: daemons() }), s = c.rows("syncups");
-  assert.deepEqual(s.map((r) => [r.id, r.field, r.week, r.day]), [["syncups:R1C3H-Worlds-W1D2", "Worlds", 1, 2], ["syncups:R1C3H-Worlds-W1D1", "Worlds", 1, 1]]);
+  assert.deepEqual(s.map((r) => [r.id, r.field, r.week, r.day]), [["syncups:R1C3H-Worlds-W1D2", "Worlds", 1, 2],
+    ["syncups:R1C3H-Elsewhere-W1D1", "Elsewhere", 1, 1], ["syncups:R1C3H-Worlds-W1D1", "Worlds", 1, 1]]);   // T-875: a Field the org no longer has keeps its SyncUps
   assert.equal(s[0].covers, "1 of 2 lanes reported, 1 hand raised");
   assert.equal(s[0].href, "#syncup=R1C3H/Worlds/W1D2");
   assert.equal(c.syncup("R1C3H", "Worlds", "W1D2")?.seats[0].lane, "game");
-  for (const [cy, f, wd] of [["R1C3H", "Elsewhere", "W1D1"], ["R1C3H", "Worlds", "W1D9"], ["R1C9F", "Worlds", "W1D2"], ["../R1C3H", "Worlds", "W1D2"], ["R1C3H", "Worlds", "../W1D2"]])
+  for (const [cy, f, wd] of [["R1C3H", "Nowhere", "W1D1"], ["R1C3H", "..", "W1D1"], ["R1C3H", "Worlds/../Worlds", "W1D1"], ["R1C3H", "Worlds", "W1D9"], ["R1C9F", "Worlds", "W1D2"], ["../R1C3H", "Worlds", "W1D2"], ["R1C3H", "Worlds", "../W1D2"]])
     assert.equal(c.syncup(cy, f, wd), null, `${cy} ${f} ${wd}`);
   assert.ok(c.audio("R1C3H", "Worlds", "W1D2-game.mp3"));
   for (const n of ["W1D2-story.mp3", "notes.json", "../W1D2-game.mp3", "W1D2-game.wav"]) assert.equal(c.audio("R1C3H", "Worlds", n), null, n);

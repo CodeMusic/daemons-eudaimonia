@@ -22,7 +22,7 @@ export function setSetting(name, value) {
 
 // ---- TOWN COLOURS (E-13) --------------------------------------------------------------------------------------------
 
-/** the four projects mirrored from Redmine, each in the town that suits it (DRAFT): the game in the town it begins
+/** the lanes' four projects, each in the town that suits it (DRAFT): the game in the town it begins
  *  in, the companion in the SCHOOL's city, EUDAIMONIA in LURID, whose WALLED GARDEN is a platform */
 const MAPPED = { T: "BLANCHE", C: "CALLOW", E: "LURID", B: "ARDOR" };   // B-: BODIES, in the town of the body (E-25)
 /** a space's words, each pointing at a town (DRAFT): what the town is in the game */

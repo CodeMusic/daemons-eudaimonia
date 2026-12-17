@@ -32,6 +32,7 @@
 .res-row { display: flex; align-items: center; gap: 6px; }
 .res-bar { display: block; height: 12px; border-radius: 3px; background: var(--accent); max-width: 88%; }
 .res-bar.f0 { background: var(--accent); } .res-bar.f1 { background: var(--ok); } .res-bar.f2 { background: #8ab4f8; }
+.res-bar.f3 { background: #c58af9; } .res-bar.f4 { background: #f28b82; } .res-bar.f5 { background: #78d9ec; }
 .res-bar.so-far { opacity: .55; }
 .res-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .res-tile { background: var(--raised); border-radius: 10px; padding: 10px 12px; min-width: 0; }

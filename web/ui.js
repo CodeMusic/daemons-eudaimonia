@@ -7,7 +7,7 @@ export async function api(method, path, body) {
   const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {},
                                 body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
   const v = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(v.error || `The server said ${r.status}.`);
+  if (!r.ok) throw Object.assign(new Error(v.error || `The server said ${r.status}.`), { status: r.status });
   return v;
 }
 

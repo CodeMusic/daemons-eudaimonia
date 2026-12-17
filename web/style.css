@@ -856,3 +856,18 @@ a.icon.help-q:hover { border-color: var(--accent); color: var(--accent); }
 /* E-94: a parked talk, and where it went */
 a.parked { text-decoration: none; }
 .parked-note { display: flex; align-items: center; gap: 6px; }
+
+/* THE ORG (E-120): one layer at a time */
+.org-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.org-crumbs { margin: 6px 0; font-size: 14px; }
+.org-sign { font-size: 24px; width: 32px; text-align: center; flex: none; }
+.org-name { display: flex; gap: 6px; }
+.org-name .org-icon { width: 4em; flex: none; text-align: center; }
+.org-add { margin: 10px 0; }
+.org-add summary { cursor: pointer; color: var(--dim); font-size: 12px; letter-spacing: .1em; }
+.org-add form { margin-top: 8px; }
+.org-seat { display: grid; gap: 8px; margin-top: 12px; }
+.org-seat label { margin: 0; font-size: 13px; }
+.org-seat select { margin-left: 6px; }
+.row button.link { padding: 0; font-size: 14px; }
+#company .error:empty { display: none; }

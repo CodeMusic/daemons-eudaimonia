@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { px, type Db } from "../src/praxis.ts";
-import { Door, holderOf, type Book } from "../src/door.ts";
+import { Door, holderOf, knowsPlaces, PLACES, type Book } from "../src/door.ts";
 import { Mirror, MIRROR, type Get } from "../src/mirror.ts";
 import { PROJECTS } from "../src/redmine.ts";
 
@@ -34,7 +34,7 @@ async function made(writes = true) {
   const door = new Door(p, past, mirror, b, { writes, now: () => new Date(clock += 1000), save: (x) => saved.push(x) });
   const ask = (method: string, path: string, body?: unknown, who = b.users[0]) => door.answer(method, path, who, body) as { code: number; json: Any };
   const ticket = (n: string, more: Any = {}) => ({ issue: { project_id: 2, tracker_id: 1, subject: `${n} New`, custom_fields: [{ id: 1, value: n }, { id: 2, value: "1" }, { id: 3, value: "2" }], ...more } });
-  return { p, past, door, b, saved, ask, ticket, one: (id: number) => ask("GET", `/issues/${id}.json?include=journals,relations`).json.issue as Any };
+  return { p, past, mirror, door, b, saved, ask, ticket, one: (id: number) => ask("GET", `/issues/${id}.json?include=journals,relations`).json.issue as Any };
 }
 
 test("a key says who asks, and nothing is answered without one", async () => {
@@ -163,4 +163,23 @@ test("a note is taken back by whoever wrote it, or by the sessions, and is nowhe
   assert.doesNotMatch(JSON.stringify(p.missing({})), /A secret/);
   assert.equal(unsay({ at: one(40).journals[1].created_on, starts: "Plain" }, b.users[2]), 204);
   assert.equal(one(40).journals.length, 1);
+});
+
+test("E-119: a ticket takes a Band and a Field once the book and the form know them, and is told once", async () => {
+  const { p, b, mirror, ask, one } = await made();
+  for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
+  const widen = () => mirror.widen(PLACES.map((f) => f.name)), form = () => p.spaces().find((s) => s.prefix === "T")!.form!;
+  assert.equal(knowsPlaces(b), true); assert.equal(knowsPlaces(b), false);
+  const was = form().version;
+  widen(); widen();
+  assert.equal(form().version, was + 1);
+  const put = (band: string, field: string) => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }] } }).code;
+  const at = () => one(40).custom_fields.filter((f: Any) => f.id > 100).map((f: Any) => [f.name, f.value]);
+  assert.deepEqual(at(), [["Band", null], ["Field", null]]);
+  assert.equal(put("band-1", "field-3"), 204);
+  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"]]);
+  const it = p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
+  assert.deepEqual([it.fields.band, it.fields.field, it.fields.run], ["band-1", "field-3", "1"]);
+  assert.equal(put("", ""), 204);
+  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null]);
 });

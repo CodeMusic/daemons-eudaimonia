@@ -81,8 +81,8 @@ test("a mirrored ticket reads here and changes only in Redmine", () => {
   assert.deepEqual(it.notes, [{ at: "2026-11-21T09:00:00Z", by: "game", text: "Claimed by lane-game." }]);
   assert.deepEqual(it.links, [{ type: "follows", to: "T-9", toward: true }]);
   assert.deepEqual(s.item("T-9", false).links, [{ type: "follows", to: "T-10", toward: false }]);
-  assert.throws(() => s.change("person:admin", "T-10", { action: "note", text: "hi" }, true), /Redmine's until the cut-over/);
-  assert.throws(() => s.make("person:admin", "T", { title: "New" }), /Redmine's until the cut-over/);
+  assert.throws(() => s.change("person:admin", "T-10", { action: "note", text: "hi" }, true), /the lanes' own/);
+  assert.throws(() => s.make("person:admin", "T", { title: "New" }), /the lanes' own/);
   const rows = s.rows(s.space("T", false));
   assert.deepEqual(rows.map((r) => [r.id, r.status, r.closed, r.closedAt]).sort(),
                    [["T-10", "Ready", false, null], ["T-9", "Closed", true, "2026-11-20T10:00:00Z"]]);
@@ -196,7 +196,7 @@ test("E-4: a space of the site's own is private until its maker or an admin make
   assert.equal(s.canReach(own, "person:bob", true), true, "an admin may");
   assert.equal(s.canReach(t, "person:bob", true), false, "a mirrored space is THE DASHBOARD's");
   assert.throws(() => s.setReach("person:bob", "FOOD", true, false), /maker or an admin/);
-  assert.throws(() => s.setReach("person:admin", "T", true, true), /Redmine's/);
+  assert.throws(() => s.setReach("person:admin", "T", true, true), /the lanes' own/);
   const before = changed;
   assert.equal(s.setReach("person:ada", "FOOD", true, false).reach, "public");
   assert.ok(s.list(false).some((v) => v.prefix === "FOOD"));

@@ -8,9 +8,9 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 
 - **EUDAIMONIA**: this site, where PRAXIS and ARETE are used together.
 - **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a lane's daemon.
-- **PRAXIS** (the doing): every ticket, in its spaces. Today they are mirrored from Redmine.
+- **PRAXIS** (the doing): every ticket, in its spaces. The lanes' tools and this site both work from it.
 - **ARETE** (the points): what the work earns.
-- **Space**: a board of tickets, either one mirrored from Redmine or one of the site's own.
+- **Space**: a board of tickets, either one of the lanes' four or one made on the site.
 - **Initiative**: what a space's tickets are for, a layer above them ([INITIATIVES and ENHANCE](Initiatives-and-ENHANCE)).
 - **ENHANCE**: the sparkles that ask the house model to rewrite a form's words, for you to keep or not.
 - **WAITING ON YOU**: on THE DASHBOARD, every question the lanes have put to the user, and what is ready to merge.
