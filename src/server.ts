@@ -710,7 +710,7 @@ export function makeServer(o: Options): Server {
     const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence()) });
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
-                                        ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
+                                        ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap, wakes: o.hours.view().wakes } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
     if (logAt && req.headers["x-redmine-key"] !== undefined) {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
@@ -1612,9 +1612,9 @@ export function makeServer(o: Options): Server {
     if (path === "/api/company" && method === "POST" && body.hours !== undefined) {   // E-88: the working hours, and FERMATA
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       if (!o.hours) throw new Refused("This site keeps no working hours.", 503);
-      if (typeof body.hours !== "object" || body.hours === null) throw new Refused("Send {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}.");
+      if (typeof body.hours !== "object" || body.hours === null) throw new Refused("Send {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?, wakes?}}.");
       const hours = o.hours.set(body.hours as Record<string, unknown>);
-      log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}; caps ${hours.usageCap}% and ${hours.creditCap}% of credits`);
+      log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}; caps ${hours.usageCap}% and ${hours.creditCap}% of credits; ${hours.wakes} wakes a day`);
       return json(res, { hours });
     }
     if (path === "/api/company" && method === "POST" && o.fields && typeof body.do === "string") {   // THE ORG: bands, Fields and lanes

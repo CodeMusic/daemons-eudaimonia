@@ -5,6 +5,8 @@
 //
 // E-88 too: the USAGE CAP and the CREDIT USAGE CAP (the user, 2026-12-09), the percent of the plan's week and of its usage
 // credits past which THE METRONOME wakes nobody; 95 each until an admin says otherwise. FERMATA never lifts them.
+// T-876: the WAKES A DAY (the user, 2026-12-17), how many times THE METRONOME wakes a lane in one day, every lane
+// together; 20 until an admin says otherwise, and 0 wakes nobody.
 //
 // Kept in a file beside the Fields; with none, every day and every hour, so nothing changes until an admin sets them.
 // A start equal to the end is the whole day; a start after the end runs past midnight, and those small hours belong to
@@ -19,14 +21,14 @@ import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-export type Hours = { days: boolean[]; start: number; end: number; fermata: boolean; usageCap: number; creditCap: number };
-const EVERY: Hours = { days: DAYS.map(() => true), start: 0, end: 0, fermata: false, usageCap: 95, creditCap: 95 };
+export type Hours = { days: boolean[]; start: number; end: number; fermata: boolean; usageCap: number; creditCap: number; wakes: number };
+const EVERY: Hours = { days: DAYS.map(() => true), start: 0, end: 0, fermata: false, usageCap: 95, creditCap: 95, wakes: 20 };
 
 const upTo = (most: number) => (v: unknown): number | null => {
   const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
   return /^\d{1,2}$/.test(s) && Number(s) <= most ? Number(s) : null;
 };
-const hour = upTo(23), percent = upTo(99);
+const hour = upTo(23), percent = upTo(99);   // percent: the wakes a day too
 /** the DUTY toggle's override: on or off until a moment (ms), after which the schedule speaks again */
 export type Duty = { on: boolean; until: number; by: string };
 const HOUR = 3_600_000;
@@ -42,7 +44,8 @@ export class WorkingHours {
       const start = hour(v?.start), end = hour(v?.end);
       if (Array.isArray(v?.days) && v.days.length === 7 && v.days.every((d: unknown) => typeof d === "boolean") && start !== null && end !== null)
         this.kept = { days: v.days, start, end, fermata: v.fermata === true,
-                      usageCap: percent(v.usageCap) ?? EVERY.usageCap, creditCap: percent(v.creditCap) ?? EVERY.creditCap };
+                      usageCap: percent(v.usageCap) ?? EVERY.usageCap, creditCap: percent(v.creditCap) ?? EVERY.creditCap,
+                      wakes: percent(v.wakes) ?? EVERY.wakes };
       const d = v?.duty;
       if (d && typeof d.on === "boolean" && Number.isFinite(d.until)) this.duty = { on: d.on, until: d.until, by: String(d.by ?? "") };
     } catch { /* none set yet: every day, every hour */ }
@@ -85,7 +88,7 @@ export class WorkingHours {
 
   view(): Hours { return { ...this.kept, days: [...this.kept.days] }; }
 
-  /** an admin's change: any of days, start, end, fermata, usageCap and creditCap, each checked before any is kept */
+  /** an admin's change: any of days, start, end, fermata, usageCap, creditCap and wakes, each checked before any is kept */
   set(b: Record<string, unknown>): Hours {
     const v = this.view();
     if (b.days !== undefined) {
@@ -102,6 +105,11 @@ export class WorkingHours {
       const p = percent(b[k]);
       if (p === null) throw new Refused(`${k === "usageCap" ? "The usage cap" : "The credit usage cap"} is a percent, 0 to 99.`);
       v[k] = p;
+    }
+    if (b.wakes !== undefined) {
+      const n = percent(b.wakes);
+      if (n === null) throw new Refused("The wakes a day are a number, 0 to 99.");
+      v.wakes = n;
     }
     if (b.fermata !== undefined) {
       if (typeof b.fermata !== "boolean") throw new Refused("FERMATA is on or off.");

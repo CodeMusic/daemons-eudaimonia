@@ -19,6 +19,11 @@ working day starts. The switch says which, and until when.
 The musical hold. With **FERMATA** on (THE COMPANY's settings), the daemons stay at work until their tickets are done,
 whatever the day or the hour, and the switch cannot be flipped. It holds the clock only: the usage caps still hold.
 
+## Wakes a day
+
+Under the usage caps in the same settings: how many times a day THE METRONOME may wake a lane, every lane together (20 to
+begin with). Work, answers and reviews all count; 0 wakes nobody.
+
 ## Off duty is their own time
 
 A daemon off duty is not woken for work. It lives its life on [SOCIAL](SOCIAL) instead.

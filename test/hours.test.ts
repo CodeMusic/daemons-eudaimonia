@@ -19,7 +19,7 @@ const at = (day: number, hour: number) => new Date(2026, 11, 9 + day - 3, hour, 
 
 test("nothing set: every day and every hour, as before", () => {
   const h = new WorkingHours(join(mkdtempSync(join(tmpdir(), "eud-hours-")), "hours.json"));
-  assert.deepEqual(h.view(), { days: [true, true, true, true, true, true, true], start: 0, end: 0, fermata: false, usageCap: 95, creditCap: 95 });
+  assert.deepEqual(h.view(), { days: [true, true, true, true, true, true, true], start: 0, end: 0, fermata: false, usageCap: 95, creditCap: 95, wakes: 20 });
   for (let d = 0; d < 7; d++) for (const hr of [0, 3, 12, 23]) assert.equal(h.now(at(d, hr)).on, true);
 });
 
@@ -59,7 +59,7 @@ test("a bad value is refused and changes nothing; a file that can't be read is e
   for (const b of [{ start: 24 }, { start: -1 }, { end: "100" }, { end: 9.5 }, { start: "" }, { start: "1a" }, { days: [true] },
                    { days: [1, 1, 1, 1, 1, 1, 1] }, { fermata: "yes" }, { start: 9, end: 99 }])
     assert.throws(() => h.set(b as Record<string, unknown>));
-  assert.deepEqual(new WorkingHours(file).view(), { days: [true, true, true, true, true, true, true], start: 8, end: 18, fermata: false, usageCap: 95, creditCap: 95 });
+  assert.deepEqual(new WorkingHours(file).view(), { days: [true, true, true, true, true, true, true], start: 8, end: 18, fermata: false, usageCap: 95, creditCap: 95, wakes: 20 });
   writeFileSync(file, "broken");
   assert.equal(new WorkingHours(file).view().end, 0);
 });
@@ -75,6 +75,18 @@ test("the usage caps: 95 each until set, a percent 0 to 99, kept, and never touc
   // a file kept before the caps were: the caps are 95
   writeFileSync(file, JSON.stringify({ days: [true, true, true, true, true, true, true], start: 9, end: 17, fermata: false }));
   assert.deepEqual([new WorkingHours(file).view().usageCap, new WorkingHours(file).view().start], [95, 9]);
+});
+
+test("the wakes a day: 20 until set, 0 to 99, and kept", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "eud-wakes-")), "hours.json"), h = new WorkingHours(file);
+  assert.equal(h.view().wakes, 20);
+  h.set({ wakes: "12" });
+  for (const b of [{ wakes: 100 }, { wakes: -1 }, { wakes: "" }, { wakes: null }, { wakes: 1.5 }]) assert.throws(() => h.set(b));
+  assert.equal(new WorkingHours(file).view().wakes, 12);
+  h.set({ wakes: 0 });
+  assert.equal(new WorkingHours(file).view().wakes, 0);
+  writeFileSync(file, JSON.stringify({ days: [true, true, true, true, true, true, true], start: 9, end: 17, fermata: false, usageCap: 90 }));
+  assert.deepEqual([new WorkingHours(file).view().wakes, new WorkingHours(file).view().usageCap], [20, 90]);
 });
 
 test("over HTTP: an admin sets them; a lane reads them with who is on; nobody else does either", async () => {
@@ -102,13 +114,13 @@ test("over HTTP: an admin sets them; a lane reads them with who is on; nobody el
     assert.equal((await post(me, { hours: "on" })).status, 400);
     assert.equal(hours.view().fermata, false);
     assert.deepEqual((await (await post(me, { hours: { fermata: true, start: "7" } })).json()).hours,
-                     { days: [true, true, true, true, true, true, true], start: 7, end: 0, fermata: true, usageCap: 95, creditCap: 95 });
+                     { days: [true, true, true, true, true, true, true], start: 7, end: 0, fermata: true, usageCap: 95, creditCap: 95, wakes: 20 });
     const r = await (await fetch(base + "/api/company/available", { headers: { "x-redmine-key": GAME } })).json();
     assert.deepEqual(r.hours, { on: true, why: null, fermata: true, days: [true, true, true, true, true, true, true] });   // T-835: the days, for the SyncUps
-    assert.deepEqual(r.caps, { usage: 95, credit: 95 });
+    assert.deepEqual(r.caps, { usage: 95, credit: 95, wakes: 20 });
     assert.equal((await post(me, { hours: { usageCap: 100 } })).status, 400);
-    await post(me, { hours: { usageCap: "80", creditCap: 0 } });
-    assert.deepEqual((await (await fetch(base + "/api/company/available", { headers: { "x-redmine-key": GAME } })).json()).caps, { usage: 80, credit: 0 });
+    await post(me, { hours: { usageCap: "80", creditCap: 0, wakes: "8" } });
+    assert.deepEqual((await (await fetch(base + "/api/company/available", { headers: { "x-redmine-key": GAME } })).json()).caps, { usage: 80, credit: 0, wakes: 8 });
     assert.equal(r.lanes.game.on, true);
     assert.equal((await fetch(base + "/api/company/available", { headers: { "x-redmine-key": "x".repeat(40) } })).status, 403);
     // a Field is still renamed the way it was
@@ -144,7 +156,7 @@ test("the DUTY toggle: called in on a day off until the end hour, sent home unti
   h.set({ fermata: true });
   assert.throws(() => h.flip(false, "admin", sunday));
   assert.deepEqual(h.now(sunday), { on: true, why: null, fermata: true });
-  assert.deepEqual(Object.keys(h.view()).sort(), ["creditCap", "days", "end", "fermata", "start", "usageCap"]);
+  assert.deepEqual(Object.keys(h.view()).sort(), ["creditCap", "days", "end", "fermata", "start", "usageCap", "wakes"]);
 });
 
 test("the DUTY toggle over HTTP: anyone signed in sees it, only an admin person flips it, and a lane reads it as the hours", async () => {
