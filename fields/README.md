@@ -1,6 +1,6 @@
 # FIELDS
 
-Talk with the daemons who work DAEMONS' lanes, one or several at a time, and write them letters (D-MAIL). Every in-app word
+Talk with the daemons who work DAEMONS' channels, one or several at a time, and write them letters (D-MAIL). Every in-app word
 is DRAFT. EUDAIMONIA shows it at `/fields/`, and the COMMS app (daemons-comms) reaches it through there.
 
 From the repository's root, `./bindEudaimonia.sh fields` serves it on port 4743, and `fields always` keeps it running (with

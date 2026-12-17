@@ -29,7 +29,7 @@ export class DMail {
 
   async asLane(key: string, method: string, body: () => Promise<Record<string, unknown>>): Promise<unknown> {
     const org = await this.lane(key);
-    if (!org) throw new Refused("That key is no lane's.", 403);
+    if (!org) throw new Refused("That key is no channel's.", 403);
     const m = this.letters, { you, daemons } = org;
     if (method === "GET") return m.mailbox(daemons, you);
     const b = await body();
@@ -38,7 +38,7 @@ export class DMail {
       case "reply": return { id: m.reply(daemons, you, b.id, b.body, b.all) };
       case "forward": m.forward(daemons, you, b.id, b.note); return { ok: true };
       case "fold": return { id: m.fold(daemons, you, b.ids, b.subject, b.body) };
-      default: throw new Refused("A lane may: send, reply, forward, fold.");
+      default: throw new Refused("A channel may: send, reply, forward, fold.");
     }
   }
 

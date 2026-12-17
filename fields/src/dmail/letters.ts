@@ -128,7 +128,7 @@ export class Letters {
   private conductor(org: Daemon[], field: string) { return org.find((d) => d.field === field && d.role === CONDUCTOR)?.lane ?? null; }
   private me(org: Daemon[], lane: string): Daemon {
     const d = org.find((x) => x.lane === lane);
-    if (!d) throw new Refused("No such lane.", 403);
+    if (!d) throw new Refused("No such channel.", 403);
     return d;
   }
   /** may this lane deal with a letter: it is written to it, or it came up to it as its Field's Conductor */
@@ -152,7 +152,7 @@ export class Letters {
     if (!kind) throw new Refused(`A letter is a ${KINDS.filter((k) => k !== "reply").join(", ")}.`);
     const l = { from: lane, role: d.role, kind, subject: words(b.subject, "A subject", SUBJECT_MOST), body: words(b.body, "A letter", BODY_MOST), tickets: ticketsOf(b.tickets) };
     if (b.to !== undefined && b.to !== "up") {
-      if (!org.some((x) => x.lane === b.to) || b.to === lane) throw new Refused("No such lane to write to.");
+      if (!org.some((x) => x.lane === b.to) || b.to === lane) throw new Refused("No such channel to write to.");
       if (kind === "rung-request") throw new Refused("A rung is asked for up the chain: only the user grants one.");
       const to = String(b.to);
       return this.tx(() => this.write({ ...l, to, status: "held" }));
@@ -225,7 +225,7 @@ export class Letters {
       const to = l.from;
       return this.tx(() => { this.seen(l.id); return this.write({ thread: l.thread, from: null, role: null, to, kind: "reply", subject: l.subject, body, status: "held" }); });
     }
-    if (!lanes.includes(String(b.to))) throw new Refused("No daemon holds that lane.");
+    if (!lanes.includes(String(b.to))) throw new Refused("No daemon holds that channel.");
     return this.tx(() => this.write({ from: null, role: null, to: String(b.to), kind: "request", subject: words(b.subject, "A subject", SUBJECT_MOST), body, status: "held" }));
   }
 
@@ -256,7 +256,7 @@ export class Letters {
     const people = [...new Set((Array.isArray(b.emails) ? b.emails : []).map((x) => String(x).trim().toLowerCase()))];
     if (!people.length || people.length > PEOPLE_MOST || people.some((p) => !ADDRESS.test(p) || p.length > 254)) throw new Refused(`Email one to ${PEOPLE_MOST} people, by their addresses.`);
     const lane = b.to ? String(b.to) : null;
-    if (lane !== null && !lanes.includes(lane)) throw new Refused("No daemon holds that lane.");
+    if (lane !== null && !lanes.includes(lane)) throw new Refused("No daemon holds that channel.");
     const subject = words(b.subject, "A subject", SUBJECT_MOST).replace(/[\x00-\x1f\x7f]+/g, " "), body = words(b.body, "A letter", BODY_MOST);
     return this.tx(() => {
       const id = this.write({ from: null, role: null, to: lane, kind: "request", subject, body, status: lane ? "held" : "mailed" });
