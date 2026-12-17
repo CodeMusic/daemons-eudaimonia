@@ -50,7 +50,7 @@ function gauges(m, span) {
                  [`PHRASE ${m.phrase.count}: everything landed`, "dim"])
       : gauge(t.this_week / top, "TEMPO", t.this_week, `tickets finished this week · four-week mean ${t.mean ?? "-"} (throughput)`, accel(t.accelerando)),
     gauge(m.pitch.share, "PITCH", pct(m.pitch.share), `of what ${span ? "its cycles" : "the cycle"} began with, landed (predictability)`,
-          m.pitch.share == null ? ["nothing was groomed into it", "dim"] : m.pitch.share >= 0.7 ? ["in tune", "ok"] : ["under 70%", "bad"], "ok"),
+          m.pitch.share == null ? ["nothing was refined into it", "dim"] : m.pitch.share >= 0.7 ? ["in tune", "ok"] : ["under 70%", "bad"], "ok"),
     gauge(m.sustain.hours == null ? 0 : Math.min(1, m.sustain.hours / 24), "SUSTAIN", m.sustain.hours == null ? "-" : `${m.sustain.hours}h`,
           "median, claimed to closed (cycle time)", [`RING, asked to closed: ${m.ring.days ?? "-"} days`, "dim"]),
     gauge(Math.min(1, m.chord.mean / Math.max(1, m.chord.dial * 2)), "CHORD", m.chord.mean, "tickets a lane holds at once (work in progress)",

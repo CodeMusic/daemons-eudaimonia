@@ -14,6 +14,7 @@ and **CEREMONIES**.
 | 1:1s | A report and its manager, every other week (admins only) |
 | PARALLAX | Two Fields side by side, once a month |
 | AD-HOC MEETINGS | Called by someone, about one thing |
+| FRM REFINEMENT | Picking what goes into the next cycle, on its own private page (admins only) |
 
 Each opens a list, newest first: the cycle (*Revolution 1, Cycle 3* and its dates), its HEADING (FORWARD or HORIZON)
 with what it covered beneath, and when it was held. A row shows **NEW** until you open it. The marks are yours alone and

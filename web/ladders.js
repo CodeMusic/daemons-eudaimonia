@@ -4,7 +4,7 @@
 import { api, el } from "./ui.js";
 
 const NAMES = { "open-tickets": "Open tickets of its own", "merge-own": "Merge its own pull requests, reviewed", "merge-engine": "The same, in the game's engine",
-  build: "Build after a merge", release: "Release", "groom-field": "Propose its Field's grooming", reprioritise: "Reprioritise within its Field", "approve-time-off": "Approve its engineers' time off" };
+  build: "Build after a merge", release: "Release", "groom-field": "Propose its Field's refinement", reprioritise: "Reprioritise within its Field", "approve-time-off": "Approve its engineers' time off" };
 const STATES = { none: "not held", requested: "asked for", granted: "held, not used yet", used: "used once: yours to rule on", kept: "held", suspended: "suspended",
   "taken-back": "taken back", declined: "declined" };
 const MOVES = { granted: "GRANT", kept: "KEEP", suspended: "SUSPEND", "taken-back": "TAKE BACK", declined: "DECLINE" };
