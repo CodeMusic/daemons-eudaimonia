@@ -106,6 +106,7 @@
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
 //   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
 //   POST /api/machines               E-26: a machine's sample, with the machines' key (X-Machines-Key)
+//   POST /api/alias {alias}         E-128: (a person) a second name of their own, or null for none: it signs in too, and is the one shown
 //   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
 //   GET  /api/changes                what was pushed lately in each repository, and the open pull requests, each with
 //                                    the lane whose daemon is to review it (changes.ts)
@@ -151,7 +152,8 @@ import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
-import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, shown } from "./accounts.ts";
+import { inward, outward, type Aliases } from "./alias.ts";
+import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, shown, shownToSelf } from "./accounts.ts";
 import { appList, appMay } from "./apps.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
@@ -182,7 +184,7 @@ import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
-import { FACES, isAway, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
+import { handleFrom, FACES, isAway, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
@@ -226,7 +228,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
-const OBSERVER_POSTS = /^\/api\/(signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/(ask|park)|egg\/(open|rom)|play\/.+)$/;
+const OBSERVER_POSTS = /^\/api\/(apps\/(signout|handoff|delete-account)|alias|signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/(ask|park)|egg\/(open|rom)|play\/.+)$/;
 const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
@@ -445,11 +447,14 @@ export function makeServer(o: Options): Server {
     }
     return to;
   };
+  // E-128
+  const aliases = () => o.accounts.aliases();
+  const asked = (url: URL, k: string) => { const v = url.searchParams.get(k); return v === null ? undefined : inward(v, aliases()); };
   const socialView = (me: string, url: URL) => {
-    const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
+    const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: asked(url, "by") });
     const lanes = laneCards();
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && a.level !== "guest")
-      .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.name, daemon: a.avatar }));
+      .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.alias ?? a.name, daemon: a.avatar }));
     // E-125: a daemon with no lane now is still who wrote its posts
     const away = v.profiles.flatMap((p) => { const d = isAway(p.who) ? o.avatars.daemon(Number(p.who.slice(7))) : null;
       return d ? [{ who: p.who, kind: "daemon", lane: null, daemon: d.id, species: d.name, types: d.types ?? [], category: d.category ?? null,
@@ -472,6 +477,7 @@ export function makeServer(o: Options): Server {
   };
 
   return createServer(async (req, res) => {
+    aliasesOf.set(req, aliases).set(res, aliases);
     const addr = req.socket.remoteAddress ?? "";
     if (!allowed(addr) || !(ourHost(req.headers.host) || isPublic(req))) {
       res.writeHead(403, { "Content-Type": "text/plain", ...HEADERS }).end("not an address of this site's\n");
@@ -879,12 +885,12 @@ export function makeServer(o: Options): Server {
             ? { kind: acct.account.admin ? "user" : "member", actor: `person:${acct.account.name}` } : null;
         if (!viewer) throw new Refused("Open DAEBOOK first: a visitor's profile is made then.", 401);
         if (method === "GET" || method === "HEAD") {
-          if (path === "/api/daebook/me") return json(res, { me: db.me(viewer) });
+          if (path === "/api/daebook/me") return json(res, { me: { ...db.me(viewer), ...(viewer.kind === "visitor" ? {} : { handle: calledOf(acct!.account) }) } });
           if (path === "/api/daebook/family") return json(res, { family: db.family(viewer) });   // FAMILIES: members only
           if (path === "/api/daebook/people") return json(res, { people: laneCards().map((c) => ({ ...c, followers: db.followers(c.who) })) });
           if (path === "/api/daebook/feed") {
             const side = url.searchParams.get("side") === "work" ? "work" : "life", before = url.searchParams.get("before") ?? undefined;
-            return json(res, side === "work" ? db.workFeed(viewer, { before }) : db.feed(viewer, "life", { before, by: url.searchParams.get("by") ?? undefined }));
+            return json(res, side === "work" ? db.workFeed(viewer, { before }) : db.feed(viewer, "life", { before, by: asked(url, "by") }));
           }
           // THE MAP (places.ts): the game's region grid, OFF THE CLOCK's trips pinned on it, through the same filter as the feed
           if (path === "/api/daebook/map") {
@@ -922,6 +928,8 @@ export function makeServer(o: Options): Server {
         if (method !== "POST" || path !== "/api/daebook") return notFound(res);
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
         const b = await read(req), side = b.side === "work" ? "work" : "life";
+        // E-78's rule holds here too (E-128); what an observer may still do is keep someone away, and say why
+        if (acct?.account.observer && !["report", "block", "unblock"].includes(String(b.do))) throw new Refused("An observer looks, and changes nothing.", 403);
         const taken = (h: string) => !!o.social?.handles().has(h) || !!o.accounts.byName?.(h);
         switch (b.do) {
           case "react": db.react(viewer, side, b.on, b.face ?? null); break;
@@ -981,6 +989,7 @@ export function makeServer(o: Options): Server {
         return notFound(res);
       }
       if (method !== "POST" || path !== "/api/school") return notFound(res);
+      if (acct?.account.observer) throw new Refused("An observer looks, and changes nothing.", 403);   // E-78, E-128
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new Refused("Send JSON.", 415);
       const b = await read(req);
       switch (b.do) {
@@ -1045,7 +1054,7 @@ export function makeServer(o: Options): Server {
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
     if (path === "/api/me" && method === "GET")
-      return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count,
+      return json(res, { account: who ? shownToSelf(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count,
                          fields: !!o.fieldsUrl, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}),
                          ...(guest && who ? { guest: o.guest?.areas ?? [] } : {}) });   // E-127: what is open to them
 
@@ -1064,7 +1073,7 @@ export function makeServer(o: Options): Server {
         passed(client, at);
         log(`${addr} signed in as ${r.account.name}${r.account.mustChange ? " (its password to be changed)" : ""}`);
         setCookie(res, r.session, r.account.mustChange, secure(req));
-        return json(res, { account: r.account, limited: r.account.mustChange });
+        return json(res, { account: shownToSelf(o.accounts.get(r.account.id)!), limited: r.account.mustChange });
       } catch (e) {
         if (e instanceof Refused && e.status === 503) passed(client, at);
         if (e instanceof Refused) log(`${addr} sign-in refused for ${JSON.stringify(String(body.name ?? "").slice(0, 32))}: ${e.message}`);
@@ -1082,7 +1091,7 @@ export function makeServer(o: Options): Server {
         const r = await o.accounts.signInApp(String(body.name ?? ""), String(body.password ?? ""), String(body.app ?? ""), home(addr, req.headers));
         passed(client, at);
         log(`${addr} signed in to the ${r.app} app as ${r.account.name}`);
-        return json(res, { token: r.token, account: r.account, app: r.app, apps: appList() });
+        return json(res, { token: r.token, account: shownToSelf(o.accounts.get(r.account.id)!), app: r.app, apps: appList() });
       } catch (e) {
         if (e instanceof Refused && e.status === 503) passed(client, at);
         throw e;
@@ -1090,11 +1099,11 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/apps/me" && method === "GET") {
       if (!signed?.app) throw new Refused("Sign in from an app.", 401);
-      return json(res, { account: shown(signed.account), app: signed.app, apps: appList() });
+      return json(res, { account: shownToSelf(signed.account), app: signed.app, apps: appList() });
     }
     if (path === "/api/apps/handoff" && method === "POST") {   // daemons-kit 1.4: one sign-in, a token for each app
       const r = o.accounts.handOffApp(bearer, String(body.app ?? ""));
-      return json(res, { token: r.token, app: r.app, account: shown(o.accounts.who(null, r.token)!.account) });
+      return json(res, { token: r.token, app: r.app, account: shownToSelf(o.accounts.who(null, r.token)!.account) });
     }
     // the user, 2026-12-15 (card): a member deletes their own account from an app's ME, with their password again
     if (path === "/api/apps/delete-account" && method === "POST") {
@@ -1368,7 +1377,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/addresses" && method === "POST") {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin gives an address.", 403);
       if (!o.addresses) throw new Refused("This site keeps no addresses.", 503);
-      const person = String(body.person ?? "");
+      const person = aliases().real.get(String(body.person ?? "")) ?? String(body.person ?? "");
       if (!o.accounts.list().some((a) => a.kind === "person" && a.level !== "guest" && a.name === person)) throw new Refused("No such member.", 404);
       const given = o.addresses.give(person, body.local ?? "", addressBook());
       log(`${addr} ${me.name} ${given ? `gave ${person} the address ${given}` : `took back ${person}'s address`}`);
@@ -1384,7 +1393,7 @@ export function makeServer(o: Options): Server {
       const r = await o.accounts.changePassword(me, String(body.old ?? ""), String(body.new ?? ""));
       log(`${addr} ${me.name} changed their password`);
       setCookie(res, r.session, false, secure(req));
-      return json(res, { account: r.account, limited: false });
+      return json(res, { account: shownToSelf(me), limited: false });
     }
     if (who.limited) throw new Refused("Change the password first.", 403);
     // SOCIAL (decided 2026-12-13: signed in only). A person acts as themselves; an agent's account acts by its lane's key, above
@@ -1467,10 +1476,19 @@ export function makeServer(o: Options): Server {
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
     }
 
-    if (path === "/api/avatar" && method === "POST") return json(res, { account: o.accounts.setAvatar(me, avatar(body.avatar)) });
+    if (path === "/api/avatar" && method === "POST") return json(res, { account: (o.accounts.setAvatar(me, avatar(body.avatar)), shownToSelf(me)) });
+    if (path === "/api/alias" && method === "POST") {   // E-128: a person's own, or none (null)
+      const want = body.alias === null ? null : String(body.alias ?? ""), h = handleFrom(want ?? ""), who = `person:${me.name}` as const;
+      const theirs = h && o.social?.handles().get(h);
+      if (h && ((theirs && theirs !== who) || o.daebook?.isVisitor(h))) throw new Refused("That name is taken.", 409);
+      const a = o.accounts.setAlias(me, me.id, want);
+      o.social?.rename(who, calledOf(a));
+      log(`${addr} ${me.name} ${a.alias ? `is shown as ${a.alias}` : "has no alias now"}`);
+      return json(res, { account: shownToSelf(a) });
+    }
     if (path === "/api/player" && method === "POST") {   // E-8: a person's own player, or none
       if (body.player !== null && !isPlayer(body.player)) throw new Refused("A player is REASON or INSTINCT, or none.");
-      return json(res, { account: o.accounts.setPlayer(me, body.player === null ? null : body.player) });
+      return json(res, { account: (o.accounts.setPlayer(me, body.player === null ? null : body.player), shownToSelf(me)) });
     }
 
     // ---- THE SPACES' changes (E-10): each one written as this account, a person or an agent ---------------------------
@@ -1611,7 +1629,7 @@ export function makeServer(o: Options): Server {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       if (!o.fields || !o.redmine?.open) throw new Refused("This site keeps no routes.", 503);
       if (method === "POST") {
-        const sent = await sendTicket(me.name, body, { all: true, field: null });
+        const sent = await sendTicket(calledOf(me), body, { all: true, field: null });
         log(`${addr} ${me.name} sent ${String(body.ticket)} to ${sent.lane ?? sent.field ?? sent.band ?? "the company"}`);
       }
       const r = routeNow();
@@ -1701,6 +1719,11 @@ export function makeServer(o: Options): Server {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
         if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);
         r = { account: a };
+      }
+      else if (action === "unalias") {   // E-128
+        const a = o.accounts.setAlias(me, id, null);
+        o.social?.rename(`person:${a.name}`, a.name);
+        r = { account: shown(a) };
       }
       else if (action === "remove") {   // E-127: what they wrote on SOCIAL and did at the school goes with them, as when they delete it themselves
         const a = o.accounts.remove(me, id), who = `person:${a.name}`;
@@ -1991,7 +2014,7 @@ export function makeServer(o: Options): Server {
       if (last?.endsWith(".mp3")) { const p = cer.oneoneAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.oneone(cycle, last);
       if (!one) return notFound(res);
-      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? calledOf(me) : lane), sprite: d?.id ?? null }; };
       return json(res, { oneone: { ...one, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
     }
     // E-100: PARALLAX -- seen by anyone signed in; changed, held live and asked for by an admin who is a person
@@ -2059,7 +2082,7 @@ export function makeServer(o: Options): Server {
       if (last?.endsWith(".mp3")) { const p = cer.parallaxAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.parallax(cycle, last);
       if (!one) return notFound(res);
-      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? (me.admin ? me.name : "the Navigator") : lane), sprite: d?.id ?? null }; };
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? (me.admin ? calledOf(me) : "the Navigator") : lane), sprite: d?.id ?? null }; };
       const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
       return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
     }
@@ -2206,17 +2229,21 @@ function read(req: IncomingMessage, most = BODY_MOST): Promise<Record<string, un
           if (Object.hasOwn(Object.prototype, k)) throw new Error("a name every object has");   // __proto__, constructor...: never a name here
           return v;
         });
-        resolve(v && typeof v === "object" && !Array.isArray(v) ? v : {});
+        const a = aliasesOf.get(req)?.(), b = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+        resolve(a?.real.size ? inward(b, a) : b);
       } catch { reject(new Refused("That is not JSON.")); }
     });
     req.on("error", reject);
   });
 }
 
+/** E-128: whose aliases a request and its answer are read and written with */
+const aliasesOf = new WeakMap<object, () => Aliases>();
 function json(res: ServerResponse, v: unknown, status = 200) {
   if (res.headersSent) return;
+  const a = aliasesOf.get(res)?.();
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...HEADERS })
-     .end(JSON.stringify(v));
+     .end(JSON.stringify(v, a?.shown.size ? outward(a) : undefined));
 }
 
 function file(res: ServerResponse, p: string, cache: string, extra: Record<string, string> = {}) {

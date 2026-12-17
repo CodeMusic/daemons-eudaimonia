@@ -201,14 +201,14 @@ export function readPost(said: string): { words: string; scene: string | null } 
 }
 
 /** what happened since the clock last looked (at or after `since`: a tick reads what the last one made), as events for each lane's mind (section 5: the feed feels back) */
-export function feelings(h: Happened, since: number, now: number, seen: { friends: Map<string, string>; ignored: Set<string>; first: boolean }, ignoredHours: number):
+export function feelings(h: Happened, since: number, now: number, seen: { friends: Map<string, string>; ignored: Set<string>; first: boolean }, ignoredHours: number, called?: (who: string) => string | null):
     Map<string, MindEvent[]> {
   const out = new Map<string, MindEvent[]>();
   const to = (who: Actor, e: MindEvent) => { if (who.startsWith("lane:")) { const l = who.slice(5); out.set(l, [...(out.get(l) ?? []), e]); } };
   const posts = new Map(h.posts.map((p) => [p.id, p]));
   const comments = new Map(h.comments.map((c) => [c.id, c]));
   const isPerson = (a: Actor) => a.startsWith("person:");
-  const name = (a: Actor) => a.replace(/^(person|lane):/, "");
+  const name = (a: Actor) => called?.(a) ?? a.replace(/^(person|lane):/, "");
   for (const p of h.posts) if (p.made >= since && !p.gone) {
     to(p.by, { kind: "posted", at: p.made });
     if (p.mark === "HEARD" && p.about) to(`lane:${p.about}`, { kind: "gossiped-about", at: p.made, why: `${name(p.by)} passed on something about me` });
@@ -292,6 +292,8 @@ export type ClockOptions = {
   /** where pictures are kept, <dir>/<id>.png */
   pictures: string;
   zone: string;
+  /** E-128: what a person is called, where it is not their account's name */
+  called?: (who: string) => string | null;
   dials?: Partial<ClockDials>;
   /** E-108: a kind word a lane's daemon got at work lately (RESONANCE's SOLOS), which it may post about once */
   kudos?: ((lane: string) => string | null) | null;
@@ -432,7 +434,7 @@ export class SocialClock {
       const now = this.now(), did: string[] = [];
       const daemons = this.o.daemons(), byLane = new Map(daemons.map((d) => [d.lane, d]));
       // 1. the feed feels back
-      const felt = feelings(this.o.social.happened(), this.since, now, this.seen, this.d.ignoredHours);
+      const felt = feelings(this.o.social.happened(), this.since, now, this.seen, this.d.ignoredHours, this.o.called);
       this.since = now;
       // DAEBOOK card E: the crowd outside the house, felt lightly -- a day's reactions as log2(1 + n) "liked", capped a day
       if (this.o.crowd) for (const [lane, n] of this.o.crowd(now - DAY)) {
@@ -495,7 +497,7 @@ export class SocialClock {
     const feel = (who: string, kind: string, why?: string) => {
       if (who.startsWith("lane:")) owed.set(who.slice(5), [...(owed.get(who.slice(5)) ?? []), { kind, at: now, ...(why ? { why } : {}) }]);
     };
-    const name = (a: string) => byLane.get(a.slice(5))?.name ?? a.replace(/^\w+:/, "");
+    const name = (a: string) => byLane.get(a.slice(5))?.name ?? this.o.called?.(a) ?? a.replace(/^\w+:/, "");
     const theirs = async (a: string): Promise<Mind> => {
       const x = byLane.get(a.slice(5));
       return this.lastMinds.get(a.slice(5)) ?? (x ? await this.mind(x) : QUIET);
@@ -680,7 +682,7 @@ export class SocialClock {
         }
         const p = fav(recent);
         const said = await this.words(d, "Write ONE short, friendly comment on a friend's social post, as yourself: one sentence, plain words, " +
-          "no hashtags, no emoji, no quotation marks. Never write the word 'demon'.", `The post, by ${p.by.replace(/^(lane|person):/, "")}: ${p.words.slice(0, 600)}`, 80);
+          "no hashtags, no emoji, no quotation marks. Never write the word 'demon'.", `The post, by ${this.o.called?.(p.by) ?? p.by.replace(/^(lane|person):/, "")}: ${p.words.slice(0, 600)}`, 80);
         if (!said) return null;
         s.comment(me, { on: p.id, words: readPost(said).words.slice(0, 900) });
         return `commented on ${p.id}`;

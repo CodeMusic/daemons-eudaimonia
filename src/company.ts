@@ -229,7 +229,7 @@ export const NAVIGATOR_SCOPES = [
 export function company(accounts: Accounts, fields: Fields = new Fields()) {
   const holder = accounts.list().find((a) => a.kind === "person" && a.admin && !a.disabled) ?? null;
   return { fields: fields.view(), bands: fields.bands(),
-           navigator: { scope: "one", scopes: NAVIGATOR_SCOPES, holder: holder && { id: holder.id, name: holder.name } } };
+           navigator: { scope: "one", scopes: NAVIGATOR_SCOPES, holder: holder && { id: holder.id, name: holder.alias ?? holder.name } } };
 }
 
 // E-95 (CEREMONIES, docs/superpowers/specs/2026-12-13-ceremonies-design.md section 7): who reports to whom, for the 1:1s.

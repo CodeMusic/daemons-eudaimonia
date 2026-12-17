@@ -128,7 +128,7 @@ export class Social {
   private readonly now: () => number;
   private readonly nameOf: (who: Actor) => string | null;
   private readonly evidence: Evidence;
-  /** `names`: a daemon's own name (its species'), for its handle; a person's is their account's. `evidence`: what an
+  /** `names`: a daemon's own name (its species'), for its handle; a person's alias (E-128), else their account's. `evidence`: what an
    *  endorsement must stand on (worklife.ts); without it, none is taken */
   private readonly speciesOf: (who: Actor) => number | null;
   private readonly cap: () => number;
@@ -203,7 +203,7 @@ export class Social {
     const it = this.profileItem(who), had = str(it?.fields.at);
     if (had) return had;
     const taken = new Set(this.items("PROFILE").map((i) => str(i.fields.at)).filter(Boolean));
-    const own = isDaemon(who) ? this.nameOf(who) ?? who.slice(5) : who.slice(7);
+    const own = this.nameOf(who) ?? who.slice(isDaemon(who) ? 5 : 7);
     let h = handleFrom(own) || handleFrom(who.replace(/^\w+:/, "")) || "someone";
     if (taken.has(h) && isDaemon(who)) h = `${h}_${handleFrom(who.slice(5))}`.slice(0, 40);
     for (let n = 2; taken.has(h); n++) h = `${h.replace(/_\d+$/, "")}_${n}`;
@@ -212,6 +212,12 @@ export class Social {
       this.p.set(id, "at", h, { actor: who });
     });
     return h;
+  }
+  /** E-128: a person is called something else now: their @handle follows, where they have one */
+  rename(who: Actor, name: string) {
+    const it = this.profileItem(who), h = handleFrom(name);
+    if (!it || !str(it.fields.at) || !h || h === str(it.fields.at) || this.handles().has(h)) return;
+    this.p.set(it.id, "at", h, { actor: who });
   }
   /** who answers to each handle */
   handles(): Map<string, Actor> {

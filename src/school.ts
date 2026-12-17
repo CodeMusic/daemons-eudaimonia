@@ -62,7 +62,7 @@ const QUIZ = "MIDWAY QUIZ", EXAM = "FINAL EXAM";
 
 /** a learner: a person's account, or a DAEBOOK visitor (card C: the house course is open to both) */
 export type Learner = { who: string };
-const handleOf = (who: string) => `@${who.slice(who.indexOf(":") + 1)}`;
+const handleOf = (who: string, called?: (who: string) => string | null) => `@${called?.(who) ?? who.slice(who.indexOf(":") + 1)}`;
 type Drawn = { id: string; section: string; title: string; text: string; choices: string[] }[];
 type Marks = { mark: number; letter: string; passed: boolean; at: string; right: string[]; wrong: { id: string; answer: number }[] };
 
@@ -74,7 +74,9 @@ export class School {
   private readonly now: () => number;
   private readonly random: () => number;
   private readonly questions: Map<string, Question & { section: string }>;
-  constructor(p: Praxis, house: House, o: { now?: () => number; random?: () => number } = {}) {
+  private readonly called?: (who: string) => string | null;
+  constructor(p: Praxis, house: House, o: { now?: () => number; random?: () => number; /** E-128 */ called?: (who: string) => string | null } = {}) {
+    this.called = o.called;
     this.p = p; this.house = house; this.now = o.now ?? Date.now; this.random = o.random ?? Math.random;
     this.questions = new Map(house.paper.flatMap((s, i) => s.questions.map((q) => [`${i + 1}.${q.q}`, { ...q, section: s.section }] as const)));
   }
@@ -254,7 +256,7 @@ export class School {
   // ---- certificates ---------------------------------------------------------------------------------------------------
   private certs() { return this.p.items(this.certSpace().id, { kind: "cert", archived: false }); }
   private shownCert(it: Item) {
-    return { number: certNumber(it.number ?? 0), learner: handleOf(String(it.fields.learner)), course: String(it.fields.course),
+    return { number: certNumber(it.number ?? 0), learner: handleOf(String(it.fields.learner), this.called), course: String(it.fields.course),
              mark: Number(it.fields.mark), letter: String(it.fields.letter), teacher: String(it.fields.teacher), day: String(it.fields.day) };
   }
   certificateOf(l: Learner) {
@@ -268,7 +270,7 @@ export class School {
     const had = this.certs().find((x) => x.fields.learner === l.who && x.fields.course === course);
     if (had) return mark > Number(had.fields.mark) ? this.better(this.shownCert(had), mark) : this.shownCert(had);
     const id = this.p.make(this.certSpace().id, "cert", {
-      title: `${course}, ${handleOf(l.who)}`, learner: l.who, course, mark, letter: this.letter(mark),
+      title: `${course}, ${handleOf(l.who, this.called)}`, learner: l.who, course, mark, letter: this.letter(mark),
       teacher, day: new Date(this.now()).toISOString().slice(0, 10),
     }, { actor: "code" });
     return this.shownCert(this.p.item(id)!);
