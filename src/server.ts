@@ -7,11 +7,12 @@
 //   POST /api/signin  {name, password}                        POST /api/signout
 //   POST /api/password {old, new}                             POST /api/avatar  {avatar}
 //   GET  /api/accounts           (admin) every account        POST /api/accounts {name, kind, admin?, avatar?, level?}
+//   GET  /api/guest  POST /api/guest {on?, areas?, password?}   (admin) E-127: GUEST ACCESS, the shared read-only sign-in (guest.ts)
 //   POST /api/register {name, password}   E-78: someone asks for an account, and waits
 //   POST /api/accounts/waiting/<id> {do: approve, level} | {do: refuse}   (admin) E-78
 //   /fields/...                  E-78: FIELDS and D-MAIL, to the signed in, relayed from Fields' own server (fields.ts)
 //   GET  /fields/api/faces       COMMS: each lane's mood face at work, the site's own (fields.ts workFace)
-//   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar | level, avatar?, level?}
+//   POST /api/accounts/<id>      (admin) {action: reset | disable | enable | admin | member | avatar | level | remove, avatar?, level?}
 //   GET  /api/company            (admin) E-59, a stub: the Fields and the Navigator, read-only (company.ts)
 //   GET  /api/company/log        (admin, or a lane by its Redmine key) E-61, the company log (company_log.ts)
 //   POST /api/company/log {do}   a lane asks, as itself; a signed-in admin rules
@@ -168,6 +169,7 @@ import { chain, type May, placeOf, placeSaid, type Sends, sendTo } from "./routi
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
+import { Guest } from "./guest.ts";   // E-127
 import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, REFINEMENT, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
 import type { Latent } from "./latent.ts";   // E-102
@@ -254,6 +256,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-35: types and tenancies (null: no PRAXIS here) */
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
+                        guest?: Guest;   // E-127: GUEST ACCESS
                         sight?: Sight;   // E-80: who sees what is inside
                         /** THE ROUTE: writes a ticket's band, Field and lane on the ticket (routing.ts; null: no key to write with) */
                         route?: Pick<Sends, "put"> | null;
@@ -445,7 +448,7 @@ export function makeServer(o: Options): Server {
   const socialView = (me: string, url: URL) => {
     const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
     const lanes = laneCards();
-    const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled)
+    const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && a.level !== "guest")
       .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.name, daemon: a.avatar }));
     // E-125: a daemon with no lane now is still who wrote its posts
     const away = v.profiles.flatMap((p) => { const d = isAway(p.who) ? o.avatars.daemon(Number(p.who.slice(7))) : null;
@@ -488,6 +491,15 @@ export function makeServer(o: Options): Server {
   async function route(req: IncomingMessage, res: ServerResponse, addr: string, client: string) {
     const url = new URL(req.url ?? "/", "http://site");
     const path = url.pathname, method = req.method ?? "GET";
+
+    // E-127: a guest is a visitor but for what GUEST ACCESS opens, so their cookie is taken off everything else, before any
+    // route reads it. Without GUEST ACCESS on, a guest's session opens nothing.
+    const guest = !!o.accounts.who(cookie(req, COOKIE), null)?.account.guest;
+    if (guest) {
+      const asks = o.guest?.on ? o.guest.asks(method, path) : "visitor";
+      if (asks === "refused") throw new Refused("A guest looks, and changes nothing.", 403);
+      if (asks === "visitor") req.headers.cookie = without(req, COOKIE);
+    }
 
     // C-507: THE DOWNDRIFT STUDIO -- the hub's, served here to someone signed in, its calls to the hub relayed (downdrift.ts)
     const studioName = /^downdrift\./i.test(req.headers.host ?? "");
@@ -1034,7 +1046,8 @@ export function makeServer(o: Options): Server {
 
     if (path === "/api/me" && method === "GET")
       return json(res, { account: who ? shown(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count,
-                         fields: !!o.fieldsUrl, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}) });
+                         fields: !!o.fieldsUrl, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}),
+                         ...(guest && who ? { guest: o.guest?.areas ?? [] } : {}) });   // E-127: what is open to them
 
     if (path === "/api/play" || path.startsWith("/api/play/")) {
       if (!o.play) return notFound(res);
@@ -1356,7 +1369,7 @@ export function makeServer(o: Options): Server {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin gives an address.", 403);
       if (!o.addresses) throw new Refused("This site keeps no addresses.", 503);
       const person = String(body.person ?? "");
-      if (!o.accounts.list().some((a) => a.kind === "person" && a.name === person)) throw new Refused("No such member.", 404);
+      if (!o.accounts.list().some((a) => a.kind === "person" && a.level !== "guest" && a.name === person)) throw new Refused("No such member.", 404);
       const given = o.addresses.give(person, body.local ?? "", addressBook());
       log(`${addr} ${me.name} ${given ? `gave ${person} the address ${given}` : `took back ${person}'s address`}`);
       return json(res, { address: given });
@@ -1653,6 +1666,20 @@ export function makeServer(o: Options): Server {
       if (r.account.kind === "agent" && r.account.avatar != null) await toRedmine(r.account.name, r.account.avatar);
       return json(res, r, 201);
     }
+    if (path === "/api/guest" && (method === "GET" || method === "POST")) {   // E-127: GUEST ACCESS, an admin's
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.guest) throw new Refused("This site keeps no GUEST ACCESS.", 503);
+      if (method === "POST") {
+        const on = body.on === undefined ? o.guest.on : body.on;
+        if (typeof on !== "boolean") throw new Refused("on is true or false.");
+        const areas = body.areas === undefined ? undefined : Guest.areasOf(body.areas);
+        if (body.password !== undefined && typeof body.password !== "string") throw new Refused("A password is words.");
+        await o.accounts.setGuest(me, on, body.password);
+        o.guest.set({ on, areas, ...(body.password === undefined ? {} : { ownPassword: body.password !== "guest" }) });
+        log(`${addr} ${me.name} set GUEST ACCESS: ${on ? `on, to ${o.guest.areas.join(", ") || "nothing inside"}` : "off"}${body.password === undefined ? "" : ", with a new password"}`);
+      }
+      return json(res, o.guest.view());
+    }
     const waits = /^\/api\/accounts\/waiting\/([0-9a-f-]{36})$/.exec(path);   // E-78: an admin's yes, with a level, or no
     if (waits && method === "POST") {
       if (body.do === "refuse") { log(`${addr} ${me.name} refused ${o.accounts.refuse(me, waits[1])} an account`); return json(res, { ok: true }); }
@@ -1674,6 +1701,12 @@ export function makeServer(o: Options): Server {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
         if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);
         r = { account: a };
+      }
+      else if (action === "remove") {   // E-127: what they wrote on SOCIAL and did at the school goes with them, as when they delete it themselves
+        const a = o.accounts.remove(me, id), who = `person:${a.name}`;
+        if (a.kind === "person") { o.daebook?.forgetMember(who); o.social?.forget(who as `person:${string}`); o.school?.forget({ who }); }
+        log(`${addr} ${me.name} removed the account ${a.name}`);
+        return json(res, { removed: a.name });
       }
       else throw new Refused("No such action.");
       log(`${addr} ${me.name}: ${action} ${o.accounts.get(id)?.name}`);
@@ -1714,7 +1747,7 @@ export function makeServer(o: Options): Server {
     if (o.ceremonies && (path === "/api/ceremonies" || path.startsWith("/api/ceremonies/"))) {
       const cer = o.ceremonies, seen = o.seen?.of(me.id) ?? new Set<string>();
       const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
-      const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).map((r) => ({ ...r, fresh: !seen.has(r.id) }));
+      const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).map((r) => ({ ...r, ...(guest && "by" in r ? { by: caller(r.by) } : {}), fresh: !guest && !seen.has(r.id) }));
       if (path === "/api/ceremonies/seen" && method === "POST") {
         if (!o.seen) throw new Refused("Nothing is kept here.", 503);
         return json(res, { marked: o.seen.mark(me.id, body.ids) });
@@ -1907,7 +1940,7 @@ export function makeServer(o: Options): Server {
       if (last?.endsWith(".mp3")) { const p = cer.adhocAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const s = cer.adhoc(cycle, last);
       if (!s) return notFound(res);
-      return json(res, { adhoc: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+      return json(res, { adhoc: { ...s, ...(guest ? { by: caller(s.by), hands: (s.hands ?? []).map((h) => ({ ...h, by: caller(h.by) })) } : {}), seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
     }
     // E-96 to E-98: the 1:1s -- an admin's alone (they carry what HR keeps); live with a person, and asked for by hand
     if (o.ceremonies && path.startsWith("/api/oneone/")) {
@@ -2026,12 +2059,12 @@ export function makeServer(o: Options): Server {
       if (last?.endsWith(".mp3")) { const p = cer.parallaxAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.parallax(cycle, last);
       if (!one) return notFound(res);
-      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? me.name : lane), sprite: d?.id ?? null }; };
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? (me.admin ? me.name : "the Navigator") : lane), sprite: d?.id ?? null }; };
       const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
       return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
     }
     if (o.latent && (path === "/api/latent" || path === "/api/latent/call")) {   // E-102
-      if (path === "/api/latent" && (method === "GET" || method === "HEAD")) return json(res, o.latent.view());
+      if (path === "/api/latent" && (method === "GET" || method === "HEAD")) return json(res, guest ? unsigned(o.latent.view()) : o.latent.view());
       if (path !== "/api/latent/call" || method !== "POST") return notFound(res);
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       const v = o.latent.call(me.name, body.why);
@@ -2046,7 +2079,7 @@ export function makeServer(o: Options): Server {
     }
     // T-786: THE DIALS -- anyone signed in sees them, an admin (a person) turns one
     if (path === "/api/dials" && o.dials) {
-      if (method === "GET") return json(res, { dials: o.dials.view(heldBy(url)) });
+      if (method === "GET") { const dials = o.dials.view(heldBy(url)); return json(res, { dials: guest ? unsigned(dials) : dials }); }
       if (method === "POST") {
         if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
         const dials = o.dials.turn(body, me.name);
@@ -2137,6 +2170,18 @@ function cookie(req: IncomingMessage, name: string): string | null {
     if (k === name && v.length) { try { return decodeURIComponent(v.join("=")); } catch { return null; } }
   }
   return null;
+}
+
+/** E-127: for a guest, a record without who did it or why they said: the admin's sign-in name is not theirs to read */
+function unsigned<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v, (k, x) => (typeof x !== "string" ? x : k === "by" ? "an admin" : k === "why" ? "" : x)));
+}
+/** E-127: who called a meeting, for a guest: a lane by its name, a person without one */
+const caller = (by: unknown) => ((LANES as readonly unknown[]).includes(by) ? by : "a person here");
+
+/** a request's cookies, but for one */
+function without(req: IncomingMessage, name: string): string {
+  return (req.headers.cookie ?? "").split(";").filter((p) => p.trim().split("=")[0] !== name).join(";");
 }
 
 function setCookie(res: ServerResponse, token: string, limited: boolean, secure = "") {

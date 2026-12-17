@@ -31,14 +31,14 @@ export class Eudaimonia {
     return r.json();
   }
 
-  /** whose cookie this is, or null: a person, with a password already changed from the first. A HOST is a visitor here. */
+  /** whose cookie this is, or null: a person, with a password already changed from the first. A HOST or a guest (E-127) is a visitor here. */
   async who(cookie: string | null): Promise<Account | null> {
     if (!cookie) return null;
     const r = await this.raw("/api/me", cookie);
     if (isText(cookie) && r.status === 401) return null;
     if (!r.ok) throw new Unreachable(`EUDAIMONIA answered ${r.status}.`);
     const j = (await r.json()) as any;
-    return j.account && !j.limited && j.account.kind === "person" && j.account.level !== "host" && !j.account.host ? j.account : null;
+    return j.account && !j.limited && j.account.kind === "person" && j.account.level !== "host" && j.account.level !== "guest" && !j.account.host ? j.account : null;
   }
 
   /** every lane with a daemon, in its Field. Only an admin may read the Fields; anyone else sees one group. */

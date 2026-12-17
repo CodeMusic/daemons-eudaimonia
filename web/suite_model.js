@@ -7,7 +7,7 @@ const RANK = { anyone: 0, member: 1, admin: 2 };
 /** how far a viewer reaches: 0 anyone, 1 a member (signed in, not limited), 2 the admin */
 export function rankOf(me) {
   const a = me?.account;
-  if (!a || me.limited) return 0;
+  if (!a || me.limited || a.level === "guest") return 0;   // E-127
   return a.admin ? 2 : 1;
 }
 

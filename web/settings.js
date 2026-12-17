@@ -143,12 +143,41 @@ async function drawMetronome() {
   all.hidden = false;
 }
 
+/** E-127: GUEST ACCESS -- an admin's, kept on the site (guest.ts) */
+async function drawGuest(said = "") {
+  const all = $("settings-guest-section"), box = $("settings-guest");
+  const me = whoami();
+  if (!me?.admin || me.kind !== "person") { all.hidden = true; return; }
+  let v;
+  try { v = await api("GET", "/api/guest"); } catch { all.hidden = true; return; }
+  const err = el("p", { class: "error", role: "alert" }), done = el("p", { class: "dim small", role: "status" }, said);
+  const send = async (body, words) => {
+    err.textContent = "";
+    try { await api("POST", "/api/guest", body); await drawGuest(words); } catch (e) { await drawGuest(); box.querySelector(".error").textContent = e.message; }
+  };
+  const pw = el("input", { type: "text", minlength: "5", maxlength: "100", required: true, autocomplete: "off", autocapitalize: "none", spellcheck: "false" });
+  box.replaceChildren(
+    el("label", { class: "check" }, el("input", { type: "checkbox", checked: v.on, onchange: (e) => send({ on: e.target.checked }, e.target.checked ? "Guests can sign in now." : "Off: every guest is signed out.") }), " Guests may sign in"),
+    el("p", {}, "Name ", el("b", {}, v.name), ", password ", v.firstPassword ? el("b", {}, "guest") : "the one you set", "."),
+    el("form", { class: "guest-password", onsubmit: (e) => { e.preventDefault(); send({ password: pw.value }, "The new password is set. Guests signed in with the old one are signed out."); } },
+      el("label", {}, "A new password ", pw), el("button", {}, "SET IT")),
+    el("p", { class: "dim" }, "What a guest sees, beside what any visitor does:"),
+    el("div", { class: "choices" }, v.areas.map((a) => el("label", { class: "play-way" },
+      el("input", { type: "checkbox", checked: a.on, onchange: (e) => send({ areas: v.areas.filter((x) => (x.id === a.id ? e.target.checked : x.on)).map((x) => x.id) }) }),
+      el("span", {}, el("b", {}, a.name), el("small", { class: "dim" }, a.line))))),
+    el("p", { class: "dim small" }, "Never open to a guest: 1:1s, D-MAIL, FIELDS, the WORKSPACE's files, accounts, private spaces, and what the daemons have in mind."),
+    done, err);
+  all.hidden = false;
+}
+
 export async function openSettings(section) {
+  const guest = drawGuest();
   void drawMetronome();
   drawEgg();
   void drawFrm();
   $("settings").showModal();
   await drawTowns();
+  await guest;
   if (section) $(`settings-${section}`)?.closest("section")?.scrollIntoView({ block: "start" });
 }
 $("settings-open").addEventListener("click", () => openSettings());
