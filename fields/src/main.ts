@@ -21,7 +21,7 @@ const hub = existsSync(envFile) ? hubEnv(readFileSync(envFile, "utf8")) : null;
 const log = (l: string) => console.log("fields: " + l);
 if (!hub) log("no key to the hub (FIELDS_HUB_URL and FIELDS_HUB_KEY in ~/.fields.env): the daemons cannot answer yet");
 const store = new Store(join(data, "fields.db")), eud = new Eudaimonia(url), engine = new Engine(store, eud, hubSay(hub));
-// real email (T-793) goes only with FIELDS_EMAIL=on, from Rover's inbox (the companion's seer/hermes/plugin/mail_setup.py)
+// real email (T-793) goes only with FIELDS_EMAIL=on, from Rover's inbox (daemons-hermes plugin/mail_setup.py)
 const letters = new Letters(join(data, "fields.db")), emailOn = process.env.FIELDS_EMAIL === "on", dmail = new DMail(letters, laneOf(url), emailOn);
 if (emailOn) postman(letters, log);
 makeServer({ store, eud, engine, dmail, web: join(ROOT, "web"), signIn: Number(new URL(url).port || 80), log }).listen(port, () => log(`http://localhost:${port}/`));

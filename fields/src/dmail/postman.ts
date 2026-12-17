@@ -1,5 +1,5 @@
 // The postman (T-793): what D-Mail emails, carried. postman.py does the mail, with the mail code Rover's own email has
-// (the companion's seer/hermes), and keeps nothing; this says what goes, and takes in what came.
+// (daemons-hermes), and keeps nothing; this says what goes, and takes in what came.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import type { Incoming, Letters } from "./letters.ts";
