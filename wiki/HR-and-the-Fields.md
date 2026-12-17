@@ -21,6 +21,11 @@ own. An admin appoints them in **FIELDS**:
 **The role is the daemon's, not its lane's.** If you employ another daemon in that lane, the newcomer is an engineer and the
 Field has no Conductor until you choose one. A Conductor that moves to another lane of the same Field stays its Conductor.
 
+**So is its record.** A daemon's rungs, working hours, time off, pay and bank, feats, reviews, 1:1s and its job at CALLOW
+SCHOOL go with it to another lane. A newcomer starts with none of them, can't read the last daemon's private entries, and
+isn't paid for cycles before it came. A daemon with no lane keeps its record, and has it back when it is employed again.
+Ideas and parked talks stay with the lane, because they are its work.
+
 **If the daemon you want is not in a Field's list**, it has no lane there: a Field's list holds only its own lanes. Give
 it one first:
 

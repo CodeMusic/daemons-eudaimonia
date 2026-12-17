@@ -452,6 +452,7 @@ setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
 useFields(fields);   // THE ORG as kept: which Field a lane is in, for the company log and the commons
 companyLog.nameConductors();   // E-123: by the Fields as kept, so after them
+companyLog.nameRecords();   // E-124
 const route = aw ? new Sends(aw.url, aw.key, { as: aw.as }) : null;   // THE ROUTE: a ticket's band, Field and lane, written on it
 // DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
 const experiment: ExperimentSource = {

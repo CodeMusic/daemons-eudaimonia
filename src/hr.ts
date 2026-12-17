@@ -54,6 +54,7 @@ const FEED_MOST = 60;
 
 /** what anyone may read of one entry, or null: good news only. A rung refused, suspended or taken back is between the daemon and the user. */
 function told(e: Entry): Feed[] {
+  if (/^daemon:/.test(str(e.fields.lane))) return [];   // E-124: its daemon has no lane now
   const lane = str(e.fields.lane), when = (to: string) => e.history.filter((h) => h.to === to).map((h) => h.at);
   if (e.kind === "RUNG") {
     // granted as it was made has no step of its own
