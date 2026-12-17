@@ -8,9 +8,11 @@ if (r && (!r.account || r.limited)) location.replace(r.account ? "/dashboard" : 
 const me = r?.account;
 $("home-name").textContent = me?.name ?? "";
 // as THE DASHBOARD's own tabs (app.js, E-78)
-const fields = !!(me && r.fields && me.level !== "host" && me.kind === "person");
+const fields = !!(me && r.fields && me.level !== "host" && me.level !== "guest" && me.kind === "person");
 $("home-fields").hidden = !fields;
 $("home-dmail").hidden = !(fields && me.admin);
+$("home-workspace").hidden = me?.level === "guest";   // E-127
+$("home-dials").hidden = me?.level === "guest" && !r.guest?.includes("dials");
 $("frame").hidden = !me || r.limited;
 $("home-signout").addEventListener("click", async () => { await api("POST", "/api/signout"); location.replace("/"); });
 

@@ -3,7 +3,7 @@
 // each Field's health and the cycle's LINER NOTES with where each line goes. Fields are compared; lanes are never ranked,
 // so no lane appears here at all except where a LINER NOTES line names it. Every word DRAFT.
 import { $, api, el } from "./ui.js";
-import { whoami } from "./app.js";
+import { opens } from "./app.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 /** T-875: the Fields the numbers were counted for, whatever they are called now */
@@ -215,7 +215,7 @@ $("tab-resonance").addEventListener("click", () => { if (!isMine()) location.has
 for (const [, tab] of OTHERS) $(tab).addEventListener("click", () => turn(false));
 addEventListener("hashchange", () => { if (isMine()) turn(true); else if (here()) turn(false); });
 document.addEventListener("me", () => {
-  const me = whoami(), inside = !!me && me.level !== "host";
+  const inside = opens("resonance");
   $("tab-resonance").hidden = !inside;
   if (inside && isMine()) turn(true);
   else if (!inside && here()) { turn(false); $("dashboard").hidden = false; $("tab-dashboard").setAttribute("aria-pressed", "true"); }

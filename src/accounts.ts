@@ -33,6 +33,7 @@ export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
   host?: boolean;             // E-66: a HOST, who may start a session at /play and is a visitor everywhere else (server.ts)
   observer?: boolean;         // E-78: an OBSERVER, who looks and changes nothing (server.ts)
+  guest?: boolean;            // E-127: GUEST ACCESS's one shared sign-in (guest.ts)
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
@@ -50,16 +51,16 @@ type Waiting = { id: string; name: string; password?: Hashed; key?: Account["key
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000, LIMITED_MS = 15 * 60 * 1000, EGG_PASS_MS = 30 * 24 * 60 * 60 * 1000;
 export const EGG_LEAST = 6;
 export const NAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
-export const PASSWORD_LEAST = 10;
+export const PASSWORD_LEAST = 10, GUEST_LEAST = 5;
 /** E-78: a person's level. HOST (E-66) is the admin's to give to someone who has an account. */
 export const LEVELS = ["admin", "contributor", "observer", "host"] as const, APPROVED_AS = ["admin", "contributor", "observer"] as const;
-export type Level = (typeof LEVELS)[number];
-export const levelOf = (a: Account): Level | null => (a.kind === "agent" ? null : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
-const WORK_MOST = 8, SESSIONS_MOST = 20;
+export type Level = (typeof LEVELS)[number] | "guest";   // a guest's is never given: SETTINGS makes the one there is
+export const levelOf = (a: Account): Level | null => (a.kind === "agent" ? null : a.guest ? "guest" : a.admin ? "admin" : a.host ? "host" : a.observer ? "observer" : "contributor");
+const WORK_MOST = 8, SESSIONS_MOST = 20, GUESTS_MOST = 500, GUEST_MS = 24 * 60 * 60 * 1000;
 const RELAY_MS = 60 * 60_000, RELAY_SLACK_MS = 5 * 60_000;   // stage 6.2: a COMMS relay cookie lives an hour, renewed with five minutes to spare
 export const WAITING_MOST = 20, WAITING_MS = 30 * 24 * 60 * 60 * 1000;
 // names nobody registers: the lanes', which are their daemons', and those that would read as the house's own
-const OURS = new Set(["admin", "user", "you", "rover", "eudaimonia", "fields", "navigator", "claude", "system"]);
+const OURS = new Set(["admin", "guest", "user", "you", "rover", "eudaimonia", "fields", "navigator", "claude", "system"]);
 const kept = (name: string) => OURS.has(name) || (LANES as readonly string[]).includes(name);   // asked late: redmine.ts imports this file
 
 export class Refused extends Error {
@@ -144,6 +145,7 @@ export class Accounts {
     const r = await this.signIn(name, password, home);
     const a = this.byName(String(name || ""))!;
     this.data.sessions = this.data.sessions.filter((s) => s.hash !== sha(r.session));   // the site's own session is not the app's
+    if (a.guest) { this.save(); throw new Refused("A guest looks round the site, not the apps.", 403); }
     if (r.account.mustChange || a.firstPassword) { this.save(); throw new Refused("Change this account's password on the site first.", 403); }
     const t = token(APP_TOKEN), own = this.data.sessions.filter((s) => s.account === a.id && s.app === app);
     const old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
@@ -255,6 +257,7 @@ export class Accounts {
   /** A person changes their own password; every other session of theirs ends, and this one is no longer limited. */
   async changePassword(a: Account, old: string, next: string) {
     if (a.kind !== "person" || !a.password) throw new Refused("An agent has a key, not a password.");
+    if (a.guest) throw new Refused("The guest's password is an admin's to set, in SETTINGS.", 403);
     if (!(await this.check(old, a.password))) throw new Refused("The present password is not that.", 401);
     this.strong(next, a.name);
     if (await this.check(next, a.password)) throw new Refused("Choose a new password, not the same one.");
@@ -328,7 +331,7 @@ export class Accounts {
   }
   setLevel(by: Account, id: string, level: unknown) {
     this.mustBeAdmin(by);
-    const a = this.mustGet(id);
+    const a = this.mustChangeable(id);
     if (a.kind === "agent") throw new Refused("An agent has no level.");
     if (a.kind === "daemon" && level !== "contributor" && level !== "observer") throw new Refused("A daemon is a contributor or an observer.");
     if (!(LEVELS as readonly unknown[]).includes(level)) throw new Refused("A level is admin, contributor, observer or host.");
@@ -344,7 +347,7 @@ export class Accounts {
   /** A new one-time password for a person, or a new key for an agent; the old one stops working. */
   async reset(by: Account, id: string) {
     this.mustBeAdmin(by);
-    const a = this.mustGet(id);
+    const a = this.mustChangeable(id);
     const secret = await this.renew(a);
     this.data.sessions = this.data.sessions.filter((s) => s.account !== a.id);
     this.save();
@@ -367,7 +370,7 @@ export class Accounts {
 
   setDisabled(by: Account, id: string, disabled: boolean) {
     this.mustBeAdmin(by);
-    const a = this.mustGet(id);
+    const a = this.mustChangeable(id);
     if (a.id === by.id) throw new Refused("You can't close your own account.");
     if (disabled && a.admin && this.data.accounts.filter((x) => x.admin && !x.disabled).length === 1)
       throw new Refused("There must always be an admin.");
@@ -379,7 +382,7 @@ export class Accounts {
 
   setAdmin(by: Account, id: string, admin: boolean) {
     this.mustBeAdmin(by);
-    const a = this.mustGet(id);
+    const a = this.mustChangeable(id);
     if (a.kind !== "person") throw new Refused("An agent is never an admin.");
     if (!admin && a.admin && this.data.accounts.filter((x) => x.admin && !x.disabled).length === 1)
       throw new Refused("There must always be an admin.");
@@ -392,7 +395,7 @@ export class Accounts {
   /** E-66: a HOST is a person who may start a session at /play, and sees only what a visitor sees of the rest. */
   setHost(by: Account, id: string, host: boolean) {
     this.mustBeAdmin(by);
-    const a = this.mustGet(id);
+    const a = this.mustChangeable(id);
     if (a.kind !== "person") throw new Refused("An agent does not host.");
     if (host && a.admin) throw new Refused("An admin may start a session already.");
     if (host) { a.host = true; delete a.observer; } else delete a.host;
@@ -414,6 +417,35 @@ export class Accounts {
     this.data.accounts.push(made);
     this.save();
     return "made";
+  }
+
+  /** E-127: GUEST ACCESS on or off, and its password when one is given. Off, or a new password, ends every guest's session. */
+  async setGuest(by: Account, on: boolean, password?: string) {
+    this.mustBeAdmin(by);
+    if (password !== undefined && (password.length < GUEST_LEAST || password.length > 100)) throw new Refused(`The guest's password is ${GUEST_LEAST} to 100 characters.`);
+    let a = this.byName("guest");
+    if (a && !a.guest) throw new Refused("Somebody's own account is called guest, so GUEST ACCESS can't be.", 409);
+    if (!a && !on && password === undefined) return;
+    const hashed = password !== undefined || !a ? await this.hash(password ?? "guest") : null;
+    a = this.byName("guest");   // made meanwhile
+    if (!a) this.data.accounts.push(a = { id: randomUUID(), name: "guest", kind: "person", admin: false, guest: true, avatar: null, made: this.iso(), madeBy: by.id });
+    if (hashed) a.password = hashed;
+    a.disabled = !on;
+    const ended = a.id;
+    if (!on || hashed) this.data.sessions = this.data.sessions.filter((s) => s.account !== ended);
+    this.save();
+  }
+
+  /** E-127: an account gone for good, and its name free again. Only one already closed, so never by one click. */
+  remove(by: Account, id: string) {
+    this.mustBeAdmin(by);
+    const a = this.mustChangeable(id);
+    if (a.kind === "agent") throw new Refused("A lane's account stays: close it instead.");
+    if (!a.disabled) throw new Refused("Close the account first.", 409);
+    this.data.sessions = this.data.sessions.filter((s) => s.account !== a.id);
+    this.data.accounts = this.data.accounts.filter((x) => x.id !== a.id);
+    this.save();
+    return shown(a);
   }
 
   adminAvatar(by: Account, id: string, species: number | null) {
@@ -497,10 +529,10 @@ export class Accounts {
   }
 
   private session(a: Account, limited: boolean) {
-    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id && !s.relay), old = new Set(own.slice(0, Math.max(0, own.length + 1 - SESSIONS_MOST)));
+    const t = token(), own = this.data.sessions.filter((s) => s.account === a.id && !s.relay), old = new Set(own.slice(0, Math.max(0, own.length + 1 - (a.guest ? GUESTS_MOST : SESSIONS_MOST))));
     if (old.size) this.data.sessions = this.data.sessions.filter((s) => !old.has(s));   // the oldest go
     this.data.sessions.push({ hash: sha(t), account: a.id, limited,
-                              until: new Date(this.now() + (limited ? LIMITED_MS : SESSION_MS)).toISOString() });
+                              until: new Date(this.now() + (limited ? LIMITED_MS : a.guest ? GUEST_MS : SESSION_MS)).toISOString() });
     this.seen(a, true);
     this.save();
     return t;
@@ -532,6 +564,8 @@ export class Accounts {
     if (!w) throw new Refused("Nobody is waiting by that name now.", 404);
     return w;
   }
+  /** E-127: the guest is SETTINGS' alone: nothing here makes it more than a guest */
+  private mustChangeable(id: string) { const a = this.mustGet(id); if (a.guest) throw new Refused("The guest is set in SETTINGS, under GUEST ACCESS.", 409); return a; }
   private mustGet(id: string) { const a = this.get(id); if (!a) throw new Refused("No such account.", 404); return a; }
   private iso() { return new Date(this.now()).toISOString(); }
 

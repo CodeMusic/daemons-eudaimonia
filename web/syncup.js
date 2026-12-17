@@ -42,7 +42,7 @@ export function player(box, s, ids, back) {
   const table = el("div", { class: "table-ring", role: "list", "aria-label": "The seats, clockwise" });
   const sub = el("p", { class: "subtitle", "aria-live": "polite" }, "Press PLAY.");
   const play = el("button", { class: "chip" }, "PLAY");
-  const hand = el("button", { class: "chip", disabled: true, title: "Ask the daemon speaking about its report" }, "✋ RAISE HAND");
+  const hand = el("button", { class: "chip hand-up", disabled: true, title: "Ask the daemon speaking about its report" }, "✋ RAISE HAND");
   const queue = el("ol", { class: "queue" });
   const ask = el("form", { class: "ask-hand", hidden: true });
   const q = el("input", { type: "text", maxlength: "600", placeholder: "Your question", "aria-label": "Your question" });

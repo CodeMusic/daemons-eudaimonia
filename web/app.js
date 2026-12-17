@@ -3,9 +3,11 @@
 // EGG is egg.js's, THE DASHBOARD dashboard.js's (it asks this file who is here, and borrows the daemon picker).
 import { $, api, el } from "./ui.js";
 const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"];
-let me = null, limited = false, groups = null;
+let me = null, limited = false, groups = null, areas = null;
 /** Who is signed in (dashboard.js): their account as the page sees it, or null. */
 export const whoami = () => me;
+/** E-127: whether a part of the site is open to whoever is here: a guest has only the areas an admin ticked */
+export const opens = (area) => !!me && !limited && me.level !== "host" && (me.level !== "guest" || !!areas?.includes(area));
 
 const sprite = (id, size = 40) => (id == null ? el("span", { class: "blank", "aria-hidden": "true" })
   : el("img", { src: `/sprite/${id}.png`, width: size, height: size, alt: "", loading: "lazy" }));
@@ -24,9 +26,12 @@ async function busy(form, fn) {
 
 async function refresh() {
   const r = await api("GET", "/api/me");
-  me = r.account; limited = r.limited;
+  me = r.account; limited = r.limited; areas = r.guest ?? null;
+  const guest = me?.level === "guest";
+  document.body.classList.toggle("guest", guest);
+  $("account-item").hidden = guest;
   $("signin-open").hidden = !!me;
-  const inside = me && !limited && me.level !== "host";   // E-78
+  const inside = me && !limited && me.level !== "host" && !guest;   // E-78
   $("tab-fields").hidden = !(inside && r.fields && me.kind === "person"); $("tab-dmail").hidden = !(inside && r.fields && me.admin);
   $("admin-item").textContent = r.waiting ? `ACCOUNTS (${r.waiting} WAITING)` : "ACCOUNTS";
   $("me-open").classList.toggle("asked", !!r.waiting);
@@ -194,9 +199,11 @@ async function drawAccounts() {
       } catch (e) { alert(e.message); }
     };
     const tags = [a.admin && el("span", { class: "tag" }, "ADMIN"), a.level === "observer" && el("span", { class: "tag" }, "OBSERVER"), a.level === "contributor" && el("span", { class: "tag" }, "CONTRIBUTOR"), a.mustChange && el("span", { class: "tag warn" }, "PASSWORD TO CHANGE"),
-                  a.host && el("span", { class: "tag" }, "HOST"), a.disabled && el("span", { class: "tag off" }, "CLOSED"), a.id === me.id && el("span", { class: "tag" }, "YOU")];
+                  a.host && el("span", { class: "tag" }, "HOST"), a.level === "guest" && el("span", { class: "tag" }, "GUEST"), a.disabled && el("span", { class: "tag off" }, "CLOSED"), a.id === me.id && el("span", { class: "tag" }, "YOU")];
     const line = [daemonName(a.avatar) ?? "no daemon", a.kind !== "person" && a.key ? `key ${a.key}…` : null, `seen ${when(a.seen)}`]
       .filter(Boolean).join(" · ");
+    if (a.level === "guest") return el("li", { class: "row" }, sprite(null), el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, `looks round, changes nothing · seen ${when(a.seen)}`)),
+      el("button", { onclick: () => { $("admin").close(); document.dispatchEvent(new CustomEvent("open-settings", { detail: "guest" })); } }, "GUEST ACCESS"));
     return el("li", { class: "row" }, sprite(a.avatar),
       el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, line)),
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
@@ -206,7 +213,8 @@ async function drawAccounts() {
         if (level !== "admin" || confirm(`Make ${a.name} an admin? An admin can do everything you can.`)) await act("level", { level })();
         await drawAccounts();   // as it now stands, whether or not it changed
       } }, a.level, a.kind === "daemon" ? LEVELS.slice(1, 3) : LEVELS),
-      a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"));
+      a.id !== me.id && el("button", { onclick: act(a.disabled ? "enable" : "disable") }, a.disabled ? "OPEN" : "CLOSE"),
+      a.disabled && a.kind !== "agent" && a.id !== me.id && el("button", { onclick: () => confirm(`Remove ${a.name} for good? Their sign-in goes, and what they wrote on SOCIAL and did at the school. This can't be undone.`) && act("remove")() }, "REMOVE"));
   };
   $("asking-section").hidden = !waiting?.length;
   $("asking").replaceChildren(...(waiting ?? []).map(asking), ...((waiting?.length ?? 0) > 2 ? [el("li", {}, el("button", { onclick: async () => {

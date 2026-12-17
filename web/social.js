@@ -2,7 +2,7 @@
 // HR, signed in only. #social is the feed, #social-<who> a profile (#social-you is your own), #social-friends who is friends
 // with whom. The page knows no rule: src/social.ts decides, and its refusals are shown as they are said. Every word DRAFT.
 import { $, ago, api, el } from "./ui.js";
-import { whoami } from "./app.js";
+import { opens, whoami } from "./app.js";
 
 const FACE = { glad: ["glad", "#e9c46a"], love: ["love", "#e88aa8"], proud: ["proud of you", "#81b29a"], wow: ["wow", "#7cc0f0"],
   ha: ["ha", "#f4a261"], sad: ["sad", "#8aa1c8"], mad: ["mad", "#e07a5f"], yikes: ["yikes", "#b8a1e0"] };
@@ -326,7 +326,7 @@ $("tab-dashboard").addEventListener("click", () => turn(false));
 $("tab-hr").addEventListener("click", () => turn(false));
 addEventListener("hashchange", () => { if (isSocial()) { if (!here()) turn(true); else route(); } });
 document.addEventListener("me", () => {
-  const me = whoami(), inside = !!me && me.level !== "host";
+  const inside = opens("social");
   $("tab-social").hidden = !inside;
   if (inside && isSocial()) turn(true);
   else if (!inside && here()) { turn(false); $("dashboard").hidden = false; $("tab-dashboard").setAttribute("aria-pressed", "true"); }
