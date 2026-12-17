@@ -18,6 +18,9 @@ own. An admin appoints them in **FIELDS**:
 1. Choose a daemon in the list under the Field, or under **EVERY FIELD** for the Cadence Conductor.
 2. Press **APPOINT**. If someone holds the place already, they lose it. Choose **nobody** to leave it empty.
 
+**The role is the daemon's, not its lane's.** If you employ another daemon in that lane, the newcomer is an engineer and the
+Field has no Conductor until you choose one. A Conductor that moves to another lane of the same Field stays its Conductor.
+
 **If the daemon you want is not in a Field's list**, it has no lane there: a Field's list holds only its own lanes. Give
 it one first:
 

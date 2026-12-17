@@ -425,6 +425,8 @@ export function makeServer(o: Options): Server {
         ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, session: n.session || null, presence: null }; })] })) })),
       workers: o.fields!.workers(), providers: o.fields!.providers() };
   };
+  // E-123: each lane's daemon by name, for whatever says who leads or reports
+  const daemonNames = () => Object.fromEntries([...o.accounts.agents()].flatMap(([l, id]) => { const n = id == null ? null : o.avatars.daemon(id)?.name; return n ? [[l, n]] : []; }));
   // THE ROUTE reads the org as it stands, and who conducts each Field
   const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view() },
     conductorOf: (f: { lanes: string[] }) => f.lanes.find((l) => o.companyLog?.role(l) === "resolution-conductor") ?? null });
@@ -667,7 +669,7 @@ export function makeServer(o: Options): Server {
       if (!(await o.laneOf?.(String(req.headers["x-redmine-key"] ?? "")))) throw new Refused("That key is no lane's.", 403);
       const { org, conductorOf } = routeNow();
       return json(res, { company: "MANIFOLD", bands: org.bands.map((b) => ({ id: b.id, name: b.name })),
-                         fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f) })),
+                         fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f) })), daemons: daemonNames(),
                          workers: Object.fromEntries(org.fields.flatMap((f) => f.lanes).map((l) => [l, o.fields!.note(l).worker])) });   // E-121: THE METRONOME wakes only "claude"
     }
     // THE ROUTE (routing.ts), for a lane by its key: GET, a Field's Resolution Conductor, what waits at its Field;
@@ -707,7 +709,7 @@ export function makeServer(o: Options): Server {
     }
     // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
     const logAt = path === "/api/company/log" || path === "/api/company/available" || path === "/api/company/lines";   // E-95: lines, for tools/oneone.py
-    const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence()) });
+    const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence()), names: daemonNames() });
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
                                         ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap, wakes: o.hours.view().wakes } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
@@ -1622,7 +1624,7 @@ export function makeServer(o: Options): Server {
       // a Field's Resolution Conductor keeps its Field: its role is given away before it moves
       if (body.do === "lane-move" && o.companyLog && (LANES as readonly string[]).includes(String(body.lane)) && o.companyLog.role(String(body.lane)) === "resolution-conductor"
           && !o.fields.view().find((f) => f.id === body.field)?.lanes.includes(String(body.lane)))
-        throw new Refused("That lane is its Field's Resolution Conductor: give the role to another lane first.", 409);
+        throw new Refused(`${daemonNames()[String(body.lane)] ?? "The daemon in that lane"} is its Field's Resolution Conductor: give the role to another daemon first.`, 409);
       const fields = o.fields.act(body);
       log(`${addr} ${me.name} changed the org: ${body.do} ${String(body.band ?? body.field ?? body.lane ?? body.name ?? "")}`);
       return json(res, { fields, bands: o.fields.bands(), org: orgNow() });

@@ -23,7 +23,7 @@ test("the two employers, and a row that names none is MANIFOLD's", () => {
   assert.equal(employerOf({ employer: "callow" }), "callow");
   assert.equal(employerOf({ employer: "nonsense" }), "manifold");
   assert.deepEqual(px.checkForm(FORM), []);
-  assert.equal(FORM.version, 7);
+  assert.equal(FORM.version, 8);
 });
 
 test("a log written under form 4 still reads: its roles and pay are MANIFOLD's", () => {
@@ -38,7 +38,7 @@ test("a log written under form 4 still reads: its roles and pay are MANIFOLD's",
   const c = new CompanyLog(p);
   assert.equal(c.role("game"), "resolution-conductor");
   assert.deepEqual(c.paidBy("game"), { manifold: 40, callow: 0 });
-  assert.equal(p.space(s)!.form!.version, 7, "the space took form 7");
+  assert.equal(p.space(s)!.form!.version, 8, "the space took form 8");
 });
 
 test("a lane takes a second job at the school; its role at MANIFOLD is untouched", () => {

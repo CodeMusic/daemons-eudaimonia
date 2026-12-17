@@ -66,6 +66,37 @@ test("nothing that merges or publishes before the locks; one rung at a time, and
   assert.throws(() => open.requestRung("game", "release", "x"), /not on this daemon's ladder/);
 });
 
+test("a Conductor is the daemon, not its lane: the role goes with it, and never to whoever is employed after it (E-123)", () => {
+  const seats: Record<string, number | null> = { game: 1, story: 2, audio: 3, app: 4 }, p = praxis();
+  const c = new CompanyLog(p, { daemonOf: (l) => seats[l] ?? null }), who = () => ["game", "story", "audio", "app"].filter((l) => c.role(l) === "resolution-conductor");
+  assert.throws(() => c.setRole(U, "art", "resolution-conductor"), /employ one in that lane first/);
+  c.setRole(U, "game", "resolution-conductor");
+  seats.game = 9;
+  assert.deepEqual(who(), [], "another daemon in the seat is an engineer");
+  seats.story = 1;
+  assert.deepEqual(who(), ["story"], "the Conductor in another seat of its Field still conducts");
+  seats.story = 2; seats.app = 1;
+  assert.deepEqual(who(), [], "in another Field it conducts nothing");
+  c.setRole(U, "audio", "resolution-conductor");
+  seats.app = 4; seats.game = 1;
+  assert.deepEqual(who(), ["audio"], "back in its seat, it has been replaced");
+  seats.audio = 9; seats.story = 3;
+  c.setRole(U, "story", "engineer");
+  assert.deepEqual(who(), [], "the role is taken where the daemon sits now");
+});
+
+test("a Conductor appointed as a lane becomes the daemon employed in it, once (E-123)", () => {
+  const seats: Record<string, number | null> = { game: 1 }, p = praxis();
+  new CompanyLog(p).setRole(U, "game", "resolution-conductor");
+  const c = new CompanyLog(p, { daemonOf: (l) => seats[l] ?? null });
+  c.nameConductors(); c.nameConductors();
+  assert.equal(c.role("game"), "resolution-conductor");
+  seats.game = 2;
+  assert.equal(c.role("game"), "engineer");
+  c.nameConductors();
+  assert.equal(c.role("game"), "engineer", "and never whoever came after");
+});
+
 test("a Field has one Resolution Conductor, and losing the role loses its rungs", () => {
   const c = fresh();
   assert.equal(c.role("game"), "engineer");

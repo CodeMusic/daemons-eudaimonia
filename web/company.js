@@ -94,7 +94,7 @@ function orgBox(org, redraw) {
         await api("POST", "/api/company/log", conductor.value ? { do: "role", lane: conductor.value, role: "resolution-conductor" } : { do: "role", lane: now.lane, role: "engineer" });
         await readRoute(); redraw((await api("GET", "/api/company")).org);
       } catch (x) { said.textContent = x.message; conductor.value = now?.lane ?? ""; }
-    } }, el("option", { value: "", selected: !now }, "nobody yet"), leads.map((l) => el("option", { value: l.lane, selected: l === now }, l.daemonName ? `${l.daemonName} (${l.lane})` : l.lane)));
+    } }, el("option", { value: "", selected: !now }, "nobody yet"), leads.map((l) => el("option", { value: l.lane, selected: l === now, disabled: !l.daemonName && l !== now }, l.daemonName ? `${l.daemonName} (${l.lane})` : `${l.lane}, no daemon yet`)));
     return [el("p", { class: "dim" }, field.about || "No description yet"),
       leads.length ? el("p", {}, el("label", {}, "Resolution Conductor ", conductor)) : null,
       field.lanes.length ? el("ul", { class: "accounts" }, field.lanes.map((l) => el("li", { class: "row" }, face(l, 32),
@@ -134,6 +134,7 @@ function orgBox(org, redraw) {
         l.harness && el("a", { href: `/dashboard#lane=${l.lane}`, target: "_blank", rel: "noopener" }, "Its lane \u2197"), l.session && el("a", { href: l.session, target: "_blank", rel: "noopener" }, "Its session \u2197"),
         l.account && el("button", { onclick: () => pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} LANE`, l.daemon, async (id) => {
           await api("POST", `/api/accounts/${l.account}`, { action: "avatar", avatar: id }); redraw((await api("GET", "/api/company")).org); }) }, l.daemon != null ? "CHANGE ITS DAEMON" : "EMPLOY A DAEMON")),
+      l.role === "resolution-conductor" && el("p", { class: "dim" }, `${who(l)} conducts ${field.name}. The role is the daemon's: employ another here and ${field.name} has no Conductor until one is chosen.`),
       el("form", { class: "field-form org-seat", onsubmit: save }, el("label", {}, "Its name ", title), el("label", {}, "Its role ", duty), el("label", {}, "What it works on ", about),
         el("label", {}, "Its Field ", home), el("label", {}, "Worked by ", works), note, el("label", {}, "Its session's link, when the session has not said it itself ", link),
         el("div", { class: "actions" },
@@ -250,10 +251,10 @@ async function openCompany() {
 $("company-open").addEventListener("click", openCompany);
 
 // E-95: who the engineers report to, for the 1:1s: their Field's Resolution Conductor, or the Navigator. DRAFT
-const WHO = (m) => (m === "navigator" ? "the Navigator" : m === "ceo" ? "the CEO" : m === "cadence" ? "the Cadence Conductor" : `the ${m} lane`);
+const WHO = (m, names = {}) => (m === "navigator" ? "the Navigator" : m === "ceo" ? "the CEO" : m === "cadence" ? "the Cadence Conductor" : names[m] ? `${names[m]} (${m})` : `the daemon in lane ${m}`);
 function reportingLines(r) {
   const said = el("p", { class: "error", role: "alert" }), list = el("ul", { class: "small" });
-  const draw = (v) => list.replaceChildren(...v.lines.map((l) => el("li", {}, `${l.report === "cadence" ? "The Cadence Conductor" : `The ${l.report} lane`} reports to ${WHO(l.manager)}`)));
+  const draw = (v) => list.replaceChildren(...v.lines.map((l) => el("li", {}, `${WHO(l.report, v.names).replace(/^the/, "The")} reports to ${WHO(l.manager, v.names)}`)));
   draw(r);
   return [el("h3", {}, "REPORTING"),
     el("p", { class: "dim" }, "Who each daemon meets for its 1:1, every other week. A Field with no Resolution Conductor reports to the Navigator."),

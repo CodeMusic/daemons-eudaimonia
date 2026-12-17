@@ -212,7 +212,8 @@ const companyLog = new CompanyLog(new px.Praxis(codb as unknown as Db, { actor: 
   return { pto: s.pto, notice: s.notice, most: s.most, share: s.share, yearDays: s.year * 42, workday: (d) => days[new Date(d + "T00:00:00Z").getUTCDay()] };
 },
   // FAMILIES stage 4: the user's APPROVE of a child forks it in SOCIAL (which holds the cap, and may refuse)
-  fork: (by, c) => void social.fork(by, true, { relation: c.relation, name: c.name, species: c.species, nature: c.nature }) });
+  fork: (by, c) => void social.fork(by, true, { relation: c.relation, name: c.name, species: c.species, nature: c.nature }),
+  daemonOf: (l) => accounts.agents().get(l) ?? null });   // E-123
 const notices = new Notices({ log: companyLog, file: join(data, "notices.json") });   // E-63
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
@@ -450,6 +451,7 @@ void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
 useFields(fields);   // THE ORG as kept: which Field a lane is in, for the company log and the commons
+companyLog.nameConductors();   // E-123: by the Fields as kept, so after them
 const route = aw ? new Sends(aw.url, aw.key, { as: aw.as }) : null;   // THE ROUTE: a ticket's band, Field and lane, written on it
 // DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
 const experiment: ExperimentSource = {
