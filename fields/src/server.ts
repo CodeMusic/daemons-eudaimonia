@@ -67,7 +67,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       if (!me.admin && o.store.list(me.id).length >= COMMS_MOST) throw new Refused(`That is too many comms: ${COMMS_MOST} at most.`, 409);   // E-78
       const b = await body(req), roster = await o.eud.roster(cookie);
       const lanes = [...new Set(Array.isArray(b.members) ? b.members.map(String) : [])];
-      const es = lanes.map((l) => roster.find((e) => e.lane === l) ?? (() => { throw new Refused(`No daemon holds the lane ${l.slice(0, 20)}.`); })());
+      const es = lanes.map((l) => roster.find((e) => e.lane === l) ?? (() => { throw new Refused(`No daemon holds the channel ${l.slice(0, 20)}.`); })());
       if (!es.length) throw new Refused("Choose at least one daemon.");
       const across = new Set(es.map((e) => e.field)).size > 1;
       if (across && b.entangled !== true) throw new Refused("Those daemons are in different Fields: turn on Entangled Fields Comms.");
