@@ -337,7 +337,7 @@ export function makeServer(o: Options): Server {
   const heldBy = (url: URL) => {
     const want = url.searchParams.get("field");
     if (!want) return null;
-    const f = FIELDS.find((x) => x.id === want || x.name.toLowerCase() === want.toLowerCase());
+    const f = (o.fields?.view() ?? FIELDS).find((x) => x.id === want || x.name.toLowerCase() === want.toLowerCase());
     if (!f) throw new Refused("There is no such Field.", 404);
     return { name: f.name, held: o.commons ? o.commons.held(f.id) : {} };
   };
@@ -395,13 +395,28 @@ export function makeServer(o: Options): Server {
     });
   };
   const laneCards = () => {
-    const agents = o.accounts.agents(), fieldNames = new Map((o.fields?.view() ?? FIELDS).map((f) => [f.id, f.name]));
+    const agents = o.accounts.agents(), fieldsNow = o.fields?.view() ?? FIELDS, fieldNames = new Map(fieldsNow.map((f) => [f.id, f.name]));
     return LANES.map((l) => {
-      const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = FIELDS.find((x) => (x.lanes as readonly string[]).includes(l));
+      const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = fieldsNow.find((x) => (x.lanes as readonly string[]).includes(l));
       return { who: `lane:${l}`, kind: "daemon", lane: l, daemon: id, species: d?.name ?? null, types: d?.types ?? [], category: d?.category ?? null,
                colour: (d && o.avatars.groups.find((g) => g.type === d.types[0])?.colour) ?? null,
                field: f ? fieldNames.get(f.id) ?? f.name : null, role: ROLE_NAMES[o.companyLog?.role(l) ?? "engineer"] ?? "Engineer" };
     });
+  };
+  // THE ORG for an admin: MANIFOLD > band > Field > lane, each lane with its daemon, what it works on, where it is now
+  // and its session's page (the one its hook said, else the one an admin wrote); a planned lane has a name and no harness
+  const orgNow = () => {
+    const agents = o.accounts.agents(), accounts = o.accounts.list();
+    const lane = (l: string) => {
+      const id = agents.get(l) ?? null, n = o.fields!.note(l);
+      return { lane: l, harness: true, account: accounts.find((a) => a.kind === "agent" && a.name === l)?.id ?? null, daemon: id,
+               daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, role: o.companyLog?.role(l) ?? "engineer",
+               about: n.about, session: o.presence?.link(l) ?? (n.session || null), presence: o.presence?.of(l) ?? null };
+    };
+    const fields = o.fields!.view();
+    return { company: "MANIFOLD", bands: o.fields!.bands().map((b) => ({ ...b, fields: fields.filter((f) => f.band === b.id).map((f) => ({
+      id: f.id, name: f.name, about: f.about, band: f.band, lanes: [...f.lanes.map(lane),
+        ...f.planned.map((p) => ({ lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, role: null, about: p.about, session: o.fields!.note(p.lane).session || null, presence: null }))] })) })) };
   };
   const socialView = (me: string, url: URL) => {
     const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
@@ -631,7 +646,7 @@ export function makeServer(o: Options): Server {
       const key = String(req.headers["x-redmine-key"] ?? ""), lane = key ? await o.laneOf(key) : null;
       if (!lane || lane !== beatAt[1]) throw new Refused("Only the lane itself, with its own Redmine key, says where it is.", 403);
       const b = await read(req), beat = (BEATS as readonly string[]).includes(String(b.beat)) ? (b.beat as Beat) : "working";
-      return json(res, { lane, presence: o.presence.beat(lane, String(b.session ?? ""), beat) });
+      return json(res, { lane, presence: o.presence.beat(lane, String(b.session ?? ""), beat, b.url) });
     }
     // E-66: /play, for a lane -- by its key too, so no browser's page can do it for one
     if ((path === "/api/play" || path.startsWith("/api/play/")) && req.headers["x-redmine-key"] !== undefined) {
@@ -1513,7 +1528,7 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, { ...company(o.accounts, o.fields), ...(o.hours ? { hours: o.hours.view() } : {}), ...(o.companyLog ? { reporting: linesNow(o.companyLog) } : {}) });
+      return json(res, { ...company(o.accounts, o.fields), ...(o.fields ? { org: orgNow() } : {}), ...(o.hours ? { hours: o.hours.view() } : {}), ...(o.companyLog ? { reporting: linesNow(o.companyLog) } : {}) });
     }
     if (path === "/api/company" && method === "POST" && body.reporting !== undefined) {   // E-95: who the engineers report to
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
@@ -1529,6 +1544,16 @@ export function makeServer(o: Options): Server {
       const hours = o.hours.set(body.hours as Record<string, unknown>);
       log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}; caps ${hours.usageCap}% and ${hours.creditCap}% of credits`);
       return json(res, { hours });
+    }
+    if (path === "/api/company" && method === "POST" && o.fields && typeof body.do === "string") {   // THE ORG: bands, Fields and lanes
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      // a Field's Resolution Conductor keeps its Field: its role is given away before it moves
+      if (body.do === "lane-move" && o.companyLog && (LANES as readonly string[]).includes(String(body.lane)) && o.companyLog.role(String(body.lane)) === "resolution-conductor"
+          && !o.fields.view().find((f) => f.id === body.field)?.lanes.includes(String(body.lane)))
+        throw new Refused("That lane is its Field's Resolution Conductor: give the role to another lane first.", 409);
+      const fields = o.fields.act(body);
+      log(`${addr} ${me.name} changed the org: ${body.do} ${String(body.band ?? body.field ?? body.lane ?? body.name ?? "")}`);
+      return json(res, { fields, bands: o.fields.bands(), org: orgNow() });
     }
     if (path === "/api/company" && method === "POST" && o.fields) {   // E-59: a Field renamed
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

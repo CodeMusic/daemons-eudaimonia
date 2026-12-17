@@ -1,30 +1,90 @@
 // THE COMPANY (E-59): the admin sees how many Navigators there are, and renames the Fields and says what they work on
 // (src/company.ts). Every word DRAFT.
 import { $, api, el } from "./ui.js";
-import { whoami } from "./app.js";
+import { whoami, pickDaemon } from "./app.js";
 
-function field(f) {
-  const li = el("li", { class: "row" });
-  const show = () => li.replaceChildren(el("div", { class: "grow" }, el("b", {}, f.name), el("small", {}, f.about), el("small", {}, f.lanes.join(", "))),
-    el("button", { "aria-label": `Change ${f.name}`, onclick: edit }, "CHANGE"));
-  const edit = () => {
-    const name = el("input", { maxlength: 40, "aria-label": "Its name" }), about = el("textarea", { rows: 2, maxlength: 400, "aria-label": "What it works on", placeholder: "What it works on" });
-    const error = el("p", { class: "error", role: "alert", hidden: true });
-    name.value = f.name; about.value = f.about;
-    const form = el("form", { class: "grow field-form" }, name, about, error, el("div", { class: "actions" }, el("button", { type: "button", onclick: show }, "BACK"), el("button", { class: "primary" }, "SAVE")));
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        f = (await api("POST", "/api/company", { field: f.id, name: name.value, about: about.value })).fields.find((x) => x.id === f.id);
-        show();
-        document.dispatchEvent(new CustomEvent("fields"));   // HR draws them too
-      } catch (x) { error.textContent = x.message; error.hidden = false; }
-    });
-    li.replaceChildren(form);
-    name.focus();
+// THE ORG (the user, 2026-12-17): MANIFOLD > band > Field > lane. A band opens on its Fields, a Field on its lanes: each
+// a daemon and its work harness, with what it works on, where it is now and its session's page. An admin adds, renames,
+// describes and removes bands and Fields; moves, describes and links a lane; and says which daemon works it. DRAFT
+let at = { band: null, field: null };
+const send = (b) => api("POST", "/api/company", b);
+function orgBox(org, redraw) {
+  const said = el("p", { class: "error", role: "alert" });
+  const run = async (b) => { said.textContent = ""; try { redraw((await send(b)).org); document.dispatchEvent(new CustomEvent("fields")); } catch (x) { said.textContent = x.message; } };
+  const form = (what, v, onSave, extra = []) => {
+    const name = el("input", { maxlength: 40, "aria-label": `${what}'s name`, placeholder: `${what}'s name`, value: v?.name ?? "" });
+    const about = el("textarea", { rows: 2, maxlength: 400, "aria-label": "What it works on", placeholder: "What it works on" });
+    about.value = v?.about ?? "";
+    const f = el("form", { class: "grow field-form" }, name, about, ...extra, el("div", { class: "actions" }, el("button", { class: "primary" }, v ? "SAVE" : `ADD ${what.toUpperCase()}`)));
+    f.addEventListener("submit", (e) => { e.preventDefault(); void onSave({ name: name.value, about: about.value }); });
+    return f;
   };
-  show();
-  return li;
+  const row = (icon, title, about, small, open, buttons) => el("li", { class: "row" },
+    el("span", { "aria-hidden": "true" }, icon), " ",
+    el("div", { class: "grow" }, open ? el("button", { class: "link", onclick: open }, el("b", {}, title)) : el("b", {}, title), el("small", {}, about || "No description yet"), small && el("small", { class: "dim" }, small)),
+    ...buttons);
+  const band = org.bands.find((b) => b.id === at.band), field = band?.fields.find((f) => f.id === at.field);
+  const crumbs = el("p", { class: "small" },
+    el("button", { class: "link", onclick: () => { at = { band: null, field: null }; redraw(org); } }, org.company),
+    band && " > ", band && el("button", { class: "link", onclick: () => { at.field = null; redraw(org); } }, band.name),
+    field && " > ", field && el("b", {}, field.name));
+  let editing = null;
+  const draw = () => {
+    if (!band) return [el("p", { class: "dim" }, `${org.company} is made of bands. Choose one to see its Fields.`),
+      el("ul", { class: "accounts" }, org.bands.map((b) => editing === b.id
+        ? el("li", { class: "row" }, form("Band", b, (v) => run({ do: "band-edit", band: b.id, ...v })))
+        : row("\u25A6", b.name, b.about, `${b.fields.length} ${b.fields.length === 1 ? "Field" : "Fields"}`, () => { at = { band: b.id, field: null }; redraw(org); },
+            [el("button", { "aria-label": `Change ${b.name}`, onclick: () => { editing = b.id; paint(); } }, "CHANGE"),
+             el("button", { "aria-label": `Remove ${b.name}`, onclick: () => { if (confirm(`Remove the band ${b.name}?`)) void run({ do: "band-remove", band: b.id }); } }, "REMOVE")]))),
+      form("Band", null, (v) => run({ do: "band-add", ...v }))];
+    if (!field) return [el("p", { class: "dim" }, `${band.about || band.name}. Choose a Field to see its lanes.`),
+      el("ul", { class: "accounts" }, band.fields.map((f) => editing === f.id
+        ? el("li", { class: "row" }, form("Field", f, (v) => run({ do: "field-edit", field: f.id, ...v })))
+        : row("\u2687", f.name, f.about, `${f.lanes.length} ${f.lanes.length === 1 ? "lane" : "lanes"}`, () => { at.field = f.id; redraw(org); },
+            [el("button", { "aria-label": `Change ${f.name}`, onclick: () => { editing = f.id; paint(); } }, "CHANGE"),
+             el("button", { "aria-label": `Remove ${f.name}`, onclick: () => { if (confirm(`Remove the Field ${f.name}?`)) void run({ do: "field-remove", field: f.id }); } }, "REMOVE")]))),
+      form("Field", null, (v) => run({ do: "field-add", band: band.id, ...v }))];
+    const everyField = org.bands.flatMap((b) => b.fields.map((f) => ({ id: f.id, name: `${b.name} > ${f.name}` })));
+    const lane = (l) => {
+      const who = l.daemonName ? `${l.daemonName} (${l.lane})` : `${l.lane}${l.harness ? "" : " (planned: no harness yet)"}`;
+      const where = l.presence ? l.presence.state.toUpperCase() : null;
+      if (editing === l.lane) {
+        const about = el("textarea", { rows: 2, maxlength: 400, "aria-label": "What it works on", placeholder: "What it works on" }); about.value = l.about ?? "";
+        const session = el("input", { type: "url", maxlength: 200, "aria-label": "Its session's link", placeholder: "https://claude.ai/code/...", value: l.session ?? "" });
+        const move = el("select", { "aria-label": "Its Field" }, everyField.map((f) => el("option", { value: f.id, selected: f.id === field.id }, f.name)));
+        const f = el("form", { class: "grow field-form" }, el("b", {}, who), about, session, el("label", {}, "Field ", move),
+          el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { editing = null; paint(); } }, "BACK"), el("button", { class: "primary" }, "SAVE")));
+        f.addEventListener("submit", async (e) => {
+          e.preventDefault(); said.textContent = "";
+          try {
+            let o = (await send({ do: "lane-edit", lane: l.lane, about: about.value, session: session.value })).org;
+            if (move.value !== field.id) o = (await send({ do: "lane-move", lane: l.lane, field: move.value })).org;
+            redraw(o);
+          } catch (x) { said.textContent = x.message; }
+        });
+        return el("li", { class: "row" }, f);
+      }
+      return el("li", { class: "row" },
+        l.daemon != null ? el("img", { class: "sprite", src: `/sprite/${l.daemon}.png`, width: 32, height: 32, alt: "" }) : el("span", { "aria-hidden": "true" }, "\u25CB"),
+        el("div", { class: "grow" }, el("b", {}, who), el("small", {}, l.about || "No description yet"),
+          el("small", { class: "dim" }, [l.role && l.role.replace(/-/g, " "), where].filter(Boolean).join(" \u00B7 "), l.session && " \u00B7 ",
+            l.session && el("a", { href: l.session, target: "_blank", rel: "noopener" }, "its session"))),
+        l.account && el("button", { "aria-label": `A daemon for ${l.lane}`, onclick: () => pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} LANE`, l.daemon, async (id) => {
+          await api("POST", `/api/accounts/${l.account}`, { action: "avatar", avatar: id }); redraw((await api("GET", "/api/company")).org); }) }, "DAEMON"),
+        el("button", { "aria-label": `Change ${l.lane}`, onclick: () => { editing = l.lane; paint(); } }, "CHANGE"),
+        !l.harness && el("button", { "aria-label": `Remove ${l.lane}`, onclick: () => { if (confirm(`Remove the planned lane ${l.lane}?`)) void run({ do: "lane-remove", lane: l.lane }); } }, "REMOVE"));
+    };
+    const name = el("input", { maxlength: 20, "aria-label": "A new lane's name", placeholder: "A new lane's name" }), about = el("input", { maxlength: 400, "aria-label": "What it will work on", placeholder: "What it will work on" });
+    const add = el("form", { class: "actions" }, name, about, el("button", { class: "primary" }, "PLAN A LANE"));
+    add.addEventListener("submit", (e) => { e.preventDefault(); void run({ do: "lane-add", field: field.id, lane: name.value, about: about.value }); });
+    return [el("p", { class: "dim" }, `${field.about || field.name}. A lane is a daemon and its work harness.`),
+      el("ul", { class: "accounts" }, field.lanes.map(lane)), add,
+      el("small", { class: "dim" }, "A planned lane has a name and a place; it works once it has a harness (a Redmine user and key)." )];
+  };
+  const body = el("div", {});
+  const paint = () => body.replaceChildren(...draw());
+  paint();
+  return [el("h3", {}, "THE ORG"), crumbs, body, said];
 }
 
 /** E-88: the days and hours the daemons work, and FERMATA above them: kept on the site, and THE METRONOME wakes no lane outside them */
@@ -81,7 +141,9 @@ async function openCompany() {
   box.replaceChildren();
   $("company").showModal();
   try {
-    const { navigator: nav, fields, hours, reporting } = await api("GET", "/api/company");
+    const { navigator: nav, org, hours, reporting } = await api("GET", "/api/company");
+    const orgAt = el("div", {}), drawOrg = (o) => orgAt.replaceChildren(...orgBox(o, drawOrg));
+    if (org) drawOrg(org);
     const held = nav.holder ? (nav.holder.id === whoami()?.id ? `${nav.holder.name.toUpperCase()} (you)` : nav.holder.name.toUpperCase()) : "nobody yet";
     box.replaceChildren(
       el("h3", {}, "NAVIGATOR"),
@@ -89,8 +151,7 @@ async function openCompany() {
       el("div", { class: "choices" }, nav.scopes.map((s) => el("label", { class: "play-way" },
         el("input", { type: "radio", name: "navigator-scope", value: s.id, checked: s.id === nav.scope, disabled: !s.ready }),
         el("span", {}, el("b", {}, s.name), !s.ready && el("small", { class: "dim" }, "Later"))))),
-      el("h3", {}, "FIELDS"),
-      el("ul", { class: "accounts" }, fields.map(field)),
+      orgAt,
       ...(reporting ? reportingLines(reporting) : []),
       ...(hours ? workingHours(hours) : []));
   } catch (e) { box.replaceChildren(el("p", { class: "error", role: "alert" }, e.message)); }

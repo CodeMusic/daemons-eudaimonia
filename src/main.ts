@@ -66,7 +66,7 @@ import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
-import { Fields, Reporting, lines } from "./company.ts";
+import { Fields, useFields, Reporting, lines } from "./company.ts";
 import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
@@ -448,6 +448,7 @@ const pay = async () => {
 void pay();
 setInterval(() => void pay(), 3600_000).unref();
 const fields = new Fields(join(data, "fields.json"));   // E-59
+useFields(fields);   // THE ORG as kept: which Field a lane is in, for the company log and the commons
 // DAEBOOK stage 6: THE EXPERIMENT reads the lives, the moods the clock last heard and HR's trips and bank
 const experiment: ExperimentSource = {
   lineage: () => commons.lineage(),   // d-Suite 6.9: THE CULTURES

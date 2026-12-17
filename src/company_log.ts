@@ -10,7 +10,7 @@
 // user, a signed-in admin, rules. Pay is an amount on a PAY item, never PRAXIS's awards: those are ARETE, the user's own.
 // Every word DRAFT.
 import { Refused } from "./accounts.ts";
-import { FIELDS } from "./company.ts";
+import { fieldsNow } from "./company.ts";
 import { DEFAULT_EMPLOYER, EMPLOYERS, employerOf, isEmployer, POSTS, TEACHING_LADDER, WEEKDAYS, type Employer } from "./employers.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
@@ -154,7 +154,7 @@ export class CompanyLog {
 
   // ---- roles -----------------------------------------------------------------------------------------------------------
   role(l: string): Role { return (this.items("ROLE", l)[0]?.fields.role as Role | undefined) ?? "engineer"; }
-  field(l: string) { return FIELDS.find((f) => (f.lanes as readonly string[]).includes(l))!; }
+  field(l: string) { return fieldsNow().find((f) => f.lanes.includes(l))!; }   // the org as it stands (company.ts)
 
   /** the user gives a lane its role. A Field has one Resolution Conductor: a new one takes the place of the last. */
   setRole(by: string, l0: unknown, r0: unknown) {
