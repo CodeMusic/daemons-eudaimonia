@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIELDS</title><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<body>
+<p id="gate" hidden></p>
+<div id="app" hidden>
+  <nav aria-label="Comms">
+    <div class="site-tabs"><a class="chip site" href="/home" title="Home" aria-label="Home" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect width="7" height="7" rx="1.5"/><rect x="9" width="7" height="7" rx="1.5"/><rect y="9" width="7" height="7" rx="1.5"/><rect x="9" y="9" width="7" height="7" rx="1.5"/></svg></a><a class="chip site" href="/dashboard" hidden>THE DASHBOARD</a><a class="chip site" href="/dashboard#hr" hidden>HR</a><a class="chip" href="./" aria-current="page">FIELDS</a><a class="chip" id="dmail" href="dmail.html" hidden>D-MAIL</a></div>
+    <h1>FIELDS</h1><button id="new" class="primary">New comm</button><div id="comms"></div></nav>
+  <main>
+    <header><button id="back" aria-label="Back to the comms">‹</button><h2 id="title"></h2><div id="faces"></div></header>
+    <div id="log" role="log" aria-live="polite"></div>
+    <p id="thinking" class="dim" hidden></p>
+    <form id="say"><textarea id="text" rows="2" maxlength="4000" aria-label="Message" placeholder="Message… (@name picks who answers, @all asks everyone)"></textarea><button class="primary">Send</button></form>
+    <p id="error" class="error" role="alert"></p>
+  </main>
+</div>
+<dialog id="make"><form method="dialog">
+  <h2>New comm</h2>
+  <label class="check"><input type="checkbox" id="entangled"> Entangled Fields Comms (daemons from several Fields)</label>
+  <label id="field-label">Field <select id="field"></select></label>
+  <div id="people"></div>
+  <label>Name <input id="name" maxlength="60" placeholder="made from its members"></label>
+  <p id="make-error" class="error" role="alert"></p>
+  <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="create" class="primary">Start</button></div>
+</form></dialog>
+</body></html>

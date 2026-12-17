@@ -165,7 +165,7 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **PRIVACY** (`/privacy`, for anyone; the daemon apps 8.2): what the site and its apps keep and how to delete it, linked from
   every app's ME and App Store page; its contact is `$EUDAIMONIA_CONTACT` (an address, never in the repository).
 - **FIELDS and D-MAIL** (E-78), beside THE DASHBOARD's tabs to the signed in: the chat with the lanes' daemons, and an
-  admin's letters. They are another server's (daemons-fields), served here under `/fields/` by relaying only the calls
+  admin's letters. They are another server's ([`fields/`](fields/README.md), `./bindEudaimonia.sh fields`), served here under `/fields/` by relaying only the calls
   its pages make, as the person signed in (`src/fields.ts`; `$EUDAIMONIA_FIELDS` is its address, empty for none).
   The COMMS app (the daemon apps, stage 6.2) reaches only those calls, with its own token; the site asks Fields with a
   short cookie it keeps for that token (an hour, ended at sign out), never the token, and D-MAIL stays the lead's.
@@ -418,6 +418,7 @@ companion needs daemons-companion beside DAEMONS (DAEMONS' `setup.sh` links it a
 | | |
 |---|---|
 | `./bindEudaimonia.sh --port 8000` | another port for the playground |
+| `./bindEudaimonia.sh fields` | FIELDS and D-MAIL alone, on 4743 (`--port N`, `--data DIR`); `fields always` keeps it running, `--email` with real email, `fields never` stops that |
 | `./bindEudaimonia.sh site` | EUDAIMONIA alone (`--port N` for another than 4741, `--data DIR` for another accounts folder) |
 | `./bindEudaimonia.sh playground` | the playground alone, with any of the options here |
 | `./bindEudaimonia.sh --companion URL` | the COMPANION tab's site, instead of the playground's own export of it: `http://localhost:8081/` is the Expo dev server's (`./companion/bindCompanion.sh app`), to work on the companion and see it at once |
