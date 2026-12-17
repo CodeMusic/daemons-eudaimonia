@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+# every comm is this house's, never committed
+data/
+*.env

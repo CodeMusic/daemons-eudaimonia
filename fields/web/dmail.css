@@ -1,0 +1,10 @@
+/* D-Mail's rows and letters, over style.css. */
+.mail { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; background: var(--panel); }
+.mail img, .head img { width: 48px; height: 48px; flex: none; } .mail > span { min-width: 0; flex: 1; }
+.mail b, .mail small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mail small { color: var(--dim); }
+.mail.unread { border-color: var(--accent); } .mail time { color: var(--dim); font-size: 13px; flex: none; }
+.letter { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.head { display: flex; align-items: center; gap: 12px; } .head p { margin: 0; } .letter .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#make input, #make textarea, #make select, .answer textarea { display: block; width: 100%; margin-top: 4px; } .answer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+#waiting { margin: 0; font-size: 14px; } #log > * { flex: none; }
+#cap { width: 80px; }
