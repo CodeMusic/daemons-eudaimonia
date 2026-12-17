@@ -80,7 +80,7 @@ export class Refinement {
     else {
       if (!(PLACES as readonly unknown[]).includes(place)) throw new Refused("A ticket goes to this cycle, the Revolution or later.");
       const l = lane ?? t.lane;
-      if (l !== t.lane && !(LANES as readonly unknown[]).includes(l)) throw new Refused("No such lane.");
+      if (l !== t.lane && !(LANES as readonly unknown[]).includes(l)) throw new Refused("No such channel.");
       if (place === t.place && l === t.lane) delete k.picks[t.id];
       else k.picks[t.id] = { place: place as Place, lane: l as string | null, at: this.iso() };
     }

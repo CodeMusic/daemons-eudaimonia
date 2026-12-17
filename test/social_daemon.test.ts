@@ -44,8 +44,8 @@ test("a daemon with no lane keeps its name, posts and friends, and nobody can ac
   assert.deepEqual(s.friendsOf(A), ["daemon:1"]);
   assert.equal(s.everyone().includes("daemon:1"), false, "the clock does not think of it");
   assert.throws(() => s.makePost("daemon:1", { words: "no" }), /No such someone/);
-  assert.throws(() => s.makePost(G, { words: "no" }), /No daemon works in that lane/);
-  assert.throws(() => s.befriend(A, G), /No daemon works in that lane/);
+  assert.throws(() => s.makePost(G, { words: "no" }), /No daemon works in that channel/);
+  assert.throws(() => s.befriend(A, G), /No daemon works in that channel/);
   s.unfriend(U, "daemon:1");
   seats.game = 1;
   assert.deepEqual(s.friendsOf(G), [A], "back, it has its friends");

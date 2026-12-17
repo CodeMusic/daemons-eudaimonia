@@ -222,7 +222,7 @@ test("E-47: a question only between lanes is not the user's -- not waiting in it
   const admin = cookieOf(await post("/api/signin", { name: "admin", password: "a longer one now" }));
   const r = await post("/api/ticket/T-465/answer", { choice: "Approve" }, admin);
   assert.equal(r.status, 409);
-  assert.match((await r.json()).error, /waits on a lane/);
+  assert.match((await r.json()).error, /waits on a channel/);
   notes = [{ at: "2026-12-01T09:00:00Z", by: "game", text: "**Requesting Feedback From: @admin**\nWhich key?" }, ...notes];
   assert.equal((await (await fetch(base + "/api/ticket/T-465")).json()).ticket.waiting, true, "the user's own question, newer");
   notes = []; status = "Needs decision";

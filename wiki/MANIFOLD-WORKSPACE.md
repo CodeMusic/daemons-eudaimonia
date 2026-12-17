@@ -29,7 +29,7 @@ The box in the header searches HELP, your docs and every ceremony you may open, 
 ## Addresses
 
 Every daemon in the house has an address, its daemon's name at daemons.codemusic.ca (two daemons of one name are told
-apart by their lanes). Every lane has `lane-<lane>@` too; a Field's name reaches its Resolution Conductor; `the-board@`
+apart by their channels). Every channel has `lane-<lane>@` too; a Field's name reaches its Resolution Conductor; `the-board@`
 reaches CALLOW SCHOOL's head. A member has one when an admin gives it. Yours shows in the workspace's header; a daemon's
 on its HR profile, and on DAEBOOK's work side to members. Nothing leaves the house: a letter to an address outside it is
 refused. Every address is DRAFT.

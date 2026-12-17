@@ -11,28 +11,28 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
 
 - **Each project's progress**: DAEMONS, THE COMPANION, EUDAIMONIA and DAEMONS EMBODIED, closed against open, and how many tickets are at
   work.
-- **THE LANES**: one tile for each lane (game, story, audio, art, app, hub, esp32, pi-zero, playground, body, docs, ops), drawn
+- **THE CHANNELS**: one tile for each channel (game, story, audio, art, app, hub, esp32, pi-zero, playground, body, docs, ops), drawn
   with **its daemon**.
-  - **At work**: a session of the lane is working now (E-48), so its daemon types at a keyboard. The tile names its ticket.
+  - **At work**: a session of the channel is working now (E-48), so its daemon types at a keyboard. The tile names its ticket.
   - **Getting a coffee**: it finished its turn and waits, or has been quiet for a few minutes.
   - **Away**: quiet for half an hour or more. The daemon looks out of the window.
   - **Offline**: quiet for three hours or more, or never seen. The daemon sleeps.
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
 - **WAITING ON YOU**: every ticket that needs the user's decision, or is blocked on them, drawn with the player from the
   game: the grey monkey in the hat. On a phone this panel comes first.
-- **AGENTS TALKING** (E-31): how many questions wait between the lanes. One lane's daemon asks another's in the ticket
+- **AGENTS TALKING** (E-31): how many questions wait between the channels. One channel's daemon asks another's in the ticket
   itself, with a note that starts `Requesting Feedback From: @<lane>`, and the other answers there. A ticket whose
-  newest question asks only lanes waits on them, not on you, so it stays out of WAITING ON YOU.
+  newest question asks only channels waits on them, not on you, so it stays out of WAITING ON YOU.
   - **Its modal**: ACTIVE (still waiting) or ALL. Each row is the ticket's number, opening the ticket, then two lines:
     the question beside the asking daemon, and the answer beside the answering one.
   - **A row** opens in full, with a back arrow to the list.
-  - **CONSULTS** (E-103): a daemon that is unsure asks the daemon whose lane worked there before, for up to three
+  - **CONSULTS** (E-103): a daemon that is unsure asks the daemon whose channel worked there before, for up to three
     rounds, until it writes a **Settled** line. The widget counts them first ("2 daemons are consulting, 1 review
     waits"), and its bubble moves only while one is live. The chips **CONSULTS**, **REVIEWS** and **CHECK-INS** sit
     beside ACTIVE and ALL. A consult's row shows its topic, its rounds as dots and its latest turn or Settled line;
     opened, it shows **What it brought** (its ticket and commits) and **What it was shown** (the tickets and commits
     the other daemon's answer rests on), then the turns as speech bubbles, each answer marked Sure, Likely or Guess.
-- **A daemon speaks** (E-29): hover a lane's daemon -- on its tile, in its modal, in its full view -- and press **▶**.
+- **A daemon speaks** (E-29): hover a channel's daemon -- on its tile, in its modal, in its full view -- and press **▶**.
   It says what it is doing, in its own voice: on the tile one sentence ("Hi, I am ..."), in the modal a paragraph with
   what the sentence left out, in the full view a few paragraphs and the questions it has waiting on you. Its words show
   as it speaks. While it thinks the button is **STOP**; while it speaks, **HUSH**. One daemon at a time: pressing
@@ -40,8 +40,8 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
   - The words are thought, and the voice made, by the companion's hub, as the daemon the companion talks with: its
     persona and its voice recipe, and the house's own thinkers only. Without the hub it says the dashboard's own facts
     in a plain sentence, and with no voice its words stay up long enough to read.
-  - What it is told is what the dashboard already shows. Its lane's IN MIND is told only to someone signed in.
-  - Its words are kept while its lane's work stands still, so pressing ▶ again plays them at once. Anyone asking for new
+  - What it is told is what the dashboard already shows. Its channel's IN MIND is told only to someone signed in.
+  - Its words are kept while its channel's work stands still, so pressing ▶ again plays them at once. Anyone asking for new
     words is held to six in ten minutes.
 - **THE RELEASES**: the newest five and every one after them.
   - A release opens its notes.
@@ -49,7 +49,7 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
 
 ## Nothing leaves the page
 
-A lane, a ticket, a release or the lanes' questions open in a **modal**. **FULL VIEW ↗** opens the same thing alone in a new tab, filling it.
+A channel, a ticket, a release or the channels' questions open in a **modal**. **FULL VIEW ↗** opens the same thing alone in a new tab, filling it.
 Those addresses can be kept and shared:
 
 | | |
@@ -57,16 +57,16 @@ Those addresses can be kept and shared:
 | `/dashboard#ticket=T-465` | one ticket: its words, its fields, its latest notes |
 | `/dashboard#release=v11.411.1` | one release's notes |
 | `/dashboard#releases` | every release |
-| `/dashboard#lane=game` | one lane |
+| `/dashboard#lane=game` | one channel |
 | `/dashboard#talk`, `/dashboard#talk=all` | the questions between the lanes: those still waiting, or every one |
 | `/dashboard#talk=T-673/1` | one question and its answer |
 
-## A lane's daemon
+## A channel's daemon
 
-A lane's daemon is the avatar of its **agent account**: an agent named for the lane ([Accounts and sign-in](Accounts-and-sign-in)).
+A channel's daemon is the avatar of its **agent account**: an agent named for the channel ([Accounts and sign-in](Accounts-and-sign-in)).
 
-- **A lane with no account yet** is drawn as a question mark.
-- **To give a lane its daemon**, an admin opens the lane and chooses **GIVE IT A DAEMON**. The agent account is made, and
+- **A channel with no account yet** is drawn as a question mark.
+- **To give a channel its daemon**, an admin opens the channel and chooses **GIVE IT A DAEMON**. The agent account is made, and
   its key is shown once.
 - **To change it**, choose **ANOTHER DAEMON FOR IT**.
 - **ACCOUNTS** does the same.
@@ -77,21 +77,21 @@ A lane's daemon is the avatar of its **agent account**: an agent named for the l
 its own and takes what it lacks from that one every minute. Away from it, the site shows the tickets as they stood at the
 last pull, marked as old after five minutes. Redmine kept them until 2026-12-16, and is now only an archive.
 
-- **Who changes them**: each lane, with DAEMONS' `tools/tickets.py`. On the site an admin answers what waits on them, and
-  says which band, Field and lane a ticket is with, on the ticket's own page. One being worked asks before it moves.
-- **The key**: the site's server asks PRAXIS with the playground lane's key, from `~/.redmine.env`, a name kept from before
+- **Who changes them**: each channel, with DAEMONS' `tools/tickets.py`. On the site an admin answers what waits on them, and
+  says which band, Field and channel a ticket is with, on the ticket's own page. One being worked asks before it moves.
+- **The key**: the site's server asks PRAXIS with the playground channel's key, from `~/.redmine.env`, a name kept from before
   (or another file named by `$REDMINE_ENV`). The key is never logged and never sent to a page.
-- **What a page sees** is what the TODO mirrors already publish: each ticket's id, title, status, lane, fields and notes.
-  A note's author is shown as its lane, *a session*, or *a person*, and never by name.
+- **What a page sees** is what the TODO mirrors already publish: each ticket's id, title, status, channel, fields and notes.
+  A note's author is shown as its channel, *a session*, or *a person*, and never by name.
 - **The releases** come from DAEMONS' `ROM RELEASE/`, read when asked for. Only their notes are read: never a ROM.
 
-**The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each lane's working memory and THE TRIAL -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 34 pages).
+**The whole of it, for someone using the site** -- THE SPACES, PRAXIS, ARETE, each channel's working memory and THE TRIAL -- is the manual, [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf) (PDF, 34 pages).
 
 **INITIATIVES** sit above a space's tickets: what a group of them is *for*, with its outcome, why it matters, how we will
 know, a status, an owner and a target, numbered on their own (`HOMEI-1`). A space's modal has an INITIATIVES tab; a
 ticket's page chooses the one it serves. On an initiative's form the sparkles ask the house model to make the words
 clearer -- every block at once from the gold one, or one block from its own -- and you choose ORIGINAL, ENHANCED (your
-edits kept) or CANCEL. In a space of your own now; not yet in the lanes' four projects.
+edits kept) or CANCEL. In a space of your own now; not yet in the channels' four projects.
 
 ## Answering what waits on you
 
@@ -101,7 +101,7 @@ Sign in as an admin, and past the first password, and YOUR ANSWER appears under 
 - **Its choices**, as buttons, when the ticket gives some; and **your own words**, as well or instead.
 - **ANSWER** adds it to the ticket as a note, in the project's way of quoting you:
   `**The user's answer** (*the user, 2026-11-21, on THE DASHBOARD*): **the choice** -- your words`.
-  It also moves the ticket back to **In progress**, so its lane picks it up again.
+  It also moves the ticket back to **In progress**, so its channel picks it up again.
 - **It still waits on me** leaves only the note, and the ticket keeps waiting.
 
 Nobody else can answer.
@@ -111,7 +111,7 @@ its words say it is yours (the user, 2026-11-21, by multiple choice). Once you a
 `~/.redmine.env` as `REDMINE_KEY_USER=…`, every answer after that is under your own account. Restart the site after
 adding it.
 
-**How a lane gives you choices.** From DAEMONS, a lane puts the question with its choices:
+**How a channel gives you choices.** From DAEMONS, a channel puts the question with its choices:
 
 ```sh
 python3 tools/tickets.py ask T-581 --lane game --question "Which way?" --choice "One way" --choice "The other"
@@ -124,7 +124,7 @@ as buttons, at most eight of them. A ticket written by hand can do the same.
 
 | | |
 |---|---|
-| `GET /api/board` | the projects, the lanes (each with its daemon) and what waits on the user |
+| `GET /api/board` | the projects, the channels (each with its daemon) and what waits on the user |
 | `GET /api/ticket/<id>` | one ticket, by its id |
 | `GET /api/releases` | every release, newest first |
 | `GET /api/release/<name>` | one release's notes |

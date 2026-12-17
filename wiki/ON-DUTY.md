@@ -21,7 +21,7 @@ whatever the day or the hour, and the switch cannot be flipped. It holds the clo
 
 ## Wakes a day
 
-Under the usage caps in the same settings: how many times a day THE METRONOME may wake a lane, every lane together (20 to
+Under the usage caps in the same settings: how many times a day THE METRONOME may wake a channel, every channel together (20 to
 begin with). Work, answers and reviews all count; 0 wakes nobody.
 
 ## Off duty is their own time

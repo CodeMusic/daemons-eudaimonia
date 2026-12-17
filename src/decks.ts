@@ -48,7 +48,7 @@ export class Decks {
     const words = text(o.text), heading = text(o.title).trim();
     if (words.length > TEXT_MOST || heading.length > TITLE_MOST) throw new Refused(`A slide holds a title of ${TITLE_MOST} letters and ${TEXT_MOST} more.`);
     const lane = text(o.lane).trim(), file = text(o.file).trim(), sheet = text(o.sheet).trim();
-    if (lane && !/^[a-z0-9-]{1,30}$/.test(lane)) throw new Refused("A speaker is a lane.");
+    if (lane && !/^[a-z0-9-]{1,30}$/.test(lane)) throw new Refused("A speaker is a channel.");
     if (file && !/^FILE-\d+$/.test(file)) throw new Refused("A picture is a DRIVE file, FILE-n.");
     if (sheet && !/^SHEET-\d+$/.test(sheet)) throw new Refused("A chart is from a sheet, SHEET-n.");
     return { title: kind, type: kind, heading, text: words, lane, file, sheet, chart: o.chart == null || o.chart === "" ? "" : String(Math.max(0, Math.trunc(Number(o.chart)) || 0)) };

@@ -11,7 +11,7 @@ export async function list(box, v, open) {
     el("label", {}, "TOPIC ", el("input", { name: "topic", maxlength: "120", required: true, placeholder: "what it is about" })),
     el("label", {}, "TICKET ", el("input", { name: "ticket", size: "8", placeholder: "T-812" })),
     el("fieldset", {}, el("legend", {}, "INVITE"), ...(v.fields ?? []).map((f) => el("label", {}, el("input", { type: "checkbox", name: "field", value: f }), ` ${f.toUpperCase()} `)),
-      el("label", {}, " and lanes ", el("input", { name: "lanes", placeholder: "hub, art", size: "14" }))),
+      el("label", {}, " and channels ", el("input", { name: "lanes", placeholder: "hub, art", size: "14" }))),
     el("label", { class: "wide" }, "YOUR QUESTION, THE FIRST HAND ", el("input", { name: "question", maxlength: "600", required: true })),
     el("button", { class: "chip" }, "CALL THE MEETING"), el("small", { class: "dim", role: "status" }));
   call.addEventListener("submit", async (ev) => {

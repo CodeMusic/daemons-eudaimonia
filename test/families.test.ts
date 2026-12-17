@@ -100,7 +100,7 @@ test("a child: only the user's yes, only a couple with a home, one parent's spec
   const f = s.fork(YOU, true, { relation: seeing, name: "Ember", species: 133, nature: "1 -2 3 0 5" });
   const fam = s.family().families[0];
   assert.deepEqual([fam.id, fam.parents, fam.child, fam.species, fam.nature, fam.stage], [f, [TAN, ROO], "kin:ember", 133, "1 -2 3 0 5", "new"]);
-  refused(() => s.fork(YOU, true, { relation: seeing, name: "Cinder", species: 1, nature: "0 0 0 0 0" }), /one a lane/);
+  refused(() => s.fork(YOU, true, { relation: seeing, name: "Cinder", species: 1, nature: "0 0 0 0 0" }), /one a channel/);
 });
 
 test("never a child, never family: a grown child may love, but not within two steps of its tree", () => {

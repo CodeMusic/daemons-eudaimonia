@@ -43,8 +43,8 @@ function choose(t, part) {
 
 function ticket(t) {
   const radios = PLACES.map(([place, name]) => el("input", { type: "radio", name: `place-${t.id}`, value: place, onchange: () => choose(t, { place }) }));
-  const lane = el("select", { "aria-label": `${t.id}'s lane`, onchange: (ev) => choose(t, { lane: ev.target.value }) },
-    !t.lane && el("option", { value: "" }, "no lane"), lanes.map((l) => el("option", { value: l }, l)));
+  const lane = el("select", { "aria-label": `${t.id}'s channel`, onchange: (ev) => choose(t, { lane: ev.target.value }) },
+    !t.lane && el("option", { value: "" }, "no channel"), lanes.map((l) => el("option", { value: l }, l)));
   const yours = el("span", { class: "tag warn" }, "YOUR PICK");
   const row = el("div", { class: "re-row" },
     el("div", { class: "re-place", role: "radiogroup", "aria-label": `Where ${t.id} goes` },
@@ -101,18 +101,18 @@ const paint = () => { for (const r of rows.values()) r.paint(); bar(); filter();
 function section(name, info) {
   const mine = v.proposal.tickets.filter((t) => (t.lane ?? "") === name);
   return el("section", { class: "re-section", "data-lane": name },
-    el("div", { class: "re-head" }, el("h2", {}, (name || "no lane").toUpperCase()),
+    el("div", { class: "re-head" }, el("h2", {}, (name || "no channel").toUpperCase()),
       info && el("span", { class: "dim small" }, `${info.pace ? `closes about ${info.pace} a week` : "nothing closed yet"} · proposed ${info.cycle} this cycle, ${info.revolution} for the Revolution · ${info.backlog} waiting`),
       !v.applied && el("button", { class: "link", onclick: () => {
         const n = mine.filter(changed).length;
-        if (!n || !confirm(`Put ${plural(n, "pick")} in ${name || "no lane"} back to the proposal?`)) return;
+        if (!n || !confirm(`Put ${plural(n, "pick")} in ${name || "no channel"} back to the proposal?`)) return;
         for (const t of mine) delete v.picks[t.id];
         paint(); save({ reset: name || null });
       } }, "Back to the proposal")),
     !!info?.carry?.length && el("details", { class: "dim small" }, el("summary", {}, `Carries ${info.carry.length} from ${v.proposal.previous} if unfinished`),
       el("ul", {}, info.carry.map((c) => el("li", {}, el("a", { href: `/dashboard#ticket=${c.id}` }, c.id), ` ${c.title} (${c.status})`)))),
     mine.map(ticket),
-    el("p", { class: "dim small re-none", hidden: true }, "Nothing proposed here. Choose ALL to see this lane's whole backlog."));
+    el("p", { class: "dim small re-none", hidden: true }, "Nothing proposed here. Choose ALL to see this channel's whole backlog."));
 }
 
 function draw() {
@@ -124,13 +124,13 @@ function draw() {
   $("re-lede").textContent = v.applied ? `These picks went into PRAXIS ${day(v.applied)}. Move a ticket on its own page now.`
     : new Date(p.deadline) < new Date() && p.cycle !== v.cycles[0].cycle ? "An older cycle's proposal, to read."
     : `Pick where each ticket goes. A row you don't touch keeps the proposal, marked with a dot, and the picks go in on ${when}.`;
-  $("re-pace").textContent = `Each lane's pace is what it closed a week since ${day(p.paceFrom + "T12:00:00")}. Half of it, over the cycle's ${plural(p.cycleWeeks ?? 1, "week")}, comes in as new tickets: at least 1, at most ${p.cycleMost}. The other half is left for what it has in hand. As many again are proposed for the Revolution.`;
+  $("re-pace").textContent = `Each channel's pace is what it closed a week since ${day(p.paceFrom + "T12:00:00")}. Half of it, over the cycle's ${plural(p.cycleWeeks ?? 1, "week")}, comes in as new tickets: at least 1, at most ${p.cycleMost}. The other half is left for what it has in hand. As many again are proposed for the Revolution.`;
   const of = new Map(p.lanes.map((l) => [l.lane, l]));
   lanes = [...new Set([...p.lanes.map((l) => l.lane), ...v.lanes])].filter(Boolean);
   const names = [...p.lanes.map((l) => l.lane).filter(ours), ...(tickets().some((t) => !t.lane) ? [""] : [])];
-  $("re-lane").replaceChildren(el("option", { value: "" }, "Every lane"), ...names.filter(Boolean).map((l) => el("option", { value: l }, l)));
+  $("re-lane").replaceChildren(el("option", { value: "" }, "Every channel"), ...names.filter(Boolean).map((l) => el("option", { value: l }, l)));
   $("re-lanes").replaceChildren(...names.map((n) => section(n, of.get(n))));
-  $("re-foot").textContent = `Proposed ${new Date(p.made).toLocaleString()} by the ops lane from PRAXIS: ${plural(p.tickets.length, "ticket")}, ${p.unlaned} with a suggested lane.`;
+  $("re-foot").textContent = `Proposed ${new Date(p.made).toLocaleString()} by the ops channel from PRAXIS: ${plural(p.tickets.length, "ticket")}, ${p.unlaned} with a suggested channel.`;
   const n = tickets().filter(changed).length;
   say(n ? `${plural(n, "pick")} saved.` : "Nothing changed yet: the proposal stands.");
   bar(); filter();

@@ -11,7 +11,7 @@ export type Pair = [string, string];
 export type Changes = { dropped: Pair[]; swapped: [Pair, Pair][] };
 const LANE = /^[a-z0-9-]{1,24}$/, MOST = 200;
 const pairOf = (v: unknown): Pair => {
-  if (!Array.isArray(v) || v.length !== 2 || !v.every((x) => typeof x === "string" && LANE.test(x)) || v[0] === v[1]) throw new Refused("A pair is two lanes.");
+  if (!Array.isArray(v) || v.length !== 2 || !v.every((x) => typeof x === "string" && LANE.test(x)) || v[0] === v[1]) throw new Refused("A pair is two channels.");
   return [...(v as string[])].sort() as Pair;
 };
 const same = (x: Pair, y: Pair) => x[0] === y[0] && x[1] === y[1];

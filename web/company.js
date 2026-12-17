@@ -86,7 +86,7 @@ function orgBox(org, redraw) {
   const face = (l, size) => (l.daemon != null ? el("img", { class: "sprite", src: `/sprite/${l.daemon}.png`, width: size, height: size, alt: "" }) : el("span", { class: "org-sign", "aria-hidden": "true" }, "\u25CB"));
   const has = (l) => rField?.lanes.find((x) => x.lane === l.lane)?.has ?? 0;
   const fieldPage = () => {
-    const lane = el("input", { maxlength: 20, required: true, "aria-label": "The new seat's lane", placeholder: "its lane: small letters" }), about = el("input", { maxlength: 400, "aria-label": "What it will work on", placeholder: "What it will work on" });
+    const lane = el("input", { maxlength: 20, required: true, "aria-label": "The new seat's channel", placeholder: "its lane: small letters" }), about = el("input", { maxlength: 400, "aria-label": "What it will work on", placeholder: "What it will work on" });
     const leads = field.lanes.filter((l) => l.harness), now = leads.find((l) => l.role === "resolution-conductor");
     const conductor = el("select", { "aria-label": `${field.name}'s Resolution Conductor`, onchange: async () => {
       said.textContent = "";
@@ -105,7 +105,7 @@ function orgBox(org, redraw) {
         : el("p", { class: "dim" }, "It has no seats yet. Plan one below, or move one here from its own page."),
       el("details", { class: "org-add" }, el("summary", {}, "PLAN A SEAT"),
         el("form", { class: "field-form", onsubmit: (e) => { e.preventDefault(); void run({ do: "lane-add", field: field.id, lane: lane.value, about: about.value }); } }, lane, about,
-          el("small", { class: "dim" }, "A planned seat has a name and a place. It works once its lane has a PRAXIS user and key."), el("div", { class: "actions" }, el("button", { class: "primary" }, "PLAN IT")))),
+          el("small", { class: "dim" }, "A planned seat has a name and a place. It works once its channel has a PRAXIS user and key."), el("div", { class: "actions" }, el("button", { class: "primary" }, "PLAN IT")))),
       ...waitingHere(rField?.waiting, "seat", "lane", leads.map((l) => ({ id: l.lane, name: l.daemonName ? `${l.daemonName} (${l.lane})` : l.lane })), again, said, true)];
   };
 
@@ -131,8 +131,8 @@ function orgBox(org, redraw) {
     };
     return [el("div", { class: "row" }, face(l, 64), el("div", { class: "grow" }, el("b", {}, who(l)), el("small", {}, l.duty || "No role said yet"),
         el("small", { class: "dim" }, [`lane ${l.lane}`, l.harness ? l.role?.replace(/-/g, " ") : "planned: its lane has no PRAXIS user and key yet", l.daemonName, l.presence ? l.presence.state : l.harness && "no session seen", l.harness && many(has(l), "open ticket", "open tickets")].filter(Boolean).join(" \u00B7 "))),
-        l.harness && el("a", { href: `/dashboard#lane=${l.lane}`, target: "_blank", rel: "noopener" }, "Its lane \u2197"), l.session && el("a", { href: l.session, target: "_blank", rel: "noopener" }, "Its session \u2197"),
-        l.account && el("button", { onclick: () => pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} LANE`, l.daemon, async (id) => {
+        l.harness && el("a", { href: `/dashboard#lane=${l.lane}`, target: "_blank", rel: "noopener" }, "Its channel \u2197"), l.session && el("a", { href: l.session, target: "_blank", rel: "noopener" }, "Its session \u2197"),
+        l.account && el("button", { onclick: () => pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, l.daemon, async (id) => {
           await api("POST", `/api/accounts/${l.account}`, { action: "avatar", avatar: id }); redraw((await api("GET", "/api/company")).org); }) }, l.daemon != null ? "CHANGE ITS DAEMON" : "EMPLOY A DAEMON")),
       l.role === "resolution-conductor" && el("p", { class: "dim" }, `${who(l)} conducts ${field.name}. The role is the daemon's: employ another here and ${field.name} has no Conductor until one is chosen.`),
       el("form", { class: "field-form org-seat", onsubmit: save }, el("label", {}, "Its name ", title), el("label", {}, "Its role ", duty), el("label", {}, "What it works on ", about),
@@ -173,11 +173,11 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 // each field's tooltip (the user, 2026-12-09), said as hours.ts and DAEMONS' tools/metronome.py behave. DRAFT
 const TIP = {
   fermata: "Keep working until all your tickets are done. Ignores working days and hours, but never the usage caps or the CPU throttle.",
-  days: "Days the metronome may wake lanes. Unchecked days are rest days. Hours past midnight count as the day the work began.",
-  start: "Hour (0 to 23, roverbyteseer's local time) from which lanes may be woken. The same start and end is the whole day.",
-  end: "Hour (0 to 23) from which no new lane is woken. A lane already running finishes its ticket. If it is before the start, the day runs past midnight.",
-  usageCap: "When your Claude plan's weekly usage reaches this percent, the metronome stops waking lanes until usage drops or resets.",
-  wakes: "How many times a day the metronome may wake a lane, all lanes together: work, answers and reviews all count. 0 wakes nobody.",
+  days: "Days the metronome may wake channels. Unchecked days are rest days. Hours past midnight count as the day the work began.",
+  start: "Hour (0 to 23, roverbyteseer's local time) from which channels may be woken. The same start and end is the whole day.",
+  end: "Hour (0 to 23) from which no new channel is woken. A channel already running finishes its ticket. If it is before the start, the day runs past midnight.",
+  usageCap: "When your Claude plan's weekly usage reaches this percent, the metronome stops waking channels until usage drops or resets.",
+  wakes: "How many times a day the metronome may wake a channel, all channels together: work, answers and reviews all count. 0 wakes nobody.",
   creditCap: "The same stop, for your usage credits beyond the plan: the percent of this month's credit limit spent. Checked only while usage credits are turned on.",
 };
 function workingHours(h) {
@@ -216,7 +216,7 @@ function workingHours(h) {
       el("label", { title: TIP.creditCap }, "Credit usage cap ", hourBox("creditCap", "Credit usage cap", 99, "a percent"), " %")),
     el("small", { class: "dim" }, "No daemon is woken once the plan's week, or its usage credits, is used this far. FERMATA does not lift these."),
     el("p", {}, el("label", { title: TIP.wakes }, "Wakes a day ", hourBox("wakes", "Wakes a day", 99, "a number"))),
-    el("small", { class: "dim" }, "Every lane together. Work, answers and reviews all count."),
+    el("small", { class: "dim" }, "Every channel together. Work, answers and reviews all count."),
     said];
 }
 
@@ -251,7 +251,7 @@ async function openCompany() {
 $("company-open").addEventListener("click", openCompany);
 
 // E-95: who the engineers report to, for the 1:1s: their Field's Resolution Conductor, or the Navigator. DRAFT
-const WHO = (m, names = {}) => (m === "navigator" ? "the Navigator" : m === "ceo" ? "the CEO" : m === "cadence" ? "the Cadence Conductor" : names[m] ? `${names[m]} (${m})` : `the daemon in lane ${m}`);
+const WHO = (m, names = {}) => (m === "navigator" ? "the Navigator" : m === "ceo" ? "the CEO" : m === "cadence" ? "the Cadence Conductor" : names[m] ? `${names[m]} (${m})` : `the daemon in channel ${m}`);
 function reportingLines(r) {
   const said = el("p", { class: "error", role: "alert" }), list = el("ul", { class: "small" });
   const draw = (v) => list.replaceChildren(...v.lines.map((l) => el("li", {}, `${WHO(l.report, v.names).replace(/^the/, "The")} reports to ${WHO(l.manager, v.names)}`)));

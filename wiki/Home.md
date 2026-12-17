@@ -4,7 +4,7 @@
 together ([its plan](https://github.com/CodeMusic/daemons-companion/blob/main/docs/PROJECTS.md),
 section 10). Its first pieces are built, on port 4741: [THE DASHBOARD](The-dashboard), [Accounts and sign-in](Accounts-and-sign-in)
 and [the easter egg](The-easter-egg).
-**Its manual is [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (PDF, 34 pages): THE DASHBOARD, THE SPACES, PRAXIS, ARETE, each lane's working
+**Its manual is [THE SITE](https://github.com/CodeMusic/DAEMONS/blob/main/docs/DAEMONS-eudaimonia-site-manual.pdf)** (PDF, 34 pages): THE DASHBOARD, THE SPACES, PRAXIS, ARETE, each channel's working
 memory, the agents, and THE TRIAL before the cut-over from Redmine. It is the site's manual, not a book of the game, and
 has nothing to do with THE EUDAIMON LAYER but a Greek root.
 Beside them the repository still serves what it was named for until 2026-11-20, **the DAEMONS playground**:
@@ -28,7 +28,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 |---|---|
 | [HELP](HELP) | one search over every page here and the house words, at `/help`; press ? anywhere on the site |
 | [Words](Words) | the site's own words, for a reader |
-| [THE DASHBOARD](The-dashboard) | the work under way: the lanes at work as their daemons, what waits on you, the releases |
+| [THE DASHBOARD](The-dashboard) | the work under way: the channels at work as their daemons, what waits on you, the releases |
 | [THE d-SUITE](THE-d-SUITE) | every app and site, from the hexagon on any page |
 | [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE) | the company's work in one place: today, what is new, mail, meetings, PRAXIS |
 | [DOCS](DOCS) | documents written together, a block at a time: suggest, comment, share, history |

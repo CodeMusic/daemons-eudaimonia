@@ -84,7 +84,7 @@ function drawSpace() {
   if (!current?.data) return;
   const { space: s, rows, canEdit, canReach } = current.data, f = current.filter;
   $("space-title").textContent = `${s.title} · ${s.prefix}-`;
-  $("space-line").textContent = [s.mirrored ? "The lanes' own tickets, kept in PRAXIS: read here, changed by their lanes"
+  $("space-line").textContent = [s.mirrored ? "The channels' own tickets, kept in PRAXIS: read here, changed by their channels"
     : `${s.reach === "public" ? "Public: anyone who reaches the site reads it" : "Private: only the signed in read it"}, made by ${s.by} ${day(s.made)}`, `${s.open} open`, `${s.closed} closed`].join(" · ");
   $("space-full").href = `/dashboard#space=${s.prefix}&view=${current.view}`;
   // E-13: the space wears its town's palette -- picked by itself, or chosen in SETTINGS
@@ -100,8 +100,8 @@ function drawSpace() {
   const lanes = [...new Set(rows.map((r) => r.lane).filter(Boolean))].sort();
   const search = el("input", { type: "search", placeholder: "Find a ticket", value: f.q, "aria-label": "Find a ticket" });
   search.addEventListener("input", () => { f.q = search.value; drawBody(); });
-  const lane = el("select", { "aria-label": "Lane" }, el("option", { value: "" }, "every lane"),
-    lanes.map((l) => el("option", { value: l, selected: l === f.lane }, `lane ${l}`)));
+  const lane = el("select", { "aria-label": "Channel" }, el("option", { value: "" }, "every channel"),
+    lanes.map((l) => el("option", { value: l, selected: l === f.lane }, `channel ${l}`)));
   lane.addEventListener("change", () => { f.lane = lane.value; drawBody(); });
   $("space-tools").replaceChildren(...[search, lane,
     current.view === "list" && el("label", { class: "check" }, el("input", { type: "checkbox", checked: f.closed,
@@ -156,7 +156,7 @@ function list(rows) {
   if (!all.length) return el("p", { class: "dim" }, rows.length ? "Every one is closed: tick \"closed too\" to see them."
     : current.data.rows.length ? "No tickets match." : current.data.canEdit ? "No tickets yet: + A TICKET makes the first." : "No tickets yet.");
   return el("div", {}, el("ul", { class: "tickets" }, all.slice(0, LIST_MOST).map((r) => row(r))),
-    all.length > LIST_MOST && el("p", { class: "dim small" }, `${all.length - LIST_MOST} more: find one by its words or its lane.`));
+    all.length > LIST_MOST && el("p", { class: "dim small" }, `${all.length - LIST_MOST} more: find one by its words or its channel.`));
 }
 
 function board(rows) {
@@ -169,7 +169,7 @@ function board(rows) {
       el("h4", {}, st.title.toUpperCase(), el("small", { class: "dim" }, ` ${items.length}`)),
       el("ul", { class: "cards" }, shown.map((r) => el("li", {}, el("button", { class: "card", onclick: () => openTicket(r.id) },
         el("span", { class: "tid" }, r.id), el("span", { class: "ttl" }, inline(r.title)),
-        el("small", { class: "dim" }, [r.lane && `lane ${r.lane}`, r.priority && r.priority !== "Normal" && r.priority,
+        el("small", { class: "dim" }, [r.lane && `channel ${r.lane}`, r.priority && r.priority !== "Normal" && r.priority,
           st.closed ? day(r.closedAt) : ago(r.updated)].filter(Boolean).join(" · ")))))),
       st.closed && items.length > shown.length && el("p", { class: "dim small" }, `and ${items.length - shown.length} before`));
   }));
@@ -186,10 +186,10 @@ function roadmap(rows) {
     el("div", { class: "project" }, el("b", {}, "SO FAR"), bar(done.length, rows.length),
       el("small", { class: "dim" }, `${done.length} of ${rows.length} closed${done[0] ? ` · the last ${ago(done[0].closedAt)}` : ""}`)),
     ...section("AT WORK", working, "Nothing in progress."),
-    el("h3", {}, "NEXT, LANE BY LANE"),
+    el("h3", {}, "NEXT, CHANNEL BY CHANNEL"),
     lanes.length ? el("div", { class: "next-lanes" }, lanes.map((l) => {
       const its = ready.filter((r) => (r.lane ?? "") === l).sort((a, b) => a.queue - b.queue || byOrder(a, b));
-      return el("section", {}, el("h4", {}, l ? `LANE ${l.toUpperCase()}` : "NO LANE YET", el("small", { class: "dim" }, ` ${its.length}`)),
+      return el("section", {}, el("h4", {}, l ? `CHANNEL ${l.toUpperCase()}` : "NO CHANNEL YET", el("small", { class: "dim" }, ` ${its.length}`)),
         el("ul", { class: "tickets" }, its.slice(0, NEXT_MOST).map((r) => row(r, el("span", { class: "tag" }, r.order == null ? "–" : `#${r.order}`)))),
         its.length > NEXT_MOST && el("p", { class: "dim small" }, `and ${its.length - NEXT_MOST} after`));
     })) : el("p", { class: "dim" }, "Nothing ready."),
@@ -205,7 +205,7 @@ function newTicket() {
     el("h3", {}, `A NEW TICKET IN ${s.title.toUpperCase()}`),
     el("div", { class: "row-fields" },
       el("label", {}, "Kind ", el("select", { name: "kind" }, s.kinds.map((k) => el("option", { value: k.title }, k.title)))),
-      el("label", {}, "Lane ", el("input", { name: "lane", list: "space-lanes", autocomplete: "off" })),
+      el("label", {}, "Channel ", el("input", { name: "lane", list: "space-lanes", autocomplete: "off" })),
       el("label", {}, "Priority ", el("select", { name: "priority" }, ["Low", "Normal", "High", "Urgent"].map((p) => el("option", { value: p, selected: p === "Normal" }, p)))),
       el("label", {}, "Order ", el("input", { name: "order", type: "number", step: "any" })),
       current.inits?.some((i) => !["done", "dropped"].includes(i.state)) && el("label", {}, "Initiative ", el("select", { name: "initiative" },

@@ -102,7 +102,7 @@ const words = (v: unknown, what: string, most = WORDS_MOST) => {
   return t;
 };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-const lane = (v: unknown) => { if (typeof v !== "string" || !isLane(v)) throw new Refused("No such lane.", 404); return v; };
+const lane = (v: unknown) => { if (typeof v !== "string" || !isLane(v)) throw new Refused("No such channel.", 404); return v; };
 const day = (v: unknown) => {
   const d = str(v), t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + "T00:00:00Z") : null;
   if (!t || Number.isNaN(+t) || t.toISOString().slice(0, 10) !== d) throw new Refused("A day is YYYY-MM-DD.");
@@ -226,7 +226,7 @@ export class CompanyLog {
     const l = lane(l0), r = ROLES.find((x) => x === r0);
     if (!r) throw new Refused(`A role is ${ROLES.join(" or ")}.`);
     const daemon = this.daemonOf?.(l) ?? null, field = this.field(l).id;
-    if (r === "resolution-conductor" && this.daemonOf && daemon === null) throw new Refused("A Conductor is a daemon: employ one in that lane first.", 409);
+    if (r === "resolution-conductor" && this.daemonOf && daemon === null) throw new Refused("A Conductor is a daemon: employ one in that channel first.", 409);
     this.p.transaction(() => {
       // the Field's other appointments end, one whose daemon has left its seat too: it does not come back as Conductor
       for (const i of this.conducting()) {
@@ -420,7 +420,7 @@ export class CompanyLog {
     const lanes = this.field(l).lanes as readonly string[], least = Math.ceil(lanes.length * r.share / 100);
     const away = this.items("AWAY").filter((i) => i.state === "approved" && i.id !== except && lanes.includes(str(i.fields.lane)) && i.fields.lane !== l);
     for (const d of span(from, to)) if (r.workday(d) && lanes.length - 1 - away.filter((i) => str(i.fields.from) <= d && d <= str(i.fields.to)).length < least)
-      throw new Refused(`${this.field(l).name} keeps at least ${least} of its lanes on; ${d} it would not.`, 409);
+      throw new Refused(`${this.field(l).name} keeps at least ${least} of its channels on; ${d} it would not.`, 409);
   }
   /** a lane's time off and sick calls, for HR's WORK AND PAY (an admin's) */
   daysOff(l: string) {
@@ -477,7 +477,7 @@ export class CompanyLog {
   ruleParked(by: string, id: unknown, to: unknown) { this.ruled(by, id, "PARKED", to, ["settled", "dropped"], "parked"); }
   filedIdea(l: string, id: unknown, ticket: unknown) {
     const it = this.one(id, "IDEA"), key = str(ticket);
-    if (it.fields.lane !== l) throw new Refused("That idea is another lane's.", 403);
+    if (it.fields.lane !== l) throw new Refused("That idea is another channel's.", 403);
     if (it.state !== "taken") throw new Refused("Only an idea the user took is filed.", 409);
     if (!/^[TCEB]-\d{1,6}$/.test(key)) throw new Refused("A ticket is like T-123.");
     this.p.set(it.id, "ticket", key, { actor: `lane:${l}` });
@@ -505,7 +505,7 @@ export class CompanyLog {
   // ---- money out, and time away for SOCIAL (HR's time off design, PR 30, sections 5 and 7) -----------------------------
   /** money out, once for each key: refused below nothing; false when that key was spent already. No route: SOCIAL calls it. */
   spend(l: string, staters: number, what0: unknown, key: string, for0?: string | null): boolean {
-    if (!isLane(l)) throw new Refused("No such lane.", 404);
+    if (!isLane(l)) throw new Refused("No such channel.", 404);
     if (!Number.isInteger(staters) || staters <= 0) throw new Refused("A price is a whole number of staters.");
     const what = words(what0, "What was bought", 200);
     if (!key) throw new Refused("A purchase needs a key.");
@@ -537,7 +537,7 @@ export class CompanyLog {
   // ---- FAMILIES stage 4: a child (DAEMONS families design, section 5) -------------------------------------------------------
   /** a couple's request, made by SOCIAL's clock once both drew *want a child*; one waits at a time for a relationship */
   askChild(l: string, other: string, b: { relation: string; name: string; species: number; nature: string; why: string }) {
-    if (!isLane(l) || !isLane(other) || l === other) throw new Refused("A child has two parents, each a lane's daemon.", 404);
+    if (!isLane(l) || !isLane(other) || l === other) throw new Refused("A child has two parents, each a channel's daemon.", 404);
     if (this.items("CHILD").some((i) => i.state === "asked" && i.fields.relation === b.relation)) throw new Refused("Asked already.", 409);
     return this.make(`lane:${l}`, "CHILD", `${l} and ${other}: ${b.name}`, { lane: l, other, relation: b.relation, name: words(b.name, "A name", 24),
       species: b.species, nature: b.nature, why: words(b.why, "What they said", 400) });
@@ -615,7 +615,7 @@ export class CompanyLog {
     if (isLane(whose)) {
       const s = this.shift(whose);
       if (s && overlaps(week(s.start, s.hours, WEEKDAYS), week(start, hours, days))) throw new Refused("Those hours are its company shift's: a daemon is at one employer at a time.", 409);
-      if (!s) throw new Refused("A lane with no company shift is always on: give it one before its school days.", 409);
+      if (!s) throw new Refused("A channel with no company shift is always on: give it one before its school days.", 409);
     } else {
       zone = str(o.zone) || "UTC";
       try { new Intl.DateTimeFormat("en", { timeZone: zone }); } catch { throw new Refused("A timezone is a name like Europe/Paris."); }
@@ -703,7 +703,7 @@ export class CompanyLog {
       case "oneone": return this.oneOnOne(l, b.with, b.words);
       case "idea": return this.offerIdea(l, b.title, b.words);
       case "filed-idea": return this.filedIdea(l, b.id, b.ticket);
-      default: throw new Refused("A lane may: request-rung, used-rung, time-off, withdraw-time-off, rule-time-off, sick, feat, selfreview, oneone, idea, filed-idea.");
+      default: throw new Refused("A channel may: request-rung, used-rung, time-off, withdraw-time-off, rule-time-off, sick, feat, selfreview, oneone, idea, filed-idea.");
     }
   }
   /** what the user may do */
@@ -746,7 +746,7 @@ const isOwn = (kind: string, f: Record<string, unknown>) => OWN.has(kind) || (ki
 const WEEK = 7 * 1440;
 /** a lane, or one of an employer's own staff ("daemon:<id>") */
 const isWhose = (v: unknown): v is string => typeof v === "string" && (isLane(v) || /^daemon:[1-9]\d*$/.test(v));
-const whoseOf = (v: unknown) => { if (!isWhose(v)) throw new Refused("No such lane or daemon.", 404); return v; };
+const whoseOf = (v: unknown) => { if (!isWhose(v)) throw new Refused("No such channel or daemon.", 404); return v; };
 /** a shift's minutes of the week, Monday 00:00 the first, each [from, to); one that runs past Sunday midnight wraps to Monday */
 export function week(start: string, hours: number, days: readonly string[]): [number, number][] {
   const [h, m] = start.split(":").map(Number), out: [number, number][] = [];

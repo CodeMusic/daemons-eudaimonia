@@ -44,7 +44,7 @@ function draw() {
   $("help-results").replaceChildren(...hits.slice(0, 60).map(({ e }) => row(e, q)));
   if (!hits.length) $("help-results").append(el("li", { class: "help-none" },
     el("p", {}, `Nothing in HELP says “${q}”${group ? ` in ${GROUPS.find(([g]) => g === group)[1]}` : ""}.`),
-    el("p", { class: "dim small" }, "Try one word, or another word for it (a team is a Field, a seat a lane, a sprint a cycle). ",
+    el("p", { class: "dim small" }, "Try one word, or another word for it (a team is a Field, a seat a channel, a sprint a cycle). ",
       group ? el("button", { type: "button", class: "link", onclick: () => { group = null; draw(); } }, "Look in EVERYTHING") : "")));
 }
 

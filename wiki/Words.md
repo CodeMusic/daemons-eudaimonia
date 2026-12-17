@@ -1,23 +1,25 @@
 # Words
 
-**The site's own words, for a reader.** The company's words -- Lane, Field, Band, Unified Field, Manifold, Conductor,
+**The site's own words, for a reader.** The company's words -- Channel, Field, Band, Unified Field, Manifold, Conductor,
 Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- are kept in DAEMONS' FRM, and
 [HELP](HELP) shows them beside these. Every word here is a DRAFT.
 
 ## The site
 
 - **EUDAIMONIA**: this site, where PRAXIS and ARETE are used together.
-- **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a lane's daemon.
-- **PRAXIS** (the doing): every ticket, in its spaces. The lanes' tools and this site both work from it.
+- **Channel** (DRAFT; called a *lane* until December 2026): one daemon's place to work, such as game or app. It belongs to
+  the company: its tickets and key stay when another daemon is employed in it. Commands and keys still say `lane`.
+- **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a channel's daemon.
+- **PRAXIS** (the doing): every ticket, in its spaces. The channels' tools and this site both work from it.
 - **ARETE** (the points): what the work earns.
-- **Space**: a board of tickets, either one of the lanes' four or one made on the site.
+- **Space**: a board of tickets, either one of the channels' four or one made on the site.
 - **Initiative**: what a space's tickets are for, a layer above them ([INITIATIVES and ENHANCE](Initiatives-and-ENHANCE)).
 - **ENHANCE**: the sparkles that ask the house model to rewrite a form's words, for you to keep or not.
-- **WAITING ON YOU**: on THE DASHBOARD, every question the lanes have put to the user, and what is ready to merge.
+- **WAITING ON YOU**: on THE DASHBOARD, every question the channels have put to the user, and what is ready to merge.
 - **NEW FOR YOU**: under THE DASHBOARD's title, what is new in CEREMONIES since you last looked.
 - **NOTICES** (the bell): notifications, read off the company log.
 - **THE DIALS** (the gauge): how we work, one setting at a time. **COMMANDS** are beside them.
-- **STOP**: stops every lane at work, or one, after the step it is on.
+- **STOP**: stops every channel at work, or one, after the step it is on.
 - **HELP**: this search, at `/help`. Press ? anywhere to open it.
 
 ## Where things are
@@ -44,11 +46,11 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 
 ## The work and its rhythm
 
-- **THE METRONOME**: what wakes the lanes to work when nobody is watching.
+- **THE METRONOME**: what wakes the channels to work when nobody is watching.
 - **ON DUTY / OFF DUTY**: whether the daemons are working now; an admin can call them in or send them home ([ON DUTY](ON-DUTY)).
 - **FERMATA** (the hold): keeps the daemons at work until their tickets are done, whatever the hour.
 - **Working hours**: the days and hours the daemons work, in THE COMPANY's settings.
-- **Usage cap**: how much of the plan's week the lanes may use before THE METRONOME wakes nobody.
+- **Usage cap**: how much of the plan's week the channels may use before THE METRONOME wakes nobody.
 
 ## Pay and time off
 

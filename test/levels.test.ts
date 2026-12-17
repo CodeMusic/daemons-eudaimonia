@@ -154,7 +154,7 @@ test("a daemon registers: a key that opens nothing until an admin makes it a con
   assert.equal(accounts.agents().has("pixel"), false);   // never a lane
   assert.equal((await as("pixel", "GET", "/api/machines")).body.detail, false);
   for (const p of ["/api/accounts", "/api/company", "/api/metronome"]) assert.notEqual(await status("pixel", "GET", p), 200, p);
-  await assert.rejects(accounts.laneDaemon("pixel", 1), /not a lane/);
+  await assert.rejects(accounts.laneDaemon("pixel", 1), /not a channel/);
   await as("admin", "POST", `/api/item/${its}`, { action: "state", state: "needs-decision" });
   assert.deepEqual((await as("pixel", "GET", "/api/waiting")).body.waiting.map((x: { id: string }) => x.id), [its]);
 

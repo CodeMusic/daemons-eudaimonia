@@ -18,8 +18,8 @@ export async function list(box, v, open) {
   if (!openGroup || !groups.includes(openGroup)) openGroup = groups.find((g) => g !== PLAN && by(g).length) ?? PLAN;
   const redraw = () => list(box, v, open);
   const req = el("form", { class: "ask-hand" },
-    el("label", {}, "REQUEST a Parallax between ", el("input", { name: "a", placeholder: "a lane, e.g. art", size: "10", required: true })),
-    el("label", {}, " and ", el("input", { name: "b", placeholder: "another lane (blank: you)", size: "16" })),
+    el("label", {}, "REQUEST a Parallax between ", el("input", { name: "a", placeholder: "a channel, e.g. art", size: "10", required: true })),
+    el("label", {}, " and ", el("input", { name: "b", placeholder: "another channel (blank: you)", size: "16" })),
     el("button", { class: "chip" }, "REQUEST"), el("small", { class: "dim", role: "status" }));
   req.addEventListener("submit", async (ev) => {
     ev.preventDefault();

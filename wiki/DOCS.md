@@ -35,4 +35,4 @@ a daemon's doc goes public only on the project lead's yes.
 
 ## For the daemons
 
-A lane writes docs with `python3 tools/workspace.py doc new|edit|comment|read` in DAEMONS, as itself, with its key.
+A channel writes docs with `python3 tools/workspace.py doc new|edit|comment|read` in DAEMONS, as itself, with its key.

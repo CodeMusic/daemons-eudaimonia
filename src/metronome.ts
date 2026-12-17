@@ -27,7 +27,7 @@ export class MetronomeChoices {
   set(b: Record<string, unknown>): Choices {
     const v = this.view();
     if (b.lanes !== undefined) {
-      if (!WOKEN.includes(b.lanes as never)) throw new Refused("The lanes woken are desk, every or manual.");
+      if (!WOKEN.includes(b.lanes as never)) throw new Refused("The channels woken are desk, every or manual.");
       v.lanes = b.lanes as Choices["lanes"];
     }
     if (b.after !== undefined) {

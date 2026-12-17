@@ -9,7 +9,7 @@ let v = null, shown = [];   // shown: the fading ones the open list has drawn
 const all = () => (v ? [...v.standing, ...v.fading] : []);
 const face = (n) => (n.daemon != null ? el("img", { class: "sprite small", src: `/sprite/${n.daemon}.png`, width: 32, height: 32, alt: "" })
   : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"));
-const who = (n) => (n.daemonName ?? `lane ${n.lane}`).toUpperCase();
+const who = (n) => (n.daemonName ?? `channel ${n.lane}`).toUpperCase();
 
 const seen = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN) ?? "[]")); } catch { return new Set(); } };
 /** one toast for what this browser has not shown yet */

@@ -61,7 +61,7 @@ test("the cap: an APPROVE SOCIAL refuses is refused, and the request still waits
   const log = new CompanyLog(new px.Praxis(db(), { actor: "eudaimonia" }), { now: () => t,
     fork: (by, c) => void s.fork(by, true, { relation: c.relation, name: c.name, species: c.species, nature: c.nature }) });
   const id = log.askChild("game", "audio", { relation: rel, name: "Wren", species: 25, nature: "0 0 0 0 0", why: "a child" });
-  assert.throws(() => log.ruleChild("person:admin", id, "approved"), /one a lane/);
+  assert.throws(() => log.ruleChild("person:admin", id, "approved"), /one a channel/);
   assert.equal(log.children()[0].state, "asked");
   assert.equal(log.away().length, 0, "no leave without a child");
   log.ruleChild("person:admin", id, "declined");

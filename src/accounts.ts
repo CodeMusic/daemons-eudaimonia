@@ -435,7 +435,7 @@ export class Accounts {
    *  is made and not kept anywhere -- the admin makes a NEW KEY in ACCOUNTS when the lane needs one. */
   async laneDaemon(lane: string, species: number): Promise<"made" | "changed" | "same"> {
     const a = this.byName(lane);
-    if (a && a.kind !== "agent") throw new Refused(`${lane} is another account, not a lane's.`, 409);
+    if (a && a.kind !== "agent") throw new Refused(`${lane} is another account, not a channel's.`, 409);
     if (a) {
       if (a.avatar === species) return "same";
       a.avatar = species; this.save(); return "changed";
@@ -468,7 +468,7 @@ export class Accounts {
   remove(by: Account, id: string) {
     this.mustBeAdmin(by);
     const a = this.mustChangeable(id);
-    if (a.kind === "agent") throw new Refused("A lane's account stays: close it instead.");
+    if (a.kind === "agent") throw new Refused("A channel's account stays: close it instead.");
     if (!a.disabled) throw new Refused("Close the account first.", 409);
     this.data.sessions = this.data.sessions.filter((s) => s.account !== a.id);
     this.data.accounts = this.data.accounts.filter((x) => x.id !== a.id);

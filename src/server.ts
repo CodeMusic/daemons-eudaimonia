@@ -678,7 +678,7 @@ export function makeServer(o: Options): Server {
     if (mindAt && (method === "GET" || method === "POST")) {
       if (!o.minds || !o.laneOf) throw new Refused("This site keeps no working memory.", 503);
       const key = String(req.headers["x-redmine-key"] ?? ""), lane = key ? await o.laneOf(key) : null;
-      if (!lane || lane !== mindAt[1]) throw new Refused("Only the lane itself, with its own Redmine key, keeps its working memory.", 403);
+      if (!lane || lane !== mindAt[1]) throw new Refused("Only the channel itself, with its own Redmine key, keeps its working memory.", 403);
       if (method === "GET") return json(res, { lane, held: o.minds.held(lane) });
       const b = await read(req);
       if (b.letGo !== undefined) return json(res, { lane, held: o.minds.letGo(lane, b.letGo === true ? undefined : String(b.letGo)) });
@@ -691,7 +691,7 @@ export function makeServer(o: Options): Server {
     // T-875: the org as it stands, for DAEMONS' tools (tools/org.py), by a lane's key
     if (path === "/api/company/org" && method === "GET") {
       if (!o.fields) throw new Refused("This site keeps no org.", 503);
-      if (!(await o.laneOf?.(String(req.headers["x-redmine-key"] ?? "")))) throw new Refused("That key is no lane's.", 403);
+      if (!(await o.laneOf?.(String(req.headers["x-redmine-key"] ?? "")))) throw new Refused("That key is no channel's.", 403);
       const { org, conductorOf } = routeNow();
       return json(res, { company: "MANIFOLD", bands: org.bands.map((b) => ({ id: b.id, name: b.name })),
                          fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f) })), daemons: daemonNames(),
@@ -703,7 +703,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/routing" && req.headers["x-redmine-key"] !== undefined && (method === "GET" || method === "POST")) {
       if (!o.fields || !o.redmine?.open || !o.laneOf) throw new Refused("This site keeps no routes.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
-      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (!lane) throw new Refused("That key is no channel's.", 403);
       const r = routeNow(), mine = r.org.fields.find((f) => f.lanes.includes(lane)) ?? null;
       if (method === "POST") {
         const b = await read(req);
@@ -720,15 +720,15 @@ export function makeServer(o: Options): Server {
     if (beatAt && method === "POST") {
       if (!o.presence || !o.laneOf) throw new Refused("This site keeps no presence.", 503);
       const key = String(req.headers["x-redmine-key"] ?? ""), lane = key ? await o.laneOf(key) : null;
-      if (!lane || lane !== beatAt[1]) throw new Refused("Only the lane itself, with its own Redmine key, says where it is.", 403);
+      if (!lane || lane !== beatAt[1]) throw new Refused("Only the channel itself, with its own Redmine key, says where it is.", 403);
       const b = await read(req), beat = (BEATS as readonly string[]).includes(String(b.beat)) ? (b.beat as Beat) : "working";
       return json(res, { lane, presence: o.presence.beat(lane, String(b.session ?? ""), beat, b.url) });
     }
     // E-66: /play, for a lane -- by its key too, so no browser's page can do it for one
     if ((path === "/api/play" || path.startsWith("/api/play/")) && req.headers["x-redmine-key"] !== undefined) {
-      if (!o.play || !o.laneOf) throw new Refused("This site takes no lanes at /play.", 503);
+      if (!o.play || !o.laneOf) throw new Refused("This site takes no channels at /play.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
-      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (!lane) throw new Refused("That key is no channel's.", 403);
       return o.play.route({ req, res, path, method, body: method === "POST" ? await read(req) : {}, account: null, lane, client, secure: secure(req),
                             cookie: (n) => cookie(req, n), json: (v, status) => json(res, v, status), headers: HEADERS });
     }
@@ -741,7 +741,7 @@ export function makeServer(o: Options): Server {
     if (logAt && req.headers["x-redmine-key"] !== undefined) {
       if (!o.companyLog || !o.laneOf) throw new Refused("This site keeps no company log.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
-      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (!lane) throw new Refused("That key is no channel's.", 403);
       if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : path === "/api/company/lines" ? linesNow(o.companyLog) : { you: lane, ...o.companyLog.view({ lane }), daysOff: o.companyLog.daysOff(lane) });   // E-95: lines; HR's time off: its own days left
       if (method !== "POST" || path !== "/api/company/log") return notFound(res);
       const b = await read(req);
@@ -753,7 +753,7 @@ export function makeServer(o: Options): Server {
     if ((path === "/api/workspace/docs" || path.startsWith("/api/workspace/docs/")) && req.headers["x-redmine-key"] !== undefined) {
       if (!o.docs || !o.laneOf) throw new Refused("This site keeps no DOCS.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
-      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (!lane) throw new Refused("That key is no channel's.", 403);
       const fields = o.hr ? o.hr.view(false).people.filter((p) => p.lane === lane && p.field).map((p) => String(p.field)) : [];
       const b = method === "POST" ? await read(req) : {};
       const r = docsAnswer(o.docs, { actor: `agent:${lane}`, admin: false, fields, employers: [] }, method, path.slice("/api/workspace/docs".length), b, url.searchParams);
@@ -764,7 +764,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/commons" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.commons || !o.laneOf) throw new Refused("This site keeps no COMMONS.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
-      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (!lane) throw new Refused("That key is no channel's.", 403);
       const b = method === "POST" ? await read(req) : {};
       const r = commonsAnswer(o.commons, { actor: `agent:${lane}`, admin: false, lane }, method, b, o.laneMinds ?? null);
       if (method === "POST") log(`${lane} in THE COMMONS: ${String(b.do)}`);   // never the words
@@ -774,7 +774,7 @@ export function makeServer(o: Options): Server {
     if (path === "/api/social" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.social || !o.laneOf) throw new Refused("This site keeps no SOCIAL.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
-      if (!lane) throw new Refused("That key is no lane's.", 403);
+      if (!lane) throw new Refused("That key is no channel's.", 403);
       if (method === "GET") return json(res, { social: socialView(`lane:${lane}`, url) });
       if (method !== "POST") return notFound(res);
       const b = await read(req), r = o.social.asLane(lane, b);
@@ -784,22 +784,22 @@ export function makeServer(o: Options): Server {
     // E-57: THE METRONOME reads its choices as a lane, and never writes them
     if (path === "/api/metronome" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.metronome || !o.laneOf) throw new Refused("This site keeps no choices for THE METRONOME.", 503);
-      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin chooses.", 403);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a channel reads them, and only an admin chooses.", 403);
       return json(res, o.metronome.view());
     }
     // T-786: a lane reads THE DIALS, and turns none
     if (path === "/api/dials" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
-      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin turns them.", 403);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a channel reads them, and only an admin turns them.", 403);
       return json(res, { dials: o.dials.view(heldBy(url)) });
     }
     // E-129: tools/refinement.py reads the picks as the ops lane, and says when they are in PRAXIS; it never makes one
     if (path === "/api/refinement" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.refinement || !o.laneOf) throw new Refused("This site keeps no FRM REFINEMENT.", 503);
-      if ((await o.laneOf(String(req.headers["x-redmine-key"]))) !== "ops") throw new Refused("Only the ops lane reads the picks.", 403);
+      if ((await o.laneOf(String(req.headers["x-redmine-key"]))) !== "ops") throw new Refused("Only the ops channel reads the picks.", 403);
       if (method === "GET") return json(res, o.refinement.picks(url.searchParams.get("cycle") ?? ""));
       const b = method === "POST" ? await read(req) : {};
-      if (b.applied !== true) throw new Refused("The ops lane says only that the picks were applied.", 403);
+      if (b.applied !== true) throw new Refused("The ops channel says only that the picks were applied.", 403);
       o.refinement.applied(String(b.cycle ?? ""));
       log(`${addr} lane ops put the picks for ${String(b.cycle)} into PRAXIS`);
       return json(res, { ok: true });
@@ -807,13 +807,13 @@ export function makeServer(o: Options): Server {
     // E-102: a lane reads whether the next cycle was called LATENT
     if (path === "/api/latent" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.latent || !o.laneOf) throw new Refused("This site keeps no LATENT credit.", 503);
-      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads it, and only an admin calls one.", 403);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a channel reads it, and only an admin calls one.", 403);
       return json(res, o.latent.view());
     }
     // E-100: tools/parallax.py reads the user's swaps and drops as a lane
     if (path === "/api/parallax/changes" && req.headers["x-redmine-key"] !== undefined) {
       if (!o.planChanges || !o.laneOf) throw new Refused("This site keeps no Parallax plan.", 503);
-      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a lane reads them, and only an admin makes them.", 403);
+      if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a channel reads them, and only an admin makes them.", 403);
       return json(res, o.planChanges.view());
     }
     // E-26: a machine of the house reports its load, with the machines' key (never a browser's)
@@ -1246,7 +1246,7 @@ export function makeServer(o: Options): Server {
     if (lane && method === "GET") {
       if (!o.redmine) throw new Refused("This site has no key to read the tickets with.", 503);
       const l = await o.redmine.lane(lane[1]);
-      if (!l) throw new Refused(`No lane ${lane[1]} here.`, 404);
+      if (!l) throw new Refused(`No channel ${lane[1]} here.`, 404);
       const agents = o.accounts.agents(), daemon = agents.get(l.lane) ?? null;
       return json(res, { lane: { ...l, account: agents.has(l.lane), daemon,
                                  daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, mind: mindOf(l.lane), presence: presenceOf(l.lane) } });
@@ -1484,7 +1484,7 @@ export function makeServer(o: Options): Server {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
       if (method === "GET") return json(res, { social: socialView(me.kind === "person" ? `person:${me.name}` : `lane:${me.name}`, url) });
       if (method !== "POST") return notFound(res);
-      if (me.kind !== "person") throw new Refused("A daemon writes on SOCIAL with its lane's key.", 403);
+      if (me.kind !== "person") throw new Refused("A daemon writes on SOCIAL with its channel's key.", 403);
       const r = o.social.asPerson(`person:${me.name}`, body, me.admin);
       log(`${addr} ${me.name} on SOCIAL: ${String(body.do)}`);
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
@@ -1673,7 +1673,7 @@ export function makeServer(o: Options): Server {
       // a Field's Resolution Conductor keeps its Field: its role is given away before it moves
       if (body.do === "lane-move" && o.companyLog && (LANES as readonly string[]).includes(String(body.lane)) && o.companyLog.role(String(body.lane)) === "resolution-conductor"
           && !o.fields.view().find((f) => f.id === body.field)?.lanes.includes(String(body.lane)))
-        throw new Refused(`${daemonNames()[String(body.lane)] ?? "The daemon in that lane"} is its Field's Resolution Conductor: give the role to another daemon first.`, 409);
+        throw new Refused(`${daemonNames()[String(body.lane)] ?? "The daemon in that channel"} is its Field's Resolution Conductor: give the role to another daemon first.`, 409);
       const fields = o.fields.act(body);
       log(`${addr} ${me.name} changed the org: ${body.do} ${String(body.band ?? body.field ?? body.lane ?? body.name ?? "")}`);
       return json(res, { fields, bands: o.fields.bands(), org: orgNow() });
@@ -1755,7 +1755,7 @@ export function makeServer(o: Options): Server {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can answer a ticket.", 403);
       if (!o.answers) throw new Refused("This site has no key to answer with.", 503);
       const asked = await o.redmine?.ticket(answer[1]);   // E-47: a question between lanes is theirs to answer, not yours
-      if (asked && newestAsks([...asked.notes].reverse()) === "lanes") throw new Refused(`${answer[1]} waits on a lane, not on you.`, 409);
+      if (asked && newestAsks([...asked.notes].reverse()) === "lanes") throw new Refused(`${answer[1]} waits on a channel, not on you.`, 409);
       const r = await o.answers.answer(answer[1], { text: String(body.text ?? ""), keep: body.keep === true,
                                                      choice: body.choice == null ? null : String(body.choice),
                                                      ...(texter ? { where: "by text" } : {}) });
@@ -1920,7 +1920,7 @@ export function makeServer(o: Options): Server {
         if (!ask) throw new Refused("Ask a question.", 400);
         if (ask.length > 600) throw new Refused("That is a long question: 600 letters at most.", 400);
         const id = agents.get(seat.lane), d = id == null ? null : o.avatars.daemon(id);
-        if (!d) throw new Refused(`The ${seat.lane} lane has no daemon here to answer.`, 503);
+        if (!d) throw new Refused(`The ${seat.lane} channel has no daemon here to answer.`, 503);
         const history = (Array.isArray(body.history) ? body.history : []).slice(-6).filter((t) => typeof t?.said === "string" && typeof t?.answer === "string")
           .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
         const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: syncupHow(d.name, seat.lane, s.field), about: syncupAbout(s, seat),
@@ -1963,7 +1963,7 @@ export function makeServer(o: Options): Server {
         const invite = Array.isArray(body.invite) ? body.invite.map(String) : [], ticket = body.ticket == null || body.ticket === "" ? "" : String(body.ticket).trim().toUpperCase();
         if (!topic || topic.length > 120) throw new Refused("A topic, 120 letters at most.");
         if (!question || question.length > 600) throw new Refused("Your question, 600 letters at most: it is the first hand.");
-        if (!invite.length || invite.length > 16 || !invite.every((x) => fieldsNow().some((f) => f.name.toLowerCase() === x.toLowerCase() || f.lanes.includes(x.toLowerCase())))) throw new Refused("Invite a Field or a lane.");
+        if (!invite.length || invite.length > 16 || !invite.every((x) => fieldsNow().some((f) => f.name.toLowerCase() === x.toLowerCase() || f.lanes.includes(x.toLowerCase())))) throw new Refused("Invite a Field or a channel.");
         if (ticket && !/^[TCEB]-\d{1,6}$/.test(ticket)) throw new Refused("A ticket is like T-812.");
         const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "meeting"}-${Math.random().toString(36).slice(2, 6)}`;
         // every value as --name=value: nothing a person typed is ever read as a flag
@@ -2006,7 +2006,7 @@ export function makeServer(o: Options): Server {
           if (!said) throw new Refused("Say something.", 400);
           if (said.length > 600) throw new Refused("That is long: 600 letters at most.", 400);
           const d = daemonOf(one.report);
-          if (!d) throw new Refused(`The ${one.report} lane has no daemon here.`, 503);
+          if (!d) throw new Refused(`The ${one.report} channel has no daemon here.`, 503);
           if (o.live.of(key).ended) throw new Refused("That 1:1 has ended.", 409);
           const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
           const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: oneoneHow(d.name, one.report), about: oneoneAbout(one),
@@ -2072,7 +2072,7 @@ export function makeServer(o: Options): Server {
           if (!said) throw new Refused("Say something.", 400);
           if (said.length > 600) throw new Refused("That is long: 600 letters at most.", 400);
           const d = daemonOf(one.a);
-          if (!d) throw new Refused(`The ${one.a} lane has no daemon here.`, 503);
+          if (!d) throw new Refused(`The ${one.a} channel has no daemon here.`, 503);
           if (o.live.of(key).ended) throw new Refused("That Parallax has ended.", 409);
           const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
           const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: parallaxHow(d.name, one.a), about: parallaxAbout(one),
