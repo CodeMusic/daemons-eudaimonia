@@ -2,6 +2,8 @@
 // tools/refinement.py propose, FRM/<cycle folder>/refinement.json), and an admin picks here, ticket by ticket. A ticket
 // nobody touched keeps the proposal. On the cycle's Monday `refinement.py apply` reads the picks as the ops lane, puts them
 // into PRAXIS and says so; from then on they are shut. The proposals are read when asked for; only the picks are kept here.
+// E-130: one REFINEMENT for each band. A proposal says the bands it was made for and their lanes, as the org stood then;
+// each is picked and finished on its own, and the cycle is done when they all are. One made before that is one whole.
 // Every word DRAFT.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,8 +14,10 @@ export const PLACES = ["cycle", "revolution", "later"] as const;
 export type Place = (typeof PLACES)[number];
 export type Pick = { place: Place; lane: string | null; at: string };
 type Proposed = { id: string; title: string; lane: string | null; place: Place; [k: string]: unknown };
-export type Proposal = { cycle: string; long: string; dates: string; start: string; deadline: string; tickets: Proposed[]; [k: string]: unknown };
-type Kept = { picks: Record<string, Pick>; done: boolean; at: string | null; applied: string | null };
+/** a band, as its proposal was made for it */
+export type ProposedBand = { id: string; name: string; lanes: string[] };
+export type Proposal = { bands?: ProposedBand[]; cycle: string; long: string; dates: string; start: string; deadline: string; tickets: Proposed[]; [k: string]: unknown };
+type Kept = { picks: Record<string, Pick>; done: boolean; /** E-130: the bands finished, by id */ bands?: string[]; at: string | null; applied: string | null };
 
 const FOLDER = /^(R\d+(?:C\d+[FH]|L)) /, CYCLE = /^R\d{1,3}(?:C\d{1,2}[FH]|L)$/;
 /** a cycle's proposal, by its name now or the one it had until T-879 */
@@ -55,6 +59,12 @@ export class Refinement {
     const which = cycle || cycles[0]?.cycle;
     return { cycles, lanes: LANES, proposal: which ? this.proposal(which) : null, ...(which ? this.of(which) : this.of("")) };
   }
+  /** the newest cycle's REFINEMENTS, for the CEREMONIES menu: one a band, or the one whole */
+  menu(): { name: string; href: string }[] {
+    const p = this.view().proposal;
+    if (!p) return [];
+    return p.bands?.length ? p.bands.map((b) => ({ name: `${b.name.toUpperCase()} REFINEMENT`, href: `/refinement#${b.id}` })) : [{ name: "FRM REFINEMENT", href: "/refinement" }];
+  }
   /** what `refinement.py apply --picks` takes */
   picks(cycle: string) {
     this.proposal(cycle);
@@ -82,9 +92,14 @@ export class Refinement {
     for (const t of p.tickets) if (t.lane === lane) delete k.picks[t.id];
     return this.keep(cycle, k);
   }
-  done(cycle: string, done: unknown) {
+  /** a band's picks finished, or open again; the whole cycle's where its proposal has no bands */
+  done(cycle: string, done: unknown, band?: unknown) {
     if (typeof done !== "boolean") throw new Refused("done is true or false.");
-    return this.keep(cycle, { ...this.open(cycle).k, done });
+    const { p, k } = this.open(cycle), ids = (p.bands ?? []).map((b) => b.id);
+    if (!ids.length) return this.keep(cycle, { ...k, done });
+    if (typeof band !== "string" || !ids.includes(band)) throw new Refused("Say which band is done.");
+    const bands = ids.filter((b) => (b === band ? done : k.bands?.includes(b)));
+    return this.keep(cycle, { ...k, bands, done: bands.length === ids.length });
   }
   /** the ops lane put them into PRAXIS */
   applied(cycle: string) { return this.keep(cycle, { ...this.open(cycle).k, applied: this.iso() }); }

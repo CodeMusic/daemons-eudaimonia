@@ -49,7 +49,7 @@
 //   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
-//   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done}; (ops) {cycle, applied: true}   E-129
+//   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done, band?}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
@@ -1782,6 +1782,7 @@ export function makeServer(o: Options): Server {
     }
     // E-90: CEREMONIES -- for anyone signed in; a 1:1 an admin's alone; NEW is this account's own, never another's
     if (o.ceremonies && (path === "/api/ceremonies" || path.startsWith("/api/ceremonies/"))) {
+      const refinements = () => { try { return o.refinement?.menu() ?? []; } catch { return []; } };   // its own page says what is wrong
       const cer = o.ceremonies, seen = o.seen?.of(me.id) ?? new Set<string>();
       const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
       const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).map((r) => ({ ...r, ...(guest && "by" in r ? { by: caller(r.by) } : {}), fresh: !guest && !seen.has(r.id) }));
@@ -1793,7 +1794,7 @@ export function makeServer(o: Options): Server {
       if (path === "/api/ceremonies")
         return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
-                           refinement: me.admin && me.kind === "person" && o.refinement ? "/refinement" : null });   // E-126, E-129
+                           refinement: me.admin && me.kind === "person" ? refinements() : [] });   // E-126, E-129, E-130: one a band
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
@@ -2120,7 +2121,7 @@ export function makeServer(o: Options): Server {
       if (method === "GET") return json(res, o.refinement.view(url.searchParams.get("cycle")));
       if (method !== "POST") return notFound(res);
       const r = o.refinement, c = String(body.cycle ?? "");
-      const now = body.ticket !== undefined ? r.pick(c, body.ticket, body.place, body.lane) : body.reset !== undefined ? r.reset(c, body.reset) : r.done(c, body.done);
+      const now = body.ticket !== undefined ? r.pick(c, body.ticket, body.place, body.lane) : body.reset !== undefined ? r.reset(c, body.reset) : r.done(c, body.done, body.band);
       if (body.done !== undefined) log(`${addr} ${me.name} ${now.done ? "finished" : "reopened"} the picks for ${c}`);
       return json(res, now);
     }
