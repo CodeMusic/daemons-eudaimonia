@@ -43,6 +43,18 @@ test("the newest cycle first; a pick kept, and one that is the proposal's own is
   assert.equal(again.done("R2C1F", true).done, true);
 });
 
+test("E-130: a band finishes on its own, and the cycle when they all have", () => {
+  const root = daemons(), f = join(root, "FRM", "R2C1F Forward", "refinement.json"), p = JSON.parse(readFileSync(f, "utf8"));
+  const r = new Refinement(root, null);
+  assert.deepEqual(r.menu(), [{ name: "FRM REFINEMENT", href: "/refinement" }]);   // proposed before bands: one whole
+  writeFileSync(f, JSON.stringify({ ...p, bands: [{ id: "band-1", name: "Engineering", lanes: ["game", "app"] }, { id: "band-2", name: "Design", lanes: ["art"] }] }));
+  assert.deepEqual(r.menu(), [{ name: "ENGINEERING REFINEMENT", href: "/refinement#band-1" }, { name: "DESIGN REFINEMENT", href: "/refinement#band-2" }]);
+  for (const b of [undefined, "band-9", 1]) assert.throws(() => r.done("R2C1F", true, b), /which band/);
+  assert.deepEqual([r.done("R2C1F", true, "band-2").bands, r.picks("R2C1F").done], [["band-2"], false]);
+  assert.deepEqual([r.done("R2C1F", true, "band-1").bands, r.picks("R2C1F").done], [["band-1", "band-2"], true]);
+  assert.deepEqual([r.done("R2C1F", false, "band-2").bands, r.picks("R2C1F").done], [["band-1"], false]);
+});
+
 test("nothing but a proposed ticket, a real place and a real lane; and none once they are applied", () => {
   const r = new Refinement(daemons(), null);
   for (const [t, place, lane] of [["T-9", "cycle", "game"], ["T-1", "never", "game"], ["T-1", "cycle", "nobody"]]) assert.throws(() => r.pick("R2C1F", t, place, lane));
@@ -84,8 +96,8 @@ test("an admin picks; a member, an agent and a stranger do not; the ops lane rea
     assert.equal((await fetch(base + "/refinement")).status, 200);   // the page holds no ticket; its list does
     assert.equal((await as({})("GET", "/api/refinement")).status, 401);
     assert.equal((await it("GET", "/api/refinement")).status, 403);
-    assert.equal((await me("GET", "/api/ceremonies")).body.refinement, "/refinement");
-    assert.equal((await it("GET", "/api/ceremonies")).body.refinement, null);
+    assert.equal((await me("GET", "/api/ceremonies")).body.refinement[0].href, "/refinement");
+    assert.deepEqual((await it("GET", "/api/ceremonies")).body.refinement, []);
 
     assert.equal((await me("GET", "/api/refinement")).body.proposal.tickets.length, 4);
     assert.equal((await me("POST", "/api/refinement", { cycle: "R2C1F", ticket: "T-2", place: "cycle", lane: "game" })).status, 200);
