@@ -146,3 +146,4 @@ C-439, which stay there, Superseded, each pointing here. Each one's See names it
 | ~~**E-123**~~ | **A daemon is the Conductor: the role is held by the employed daemon, not its lane** (*the user, 2026-12-17*) |  |  |
 | ~~**E-124**~~ | **A daemon's record is its own: rungs, shift, time off, pay, feats and reviews follow the daemon, not its lane** (*the user, 2026-12-17*) |  |  |
 | ~~**E-125**~~ | **SOCIAL and DAEBOOK follow the daemon: its profile, posts, friends, family and followers are its own, not its lane's** (*the user, 2026-12-17*) |  |  |
+| ~~**E-126**~~ | **FRM REFINEMENT in CEREMONIES: the picks page reachable from the public dashboard** (*the user, 2026-12-17*): An item in the CEREMONIES fly-out, for an admin, that opens the private FRM Refinement page; the site's own words say refinement too. |  |  |
