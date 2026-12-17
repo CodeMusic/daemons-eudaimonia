@@ -24,6 +24,8 @@ export const ITEMS: Record<Ceremony, { name: string; line: string; one: string; 
 };
 /** a 1:1 carries what HR keeps (pay, reviews): an admin's alone (spec section 7) */
 export const ADMIN_ONLY: readonly Ceremony[] = ["oneones"];
+/** E-126: where the user picks the next cycle's tickets: a private page of theirs on claude.ai */
+export const REFINEMENT = "https://claude.ai/artifact/NBjznGy4HbKQZBiAuSN35Y";
 
 export type Row = { id: string; kind: Ceremony; cycle: string; long: string; dates: string; heading: "FORWARD" | "HORIZON" | "LATENT";
                     covers: string; when: string; href: string;

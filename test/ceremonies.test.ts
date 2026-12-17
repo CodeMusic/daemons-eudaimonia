@@ -140,6 +140,8 @@ test("over HTTP: signed out is refused; NEW is yours alone; a 1:1 is an admin's"
 
     assert.equal((await it.get("/api/ceremonies/oneones")).status, 404);
     assert.ok(!(await (await it.get("/api/ceremonies")).json()).items.some((i: { kind: string }) => i.kind === "oneones"));
+    assert.match(all.refinement, /^https:\/\/claude\.ai\/artifact\//);   // E-126: an admin's link only
+    assert.equal((await (await it.get("/api/ceremonies")).json()).refinement, null);
     assert.equal((await me.get("/api/ceremonies/oneones")).status, 200);
     assert.equal((await (await me.get("/api/ceremonies/oneones")).json()).rows.length, 2);
     assert.equal((await me.get("/api/ceremonies/nothing")).status, 404);

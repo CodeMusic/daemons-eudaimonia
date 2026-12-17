@@ -168,7 +168,7 @@ import { chain, type May, placeOf, placeSaid, type Sends, sendTo } from "./routi
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
+import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, REFINEMENT, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
 import type { Latent } from "./latent.ts";   // E-102
 import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
@@ -1722,7 +1722,8 @@ export function makeServer(o: Options): Server {
       if (method !== "GET") return notFound(res);
       if (path === "/api/ceremonies")
         return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
-                           latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null });   // E-102: the fly-out's foot
+                           latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
+                           refinement: me.admin ? REFINEMENT : null });   // E-126
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
