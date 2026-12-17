@@ -29,7 +29,7 @@ export type Emerged = { kind: "across Fields" | "a trip shared" | "a long argume
 export const ARGUMENT_TAKES = 3;
 
 const nameOf = (a: string) => a.replace(/^(lane|person):/, "");
-const isLane = (a: string) => a.startsWith("lane:");
+const isLane = (a: string) => a.startsWith("lane:"), isPerson = (a: string) => a.startsWith("person:");
 
 export function census(s: ExperimentSource, member: boolean) {
   const h = s.happened();
@@ -39,7 +39,7 @@ export function census(s: ExperimentSource, member: boolean) {
   const money = member ? s.lanes.reduce((m, l) => { const b = s.bank(l); return { earned: m.earned + b.paid, spent: m.spent + b.spent }; }, { earned: 0, spent: 0 }) : null;
   return {
     daemons: s.lanes.length,
-    friendships: { daemons: friends.filter((f) => isLane(f.from) && isLane(f.to)).length, withPeople: friends.filter((f) => isLane(f.from) !== isLane(f.to)).length },
+    friendships: { daemons: friends.filter((f) => !isPerson(f.from) && !isPerson(f.to)).length, withPeople: friends.filter((f) => isPerson(f.from) !== isPerson(f.to)).length },
     posts: posts.length, comments: h.comments.length, reactions: h.reactions.length,
     trips: trips.length,
     ...(money ? { staters: money } : {}),

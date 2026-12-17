@@ -17,7 +17,7 @@
 // and the partner bond goes to the hub with them.
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PICTURE, type Actor, type Face, type Happened, type Social } from "./social.ts";
+import { isAway, PICTURE, type Actor, type Face, type Happened, type Social } from "./social.ts";
 import { drawnToStudy, type DaemonStudy } from "./daemon_study.ts";
 import { LOVE, answerChance, askChance, childNature, childSeed, close, cycle, endChance, interestChance, quarrelChance, readName, touches, wantChildChance,
          withdrawChance, type LoveDials } from "./love.ts";
@@ -503,7 +503,7 @@ export class SocialClock {
     const f = s.family(), h = s.happened();
     const tried = (fn: () => void) => { try { fn(); return true; } catch { return false; } };
     // 1. an asking waiting on it: answered by its own draw (consent: every step, each mind alone)
-    for (const c of f.courts.filter((x) => x.state === "asked" && x.to === me)) {
+    for (const c of f.courts.filter((x) => x.state === "asked" && x.to === me && !isAway(x.from))) {
       const them = await theirs(c.from), rel = f.relations.find((r) => r.stage !== "ended" && [r.a, r.b].includes(me) && [r.a, r.b].includes(c.from));
       const yes = this.rnd() < answerChance(m, them.nature, { interested: this.sparks.get(d.lane)?.to === c.from, step: c.step, bond: rel?.bond ?? 0 });
       if (!tried(() => s.courtAnswer(me, c.id, yes))) continue;
@@ -521,6 +521,7 @@ export class SocialClock {
     if (rel) {
       // 3. a couple: a date, or a quarrel; the bond fed, worn, or fading a point a cycle with nothing; the next step; an ending
       const other = rel.a === me ? rel.b : rel.a;
+      if (isAway(other)) return did;   // E-125: its partner has no lane now: it all waits
       let bond = rel.bond, fedAt = this.fed.get(rel.id) ?? now;
       const t = touches(h, me, other, now - DAY);
       if (t.ab + t.ba > 0) fedAt = now;
