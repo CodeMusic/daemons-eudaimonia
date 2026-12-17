@@ -37,6 +37,7 @@
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
 //   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
 //   POST /api/frm/feedback {cycle, items}         (admin) a demo's feedback: tickets and notes
+//   GET  /api/resonance?cycle=&range=&field=      E-106: (signed in) RESONANCE: the numbers of a range and a Field, and the LINER NOTES
 //   GET  /api/ceremonies                          E-90: (signed in) each CEREMONIES item, its rows and how many are NEW to you
 //   GET  /api/ceremonies/:kind                    E-90: (signed in) one item's rows, newest first, each NEW or not to you
 //   POST /api/ceremonies/seen {ids}               E-90: (signed in) you opened them: no longer NEW to you
@@ -140,6 +141,7 @@ import type { Tickets } from "./tickets.ts";
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
+import type { Resonance } from "./resonance.ts";   // E-106
 import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
 import type { Latent } from "./latent.ts";   // E-102
@@ -237,6 +239,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-27: the FRM's demos and retros, and their feedback (null: none here) */
                         frm?: Frm | null;
                         ceremonies?: Ceremonies | null; seen?: Seen | null;   // E-90
+                        /** E-106: RESONANCE, DAEMONS' numbers and LINER NOTES (null: none here) */ resonance?: Resonance | null;
                         reporting?: Reporting | null;   // E-95
                         live?: LiveOneOnes | null; oneonePy?: RunOneOne | null;   // E-97, E-98
                         planChanges?: PlanChanges | null; parallaxPy?: RunOneOne | null;   // E-100
@@ -1147,6 +1150,12 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
         return json(res, v);
       }
+    }
+    // E-106: RESONANCE -- for anyone signed in; a Field's numbers and the LINER NOTES, never a lane's, never a rank
+    if (path === "/api/resonance" && method === "GET") {
+      if (!o.resonance) throw new Refused("This site keeps no RESONANCE.", 404);
+      const v = o.resonance.view({ cycle: url.searchParams.get("cycle"), range: url.searchParams.get("range"), field: url.searchParams.get("field") });
+      return json(res, v ?? { empty: true, line: "No numbers yet: THE METRONOME counts them on its first wake of a working day." });
     }
     // E-90: CEREMONIES -- for anyone signed in; a 1:1 an admin's alone; NEW is this account's own, never another's
     if (o.ceremonies && (path === "/api/ceremonies" || path.startsWith("/api/ceremonies/"))) {

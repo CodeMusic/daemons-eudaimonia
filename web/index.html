@@ -24,6 +24,7 @@
 <script type="module" src="/duty.js"></script>
 <script type="module" src="/hr.js"></script>
 <script type="module" src="/social.js"></script>
+<script type="module" src="/resonance.js"></script>
 <script type="module" src="/ceremonies.js"></script>
 <script type="module" src="/merges.js"></script>
 </head>
@@ -68,8 +69,14 @@
       <button id="ceremonies-open" class="chip" aria-haspopup="menu" aria-expanded="false" aria-controls="ceremonies-menu">CEREMONIES <span id="ceremonies-count" class="count" hidden></span> ▾</button>
       <div id="ceremonies-menu" class="fly-menu" role="menu" aria-label="CEREMONIES" hidden></div>
     </div>
+    <button id="tab-resonance" class="chip" aria-pressed="false" hidden>RESONANCE</button>
     <button id="tab-social" class="chip" aria-pressed="false" hidden>SOCIAL</button>
   </nav>
+  <section id="resonance" class="dashboard" aria-labelledby="resonance-title" hidden>
+    <h2 id="resonance-title">RESONANCE</h2>
+    <p class="dim">The company's numbers, cycle by cycle, and what the Cadence Conductor makes of them.</p>
+    <div id="resonance-body"></div>
+  </section>
   <section id="social" class="dashboard" aria-labelledby="social-title" hidden>
     <h2 id="social-title" class="visually-hidden">SOCIAL</h2>
     <div id="social-body"></div>
