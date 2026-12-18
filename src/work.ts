@@ -30,6 +30,7 @@ export const stateName = (status: string) => status.trim().toLowerCase().replace
 /** where each of Redmine's statuses sits among the engine's four phases (a state is never "failed") */
 const PHASE: Record<string, StateDef["phase"]> =
   Object.fromEntries(STATUSES.map((s) => [stateName(s.name), s.phase as StateDef["phase"]]));
+export const phaseOf = (status: string): StateDef["phase"] => PHASE[stateName(status)] ?? "open";
 /** "Blocked on" -> blocked_on, "Why not yet" -> why_not_yet; a name the engine keeps for itself (Redmine's "State" is
  *  the TODO table's column, not the item's state) is cf_state */
 export function fieldName(custom: string) {

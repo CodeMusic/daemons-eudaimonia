@@ -41,7 +41,7 @@ export function ladderBox(id, moved) {
     const revs = [...new Set(v.cycles.map((c) => /^R\d+/.exec(c.name)[0]))], now = t.cycle ? `c:${t.cycle}` : t.revolution ? `r:${t.revolution}` : "";
     const known = !now || v.cycles.some((c) => now === `c:${c.name}`) || revs.some((r) => now === `r:${r}`);
     const w = el("select", { "aria-label": "Its cycle", onchange: () => act(w, now, () => putOn(t, !w.value ? { backlog: true } : w.value[0] === "c" ? { cycle: w.value.slice(2) } : { revolution: w.value.slice(2) }, v.cycles)) },
-      el("option", { value: "", selected: !now }, "No cycle (Backlog)"), !known && el("option", { value: now, selected: true }, now.slice(2)),
+      el("option", { value: "", selected: !now }, `No cycle (${t.status === "Latent Backlog" ? t.status : "Backlog"})`), !known && el("option", { value: now, selected: true }, now.slice(2)),
       revs.map((r) => el("optgroup", { label: `Revolution ${r.slice(1)}` },
         !v.cycles.some((c) => c.name === `${r}L`) || v.cycles.some((c) => c.name.startsWith(`${r}C`)) ? el("option", { value: `r:${r}`, selected: now === `r:${r}` }, `${r} · Revolution Backlog`) : null,
         v.cycles.filter((c) => c.name.startsWith(`${r}C`) || c.name === `${r}L`).map((c) => el("option", { value: `c:${c.name}`, selected: now === `c:${c.name}` }, `${c.name} · from ${c.start}`)))));

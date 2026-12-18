@@ -486,18 +486,23 @@ export function makeServer(o: Options): Server {
     }
     return out;
   };
+  // E-135: REFINEMENT's lists: the backlog a ticket is in, or goes into once the picks do
+  const LISTED = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Latent Backlog"];
+  const backlogOf = (t: Challenge) => (t.closed ? null : t.planned ? (FRM_CYCLE.test(t.planned) ? "Cycle Backlog" : "Revolution Backlog") : LISTED.includes(t.status) ? t.status : null);
   /** the list behind each tab, cycle, Quest and backlog: ?quest= ?campaign= ?on= (a cycle or Revolution) ?status= ?open=1 ?q= ?from= */
   const challengeList = async (mine: boolean, q: URLSearchParams) => {
     const quests = new Map(o.goals!.quests().map((x) => [x.id, x.title])), words = (q.get("q") ?? "").trim().toLowerCase(), from = Math.max(0, Number(q.get("from")) || 0);
     const is = (k: string, f: (t: Challenge, v: string) => boolean) => { const v = q.get(k); return (t: Challenge) => !v || f(t, v); };
     const tests = [is("id", (t, v) => t.id === v), is("quest", (t, v) => t.quest === v), is("campaign", (t, v) => t.goal === v), is("on", (t, v) => t.cycle === v || t.revolution === v || t.planned === v),
-                   is("status", (t, v) => t.status === v), is("open", (t) => !t.closed), (t: Challenge) => !words || `${t.id} ${t.title} ${t.lane ?? ""}`.toLowerCase().includes(words)];
-    const found = ((await challengesNow(mine)) ?? []).filter((t) => tests.every((f) => f(t)))
+                   is("status", (t, v) => t.status === v), is("backlog", (t, v) => backlogOf(t) === v), is("open", (t) => !t.closed), (t: Challenge) => !words || `${t.id} ${t.title} ${t.lane ?? ""}`.toLowerCase().includes(words)];
+    const all = (await challengesNow(mine)) ?? [];
+    const backlogs = q.get("backlog") || q.get("backlogs") ? Object.fromEntries(LISTED.map((b) => [b, all.filter((t) => backlogOf(t) === b).length])) : undefined;
+    const found = all.filter((t) => tests.every((f) => f(t)))
       .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || (a.closed ? b.closed!.localeCompare(a.closed) : byQueue(a, b)) || a.id.localeCompare(b.id, "en", { numeric: true }));
-    return { total: found.length, from, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned }) =>
+    return { total: found.length, from, backlogs, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned }) =>
       ({ id, project, title, status, lane, closed, quest, questTitle: quest && quests.get(quest), goal, cycle, revolution, planned })) };
   };
-  /** one change to a Challenge, or several into a Quest, or a new one: {tickets, quest} | {ticket, cycle, ready?} | {ticket, revolution} | {ticket, backlog: true} | {new: {title, body?, lane, project}, quest} */
+  /** one change to a Challenge, or several into a Quest, or a new one: {tickets, quest} | {ticket, cycle, ready?} | {ticket, revolution} | {ticket, backlog: true} | {ticket, latent: true} | {new: {title, body?, lane, project}, quest} */
   const markChallenges = async (by: string, b: Record<string, unknown>) => {
     if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
     const ids = (Array.isArray(b.tickets) ? b.tickets : b.ticket === undefined ? [] : [b.ticket]).map(String), m: Mark = {}, said: string[] = [];
@@ -522,6 +527,7 @@ export function makeServer(o: Options): Server {
       m.when = { revolution: r };
       said.push(`Into the Revolution Backlog of ${r}`);
     } else if (b.backlog === true) { m.when = { backlog: true }; said.push("Back to the Backlog"); }
+    else if (b.latent === true) { m.when = { latent: true }; said.push("Into the Latent Backlog"); }
     let made: string | null = null;
     if (b.new && typeof b.new === "object") {
       const n = b.new as Record<string, unknown>, line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, " /").trim().slice(0, most);
@@ -537,7 +543,7 @@ export function makeServer(o: Options): Server {
       ids.push(made);
     }
     if (!ids.length) throw new Refused("Say which Challenge.");
-    if (!said.length && !made) throw new Refused("Send {ticket(s), quest | cycle | revolution | backlog} or {new}.");
+    if (!said.length && !made) throw new Refused("Send {ticket(s), quest | cycle | revolution | backlog | latent} or {new}.");
     const done: string[] = [];
     try { if (said.length) for (const id of ids) { await o.marks.put(id, m, `${said.join(". ")}. Set by ${by} on THE ALMANAC.`); done.push(id); } }
     catch (e) {

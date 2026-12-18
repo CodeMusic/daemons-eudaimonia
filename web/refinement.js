@@ -1,6 +1,7 @@
 // E-129: FRM REFINEMENT. Every waiting ticket, lane by lane, with the place proposed for it; an admin's pick is saved as it is made.
 // E-130: one REFINEMENT a band, where the proposal says its bands: a tab each, with its own counts and its own I'M DONE.
 import { $, api, day, el, plural } from "./ui.js";
+import { backlogs } from "./backlogs.js";   // E-135
 
 const PLACES = [["cycle", "THIS CYCLE"], ["revolution", "REVOLUTION"], ["later", "LATER"]];
 const MARKS = { priority: "PRIORITY", decided: "DECIDED", built: "BUILT, TO CHECK", bug: "BUG", user: "WAITS ON YOU", broad: "BROAD", hermes: "HERMES'S" };
@@ -29,7 +30,7 @@ function save(body) {
       if (fresh) { v = { ...v, picks: fresh.picks, done: fresh.done, bands: fresh.bands, applied: fresh.applied }; paint(); }
       say(`Not saved: ${e.message}`, true);
     }
-    tabs(); bar();
+    tabs(); bar(); void lists.count();
   });
   return queue;
 }
@@ -143,6 +144,8 @@ async function load(cycle) {
     $("re-error").textContent = v.proposal ? "" : "Nothing is proposed yet.";
     $("re-page").hidden = !v.proposal;
     if (v.proposal) draw();
+    $("re-backlogs").hidden = false;
+    void lists.count();
   } catch (e) {
     $("re-page").hidden = true;
     $("re-error").textContent = e.status === 401 ? "Sign in as an admin first, on THE DASHBOARD." : e.message;
@@ -160,4 +163,9 @@ $("re-views").addEventListener("click", (ev) => {
 $("re-done").addEventListener("click", () => save({ done: !done(), ...(band ? { band: band.id } : {}) }));
 $("re-bands").addEventListener("click", (ev) => { const b = ev.target.closest("[data-band]"); if (b) location.hash = b.dataset.band; });
 addEventListener("hashchange", () => { if (v?.proposal) draw(); });
+const lists = backlogs({ cycle: () => v?.proposal?.cycle, saved: () => queue, moved: async () => {
+  if (!v?.proposal) return;
+  const fresh = await api("GET", `/api/refinement?cycle=${v.proposal.cycle}`);
+  v = { ...v, picks: fresh.picks }; paint();
+} });
 await load();

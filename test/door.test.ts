@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { px, type Db } from "../src/praxis.ts";
-import { Door, holderOf, knowsPlaces, PLACES, type Book } from "../src/door.ts";
+import { Door, holderOf, knowsPlaces, OWN_STATUSES, PLACES, type Book } from "../src/door.ts";
 import { Mirror, MIRROR, type Get } from "../src/mirror.ts";
 import { PROJECTS } from "../src/redmine.ts";
 
@@ -17,10 +17,10 @@ const person = (id: number, login: string, lastname: string) => ({ id, login, fi
 const book = (): Book => ({
   projects: Object.fromEntries(PROJECTS.map((p, k) => [p.ident, { id: k + 2, name: p.ident, identifier: p.ident, trackers: TRACKERS, issue_custom_fields: FIELDS }])),
   members: Object.fromEntries(PROJECTS.map((p) => [p.ident, [{ user: { id: 6, name: "Lane game" } }, { user: { id: 7, name: "Lane art" } }]])),
-  statuses: STATUSES, priorities: [{ id: 2, name: "Normal", is_default: true }, { id: 3, name: "High" }], trackers: TRACKERS,
+  statuses: [...STATUSES], priorities: [{ id: 2, name: "Normal", is_default: true }, { id: 3, name: "High" }], trackers: TRACKERS,
   users: [person(6, "lane-game", "game"), person(7, "lane-art", "art"), { ...person(5, "claude-sessions", "sessions"), firstname: "Claude" }], keys: { [hash("game's key")]: 6 }, floor: { issue: 50, journal: 90, version: 9, relation: 3 },
 });
-const none: Get = (async (path: string) => (path === "/trackers.json" ? { trackers: TRACKERS } : path === "/issue_statuses.json" ? { issue_statuses: STATUSES }
+const none: Get = (async (path: string) => (path === "/trackers.json" ? { trackers: TRACKERS } : path === "/issue_statuses.json" ? { issue_statuses: [...STATUSES] }
   : path.includes("versions") ? { versions: [] } : path.startsWith("/issues/40") ? { issue: FIRST } : path.includes("project_id=daemons&") ? { issues: [FIRST], total_count: 1 } : { issues: [], total_count: 0 })) as Get;
 const FIRST = { id: 40, subject: "T-1 One", description: "Words.", project: { id: 2, name: "daemons" }, tracker: { id: 1, name: "Job" }, status: { id: 8, name: "Backlog" }, priority: { id: 2, name: "Normal" },
   author: { id: 6, name: "Lane game" }, custom_fields: [{ id: 1, name: "Ticket", value: "T-1" }, { id: 2, name: "Run", value: "1" }, { id: 3, name: "Order", value: "1" }, { id: 4, name: "Commits", value: "" }],
@@ -182,4 +182,19 @@ test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and 
   assert.deepEqual([it.fields.band, it.fields.field, it.fields.goal, it.fields.run], ["band-1", "field-3", "G-2", "1"]);
   assert.equal(put("", ""), 204);
   assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null]);
+});
+
+test("E-135: the Latent Backlog is a status once the book and the form know it, and no new ticket starts in it", async () => {
+  const { p, b, mirror, ask, one } = await made();
+  const form = () => p.spaces().find((s) => s.prefix === "T")!.form!, first = form().kinds.job.states[0].name;
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { status_id: 101 } }).code, 422);
+  knowsPlaces(b); knowsPlaces(b);
+  assert.equal(b.statuses.filter((s) => s.name === "Latent Backlog").length, 1);
+  const widen = () => mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES.map((s) => s.name));
+  widen(); const version = form().version; widen();
+  assert.equal(form().version, version);
+  assert.equal(form().kinds.job.states[0].name, first);
+  assert.equal(ask("PUT", "/issues/40.json", { issue: { status_id: 101, notes: "An idea." } }).code, 204);
+  assert.deepEqual(one(40).status, { id: 101, name: "Latent Backlog", is_closed: false });
+  assert.equal(p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!.state, "latent-backlog");
 });

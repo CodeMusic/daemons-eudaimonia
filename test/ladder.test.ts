@@ -53,7 +53,7 @@ test("a mark is written through the door: a cycle's backlog, a Revolution's, or 
   const sent: { method: string; path: string; body: any }[] = [];
   const FIELDS = [[1, "Ticket", "T-1"], [103, "Goal", "G-1"], [104, "Quest", null], [105, "Revolution", null]] as const;
   const issue: any = { id: 7, status: { name: "Backlog" }, assigned_to: { name: "Lane game" }, custom_fields: FIELDS.map(([id, name, value]) => ({ id, name, value })) };
-  const STATUSES = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Ready for Development", "In progress"].map((name, i) => ({ id: i + 1, name }));
+  const STATUSES = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Ready for Development", "In progress", "Latent Backlog"].map((name, i) => ({ id: i + 1, name }));
   const door = async (url: string | URL | Request, init?: RequestInit) => {
     const path = String(url).replace("http://door", ""), method = init?.method ?? "GET";
     if (method !== "GET") sent.push({ method, path, body: JSON.parse(String(init!.body)) });
@@ -83,6 +83,11 @@ test("a mark is written through the door: a cycle's backlog, a Revolution's, or 
   issue.fixed_version = { id: 9, name: "2026-11-12 a goal list" };
   await m.put("T-1", { when: { backlog: true } }, "Back.");
   assert.deepEqual(put(), { status_id: 1, notes: "Back." });   // a version that is no cycle stays
+  await m.put("T-1", { when: { latent: true } }, "Mine.");
+  assert.deepEqual(put(), { status_id: 6, notes: "Mine." });
+  issue.status.name = "Latent Backlog";
+  await m.put("T-1", { when: { revolution: "R2" } }, "Wanted.");
+  assert.deepEqual(put(), { status_id: 2, custom_fields: [{ id: 105, value: "R2" }], notes: "Wanted." });
   issue.status.name = "In progress";
   await m.put("T-1", { when: { cycle: r2c1 } }, "On.");
   assert.deepEqual(put(), { fixed_version_id: 40, notes: "On." });
@@ -126,6 +131,14 @@ test("THE ALMANAC's lists, marks and new Challenges: read by anyone signed in, c
     assert.deepEqual(ids(await me("GET", "/api/challenges?on=R2C1F")), ["T-5"]);
     assert.deepEqual(ids(await me("GET", "/api/challenges?open=1&q=t-5")), ["T-5"]);
     assert.deepEqual(ids(await me("GET", "/api/challenges?status=Revolution%20Backlog")), ["T-3", "T-4"]);
+    // E-135: each backlog's list holds what is in it and what the picks will put there; a lane sees only what is in it
+    const listed = async (who: typeof me, b: string) => { const r = await who("GET", `/api/challenges?backlog=${encodeURIComponent(b)}`); return [ids(r), r.body.backlogs]; };
+    const counts = { Backlog: 2, "Revolution Backlog": 3, "Cycle Backlog": 1, "Latent Backlog": 0 };
+    assert.deepEqual(await listed(me, "Revolution Backlog"), [["T-3", "T-4", "T-6"], counts]);
+    assert.deepEqual(await listed(me, "Cycle Backlog"), [["T-5"], counts]);
+    assert.deepEqual((await listed(me, "Backlog"))[0], ["E-1", "T-7"]);
+    assert.deepEqual((await listed(it, "Cycle Backlog"))[0], []);
+    assert.equal((await me("GET", "/api/challenges")).body.backlogs, undefined);
     assert.equal((await it("POST", "/api/challenges", { ticket: "T-1", backlog: true })).status, 403);
     await me("POST", "/api/goals", { do: "add", title: "Ship", horizon: "short" });
     await me("POST", "/api/goals", { do: "quest-add", title: "GARDEN", campaign: "G-1" });
@@ -138,7 +151,7 @@ test("THE ALMANAC's lists, marks and new Challenges: read by anyone signed in, c
     assert.equal((await me("POST", "/api/challenges", { ticket: "T-5", cycle: "R2C1F", ready: true })).status, 409);   // not running yet
     assert.equal((await me("POST", "/api/challenges", { ticket: "T-5", cycle: "R1C3H", ready: true })).status, 200);
     assert.deepEqual(picked, [["R2C1F", "T-5", "later", "story"]]);   // REFINEMENT's pick agrees, its channel kept
-    for (const [b, place] of [[{ cycle: "R2C1F" }, "cycle"], [{ revolution: "R2" }, "revolution"], [{ revolution: "R3" }, "later"], [{ backlog: true }, "later"]] as const) {
+    for (const [b, place] of [[{ cycle: "R2C1F" }, "cycle"], [{ revolution: "R2" }, "revolution"], [{ revolution: "R3" }, "later"], [{ backlog: true }, "later"], [{ latent: true }, "later"]] as const) {
       assert.equal((await me("POST", "/api/challenges", { ticket: "T-5", ...b })).status, 200);
       assert.deepEqual(picked.at(-1), ["R2C1F", "T-5", place, "story"]);
     }
