@@ -7,11 +7,11 @@ import type { Cycle } from "./calendar.ts";
 import { PROJECTS, TICKET_ID } from "./redmine.ts";
 
 /** where a ticket waits before anyone has it in hand: only from these does a mark change its status */
-export const BACKLOGS = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Ready for Development"];
+export const BACKLOGS = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Ready for Development", "Latent Backlog"];
 export const FRM_CYCLE = /^R\d{1,3}(?:C\d{1,2}[FH]|L)$/;
 export const revolutionOf = (cycle: string) => /^R\d+/.exec(cycle)![0];
 /** `quest` "" takes it back to its project's; `goal` "" lets a Goal of its own go, so its Quest's Campaign stands */
-export type Mark = { quest?: string; goal?: ""; when?: { cycle: Cycle; ready?: boolean } | { revolution: string } | { backlog: true } };
+export type Mark = { quest?: string; goal?: ""; when?: { cycle: Cycle; ready?: boolean } | { revolution: string } | { backlog: true } | /** E-135: a daemon's own idea */ { latent: true } };
 
 type Named = { id: number; name: string };
 type Issue = { id: number; status: { name: string }; assigned_to?: { name: string } | null; fixed_version?: Named | null; custom_fields?: (Named & { value: string | null })[] };
@@ -46,7 +46,7 @@ export class Marks {
       } else {
         if (!waiting) throw new Refused(`${id} is ${found.status.name}: work in hand stays in its cycle.`, 409);
         if (FRM_CYCLE.test(was)) issue.fixed_version_id = "";   // a version that is no cycle (a dated goal list) stays
-        status = "revolution" in m.when ? "Revolution Backlog" : "Backlog";
+        status = "revolution" in m.when ? "Revolution Backlog" : "latent" in m.when ? "Latent Backlog" : "Backlog";
         set("Revolution", "revolution" in m.when ? m.when.revolution : "");
       }
       if (status && status !== found.status.name) issue.status_id = await this.status(status);

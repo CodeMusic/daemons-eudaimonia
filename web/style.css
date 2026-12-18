@@ -1035,3 +1035,13 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 .go-goal details { margin-top: 14px; } .go-goal summary { cursor: pointer; }
 .home-brand { display: flex; align-items: center; gap: 14px; }
 .home-brand #home-almanac { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; color: inherit; background: var(--raised); border: 1px solid var(--line); }
+
+/* E-135: REFINEMENT's backlogs */
+#re-backlogs:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.re-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 55vh; overflow-y: auto; }
+.re-list li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.re-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.re-list select { flex: none; width: 220px; }
+.re-list select, #re-list input { font: inherit; font-size: 14px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+#re-list input { display: block; width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) { .re-list li { flex-direction: column; } .re-list select { width: 100%; } }

@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { px, type Db } from "./praxis.ts";
-import { Door, holderOf, knowsPlaces, PLACES, type Answer, type Book } from "./door.ts";
+import { Door, holderOf, knowsPlaces, OWN_STATUSES, PLACES, type Answer, type Book } from "./door.ts";
 import { MIRROR, Mirror, redmineGet, type Ran } from "./mirror.ts";
 import { haveOf, missingFor, readReplicaEnv, receiveFrom, replicaEnvFile, whoseKey } from "./replica.ts";
 import { allowed } from "./reach.ts";
@@ -141,7 +141,7 @@ if (doorPort) {
   const bookFile = opt("--book", join(data, "door.json")), book = JSON.parse(readFileSync(bookFile, "utf8")) as Book;
   const count = db.prepare("SELECT COUNT(*) AS n FROM px_events"), stamp = () => (count.get() as { n: number }).n;
   const save = (b: Book) => { writeFileSync(bookFile + ".tmp", JSON.stringify(b, null, 1) + "\n", { mode: 0o600 }); renameSync(bookFile + ".tmp", bookFile); };
-  if (cutover) { if (knowsPlaces(book)) save(book); mirror.widen(PLACES.map((f) => f.name)); }   // E-119
+  if (cutover) { if (knowsPlaces(book)) save(book); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES.map((s) => s.name)); }   // E-119, E-135
   const door = new Door(praxis, past, mirror, book, { writes: cutover, stamp, save, log: say });
   const odd = door.check();
   if (odd.length) { console.error(`praxis: the door's book (${bookFile}) does not know ${odd.slice(0, 10).join("; ")}: make it again (src/door_book.ts)`); process.exit(78); }

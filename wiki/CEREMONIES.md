@@ -34,7 +34,20 @@ left alone keeps the proposal, so there is no need to touch them all, and **I'M 
 tab with its own counts and its own I'M DONE. A cycle proposed before bands had their own is one whole, FRM REFINEMENT.
 
 On the cycle's Monday, from 8:00, the picks go into PRAXIS. After that the page shows them and takes no more: move a ticket
-on its own page. An older cycle's proposal can still be read from the menu at the top.
+on its own page, or from the lists below. An older cycle's proposal can still be read from the menu at the top.
+
+**Show:** has a button for each backlog, with how many tickets it holds. Each opens its list, with a search, and a menu on
+every ticket that moves it to another backlog at once:
+
+| | |
+|---|---|
+| **BACKLOG** | wanted, and in no Revolution or cycle yet |
+| **REVOLUTION BACKLOG** | wanted in the Revolution being refined |
+| **CYCLE BACKLOG** | for the cycle being refined |
+| **LATENT BACKLOG** | what the daemons thought of themselves; no channel is handed it, and REFINEMENT does not propose it, until you move it |
+
+Until the picks go in, a list also holds what they will put there, marked *goes to R2C1F with the picks*. A ticket moved
+from a list changes its pick on the page too. A channel files an idea of its own with `tickets.py new --latent`.
 
 ## SYNCUPS
 

@@ -31,11 +31,14 @@ const text = (v: unknown) => (blank(v) ? "" : String(v));
 /** E-119: the fields that say where a ticket is in the org, and T-880 the goal it serves, by ids of our own: Redmine's were under 100 */
 export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" },
   /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" }];
-/** the book with PLACES in it; true when it had to be told */
+/** E-135: a status of our own, by an id Redmine never gave */
+export const OWN_STATUSES: (Named & { is_closed: boolean; description: null })[] = [{ id: 101, name: "Latent Backlog", is_closed: false, description: null }];
+/** the book with PLACES and OWN_STATUSES in it; true when it had to be told */
 export function knowsPlaces(book: Book): boolean {
   let told = false;
   for (const p of Object.values(book.projects)) for (const f of PLACES)
     if (!p.issue_custom_fields.some((x: Named) => x.name === f.name)) { p.issue_custom_fields.push({ ...f }); told = true; }
+  for (const s of OWN_STATUSES) if (!book.statuses.some((x) => x.name === s.name)) { book.statuses.push({ ...s }); told = true; }
   return told;
 }
 /** whose key this is */

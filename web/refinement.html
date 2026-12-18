@@ -13,6 +13,7 @@
 <main>
   <h1 id="re-title">FRM REFINEMENT</h1>
   <p class="error" id="re-error" role="alert"></p>
+  <div id="re-backlogs" class="chip-row" role="group" aria-label="Show a backlog" hidden></div>
   <div id="re-page" hidden>
     <label class="re-which">Cycle <select id="re-cycle"></select></label>
     <div class="tabs" role="tablist" aria-label="Band" id="re-bands" hidden></div>
@@ -41,5 +42,13 @@
     <p class="dim small" id="re-foot"></p>
   </div>
 </main>
+<dialog id="re-list" class="go-goal" aria-labelledby="re-list-title">
+  <h2 id="re-list-title"></h2>
+  <p class="dim small" id="re-list-about"></p>
+  <input type="search" id="re-list-search" placeholder="Search: T-540, a word, a channel" aria-label="Search this backlog">
+  <p class="dim small" id="re-list-said" role="status"></p>
+  <ul class="re-list" id="re-list-rows"></ul>
+  <div class="al-buttons"><button id="re-list-more" hidden>MORE</button><button id="re-list-close">CLOSE</button></div>
+</dialog>
 </body>
 </html>

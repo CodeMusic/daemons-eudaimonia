@@ -92,5 +92,5 @@ python3 tools/tickets.py new --lane game --project daemons --title "..." --from 
 
 ## Coming
 
-The four backlogs on REFINEMENT (E-135), Waysteps (sub-tickets) and links between tickets (T-897), the org chart of who is building a Campaign
+Waysteps (sub-tickets) and links between tickets (T-897), the org chart of who is building a Campaign
 (E-131), YOURS and SHARED in the d-Suite (E-132), and a daemon's own metrics (E-133).
