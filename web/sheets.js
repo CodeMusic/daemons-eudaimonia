@@ -2,6 +2,7 @@
 // formula starts with "=" and is worked on the site, by code. A live range reads the record and is not written. Charts are
 // drawn here from the sheet's values, as SVG, bar, line or gauge. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
+import { known, shareBox, shelf, tabOf } from "./share.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
@@ -10,16 +11,14 @@ const at = (ref) => { const m = /^([A-Z]{1,2})(\d+)$/.exec(ref); return m ? [[..
 const shown = (v) => (v && typeof v === "object" ? v.error : v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "TRUE" : "FALSE")
   : typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : String(v));
 
-async function list() {
-  const { sheets } = await api("GET", "/api/workspace/sheets");
+async function list(tab = "yours") {
+  const [{ sheets }] = await Promise.all([api("GET", "/api/workspace/sheets"), known()]);
   const title = el("input", { type: "text", placeholder: "A new sheet's title", maxlength: "200", "aria-label": "Title" });
   $("ws-sheets").replaceChildren(
     el("form", { class: "ws-new", onsubmit: async (ev) => { ev.preventDefault(); if (!title.value.trim()) return;
       const { handle } = await api("POST", "/api/workspace/sheets", { title: title.value.trim() }); location.hash = `#sheet=${handle}`; } },
       title, el("button", { type: "submit" }, "NEW SHEET")),
-    sheets.length ? el("ul", { class: "ws-list" }, ...sheets.map((s) => el("li", {}, "📊 ", el("a", { href: `#sheet=${s.handle}` }, el("strong", {}, s.title)), " ",
-      el("span", { class: "dim" }, `${s.handle} · ${s.maker.replace(/^\w+:/, "")} · ${ago(s.made)}`))))
-      : el("p", { class: "dim" }, "No sheets yet."));
+    ...shelf("sheets", tab, sheets, { icon: "📊 ", href: (x) => `#sheet=${x.handle}` }));
 }
 
 /** the values of a range, as rows */
@@ -100,7 +99,9 @@ function draw(sheet, tables) {
   };
   $("ws-sheets").replaceChildren(
     el("p", {}, el("a", { href: "#sheets" }, "← SHEETS")),
-    el("h2", { class: "ws-title" }, sheet.title), el("p", { class: "dim" }, `${sheet.handle} · ${sheet.maker.replace(/^\w+:/, "")} · ${ago(sheet.made)}`),
+    el("h2", { class: "ws-title" }, sheet.title), el("p", { class: "dim" }, `${sheet.handle} · ${sheet.maker.replace(/^\w+:/, "")} · ${ago(sheet.made)} `,
+      sheet.may.share ? el("button", { class: "link", onclick: () => shareBox({ title: sheet.title, maker: sheet.maker, share: sheet.share, save: async (next) => {
+        const r = await api("POST", `/api/workspace/sheets/${sheet.handle}`, { do: "share", share: next }); draw(r.sheet, tables); } }).catch((e) => alert(e.message)) }, "SHARE") : ""),
     el("p", { class: "ws-tools" }, where, bar),
     sheet.may.edit ? el("p", { class: "ws-tools" }, placeTable, kind, range, el("button", { onclick: addChart }, "ADD CHART"),
       ...sheet.live.map((l) => el("span", { class: "chip" }, `${l.name} at ${l.at} `,
@@ -113,9 +114,9 @@ function draw(sheet, tables) {
 }
 
 export async function route() {
-  const on = location.hash === "#sheets" || location.hash.startsWith("#sheet=");
+  const tab = tabOf("sheets"), on = tab || location.hash.startsWith("#sheet=");
   if (!on) return;
-  if (location.hash === "#sheets") return list();
+  if (tab) return list(tab);
   const h = /^#sheet=(SHEET-\d+)$/.exec(location.hash)?.[1];
   return h ? open(h) : list();
 }

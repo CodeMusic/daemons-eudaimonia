@@ -230,7 +230,7 @@ import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite st
 import { type Commons, commonsAnswer } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
 import type { Places } from "./places.ts";   // THE MAP (DAEBOOK)
 import { type Decks, decksAnswer } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
-import { employersOf } from "./share.ts";
+import { employersOf, placed, type Viewer as ShareViewer } from "./share.ts";
 import { addressOf, directory, DOMAIN, MemberAddresses, resolve as resolveAddress } from "./addresses.ts";   // d-Suite stage 5   // sharing: who works for whom (share.ts)
 import type { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
 import { calendar, DAY, type OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
@@ -582,6 +582,14 @@ export function makeServer(o: Options): Server {
     } catch (e) { log(`REFINEMENT did not take a pick from THE ALMANAC: ${(e as Error).message}`); }
   };
   const daemonNames = () => Object.fromEntries([...o.accounts.agents()].flatMap(([l, id]) => { const n = id == null ? null : o.avatars.daemon(id)?.name; return n ? [[l, n]] : []; }));
+  // share.ts's viewer for a lane's daemon, by its sign-in or its key: its Field and band as the org stands, and who it works for
+  const sharedWith = () => ({ bands: o.fields?.bands() ?? [], fields: o.fields?.view() ?? [] });
+  const laneViewer = (lane: string): NonNullable<ShareViewer> => {
+    const f = sharedWith().fields.find((x) => x.lanes.includes(lane));
+    return { actor: `agent:${lane}`, admin: false, fields: f ? [f.id] : [], bands: f ? [f.band] : [], employers: employersOf("agent", o.companyLog?.job(lane) ? ["callow"] : []) };
+  };
+  // a share asked for names its Fields and bands; it is kept by their ids (E-132)
+  const withShare = (b: Record<string, any>) => (b?.share === undefined || !o.fields ? b : { ...b, share: placed(b.share, sharedWith()) });
   // THE ROUTE reads the org as it stands, and who conducts each Field
   const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view() },
     conductorOf: (f: { lanes: string[] }) => f.lanes.find((l) => o.companyLog?.role(l) === "resolution-conductor") ?? null });
@@ -909,9 +917,8 @@ export function makeServer(o: Options): Server {
       if (!o.docs || !o.laneOf) throw new Refused("This site keeps no DOCS.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no channel's.", 403);
-      const fields = o.hr ? o.hr.view(false).people.filter((p) => p.lane === lane && p.field).map((p) => String(p.field)) : [];
-      const b = method === "POST" ? await read(req) : {};
-      const r = docsAnswer(o.docs, { actor: `agent:${lane}`, admin: false, fields, employers: [] }, method, path.slice("/api/workspace/docs".length), b, url.searchParams);
+      const b = withShare(method === "POST" ? await read(req) : {});
+      const r = docsAnswer(o.docs, laneViewer(lane), method, path.slice("/api/workspace/docs".length), b, url.searchParams);
       if (method === "POST") log(`${lane} in DOCS: ${String(b.do ?? "new")}`);   // never the words
       return r ? json(res, r) : notFound(res);
     }
@@ -1048,7 +1055,7 @@ export function makeServer(o: Options): Server {
       if (w.account.observer) throw new Refused("An observer looks, and changes nothing.", 403);
       if (!o.drive) throw new Refused("This site keeps no DRIVE.", 503);
       const q = url.searchParams, size = Number(req.headers["content-length"] ?? 0);
-      const handle = await o.drive.put({ actor: actorOf(w.account), admin: !!w.account.admin, fields: [], employers: [] },
+      const handle = await o.drive.put({ actor: actorOf(w.account), admin: !!w.account.admin, fields: [], bands: [], employers: [] },
                                        { name: q.get("name"), mime: q.get("mime") ?? req.headers["content-type"], folder: q.get("folder") ?? "", size }, req);
       log(`${addr} ${w.account.name} put a file in DRIVE: ${handle}`);   // never its name: it may be private
       return json(res, { handle });
@@ -1560,9 +1567,8 @@ export function makeServer(o: Options): Server {
     if (!who) throw new Refused("Sign in first.", 401);
     const me = who.account;
     // THE MANIFOLD WORKSPACE's viewer (share.ts): who, an admin or not, and a lane's Field from HR
-    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin,
-      employers: employersOf(a.kind, a.kind === "agent" && o.companyLog?.job(a.name) ? ["callow"] : []),
-      fields: a.kind === "agent" && o.hr ? o.hr.view(false).people.filter((p) => p.lane === a.name && p.field).map((p) => String(p.field)) : [] });
+    const viewerOf = (a: typeof me): NonNullable<ShareViewer> => a.kind === "agent" ? { ...laneViewer(a.name), actor: actorOf(a), admin: !!a.admin }
+      : { actor: actorOf(a), admin: !!a.admin, employers: employersOf(a.kind), fields: [], bands: [] };
 
     // d-Suite stage 5: the house's addresses, to anyone signed in; an admin gives a member theirs (addresses.ts)
     if (path === "/api/addresses" && method === "GET") {
@@ -2019,25 +2025,34 @@ export function makeServer(o: Options): Server {
     }
     // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
     // already keeps -- nothing here is written. Signed in, and not a HOST.
+    // E-132: who a thing can be shared with, by name: the bands, the Fields, the daemons, and the people this one may name
+    if (path === "/api/workspace/sharing" && method === "GET") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      const org = sharedWith(), names = daemonNames(), book = me.admin ? null : addressBook();
+      const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && !a.host && (me.admin || a.id === me.id || a.admin || !!addressOf(book!, actorOf(a))));
+      return json(res, { me: actorOf(me), admin: !!me.admin, bands: org.bands.map((b) => ({ id: b.id, name: b.name })), fields: org.fields.map((f) => ({ id: f.id, name: f.name })),
+        daemons: org.fields.flatMap((f) => f.lanes).map((l) => ({ actor: `agent:${l}`, name: names[l] ? `${names[l]} (${l})` : l })),
+        people: people.map((a) => ({ actor: actorOf(a), name: a.alias ?? a.name })) });
+    }
     // DOCS (d-Suite stage 3, docs.ts): every route asks share.ts's mayOpen through docs.ts; a lane's agent by its key too
     if (path === "/api/workspace/docs" || path.startsWith("/api/workspace/docs/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.docs) throw new Refused("This site keeps no DOCS.", 503);
-      const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), body, url.searchParams);
+      const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), withShare(body), url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
     // SHEETS (d-Suite stage 7, sheets.ts): as DOCS, through share.ts; formulas worked by formula.ts
     if (path === "/api/workspace/sheets" || path.startsWith("/api/workspace/sheets/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.sheets) throw new Refused("This site keeps no SHEETS.", 503);
-      const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), body, url.searchParams);
+      const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), withShare(body), url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
     // DECKS (d-Suite stage 7.4, decks.ts): as DOCS, through share.ts
     if (path === "/api/workspace/decks" || path.startsWith("/api/workspace/decks/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.decks) throw new Refused("This site keeps no DECKS.", 503);
-      const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), body, url.searchParams);
+      const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), withShare(body), url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
     // THE COMMONS (d-Suite stage 6, commons.ts): each Field's culture; anyone signed in reads and proposes, the user rules
@@ -2069,7 +2084,7 @@ export function makeServer(o: Options): Server {
       switch (body.do) {
         case "remove": await dr.remove(v, m[1]); break;
         case "restore": await dr.restore(v, m[1]); break;
-        case "share": return json(res, { share: dr.share(v, m[1], body.share) });
+        case "share": return json(res, { share: dr.share(v, m[1], withShare(body).share) });
         case "move": dr.move(v, m[1], body.folder); break;
         default: throw new Refused("Do one of: remove, restore, share, move.");
       }
@@ -2116,7 +2131,7 @@ export function makeServer(o: Options): Server {
         return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
                            commons: me.admin && o.commons ? o.commons.waiting() : null,
                            address: addressOf(addressBook(), actorOf(me)),
-                           docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
+                           docs: (o.docs?.list(viewerOf(me)) ?? []).filter((d) => d.yours || d.via.length).slice(0, 8) });
       }
       if (path === "/api/workspace/search") {
         const q = (url.searchParams.get("q") ?? "").slice(0, 200);

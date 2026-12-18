@@ -12,10 +12,11 @@ import { Docs, LEASE_MS } from "../src/docs.ts";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { makeServer } from "../src/server.ts";
+import { Fields } from "../src/company.ts";
 import type { Viewer } from "../src/share.ts";
 
-const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], employers: [] });
-const daemon = (lane: string, field: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: [field], employers: [] });
+const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], bands: [], employers: [] });
+const daemon = (lane: string, field: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: [field], bands: [], employers: [] });
 const make = (now = () => 1_000_000) => new Docs(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), { now });
 
 test("a doc: made with its blocks, numbered DOC-n, read in order, opened only as shared", () => {
@@ -106,7 +107,7 @@ test("over HTTP: DOCS for the signed in, a lane's agent by its key", async () =>
   const admin = accounts.byName("admin")!;
   delete admin.mustChange; delete admin.firstPassword;
   const agent = await accounts.make(admin, "game", "agent", false, 7);
-  const server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), join(dir, "DAEMONS")), web: join(import.meta.dirname, "..", "web"), log: () => {}, docs: make(Date.now), laneOf: async (k) => (k === "art-key" ? "art" : null) });
+  const server = makeServer({ accounts, avatars: new Avatars(join(dir, "cards.json"), join(dir, "DAEMONS")), web: join(import.meta.dirname, "..", "web"), log: () => {}, docs: make(Date.now), fields: new Fields(), laneOf: async (k) => (k === "art-key" ? "art" : null) });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
@@ -134,8 +135,24 @@ test("over HTTP: DOCS for the signed in, a lane's agent by its key", async () =>
     assert.equal((await (await fetch(base + `/api/workspace/docs/${mine.handle}`, { headers: art })).json()).doc.maker, "agent:art");
     const home = await (await fetch(base + "/api/workspace/home", { headers: { cookie } })).json();
     assert.ok(home.tabs.some((t: { id: string }) => t.id === "docs"));
-    assert.deepEqual(home.docs.map((x: { handle: string }) => x.handle).sort(), ["DOC-1", "DOC-2"]);
+    assert.deepEqual(home.docs, [], "an admin's HOME leaves out what daemons kept to themselves");
     const hits = (await (await fetch(base + "/api/workspace/search?q=minutes", { headers: { cookie } })).json()).hits;
     assert.equal(hits[0].href, "/workspace/#doc=DOC-1");
+    // E-132: a Field by its name reaches its daemons; a band too; a name that is none is refused
+    const field = new Fields().view().find((f) => f.lanes.includes("art"))!;
+    const share = (s: object) => post("/api/workspace/docs/DOC-1", { do: "share", share: s }, bot);
+    assert.equal((await share({ fields: ["no such one"] })).status, 400);
+    const kept = (await (await share({ fields: [field.name.toUpperCase()] })).json()).doc.share;
+    assert.deepEqual(kept.fields, [field.id]);
+    const rows = async () => (await (await fetch(base + "/api/workspace/docs", { headers: art })).json()).docs;
+    assert.deepEqual((await rows()).map((x: any) => [x.handle, x.yours, x.via.map((w: any) => w.kind)]).sort(), [["DOC-1", false, ["field"]], ["DOC-2", true, []]]);
+    await share({ bands: [field.band] });
+    assert.deepEqual((await rows()).find((x: any) => x.handle === "DOC-1").via, [{ kind: "band", id: field.band, edit: false }]);
+    await share({});
+    assert.equal((await rows()).length, 1, "taken back");
+    assert.equal((await fetch(base + "/api/workspace/sharing")).status, 401);
+    const known = await (await fetch(base + "/api/workspace/sharing", { headers: { cookie } })).json();
+    assert.deepEqual([known.me, known.admin, known.people.map((x: any) => x.actor)], ["person:admin", true, ["person:admin"]]);
+    assert.ok(known.daemons.some((x: any) => x.actor === "agent:art") && known.fields.some((x: any) => x.id === field.id) && known.bands.length);
   } finally { server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r())); }
 });

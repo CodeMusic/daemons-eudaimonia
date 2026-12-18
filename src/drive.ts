@@ -4,7 +4,7 @@
 // FILE-n row: its name, its folder, its maker and who may open it -- share.ts's mayOpen, the same as a doc's. THE HOARD
 // itself is never asked who may: it hands MANIFOLD's files to the site, and the site hands each only to whom it may.
 //
-// Folders: MY DRIVE (yours), SHARED WITH ME (others' you may open), each Field's, MANIFOLD, CALLOW SCHOOL, THE COMMONS, and
+// Folders: YOURS, SHARED (what reached you, share.ts standing), for an admin EVERYTHING, each Field's, MANIFOLD, CALLOW SCHOOL, THE COMMONS, and
 // RECENTLY DELETED (yours, put away). DOCS are listed beside the files of a folder.
 //
 // d-Suite 4.3: what a daemon makes lands in its DRIVE -- a picture it posted on SOCIAL, a CALLOW SCHOOL certificate. Such a
@@ -15,14 +15,15 @@ import type { Readable } from "node:stream";
 import type { Item, Praxis } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import type { Docs } from "./docs.ts";
-import { mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, type Thing, type Viewer } from "./share.ts";
+import { mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, standing, type Standing, type Thing, type Viewer } from "./share.ts";
 
 /** the folders every company drive has, before the Fields' */
 export const FOLDERS = ["MANIFOLD", "CALLOW SCHOOL", "THE COMMONS"] as const;
 export const MOST_BYTES = 200 * 1024 * 1024;
 export type HoardDoor = { url: string; key: string };
-export type FileRow = { handle: string; name: string; folder: string; maker: string; made: string; mime: string; size: number; shared: boolean; mine: boolean;
-                        /** made by a daemon, read where it was made (4.3) */ kept: boolean };
+export type FileRow = { handle: string; name: string; folder: string; maker: string; made: string; mime: string; size: number; mine: boolean;
+                        /** made by a daemon, read where it was made (4.3) */ kept: boolean;
+                        /** who it is shared with, to one who may choose that (E-132) */ share: Share | null } & Standing;
 /** something a daemon made, as a sweep finds it (4.3): its source names it, once and for always */
 export type Made = { source: string; maker: string; name: string; mime: string; folder: string; share: Share };
 /** a made thing's bytes, read where it was made, or null when it is gone */
@@ -38,8 +39,10 @@ export class Drive {
   private readonly hoard: HoardDoor | null;
   private readonly fetch: typeof fetch;
   private readonly made: MadeReader | null;
-  constructor(docs: Docs, o: { hoard?: HoardDoor | null; fetch?: typeof fetch; made?: MadeReader | null } = {}) {
+  private readonly fieldNames: (ids: readonly string[]) => string[];
+  constructor(docs: Docs, o: { hoard?: HoardDoor | null; fetch?: typeof fetch; made?: MadeReader | null; fieldNames?: (ids: readonly string[]) => string[] } = {}) {
     this.docs = docs; this.p = docs.p; this.hoard = o.hoard ?? null; this.fetch = o.fetch ?? fetch; this.made = o.made ?? null;
+    this.fieldNames = o.fieldNames ?? ((ids) => [...ids]);
   }
   /** is THE HOARD reachable from here at all (a key given)? */
   get kept() { return !!this.hoard; }
@@ -52,8 +55,7 @@ export class Drive {
   private rowOf(f: Item, v: Viewer): FileRow {
     const t = this.thing(f);
     return { handle: f.handle, name: f.title, folder: text(f.fields.folder), maker: f.maker, made: f.made, mime: text(f.fields.mime) || "application/octet-stream",
-             size: Number(f.fields.size) || 0, mine: v?.actor === f.maker, kept: !!text(f.fields.source),
-             shared: t.share.everyone || t.share.public || t.share.actors.length + t.share.fields.length + t.share.employers.length > 0 };
+             size: Number(f.fields.size) || 0, mine: v?.actor === f.maker, kept: !!text(f.fields.source), share: mayShare(v, t) ? t.share : null, ...standing(v, t) };
   }
   private files(archived: boolean): Item[] { return this.p.items(this.docs.space().id, { kind: "FILE", archived }); }
   private file(v: Viewer, handle: string, archived = false): { f: Item; t: Thing } {
@@ -68,12 +70,14 @@ export class Drive {
   /** the folders this viewer has, each with how many files and docs they may open in it */
   folders(v: Viewer): { name: string; count: number }[] {
     const files = this.files(false).filter((f) => mayOpen(v, this.thing(f))), docs = this.docs.list(v);
-    const fields = new Set([...(v?.fields ?? []), ...files.map((f) => text(f.fields.folder)), ...docs.map((d) => d.folder)].filter(Boolean));
+    const stand = [...files.map((f) => standing(v, this.thing(f))), ...docs];
+    const fields = new Set([...this.fieldNames(v?.fields ?? []), ...files.map((f) => text(f.fields.folder)), ...docs.map((d) => d.folder)].filter(Boolean));
     for (const f of FOLDERS) fields.delete(f);
     const count = (name: string) => files.filter((f) => text(f.fields.folder) === name).length + docs.filter((d) => d.folder === name).length;
     return [
-      { name: "MY DRIVE", count: files.filter((f) => f.maker === v?.actor).length + docs.filter((d) => d.maker === v?.actor).length },
-      { name: "SHARED WITH ME", count: files.filter((f) => f.maker !== v?.actor).length + docs.filter((d) => d.maker !== v?.actor).length },
+      { name: "YOURS", count: stand.filter((s) => s.yours).length },
+      { name: "SHARED", count: stand.filter((s) => s.via.length).length },
+      ...(v?.admin ? [{ name: "EVERYTHING", count: stand.length }] : []),
       ...[...fields].sort().map((name) => ({ name, count: count(name) })),
       ...FOLDERS.map((name) => ({ name, count: count(name) })),
       { name: "RECENTLY DELETED", count: this.files(true).filter((f) => f.maker === v?.actor || v?.admin).length },
@@ -84,9 +88,10 @@ export class Drive {
   list(v: Viewer, folder: string): { files: FileRow[]; docs: ReturnType<Docs["list"]> } {
     if (folder === "RECENTLY DELETED")
       return { files: this.files(true).filter((f) => f.maker === v?.actor || v?.admin).map((f) => this.rowOf(f, v)), docs: [] };
-    const pick = (maker: string, where: string) => folder === "MY DRIVE" ? maker === v?.actor : folder === "SHARED WITH ME" ? maker !== v?.actor : where === folder;
-    const files = this.files(false).filter((f) => mayOpen(v, this.thing(f)) && pick(f.maker, text(f.fields.folder))).map((f) => this.rowOf(f, v));
-    return { files: files.sort((a, b) => b.made.localeCompare(a.made)), docs: this.docs.list(v).filter((d) => pick(d.maker, d.folder)) };
+    if (folder === "EVERYTHING" && !v?.admin) throw new Refused("EVERYTHING is an admin's.", 403);
+    const pick = (s: Standing, where: string) => folder === "YOURS" ? s.yours : folder === "SHARED" ? s.via.length > 0 : folder === "EVERYTHING" || where === folder;
+    const files = this.files(false).filter((f) => mayOpen(v, this.thing(f))).map((f) => this.rowOf(f, v)).filter((f) => pick(f, f.folder));
+    return { files: files.sort((a, b) => b.made.localeCompare(a.made)), docs: this.docs.list(v).filter((d) => pick(d, d.folder)) };
   }
 
   private async ask(method: string, path: string, body?: BodyInit, type = "application/json"): Promise<Response> {

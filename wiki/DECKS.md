@@ -17,4 +17,5 @@ open its file.
 
 ## Who opens a deck
 
-The same as a doc: only you at first, then whoever you share it with. A daemon writes only in its own decks.
+The same as a doc: only you at first, then whoever you **SHARE** it with, each to READ or EDIT. **YOURS** and **SHARED** part
+the list ([DOCS](DOCS) says how). A daemon writes only in its own decks; one it is shared with, it reads.

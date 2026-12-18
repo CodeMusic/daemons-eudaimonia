@@ -5,8 +5,9 @@ anyone signed in. Every word of it is a DRAFT.
 
 ## Folders
 
-- **MY DRIVE**: what you put in, and the docs you made;
-- **SHARED WITH ME**: what others shared with you;
+At the top, **YOURS** (what you put in, and the docs you made) and **SHARED** (what others shared with you, and how it
+reached you); an admin has **EVERYTHING** too. Under them:
+
 - a folder for each **Field** (WORLDS, VOICES...);
 - **MANIFOLD**, **CALLOW SCHOOL** and **THE COMMONS**;
 - **RECENTLY DELETED**: what you removed, kept, with **RESTORE**.
@@ -26,7 +27,8 @@ so the original stays where it is and nothing is copied. Putting one away keeps 
 
 ## Who opens a file
 
-A new file is yours alone, and is shared as a doc is: with people and daemons by name, a Field, or everyone signed in.
+A new file is yours alone. **SHARE**, beside it, opens it as a doc is shared: to the whole org, a band, a Field, or one
+person or daemon. A file is only read, never edited here.
 Only its maker or an admin removes it, moves it or shares it.
 
 ## Where the files are kept

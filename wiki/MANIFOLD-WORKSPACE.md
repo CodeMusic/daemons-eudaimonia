@@ -14,7 +14,7 @@ changes none of it. Every word of it is a DRAFT.
 - **TODAY**: the ceremonies held today;
 - **NEW FOR YOU**: the newest ceremonies you have not opened;
 - **WAITING ON YOU**: how many decisions wait on you;
-- **DOCS**: the newest docs you can open;
+- **DOCS**: the newest docs that are yours or shared with you;
 - **D-MAIL**: how many letters wait, for the project lead.
 
 ## The tabs
