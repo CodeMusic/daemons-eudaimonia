@@ -9,11 +9,12 @@ Object.assign(a.style, { display: "inline-flex", alignItems: "center", padding: 
 // out of a live session it opens a tab of its own, so a stray tap never leaves one
 a.addEventListener("click", () => { a.target = /^\/play\/./.test(location.pathname) ? "_blank" : ""; });
 
-const row = document.createElement("div"), tabs = document.querySelector(".site-tabs");
+const row = document.createElement("div"), tabs = document.querySelector(".site-tabs"), spot = document.getElementById("grid-spot");   // E-134: THE ALMANAC's banner holds it
 row.style.padding = "12px 16px 0";
 async function draw() {
   const r = await fetch("/api/me").then((x) => x.json()).catch(() => null);
   if (!r?.account || r.limited) { a.remove(); row.remove(); }
+  else if (spot) spot.replaceChildren(a);
   else if (tabs) tabs.prepend(a);
   else { row.append(a); document.body.prepend(row); }
 }

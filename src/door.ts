@@ -29,7 +29,8 @@ const clean = (d: Date) => d.toISOString().slice(0, 19) + "Z";
 const blank = (v: unknown) => v === null || v === undefined || v === "";
 const text = (v: unknown) => (blank(v) ? "" : String(v));
 /** E-119: the fields that say where a ticket is in the org, and T-880 the goal it serves, by ids of our own: Redmine's were under 100 */
-export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" }];
+export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" },
+  /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" }];
 /** the book with PLACES in it; true when it had to be told */
 export function knowsPlaces(book: Book): boolean {
   let told = false;

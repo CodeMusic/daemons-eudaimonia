@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- T-890 (the user, 2026-12-17): THE ALMANAC, the game's main screen -- the year as a window of four Quarterly-Harvests, two
-     Revolutions each, with GOALS & CAMPAIGNS beside it (T-880). almanac.js draws it. Every word DRAFT. -->
+     Revolutions each, with GOALS & CAMPAIGN INITIATIVES beside it (T-880): Campaigns, Quests and Challenges, a tab each (E-134). almanac.js draws it. Every word DRAFT. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,22 +8,53 @@
 <title>THE ALMANAC</title>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/almanac.js"></script>
+<script type="module" src="/banner.js"></script>
+<script type="module" src="/duty.js"></script>
+<script type="module" src="/spot.js"></script>
 </head>
 <body class="almanac">
+<header class="top">
+  <div class="brand-row"><span id="grid-spot"></span>
+    <div class="brand"><h1><a href="/almanac">EUDAIMONIA</a></h1><p class="sub">THE ALMANAC</p></div></div>
+  <div id="who">
+    <button id="duty" class="duty" role="switch" aria-checked="false" hidden></button>
+    <a id="bell-link" class="icon bell" href="/dashboard#notices" aria-label="NOTICES" title="NOTICES" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z"/></svg><span id="bell-count"></span></a>
+    <a class="icon gauge" href="/dials" aria-label="THE DIALS and COMMANDS" title="THE DIALS and COMMANDS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a10 10 0 0 0-10 10c0 1.7.4 3.3 1.2 4.7l.3.3h17l.3-.3A10 10 0 0 0 12 4Zm0 2a8 8 0 0 1 7.9 9.3H4.1A8 8 0 0 1 12 6Zm4.6 2.7-5.2 4.6a1.6 1.6 0 1 0 1.6 1.8Z"/></svg></a>
+    <a id="help-link" class="icon help-q" href="/help" aria-label="HELP" title="HELP (press ?)">?</a>
+    <a class="icon" href="/dashboard#settings" aria-label="SETTINGS" title="SETTINGS">⚙</a>
+    <div id="me" hidden>
+      <button id="me-open" class="me" aria-haspopup="menu"><img id="me-avatar" alt="" hidden><span id="me-name"></span></button>
+      <div id="menu" role="menu" hidden>
+        <button role="menuitem" id="to-dashboard">THE DASHBOARD</button>
+        <button role="menuitem" id="signout">SIGN OUT</button>
+      </div>
+    </div>
+  </div>
+</header>
 <main>
-  <nav class="go-nav"><a href="/home">HOME</a><a href="/dashboard">THE DASHBOARD</a><a href="/refinement" id="al-refine" hidden>REFINEMENT</a></nav>
+  <nav class="go-nav"><a href="/dashboard">THE DASHBOARD</a><a href="/refinement" id="al-refine" hidden>REFINEMENT</a></nav>
   <header class="al-head">
-    <h1>THE ALMANAC</h1>
+    <h2 class="al-name">THE YEAR</h2>
     <div class="al-year"><button id="al-prev" aria-label="The year before">‹</button><b id="al-y"></b><button id="al-next" aria-label="The year after">›</button></div>
   </header>
   <p class="error" id="al-error" role="alert"></p>
   <p id="al-room" class="dim small"></p>
   <div class="al-page" id="al-page" hidden>
     <div class="al-window" id="al-window" aria-label="The year, a quarter a pane"></div>
-    <aside class="al-side" id="al-side" aria-label="GOALS & CAMPAIGNS">
-      <h2>GOALS &amp; CAMPAIGNS <button id="al-add" class="al-plus" aria-label="A new Campaign" title="A new Campaign" hidden>+</button></h2>
+    <aside class="al-side" id="al-side" aria-label="GOALS &amp; CAMPAIGN INITIATIVES">
+      <h2>GOALS &amp; CAMPAIGN INITIATIVES <button id="al-add" class="al-plus" hidden>+</button></h2>
+      <div class="tabs" role="tablist" id="al-tabs">
+        <button class="tab" role="tab" data-tab="campaigns" title="A Campaign Initiative: an epic, the largest piece of work">CAMPAIGNS</button>
+        <button class="tab" role="tab" data-tab="quests" title="A Quest: a project, in a Campaign">QUESTS</button>
+        <button class="tab" role="tab" data-tab="challenges" title="A Challenge: a ticket, in a Quest">CHALLENGES</button>
+      </div>
+      <div id="al-find" class="al-find" hidden>
+        <input type="search" id="al-search" placeholder="Search" aria-label="Search the Challenges">
+        <select id="al-status" aria-label="Which Challenges"></select>
+      </div>
       <p class="dim small" id="al-hint"></p>
       <ol class="al-list" id="al-list"></ol>
+      <button id="al-more" hidden>MORE</button>
       <details id="al-done" hidden><summary></summary><ol class="al-list" id="al-done-list"></ol></details>
       <p id="al-said" class="dim small" aria-live="polite"></p>
     </aside>
@@ -32,7 +63,7 @@
 <dialog id="al-goal" class="go-goal"><div id="al-goal-body"></div><form method="dialog"><button>CLOSE</button></form></dialog>
 <dialog id="al-new" class="go-goal">
   <form id="al-new-form" class="go-add">
-    <h2>A NEW CAMPAIGN</h2>
+    <h2>A NEW CAMPAIGN INITIATIVE</h2>
     <input name="title" maxlength="120" required placeholder="What the MANIFOLD is to build" aria-label="The Campaign">
     <textarea name="why" maxlength="600" rows="2" placeholder="Its goal: what is true when it is done (optional)" aria-label="Its goal"></textarea>
     <fieldset class="go-horizon"><legend>Term</legend>

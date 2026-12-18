@@ -13,7 +13,7 @@ import type { Corpus } from "./tiiny.ts";
 /** what the server reads the tickets through: Redmine's reader, or this one. `forget` is awaited after an answer, so
  *  the board the page loads next already shows it. `talk` (E-31) only PRAXIS reads: the questions between lanes are
  *  in every ticket's notes, which Redmine's reader does not hold. */
-export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { /** T-880: every ticket that names a goal (PRAXIS only) */ goaled?(): Promise<Ticket[]>; /** false: what was read last is still what is shown */ forget(id: string): void | boolean | Promise<void | boolean>;
+export type Tickets = Pick<RedmineReader, "board" | "ticket" | "lane"> & { /** T-880: every ticket that names a goal (PRAXIS only) */ goaled?(): Promise<Ticket[]>; /** E-134: every ticket, open and closed (PRAXIS only) */ every?(): Promise<Ticket[]>; /** false: what was read last is still what is shown */ forget(id: string): void | boolean | Promise<void | boolean>;
   talk?(): Promise<Talk[]>;
   /** THE ROUTE: every open ticket, for the chain band > Field > lane (routing.ts); only PRAXIS lists them all */
   open?(): Promise<Ticket[]>;
@@ -67,6 +67,7 @@ export class PraxisTickets implements Tickets {
              status: space.form?.kinds[it.kind]?.states.find((s) => s.name === it.state)?.title ?? it.state ?? "",
              lane: typeof it.fields.lane === "string" ? it.fields.lane : null,
              band: text(it.fields.band) || null, field: text(it.fields.field) || null, goal: text(it.fields.goal) || null,
+             quest: text(it.fields.quest) || null, cycle: text(it.fields.cycle) || null, revolution: text(it.fields.revolution) || null,
              order: typeof order === "number" && Number.isFinite(order) ? order : null,
              updated: text(it.fields.updated), closed: typeof it.fields.closed === "string" ? it.fields.closed : null },
       };
@@ -81,6 +82,9 @@ export class PraxisTickets implements Tickets {
 
   /** T-880: every ticket, open and closed, that names a goal */
   async goaled(): Promise<Ticket[]> { return this.all().flatMap((p) => p.rows.map((r) => r.t).filter((t) => t.goal)); }
+
+  /** E-134: every ticket, open and closed, for the Quests that hold them and the cycles they are in */
+  async every(): Promise<Ticket[]> { return this.all().flatMap((p) => p.rows.map((r) => r.t)); }
 
   async open(): Promise<Ticket[]> { return this.all().flatMap((p) => p.rows.filter((r) => !r.closed).map((r) => r.t)); }
 

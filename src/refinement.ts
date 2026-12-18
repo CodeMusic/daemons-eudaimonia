@@ -59,6 +59,11 @@ export class Refinement {
     const which = cycle || cycles[0]?.cycle;
     return { cycles, lanes: LANES, proposal: which ? this.proposal(which) : null, ...(which ? this.of(which) : this.of("")) };
   }
+  /** E-134: where each ticket goes by the newest proposal and its picks, for THE ALMANAC; null once they are in PRAXIS */
+  planned(): { cycle: string; places: Map<string, Place> } | null {
+    const v = this.view();
+    return !v.proposal || v.applied ? null : { cycle: v.proposal.cycle, places: new Map(v.proposal.tickets.map((t) => [t.id, v.picks[t.id]?.place ?? t.place])) };
+  }
   /** the newest cycle's REFINEMENTS, for the CEREMONIES menu: one a band, or the one whole */
   menu(): { name: string; href: string }[] {
     const p = this.view().proposal;

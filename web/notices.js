@@ -81,6 +81,7 @@ $("notices").addEventListener("close", async () => {
   if (v && ids.length) await api("POST", "/api/notices", { read: ids }).catch(() => {});
   await load();
 });
+if (location.hash === "#notices") document.addEventListener("notices", () => { if (v) { open(); history.replaceState(null, "", location.pathname); } }, { once: true });   // E-134: the bell of another page
 document.addEventListener("me", load);
 document.addEventListener("ruled", load);   // E-64: on a daemon's page
 await load();
