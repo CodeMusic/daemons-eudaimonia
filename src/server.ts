@@ -49,7 +49,8 @@
 //   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
-//   GET  /almanac (T-890; /goals goes there)  GET /api/goals[?year=2027] (signed in; a channel by its Redmine key)  POST /api/goals (admin) {do: add | edit | move | done | remove}   T-880: the user's goals
+//   GET  /almanac (T-890; /goals goes there)  GET /api/goals[?year=2027] (signed in; a channel by its Redmine key)  POST /api/goals (admin) {do: add | edit | move | done | remove}   T-880: the user's goals; E-134: their Quests, {do: quest-add | quest-edit | quest-campaign | quest-done | quest-remove | quest-place | quest-unplace}
+//   GET  /api/challenges[?id= &quest= &campaign= &on= &status= &open=1 &q= &from=] (signed in)  POST /api/challenges (admin) {ticket(s), quest | cycle, ready? | revolution | backlog} | {new, quest}   E-134
 //   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done, band?}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
@@ -167,7 +168,7 @@ import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
 import { type Egg, isEdition } from "./egg.ts";
-import { LANES, TICKET_ID, waitsOnUser } from "./redmine.ts";
+import { byQueue, LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { chain, type May, placeOf, placeSaid, type Sends, sendTo } from "./routing.ts";   // THE ROUTE: band > Field > lane
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
@@ -203,6 +204,7 @@ import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // 
 import { toMerge } from "./merges.ts";   // E-58
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
+import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
 import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
 import { cycles as frmCycles } from "./calendar.ts";
 import type { Commands } from "./commands.ts";   // E-87
@@ -210,7 +212,7 @@ import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
 import type { CodeReader } from "./code.ts";   // E-81
-import { askAbout, askHow, bestSuited, type Frm } from "./frm.ts";   // E-27, E-28
+import { askAbout, askHow, bestSuited, type Frm, type Run } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
@@ -338,7 +340,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-880 */ goals?: Goals | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-880 */ goals?: Goals | null;
+                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -439,8 +442,26 @@ export function makeServer(o: Options): Server {
   /** T-880: the goals, each with its progress and the daemons of the channels at work on it */
   /** T-890: the machines reporting now decide how much a Revolution holds */
   const machinesUp = () => Math.max(1, (o.machines?.view().machines ?? []).filter((m) => !m.stale).length);
+  // E-134: every ticket on the ladder (its Quest, its Campaign) and on the year (its cycle, or the Revolution it waits for)
+  const utcDay = () => new Date(now()).toISOString().slice(0, 10);
+  const cyclesFrom = (from: string, to: string) => frmCycles(from, to, o.latent ? o.latent.view().calls : []);
+  const challengesNow = async (mine: boolean) => {
+    const all = (await o.redmine?.every?.()) ?? (await o.redmine?.goaled?.());
+    if (!all) return null;
+    const today = utcDay(), running = cyclesFrom(today, today)[0]?.name, thisRev = running ? revolutionOf(running) : null;
+    let plan: ReturnType<Refinement["planned"]> = null;
+    if (mine) try { plan = o.refinement?.planned() ?? null; } catch { /* picks no one can read plan nothing */ }
+    return o.goals!.ladder(all).map((t) => {
+      const waits = t.status === "Revolution Backlog", cycle = !waits && t.cycle && FRM_CYCLE.test(t.cycle) ? t.cycle : null;
+      const place = plan && !t.closed && BACKLOGS.slice(0, 3).includes(t.status) ? plan.places.get(t.id) : undefined;
+      return { ...t, cycle, revolution: waits ? t.revolution || thisRev : null,
+               planned: place === "cycle" && cycle !== plan!.cycle ? plan!.cycle : place === "revolution" && !waits ? revolutionOf(plan!.cycle) : null };
+    });
+  };
+  /** how many Challenges a list holds at a time */
+  const CHALLENGES_MOST = 60;
   const goalsNow = async (mine: boolean, year?: number) => {
-    const tickets = (await o.redmine?.goaled?.()) ?? null, agents = o.accounts.agents();
+    const tickets = await challengesNow(mine), agents = o.accounts.agents();
     const y = year ?? new Date().getUTCFullYear(), room = roomFor(machinesUp());
     const panes = almanac(y, frmCycles(`${y - 1}-10-01`, `${y + 1}-03-31`, o.latent ? o.latent.view().calls : []))
       .map((p) => ({ ...p, used: o.goals!.used(y, p.slot) }));
@@ -449,7 +470,93 @@ export function makeServer(o: Options): Server {
              year: y, panes, room, machines: machinesUp(), channels: [...agents.keys()].length,
              goals: o.goals!.list().map((g) => { const p = o.goals!.progress(g.id, tickets ?? []);
                return { ...g, progress: p, daemons: p.lanes.map(face),
-                        tickets: (tickets ?? []).filter((t) => t.goal === g.id).map(({ id, title, status, lane, closed }) => ({ id, title, status, lane, closed })) }; }) };
+                        tickets: (tickets ?? []).filter((t) => t.goal === g.id).sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || b.updated.localeCompare(a.updated))
+                          .slice(0, CHALLENGES_MOST).map(({ id, title, status, lane, closed }) => ({ id, title, status, lane, closed })) }; }),
+             quests: o.goals!.quests().map((q) => { const p = o.goals!.count((tickets ?? []).filter((t) => t.quest === q.id)); return { ...q, progress: p, daemons: p.lanes.map(face) }; }),
+             // what is marked for each cycle and Revolution: in PRAXIS, and (the user's alone) chosen in REFINEMENT and not there yet
+             marked: marksIn(tickets ?? []), cycles: cyclesFrom(utcDay(), `${new Date(now()).getUTCFullYear() + 1}-12-31`).map(({ name, long, start, end }) => ({ name, long, start, end })) };
+  };
+  type Challenge = NonNullable<Awaited<ReturnType<typeof challengesNow>>>[number];
+  const marksIn = (ts: Challenge[]) => {
+    const out: Record<string, { total: number; closed: number; planned: number }> = {}, at = (k: string) => (out[k] ??= { total: 0, closed: 0, planned: 0 });
+    for (const t of ts) {
+      const on = t.cycle ?? t.revolution;
+      if (on) { at(on).total++; if (t.closed) at(on).closed++; }
+      if (t.planned) at(t.planned).planned++;
+    }
+    return out;
+  };
+  /** the list behind each tab, cycle, Quest and backlog: ?quest= ?campaign= ?on= (a cycle or Revolution) ?status= ?open=1 ?q= ?from= */
+  const challengeList = async (mine: boolean, q: URLSearchParams) => {
+    const quests = new Map(o.goals!.quests().map((x) => [x.id, x.title])), words = (q.get("q") ?? "").trim().toLowerCase(), from = Math.max(0, Number(q.get("from")) || 0);
+    const is = (k: string, f: (t: Challenge, v: string) => boolean) => { const v = q.get(k); return (t: Challenge) => !v || f(t, v); };
+    const tests = [is("id", (t, v) => t.id === v), is("quest", (t, v) => t.quest === v), is("campaign", (t, v) => t.goal === v), is("on", (t, v) => t.cycle === v || t.revolution === v || t.planned === v),
+                   is("status", (t, v) => t.status === v), is("open", (t) => !t.closed), (t: Challenge) => !words || `${t.id} ${t.title} ${t.lane ?? ""}`.toLowerCase().includes(words)];
+    const found = ((await challengesNow(mine)) ?? []).filter((t) => tests.every((f) => f(t)))
+      .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || (a.closed ? b.closed!.localeCompare(a.closed) : byQueue(a, b)) || a.id.localeCompare(b.id, "en", { numeric: true }));
+    return { total: found.length, from, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned }) =>
+      ({ id, project, title, status, lane, closed, quest, questTitle: quest && quests.get(quest), goal, cycle, revolution, planned })) };
+  };
+  /** one change to a Challenge, or several into a Quest, or a new one: {tickets, quest} | {ticket, cycle, ready?} | {ticket, revolution} | {ticket, backlog: true} | {new: {title, body?, lane, project}, quest} */
+  const markChallenges = async (by: string, b: Record<string, unknown>) => {
+    if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
+    const ids = (Array.isArray(b.tickets) ? b.tickets : b.ticket === undefined ? [] : [b.ticket]).map(String), m: Mark = {}, said: string[] = [];
+    if (ids.length > CHALLENGES_MOST) throw new Refused(`${CHALLENGES_MOST} Challenges at a time at most.`);
+    if (b.quest !== undefined) {
+      const q = o.goals!.quest(b.quest);
+      if (q.done) throw new Refused("That Quest is done: open it again first.", 409);
+      for (const id of ids) if (q.project && PROJECTS.find((p) => p.prefix === id.split("-")[0])?.ident !== q.project) throw new Refused(`${id} is another project's: a ticket stays in its project.`, 409);
+      m.quest = q.project ? "" : q.id;
+      if (q.campaign) m.goal = "";
+      said.push(`In the Quest ${q.title} (${q.id})`);
+    }
+    if (b.cycle !== undefined) {
+      const c = cyclesFrom(utcDay(), `${new Date(now()).getUTCFullYear() + 3}-12-31`).find((x) => x.name === b.cycle);
+      if (!c) throw new Refused("Choose the cycle running now, or one to come.");
+      if (b.ready === true && !(c.start <= utcDay())) throw new Refused("Only a Challenge of the cycle running now is made Ready here.", 409);
+      m.when = { cycle: c, ready: b.ready === true };
+      said.push(`${b.ready === true ? "Ready in" : "Into the Cycle Backlog of"} ${c.name} (${c.long})`);
+    } else if (b.revolution !== undefined) {
+      const r = String(b.revolution);
+      if (!cyclesFrom(utcDay(), `${new Date(now()).getUTCFullYear() + 3}-12-31`).some((x) => /C\d/.test(x.name) && revolutionOf(x.name) === r)) throw new Refused("Choose the Revolution running now, or one to come.");
+      m.when = { revolution: r };
+      said.push(`Into the Revolution Backlog of ${r}`);
+    } else if (b.backlog === true) { m.when = { backlog: true }; said.push("Back to the Backlog"); }
+    let made: string | null = null;
+    if (b.new && typeof b.new === "object") {
+      const n = b.new as Record<string, unknown>, line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, " /").trim().slice(0, most);
+      const title = line(n.title, 200), body = line(n.body, 3000), project = PROJECTS.find((p) => p.ident === n.project);
+      if (!o.tickets) throw new Refused("No Challenge can be opened from here: DAEMONS is not beside this site.", 503);
+      if (!title) throw new Refused("A Challenge needs a title.");
+      if (!project || !(LANES as readonly unknown[]).includes(n.lane)) throw new Refused("Choose its project and its channel.");
+      if (b.quest !== undefined) { const q = o.goals!.quest(b.quest); if (q.project && q.project !== project.ident) throw new Refused("That Quest is another project.", 409); }
+      const out = await o.tickets(["new", "--lane=playground", `--to=${String(n.lane)}`, `--project=${project.ident}`, `--title=${title}`, ...(body ? [`--body=${body}`] : []), `--from=the user, ${utcDay()}, on THE ALMANAC`])
+        .catch((e) => { throw new Refused(`It could not be opened: ${(e as Error).message}`, 502); });
+      made = /^([TCEB]-\d+): opened/m.exec(out)?.[1] ?? null;
+      if (!made) throw new Refused("It may have been opened, but its number was not said: look before trying again.", 502);
+      ids.push(made);
+    }
+    if (!ids.length) throw new Refused("Say which Challenge.");
+    if (!said.length && !made) throw new Refused("Send {ticket(s), quest | cycle | revolution | backlog} or {new}.");
+    const done: string[] = [];
+    try { if (said.length) for (const id of ids) { await o.marks.put(id, m, `${said.join(". ")}. Set by ${by} on THE ALMANAC.`); done.push(id); } }
+    catch (e) {
+      const kept = made ? `${made} was opened, but not marked: ` : done.length ? `${done.join(", ")} done, then: ` : "";
+      throw e instanceof Refused ? new Refused(kept + e.message, e.status) : e;
+    } finally {
+      if (m.when) agree(done, m.when);
+      for (const id of done.length ? done.slice(-1) : made ? [made] : []) await o.redmine?.forget(id);
+    }
+    return { ids, made };
+  };
+  // a Challenge placed while its cycle's picks are still open is that pick too, so `refinement.py apply` does not move it back
+  const agree = (ids: string[], when: NonNullable<Mark["when"]>) => {
+    try {
+      const plan = o.refinement?.planned();
+      if (!plan) return;
+      const place = "cycle" in when ? (when.cycle.name === plan.cycle ? "cycle" : "later") : "revolution" in when && when.revolution === revolutionOf(plan.cycle) ? "revolution" : "later";
+      for (const id of ids) if (plan.places.has(id)) o.refinement!.pick(plan.cycle, id, place, o.refinement!.view(plan.cycle).picks[id]?.lane ?? null);
+    } catch (e) { log(`REFINEMENT did not take a pick from THE ALMANAC: ${(e as Error).message}`); }
   };
   const daemonNames = () => Object.fromEntries([...o.accounts.agents()].flatMap(([l, id]) => { const n = id == null ? null : o.avatars.daemon(id)?.name; return n ? [[l, n]] : []; }));
   // THE ROUTE reads the org as it stands, and who conducts each Field
@@ -2149,11 +2256,20 @@ export function makeServer(o: Options): Server {
     if (path === "/api/goals" && o.goals) {   // T-880: GOALS, read by anyone signed in, changed by an admin who is a person
       if (method === "POST") {
         if (!me.admin || me.kind !== "person") throw new Refused("Only the user changes the goals.", 403);
-        const tickets = (await o.redmine?.goaled?.()) ?? [];
-        o.goals.act(body, (id) => tickets.filter((t) => t.goal === id).length, roomFor(machinesUp()));
+        const tickets = (await o.redmine?.every?.()) ?? (await o.redmine?.goaled?.()) ?? [];
+        o.goals.act(body, (id) => tickets.filter((t) => t.goal === id || t.quest === id).length, roomFor(machinesUp()));
         log(`${addr} ${me.name} ${String(body.do)} a goal${body.id ? ` (${String(body.id)})` : ""}`);
       } else if (method !== "GET") return notFound(res);
       return json(res, await goalsNow(me.admin && me.kind === "person", Number(url.searchParams.get("year") ?? body.year) || undefined));
+    }
+    if (path === "/api/challenges" && o.goals) {   // E-134: the Challenges on THE ALMANAC, read by anyone signed in, marked by an admin who is a person
+      const mine = me.admin && me.kind === "person";
+      if (method === "GET") return json(res, { mine, ...(await challengeList(mine, url.searchParams)) });
+      if (method !== "POST") return notFound(res);
+      if (!mine) throw new Refused("Only the user marks a Challenge here.", 403);
+      const r = await markChallenges(calledOf(me), body);
+      log(`${addr} ${me.name} marked ${r.ids.join(", ")} on THE ALMANAC`);
+      return json(res, r);
     }
     if (path === "/api/refinement" && o.refinement) {   // E-129: FRM REFINEMENT, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, picks what goes into a cycle.", 403);

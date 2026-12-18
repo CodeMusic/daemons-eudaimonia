@@ -1004,3 +1004,34 @@ body.dragging-small .al-third, body.dragging-medium .al-rev, body.dragging-large
 @media (prefers-reduced-motion: reduce) { .al-item.superposed, .al-item.superposed .al-title { animation: none; } .al-item.superposed { border-style: dashed; } }
 .al-buttons { display: flex; gap: 8px; }
 .go-goal .go-edit h3 { margin: 0; font-size: 12px; letter-spacing: .12em; }
+
+/* E-134: THE ALMANAC's banner, its tabs, and the Quests and Challenges on the year */
+.brand-row { display: flex; align-items: center; gap: 14px; }
+.brand-row + #who { margin-left: auto; }
+.brand-row #to-grid, .home-brand a { flex: none; }
+.al-name { margin: 0; font-size: 22px; }
+.top a.icon { text-decoration: none; }
+#bell-link:not([hidden]), .top a.icon[href$="#settings"] { display: inline-flex; align-items: center; padding: 6px 9px; margin-right: 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 18px; line-height: 1; }
+.top a.icon:not(.standing) { color: inherit; }
+.al-side .tabs { margin: 4px 0 8px; }
+.al-side .tab { flex: 1; padding: 6px 4px; letter-spacing: .04em; }
+.al-find { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 6px; }
+.al-find input, .al-find select, .al-add-box input, .al-add-box select { font: inherit; width: 100%; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.al-side #al-list { max-height: 68vh; overflow-y: auto; }
+#al-more { width: 100%; margin-top: 8px; }
+.al-item .al-in { margin: 0; }
+.al-item.challenge, .al-item.quest { border-left-color: var(--line); }
+.al-item.quest { border-left-color: var(--ok); }
+.al-marks { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); letter-spacing: .02em; }
+.al-marks.planned { border-style: dashed; color: var(--dim); }
+.al-chip.quest { border-left-color: var(--ok); }
+body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-challenge .al-third { box-shadow: inset 0 0 0 1px var(--accent); }
+.al-ladder { font-size: 13px; color: var(--dim); margin: 0 0 4px; }
+.al-ladder .link { font-size: inherit; }
+.al-add-box { display: grid; gap: 8px; margin-top: 10px; }
+.al-picks { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.al-picks input[type=checkbox] { flex: none; width: auto; }
+.al-picks label { display: flex; gap: 8px; align-items: baseline; margin: 0; padding: 4px 2px; color: var(--text); }
+.go-goal details { margin-top: 14px; } .go-goal summary { cursor: pointer; }
+.home-brand { display: flex; align-items: center; gap: 14px; }
+.home-brand #home-almanac { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; color: inherit; background: var(--raised); border: 1px solid var(--line); }

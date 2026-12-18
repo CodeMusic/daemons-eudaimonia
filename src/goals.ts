@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
-import { isWorking, type Ticket } from "./redmine.ts";
+import { isWorking, PROJECTS, type Ticket } from "./redmine.ts";
 
 export const HORIZONS = ["short", "medium", "long"] as const;
 export type Horizon = (typeof HORIZONS)[number];
@@ -26,10 +26,16 @@ export const roomFor = (machines: number): Room => { const fits = 3 * Math.max(1
 export type Progress = { total: number; closed: number; working: number; open: number;
                          /** tickets closed a week, over the last two */ velocity: number;
                          /** this week's closings less last week's */ acceleration: number; lanes: string[] };
-type Kept = { goals: Goal[]; next: number };
+/** E-134: a Quest (project), between a Campaign and its Challenges (tickets). One with a `project` is a PRAXIS project, always
+ *  here, holding each of its tickets that names no other; a smaller one holds the tickets that name it. */
+export type Quest = { id: string; title: string; why: string; project: string | null; campaign: string | null;
+                      placed: { year: number; slot: number } | null; made: string; done: string | null };
+type Kept = { goals: Goal[]; next: number; quests: Quest[]; nextQuest: number };
 
 const DAY = 24 * 60 * 60 * 1000, TITLE_MOST = 120, WHY_MOST = 600;
-export const GOAL_ID = /^G-\d{1,4}$/;
+export const GOAL_ID = /^G-\d{1,4}$/, QUEST_ID = /^Q-\d{1,4}$/;
+/** a smaller Quest's titles and goals are as long as a Campaign's; this many open at most */
+export const QUESTS_MOST = 60;
 
 const words = (v: unknown, most: number, what: string, needed = true) => {
   const s = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : v === undefined || v === null ? "" : null;
@@ -49,15 +55,26 @@ const horizon = (v: unknown): Horizon => {
   return v as Horizon;
 };
 
+/** a Revolution of a year, as a request says it */
+const spot = (b: Record<string, unknown>) => {
+  const year = Number(b.year), slot = Number(b.slot);
+  if (!Number.isInteger(year) || year < 2026 || year > 2100) throw new Refused("Place it in a year.");
+  if (!Number.isInteger(slot) || slot < 0 || slot > 7) throw new Refused("Place it on one of the year's eight Revolutions.");
+  return { year, slot };
+};
+
 export class Goals {
   private readonly file: string | null;
   private readonly now: () => number;
-  private kept: Kept = { goals: [], next: 1 };
+  private kept: Kept = { goals: [], next: 1, quests: [], nextQuest: 1 };
   /** `file` null keeps them in memory (the tests) */
   constructor(file: string | null, now: () => number = Date.now) {
     this.file = file; this.now = now;
-    if (file) try { const k = JSON.parse(readFileSync(file, "utf8")); if (Array.isArray(k.goals)) this.kept = { goals: k.goals.map((g: Goal) => ({ ...g, size: g.size ?? "medium", placed: g.placed ?? null })), next: Number(k.next) || k.goals.length + 1 }; }
+    if (file) try { const k = JSON.parse(readFileSync(file, "utf8")); if (Array.isArray(k.goals)) this.kept = { goals: k.goals.map((g: Goal) => ({ ...g, size: g.size ?? "medium", placed: g.placed ?? null })), next: Number(k.next) || k.goals.length + 1,
+        quests: Array.isArray(k.quests) ? k.quests : [], nextQuest: Number(k.nextQuest) || 1 }; }
       catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
+    for (const p of PROJECTS) if (!this.kept.quests.some((q) => q.project === p.ident))
+      this.kept.quests.push({ id: `Q-${this.kept.nextQuest++}`, title: p.name, why: "", project: p.ident, campaign: null, placed: null, made: new Date(this.now()).toISOString(), done: null });
   }
   private save() {
     if (!this.file) return;
@@ -75,6 +92,20 @@ export class Goals {
   list(): Goal[] {
     const open = this.kept.goals.filter((g) => !g.done), done = this.kept.goals.filter((g) => g.done);
     return [...open, ...done.sort((a, b) => b.done!.localeCompare(a.done!))].map((g) => ({ ...g }));
+  }
+  /** E-134: every Quest, the open ones first, the PRAXIS projects at their head */
+  quests(): Quest[] {
+    return [...this.kept.quests].sort((a, b) => Number(!!a.done) - Number(!!b.done) || Number(!a.project) - Number(!b.project)).map((q) => ({ ...q }));
+  }
+  quest(id: unknown): Quest {
+    const q = this.kept.quests.find((x) => x.id === id);
+    if (!q) throw new Refused("No such Quest.", 404);
+    return q;
+  }
+  /** each ticket with the Quest it is in and the Campaign it serves: its own, else its project's, else its Quest's */
+  ladder<T extends Ticket>(tickets: T[]): T[] {
+    const by = new Map(this.kept.quests.map((q) => [q.id, q])), home = new Map(this.kept.quests.filter((q) => q.project).map((q) => [q.project!, q]));
+    return tickets.map((t) => { const q = by.get(t.quest ?? "") ?? home.get(t.project); return { ...t, quest: q?.id ?? null, goal: t.goal || q?.campaign || null }; });
   }
   has(id: string) { return this.kept.goals.some((g) => g.id === id); }
 
@@ -137,14 +168,13 @@ export class Goals {
         const g = this.find(b.id), n = named(g.id);
         if (n) throw new Refused(`${n} ticket${n === 1 ? " names" : "s name"} ${g.id}: mark it done instead.`, 409);
         this.kept.goals = this.kept.goals.filter((x) => x !== g);
+        for (const q of this.kept.quests) if (q.campaign === g.id) q.campaign = null;
         break;
       }
       case "place": {
         const g = this.find(b.id);
         if (g.done) throw new Refused("A Campaign that is done keeps its place.");
-        const year = Number(b.year), slot = Number(b.slot), third = g.size === "small" ? Number(b.third ?? 0) : null;
-        if (!Number.isInteger(year) || year < 2026 || year > 2100) throw new Refused("Place it in a year.");
-        if (!Number.isInteger(slot) || slot < 0 || slot > 7) throw new Refused("Place it on one of the year's eight Revolutions.");
+        const { year, slot } = spot(b), third = g.size === "small" ? Number(b.third ?? 0) : null;
         if (third !== null && (!Number.isInteger(third) || third < 0 || third > 2)) throw new Refused("A small Campaign goes in one of a Revolution's three cycles.");
         const was = g.placed;
         g.placed = { year, slot, third };
@@ -152,10 +182,48 @@ export class Goals {
         break;
       }
       case "unplace": this.find(b.id).placed = null; break;
-      default: throw new Refused("Send {do: add | edit | move | done | remove | place | unplace}.");
+      case "quest-add": {
+        if (this.kept.quests.filter((q) => !q.done).length >= QUESTS_MOST) throw new Refused(`${QUESTS_MOST} open Quests at most: finish one first.`, 409);
+        const title = words(b.title, TITLE_MOST, "a title"), why = words(b.why, WHY_MOST, "why", false), campaign = this.campaign(b.campaign);
+        this.kept.quests.push({ id: `Q-${this.kept.nextQuest++}`, title, why, project: null, campaign, placed: null, made: at, done: null });
+        break;
+      }
+      case "quest-edit": {
+        const q = this.quest(b.id), title = b.title === undefined ? q.title : words(b.title, TITLE_MOST, "a title");
+        if (q.project && title !== q.title) throw new Refused("A PRAXIS project keeps its name.");
+        if (b.why !== undefined) q.why = words(b.why, WHY_MOST, "why", false);
+        q.title = title;
+        break;
+      }
+      case "quest-campaign": { const q = this.quest(b.id); q.campaign = this.campaign(b.campaign); break; }
+      case "quest-done": {
+        const q = this.quest(b.id);
+        if (typeof b.done !== "boolean") throw new Refused("done is true or false.");
+        if (q.project) throw new Refused("A PRAXIS project stays open: its new tickets come into it.");
+        if (b.done !== !!q.done) q.done = b.done ? at : null;
+        break;
+      }
+      case "quest-remove": {
+        const q = this.quest(b.id), n = named(q.id);
+        if (q.project) throw new Refused("A PRAXIS project is always a Quest.");
+        if (n) throw new Refused(`${n} ticket${n === 1 ? " is" : "s are"} in ${q.id}: mark it done instead.`, 409);
+        this.kept.quests = this.kept.quests.filter((x) => x !== q);
+        break;
+      }
+      case "quest-place": { const q = this.quest(b.id); q.placed = spot(b); break; }
+      case "quest-unplace": this.quest(b.id).placed = null; break;
+      default: throw new Refused("Send {do: add | edit | move | done | remove | place | unplace, or quest-add | quest-edit | quest-campaign | quest-done | quest-remove | quest-place | quest-unplace}.");
     }
     this.save();
     return this.list();
+  }
+
+  /** the open Campaign a Quest is given to; null or "" is none */
+  private campaign(id: unknown): string | null {
+    if (id === undefined || id === null || id === "") return null;
+    const g = this.find(id);
+    if (g.done) throw new Refused("That Campaign is done: open it again first.", 409);
+    return g.id;
   }
 
   /** refused when a Revolution it covers would hold more than the limit */
@@ -167,8 +235,10 @@ export class Goals {
   }
 
   /** a goal's progress from the tickets that name it */
-  progress(id: string, tickets: Ticket[]): Progress {
-    const its = tickets.filter((t) => t.goal === id), now = this.now();
+  progress(id: string, tickets: Ticket[]): Progress { return this.count(tickets.filter((t) => t.goal === id)); }
+  /** what a set of tickets comes to */
+  count(its: Ticket[]): Progress {
+    const now = this.now();
     const closedIn = (from: number, to: number) => its.filter((t) => t.closed && Date.parse(t.closed) > now - to * DAY && Date.parse(t.closed) <= now - from * DAY).length;
     const thisWeek = closedIn(0, 7), lastWeek = closedIn(7, 14), open = its.filter((t) => !t.closed);
     return { total: its.length, closed: its.length - open.length, working: open.filter((t) => isWorking(t.status)).length, open: open.length,

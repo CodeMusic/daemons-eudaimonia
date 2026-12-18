@@ -181,4 +181,5 @@ export async function openSettings(section) {
   if (section) $(`settings-${section}`)?.closest("section")?.scrollIntoView({ block: "start" });
 }
 $("settings-open").addEventListener("click", () => openSettings());
+if (location.hash === "#settings") { history.replaceState(null, "", location.pathname); openSettings(); }   // E-134: from another page's banner
 document.addEventListener("open-settings", (e) => openSettings(e.detail));

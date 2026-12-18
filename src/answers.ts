@@ -189,10 +189,10 @@ export class Answers {
 }
 
 /** a call of the door's (or Redmine's) API with this key: its JSON, or why not, in words a page may show */
-export type Call = <T>(method: "GET" | "PUT", path: string, body?: unknown) => Promise<T>;
+export type Call = <T>(method: "GET" | "PUT" | "POST", path: string, body?: unknown) => Promise<T>;
 export function doorCall(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch } = {}): Call {
   const base = url.replace(/\/+$/, "");
-  return async <T>(method: "GET" | "PUT", path: string, body?: unknown): Promise<T> => {
+  return async <T>(method: "GET" | "PUT" | "POST", path: string, body?: unknown): Promise<T> => {
     const headers: Record<string, string> = { "X-Redmine-API-Key": key, Accept: "application/json" };
     if (o.as) headers["X-Redmine-Switch-User"] = o.as;
     if (body) headers["Content-Type"] = "application/json";

@@ -175,11 +175,11 @@ test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and 
   assert.equal(form().version, was + 1);
   const put = (band: string, field: string, goal = "") => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }, { id: 103, value: goal }] } }).code;
   const at = () => one(40).custom_fields.filter((f: Any) => f.id > 100).map((f: Any) => [f.name, f.value]);
-  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null]]);
+  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null]]);
   assert.equal(put("band-1", "field-3", "G-2"), 204);
-  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"]]);
+  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null]]);
   const it = p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
   assert.deepEqual([it.fields.band, it.fields.field, it.fields.goal, it.fields.run], ["band-1", "field-3", "G-2", "1"]);
   assert.equal(put("", ""), 204);
-  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null]);
+  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null]);
 });
