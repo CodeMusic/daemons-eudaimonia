@@ -110,6 +110,7 @@
 //   GET  /api/gameplan[?cycle=R2C2F]  POST {cycle, ticket, estimate}   T-894: (an admin) the next cycle's estimates; (ops, by its key) POST {cycle, fields, tickets} | {cycle, applied: true}
 //   GET  /api/ready   POST {rows}   T-896: (an admin) every pull request in Code Review, and AUTO MERGE; (ops, by its key) what reviews.py found
 //   POST /api/ticket/<id>/approval {approval}        T-896: (an admin) why only the user merges it; "" lets it go
+//   POST /api/ticket/<id>/step {title, body?, lane?, project?}  /step-of {of}  /link {to, as, off?}  /qa {do, failed?, why?}   T-897: (an admin) Waysteps, links, and a QA ticket's set
 //   POST /api/ticket/<id>/estimate {estimate}        T-894: (an admin) an open ticket's estimate
 //   POST /api/ticket/<id>/testing {testing}          T-893: (an admin) how a Done ticket's testing stands
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
@@ -154,6 +155,7 @@
 // An agent calls the API with `Authorization: Bearer <its key>`; a person's browser with the session cookie. A POST
 // from a browser must come from a page of this site (its Origin is this Host), as JSON -- another site's page cannot
 // sign anyone in, out or anywhere else.
+import { ties } from "./waysteps.ts";   // T-897
 import { askHub, relayed, STUDIO_CSP, STUDIO_FILES, throughRelay, type Hub } from "./downdrift.ts";   // C-507
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
@@ -190,7 +192,7 @@ import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { LevelView, Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
-import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
+import { type Answers, ticketChoices, ticketQuestion, doorSaid } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
 import { handleFrom, FACES, isAway, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
@@ -348,7 +350,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
                         /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-896 */ ready?: Ready | null; /** T-880 */ goals?: Goals | null;
-                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate" | "approval"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate" | "approval" | "stepOf" | "link" | "qa"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -507,8 +509,21 @@ export function makeServer(o: Options): Server {
     const backlogs = q.get("backlog") || q.get("backlogs") ? Object.fromEntries(LISTED.map((b) => [b, all.filter((t) => backlogOf(t) === b).length])) : undefined;
     const found = all.filter((t) => tests.every((f) => f(t)))
       .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || (a.closed ? b.closed!.localeCompare(a.closed) : byQueue(a, b)) || a.id.localeCompare(b.id, "en", { numeric: true }));
-    return { total: found.length, from, backlogs, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned }) =>
-      ({ id, project, title, status, lane, closed, quest, questTitle: quest && quests.get(quest), goal, cycle, revolution, planned })) };
+    return { total: found.length, from, backlogs, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned, stepOf }) =>
+      ({ stepOf, id, project, title, status, lane, closed, quest, questTitle: quest && quests.get(quest), goal, cycle, revolution, planned })) };
+  };
+  /** a ticket opened with DAEMONS' tickets.py; `of`: as a Waystep of that Challenge (T-897), whose channel, Quest and cycle it starts with */
+  const openTicket = async (n: Record<string, unknown>, where: string, of?: string): Promise<string> => {
+    const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, " /").trim().slice(0, most);
+    const title = line(n.title, 200), body = line(n.body, 3000), project = PROJECTS.find((p) => p.ident === n.project), what = of ? "Waystep" : "Challenge";
+    if (!o.tickets) throw new Refused(`No ${what} can be opened from here: DAEMONS is not beside this site.`, 503);
+    if (!title) throw new Refused(`A ${what} needs a title.`);
+    if (!project || !((LANES as readonly unknown[]).includes(n.lane) || (of && !n.lane))) throw new Refused("Choose its project and its channel.");
+    const out = await o.tickets(["new", "--lane=playground", ...(n.lane ? [`--to=${String(n.lane)}`] : []), ...(of ? [`--step-of=${of}`] : []), `--project=${project.ident}`, `--title=${title}`, ...(body ? [`--body=${body}`] : []), `--from=the user, ${utcDay()}, on ${where}`])
+      .catch((e) => { const m = (e as Error).message; throw new Refused(`It could not be opened: ${doorSaid(m) ?? m}`, 502); });
+    const made = /^([TCEB]-\d+): opened/m.exec(out)?.[1];
+    if (!made) throw new Refused("It may have been opened, but its number was not said: look before trying again.", 502);
+    return made;
   };
   /** one change to a Challenge, or several into a Quest, or a new one: {tickets, quest} | {ticket, cycle, ready?} | {ticket, revolution} | {ticket, backlog: true} | {ticket, latent: true} | {new: {title, body?, lane, project}, quest} */
   const markChallenges = async (by: string, b: Record<string, unknown>) => {
@@ -538,16 +553,9 @@ export function makeServer(o: Options): Server {
     else if (b.latent === true) { m.when = { latent: true }; said.push("Into the Latent Backlog"); }
     let made: string | null = null;
     if (b.new && typeof b.new === "object") {
-      const n = b.new as Record<string, unknown>, line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, " /").trim().slice(0, most);
-      const title = line(n.title, 200), body = line(n.body, 3000), project = PROJECTS.find((p) => p.ident === n.project);
-      if (!o.tickets) throw new Refused("No Challenge can be opened from here: DAEMONS is not beside this site.", 503);
-      if (!title) throw new Refused("A Challenge needs a title.");
-      if (!project || !(LANES as readonly unknown[]).includes(n.lane)) throw new Refused("Choose its project and its channel.");
-      if (b.quest !== undefined) { const q = o.goals!.quest(b.quest); if (q.project && q.project !== project.ident) throw new Refused("That Quest is another project.", 409); }
-      const out = await o.tickets(["new", "--lane=playground", `--to=${String(n.lane)}`, `--project=${project.ident}`, `--title=${title}`, ...(body ? [`--body=${body}`] : []), `--from=the user, ${utcDay()}, on THE ALMANAC`])
-        .catch((e) => { throw new Refused(`It could not be opened: ${(e as Error).message}`, 502); });
-      made = /^([TCEB]-\d+): opened/m.exec(out)?.[1] ?? null;
-      if (!made) throw new Refused("It may have been opened, but its number was not said: look before trying again.", 502);
+      const n = b.new as Record<string, unknown>;
+      if (b.quest !== undefined) { const q = o.goals!.quest(b.quest); if (q.project && q.project !== n.project) throw new Refused("That Quest is another project.", 409); }
+      made = await openTicket(n, "THE ALMANAC");
       ids.push(made);
     }
     if (!ids.length) throw new Refused("Say which Challenge.");
@@ -1400,7 +1408,7 @@ export function makeServer(o: Options): Server {
       const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null) && newestAsks([...t.notes].reverse()) !== "lanes";   // E-47: not a question only between lanes
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
                                    answerable: !!o.answers, kept: !!o.answers?.waiting(t.id),   // E-52
-                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING, sizes: ESTIMATES } });   // T-893
+                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING, sizes: ESTIMATES, lanes: LANES, ties: ties((await o.redmine.every?.()) ?? [], t.id) } });   // T-893
     }
     // E-119: where a ticket is in the org, and the org to choose from; `canSend`: an admin may move it
     const routeOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/route$/.exec(path);
@@ -1960,6 +1968,22 @@ export function makeServer(o: Options): Server {
       await o.redmine?.forget(id);
       log(`${addr} ${me.name}: ${id} ${what === "state" ? status : `${what}: ${status || "none"}`}`);
       return json(res, { ticket: id, [what]: status });
+    }
+
+    // T-897: Waysteps, links and a QA ticket's set
+    const tieOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(step-of|step|link|qa)$/.exec(path);
+    if (tieOf && method === "POST") {
+      const [, id, what] = tieOf, by = "the user, on the ticket's page";
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
+      if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
+      let out: Record<string, unknown> = {};
+      if (what === "step-of") out = { of: await o.marks.stepOf(id, body.of, by) };
+      else if (what === "link") await o.marks.link(id, body.to, body.as, body.off === true, by);
+      else if (what === "qa") out = await o.marks.qa(id, { do: body.do, failed: body.failed, why: body.why, cycle: cyclesFrom(utcDay(), utcDay())[0] }, by);
+      else out = { made: await openTicket({ ...body, project: body.project ?? PROJECTS.find((p) => p.prefix === id.split("-")[0])?.ident }, "the ticket's page", id) };
+      await o.redmine?.forget(id);
+      log(`${addr} ${me.name}: ${id} ${what}${out.made ? ` ${String(out.made)}` : ""}`);
+      return json(res, { ticket: id, ...out });
     }
 
     // E-57: THE METRONOME's two choices, an admin's

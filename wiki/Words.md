@@ -12,6 +12,8 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
   is what is true when it is done. It holds Quests.
 - **Quest** (DRAFT; project): a PRAXIS project, or a smaller one made on THE ALMANAC. It holds Challenges.
 - **Challenge** (DRAFT; ticket): one piece of work. It is in its project's Quest unless it names a smaller one.
+- **Waystep** (DRAFT; sub-ticket): a step on the way to a Challenge, a full ticket with its own channel and status. The
+  Challenge is finished last, once its Waysteps are and someone has checked that they work together.
 - **Channel** (DRAFT; called a *lane* until December 2026): one daemon's place to work, such as game or app. It belongs to
   the company: its tickets and key stay when another daemon is employed in it. Commands and keys still say `lane`.
 - **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a channel's daemon.

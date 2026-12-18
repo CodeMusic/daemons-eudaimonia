@@ -112,6 +112,9 @@ that **STAY IN THE CYCLE BACKLOG** because the Field is full, then what is **ALR
 
 TEMPO is counted in tickets until a Field has finished one whole cycle of estimated ones, and in points after that.
 
+A Challenge divided into Waysteps is counted once (T-897). If any Waystep has an estimate, the Waysteps count and the Challenge
+does not; otherwise only the Challenge counts. What is counted elsewhere takes no room and needs no vote.
+
 On the cycle's Monday, right after REFINEMENT's picks, the estimates go into PRAXIS and the tickets that fit become Ready. After
 that the page takes no more: an admin changes an estimate with the **Estimate** menu on the ticket's own page.
 

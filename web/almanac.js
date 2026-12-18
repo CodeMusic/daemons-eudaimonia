@@ -182,7 +182,7 @@ function questCard(q) {
 function challengeCard(t) {
   return drag(el("li", { class: `al-item challenge${t.closed ? " is-done" : ""}`, tabindex: 0, role: "button", "aria-label": `${t.id}: more`, onclick: () => open("challenge", t.id), onkeydown: (e) => { if (e.key === "Enter") open("challenge", t.id); } },
     el("b", { class: "al-title" }, `${t.id} ${t.title.length > 110 ? t.title.slice(0, 109) + "…" : t.title}`),
-    el("p", { class: "dim small al-in" }, [t.questTitle, t.status, t.lane ? `the ${t.lane} channel` : "no channel", whenSaid(t)].filter(Boolean).join(" · "))), t);
+    el("p", { class: "dim small al-in" }, [t.stepOf && `a Waystep of ${t.stepOf}`, t.questTitle, t.status, t.lane ? `the ${t.lane} channel` : "no channel", whenSaid(t)].filter(Boolean).join(" · "))), t);
 }
 
 /** a list of Challenges that reads itself, sixty at a time */
@@ -195,7 +195,7 @@ function challengeRows(query) {
       const r = await api("GET", `/api/challenges?${query}&from=${n}`);
       n += r.tickets.length;
       ul.append(...r.tickets.map((t) => el("li", {}, el("button", { class: "link", onclick: () => open("challenge", t.id) }, t.id), ` ${t.title}`,
-        el("span", { class: "dim small" }, ` · ${t.lane ? `the ${t.lane} channel` : "no channel"} · ${t.closed ? `closed ${day(t.closed)}` : t.status}${t.planned && !t.cycle && !t.revolution ? ` · planned for ${t.planned}` : ""}`))));
+        el("span", { class: "dim small" }, ` · ${t.stepOf ? `a Waystep of ${t.stepOf} · ` : ""}${t.lane ? `the ${t.lane} channel` : "no channel"} · ${t.closed ? `closed ${day(t.closed)}` : t.status}${t.planned && !t.cycle && !t.revolution ? ` · planned for ${t.planned}` : ""}`))));
       head.textContent = r.total ? plural(r.total, "Challenge") : "No Challenge here yet.";
       more.hidden = n >= r.total;
     } catch (e) { head.textContent = e.message; }

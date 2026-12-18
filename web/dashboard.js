@@ -13,6 +13,7 @@ import { $, ago, api, day, el, plural } from "./ui.js";
 import { placeBox } from "./route.js";
 import { ladderBox } from "./ladder.js";   // E-134
 import { stateBox } from "./finish.js";   // T-893
+import { tiesBox } from "./ties.js";   // T-897
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
 import { standingRows, writing } from "./notices.js";   // E-63
@@ -788,13 +789,14 @@ function drawItem(it, canEdit, t) {
   $("ticket-body").replaceChildren(...[
     title, meta, it.mirrored && !it.closed ? placeBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     it.mirrored ? ladderBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
+    it.mirrored && t ? tiesBox(t, it.links, openTicket, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     it.mirrored && t ? stateBox(t, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     serves, controls, edit, words, err, decide,
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, fieldValue(f))])) : null,
     t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,
     it.mirrored && !it.closed ? optIn(it.id) : null,
-    links && el("h3", {}, "LINKED"), links,
+    ...(t?.ties ? [] : [links && el("h3", {}, "LINKED"), links]),
     (notes.length || noteForm) && el("h3", {}, `NOTES${notes.length ? ` (${notes.length})` : ""}`), noteForm,
     ...notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text)))),
     it.history.length && el("details", { class: "changes" }, el("summary", {}, `ITS HISTORY (${it.history.length})`),

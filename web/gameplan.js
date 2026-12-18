@@ -17,12 +17,12 @@ function save(ticket, estimate) {
 function ticket(t, ready) {
   const p = v.plan, votes = Object.entries(t.votes);
   const cards = el("div", { class: "re-place", role: "radiogroup", "aria-label": `${t.id}'s estimate` }, v.cards.map((c) =>
-    el("label", { title: c === t.offered && "Voted" }, el("input", { type: "radio", name: `card-${t.id}`, value: c, checked: c === t.estimate, disabled: !!p.applied, onchange: () => save(t.id, c) }),
+    el("label", { title: c === t.offered && "Voted" }, el("input", { type: "radio", name: `card-${t.id}`, value: c, checked: c === t.estimate, disabled: !!p.applied || !!t.in, onchange: () => save(t.id, c) }),
       el("span", {}, c, c === (t.own ?? t.offered) && " •"))));
   return el("div", { class: "re-row gp-row", "data-place": ready ? "cycle" : "" },
     cards,
     el("div", { class: "re-what" }, el("a", { href: `/dashboard#ticket=${t.id}` }, t.id), " ", t.title,
-      el("div", { class: "dim small" }, votes.length ? votes.map(([l, c]) => `${v.names?.[l] ?? l} ${c}`).join(" · ") : t.own ? `estimated ${t.own} before` : "no votes yet",
+      el("div", { class: "dim small" }, t.in ? (t.in === "steps" ? "counted in its Waysteps" : `a Waystep, counted in ${t.in}`) : votes.length ? votes.map(([l, c]) => `${v.names?.[l] ?? l} ${c}`).join(" · ") : t.own ? `estimated ${t.own} before` : "no votes yet",
         t.pick && el("span", { class: "tag warn" }, "YOUR CARD"), t.pick && !p.applied && el("button", { class: "link", onclick: () => save(t.id, null) }, "Back to the vote"))),
     el("div", { class: "re-lane small" }, t.lane ?? "no channel"));
 }
@@ -43,7 +43,7 @@ function field(f) {
 function draw() {
   const p = v.plan;
   $("gp-cycle").replaceChildren(...v.cycles.map((c) => el("option", { value: c.cycle, selected: c.cycle === p.cycle }, `${c.long} · ${c.dates}`)));
-  const bare = p.tickets.filter((t) => !t.estimate).length, when = new Date(p.deadline).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+  const bare = p.tickets.filter((t) => !t.estimate && !t.in).length, when = new Date(p.deadline).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
   $("gp-lede").textContent = p.applied ? `These estimates went into PRAXIS ${day(p.applied)}. Change one on its ticket's page now.`
     : `The daemons' votes. Change any card before ${when}; what you leave alone stands.${bare ? ` ${plural(bare, "ticket")} still to be voted on.` : ""}`;
   const open = new Set([...document.querySelectorAll("#gp-fields details[open]")].map((d) => d.dataset.field));

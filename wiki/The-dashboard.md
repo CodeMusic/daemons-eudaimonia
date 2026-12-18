@@ -20,6 +20,14 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
 - **How big a ticket is** (T-894): on an open ticket's page an admin has an **Estimate** menu (1, 2, 3, 5, 8, 13 or 21). The
   daemons vote it at [GAMEPLAN](CEREMONIES#gameplan) before each cycle.
+- **WAYSTEPS** (T-897): a Challenge divided into steps, each a full ticket with its own channel. On its page an admin has
+  **ADD A WAYSTEP** (a new one), **PUT ONE INSIDE** (a ticket there is already) and **MOVE IT INSIDE ANOTHER**.
+  - The Challenge can't be ended while a step is open. Once all are finished its page says **ALL FINISHED: CHECK THAT THEY
+    WORK TOGETHER**, and its channel is woken to do that. It never closes by itself.
+  - Work is counted once: in the Waysteps if any has an estimate, otherwise in the Challenge.
+- **LINKED** (T-897): what a ticket is related to, blocks, comes after, repeats or is tested in. **LINK IT** adds one.
+- **TESTED TOGETHER** (T-897): a ticket that tests several. **START TESTING** marks the finished ones Testing in progress.
+  **ALL PASSED** marks them Tested. **SOME FAILED** asks which and why: those are opened again, and the rest are Tested.
 - **Its pull request** (T-896): a ticket in Code Review links each one. **ONLY I MERGE IT**, beside the estimate, keeps it for
   you whatever is approved, and **LET OTHERS MERGE IT** lets it go. Every one is on [READY TO MERGE](READY-TO-MERGE).
 - **How a ticket ends** (T-893): on an open ticket's page an admin has **End it**.

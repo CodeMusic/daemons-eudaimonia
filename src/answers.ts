@@ -190,6 +190,13 @@ export class Answers {
 
 /** a call of the door's (or Redmine's) API with this key: its JSON, or why not, in words a page may show */
 export type Call = <T>(method: "GET" | "PUT" | "POST", path: string, body?: unknown) => Promise<T>;
+/** what the door refused, from its {"errors": [...]}, wherever it stands in these words */
+export function doorSaid(s: string): string | null {
+  try {
+    const e = JSON.parse(s.slice(s.indexOf("{"))).errors;
+    return Array.isArray(e) && e.length ? `${e.map(String).join(". ").slice(0, 300)}.` : null;
+  } catch { return null; }
+}
 export function doorCall(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch } = {}): Call {
   const base = url.replace(/\/+$/, "");
   return async <T>(method: "GET" | "PUT" | "POST", path: string, body?: unknown): Promise<T> => {
@@ -203,7 +210,9 @@ export function doorCall(url: string, key: string, o: { as?: string | null; fetc
     } catch {
       throw new Refused("The tickets can't be reached just now.", 503);
     }
-    if (!r.ok) throw new Refused(`The tickets answered ${r.status}.`, r.status >= 500 ? 503 : 502);   // 503: away, and may come back
+    // T-897: a 422 is PRAXIS's door saying why
+    const why = r.status === 422 ? doorSaid(await r.text().catch(() => "")) : null;
+    if (!r.ok) throw new Refused(why ?? `The tickets answered ${r.status}.`, r.status >= 500 ? 503 : 502);   // 503: away, and may come back
     const raw = await r.text();
     return (raw.trim() ? JSON.parse(raw) : {}) as T;
   };

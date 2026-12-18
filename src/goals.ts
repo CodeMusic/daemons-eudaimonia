@@ -2,6 +2,7 @@
 // it in its Goal field (PRAXIS's field 103, beside E-119's Band and Field). The user writes, orders and finishes them here;
 // anyone signed in reads them, and the channels by their keys. A goal's progress, velocity and acceleration are counted
 // from its tickets, never kept. Every word DRAFT.
+import { counted } from "./waysteps.ts";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
@@ -104,8 +105,8 @@ export class Goals {
   }
   /** each ticket with the Quest it is in and the Campaign it serves: its own, else its project's, else its Quest's */
   ladder<T extends Ticket>(tickets: T[]): T[] {
-    const by = new Map(this.kept.quests.map((q) => [q.id, q])), home = new Map(this.kept.quests.filter((q) => q.project).map((q) => [q.project!, q]));
-    return tickets.map((t) => { const q = by.get(t.quest ?? "") ?? home.get(t.project); return { ...t, quest: q?.id ?? null, goal: t.goal || q?.campaign || null }; });
+    const by = new Map(this.kept.quests.map((q) => [q.id, q])), home = new Map(this.kept.quests.filter((q) => q.project).map((q) => [q.project!, q])), c = counted(tickets);
+    return tickets.map((t) => { const q = by.get(t.quest ?? "") ?? home.get(t.project); return { ...t, counts: c.get(t.id)!.counts, quest: q?.id ?? null, goal: t.goal || q?.campaign || null }; });
   }
   has(id: string) { return this.kept.goals.some((g) => g.id === id); }
 
@@ -238,7 +239,7 @@ export class Goals {
   progress(id: string, tickets: Ticket[]): Progress { return this.count(tickets.filter((t) => t.goal === id)); }
   /** what a set of tickets comes to */
   count(all: Ticket[]): Progress {
-    const its = all.filter((t) => !isSetAside(t.status));   // T-893: a duplicate or a cancelled one is neither done nor to do
+    const its = all.filter((t) => !isSetAside(t.status) && t.counts !== false);   // T-893: a duplicate or a cancelled one is neither done nor to do
     const now = this.now();
     const closedIn = (from: number, to: number) => its.filter((t) => t.closed && Date.parse(t.closed) > now - to * DAY && Date.parse(t.closed) <= now - from * DAY).length;
     const thisWeek = closedIn(0, 7), lastWeek = closedIn(7, 14), open = its.filter((t) => !t.closed);

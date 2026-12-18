@@ -42,7 +42,9 @@ type Issue = {
 export type Ticket = { id: string; project: string; title: string; status: string; lane: string | null; order: number | null;
                        updated: string; closed: string | null; /** E-119: where it waits with no lane, by the org's ids (routing.ts) */ band?: string | null; field?: string | null;
                        /** T-880: the goal it serves, by id */ goal?: string | null;
-                       /** E-134: the Quest it names, the FRM cycle it is in, and the Revolution whose backlog it waits in */ quest?: string | null; cycle?: string | null; revolution?: string | null };
+                       /** E-134: the Quest it names, the FRM cycle it is in, and the Revolution whose backlog it waits in */ quest?: string | null; cycle?: string | null; revolution?: string | null;
+                       /** T-897: the Challenge it is a Waystep of, the ticket it repeats, the ones it tests together */ stepOf?: string | null; duplicateOf?: string | null; tests?: string | null;
+                       estimate?: string | null; testing?: string | null; /** false: its work is counted in its Waysteps, or in its Challenge */ counts?: boolean };
 export type Detail = Ticket & { description: string; fields: { name: string; value: string }[];
                                 notes: { at: string; by: string; text: string }[] };
 export type LaneView = { lane: string; working: Ticket[]; next: Ticket[]; done: Ticket[]; open: number; last: string | null };
