@@ -33,7 +33,8 @@ const text = (v: unknown) => (blank(v) ? "" : String(v));
 export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" },
   /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" },
   /** T-893: how a Done ticket's testing stands */ { id: 106, name: "Testing" },
-  /** T-894: its estimate, voted at GAMEPLAN */ { id: 107, name: "Estimate" }];
+  /** T-894: its estimate, voted at GAMEPLAN */ { id: 107, name: "Estimate" },
+  /** T-896: its pull requests, a link a line; and why only the user merges it, a reason a line */ { id: 108, name: "Pull request" }, { id: 109, name: "Needs approval" }];
 /** E-135, T-893: statuses of our own, by ids Redmine never gave */
 export const OWN_STATUSES: (Named & { is_closed: boolean; description: null })[] = [["Latent Backlog", false], ["Re-Open", false], ["Done", true], ["Duplicate", true], ["Cancelled", true]]
   .map(([name, is_closed], i) => ({ id: 101 + i, name: name as string, is_closed: is_closed as boolean, description: null }));
@@ -376,6 +377,9 @@ export class Door {
 
   private change(h: Held, said: Any, who: Person): Answer {
     const { json, details } = this.changed(h.json, h.project.ident, said), notes = text(said.notes);
+    // T-896: a lane adds a reason only the user merges it, and never takes one away
+    const only = (j: Any) => text(j.custom_fields.find((f: Any) => f.name === "Needs approval")?.value);
+    if (!only(json).startsWith(only(h.json)) && actorOf(this.me(who)).startsWith("lane:")) throw new No(403, "Only the user takes back that it needs them");
     if (!details.length && !notes.trim()) return { code: 204 };
     // never in the second of the ticket's last change, so what was said first is always read first
     const now = [this.now(), clean(new Date(Date.parse(h.json.updated_on) + 1000))].sort()[1];

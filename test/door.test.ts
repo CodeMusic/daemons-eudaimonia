@@ -176,13 +176,25 @@ test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and 
   assert.equal(form().version, was + 1);
   const put = (band: string, field: string, goal = "") => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }, { id: 103, value: goal }] } }).code;
   const at = () => one(40).custom_fields.filter((f: Any) => f.id > 100).map((f: Any) => [f.name, f.value]);
-  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null]]);
+  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null], ["Pull request", null], ["Needs approval", null]]);
   assert.equal(put("band-1", "field-3", "G-2"), 204);
-  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null]]);
+  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null], ["Pull request", null], ["Needs approval", null]]);
   const it = p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
   assert.deepEqual([it.fields.band, it.fields.field, it.fields.goal, it.fields.run], ["band-1", "field-3", "G-2", "1"]);
   assert.equal(put("", ""), 204);
-  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null, null, null]);
+  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null, null, null, null, null]);
+});
+
+test("T-896: a lane says only the user merges it, adds to that, and never takes it back; the sessions' key may", async () => {
+  const { door, b, mirror, one } = await made();
+  for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
+  knowsPlaces(b); mirror.widen(PLACES.map((f) => f.name));
+  const as = (id: number, value: string) => door.answer("PUT", "/issues/40.json", b.users.find((u) => u.id === id)!, { issue: { custom_fields: [{ id: 109, value }] } }).code;
+  assert.equal(as(6, "game: money"), 204);
+  assert.equal(as(7, "game: money\nart: its words"), 204);
+  for (const v of ["", "game: nothing", "art: its words"]) assert.equal(as(6, v), 403);
+  assert.equal(one(40).custom_fields.find((f: Any) => f.id === 109).value, "game: money\nart: its words");
+  assert.equal(as(5, ""), 204);
 });
 
 test("E-135: the Latent Backlog is a status once the book and the form know it, and no new ticket starts in it", async () => {

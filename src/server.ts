@@ -54,7 +54,7 @@
 //   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done, band?}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
-//   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
+//   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, merge?, ticket?, on?}   E-57, T-896
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: every page of the wiki and the house words, searched, for anyone (help.ts)
@@ -108,6 +108,8 @@
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   POST /api/ticket/<id>/state {state, why?, of?}   T-893: (an admin) Done, Duplicate (of), Cancelled (why) or Re-Open (why)
 //   GET  /api/gameplan[?cycle=R2C2F]  POST {cycle, ticket, estimate}   T-894: (an admin) the next cycle's estimates; (ops, by its key) POST {cycle, fields, tickets} | {cycle, applied: true}
+//   GET  /api/ready   POST {rows}   T-896: (an admin) every pull request in Code Review, and AUTO MERGE; (ops, by its key) what reviews.py found
+//   POST /api/ticket/<id>/approval {approval}        T-896: (an admin) why only the user merges it; "" lets it go
 //   POST /api/ticket/<id>/estimate {estimate}        T-894: (an admin) an open ticket's estimate
 //   POST /api/ticket/<id>/testing {testing}          T-893: (an admin) how a Done ticket's testing stands
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
@@ -205,7 +207,7 @@ import { type Copilot, Refusal } from "./copilot.ts";
 import type { Changes } from "./changes.ts";
 import type { Tests } from "./tests.ts";   // E-54
 import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // E-24
-import { toMerge } from "./merges.ts";   // E-58
+import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
@@ -345,8 +347,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-880 */ goals?: Goals | null;
-                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-896 */ ready?: Ready | null; /** T-880 */ goals?: Goals | null;
+                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate" | "approval"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -774,6 +776,7 @@ export function makeServer(o: Options): Server {
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
       if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
+      if (path === "/ready") return o.ready ? file(res, join(o.web, "ready.html"), "no-cache") : notFound(res);   // T-896
       if (path === "/gameplan") return o.gameplan ? file(res, join(o.web, "gameplan.html"), "no-cache") : notFound(res);   // T-894
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
@@ -963,6 +966,13 @@ export function makeServer(o: Options): Server {
       const b = await read(req, PLAN_MOST);
       if (b.applied === true) { o.gameplan.applied(String(b.cycle ?? "")); log(`${addr} lane ops put the estimates for ${String(b.cycle)} into PRAXIS`); }
       else o.gameplan.voted(b);
+      return json(res, { ok: true });
+    }
+    // T-896: tools/reviews.py puts here how each pull request in Code Review stands
+    if (path === "/api/ready" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.ready || !o.laneOf) throw new Refused("This site keeps no READY TO MERGE.", 503);
+      if (method !== "POST" || (await o.laneOf(String(req.headers["x-redmine-key"]))) !== "ops") throw new Refused("Only the ops channel says what is ready.", 403);
+      o.ready.put((await read(req, PLAN_MOST)).rows);
       return json(res, { ok: true });
     }
     // E-102: a lane reads whether the next cycle was called LATENT
@@ -1486,9 +1496,9 @@ export function makeServer(o: Options): Server {
         const daemon = p.reviewer ? agents.get(p.reviewer) ?? null : null;
         return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null };
       };
-      // E-58: and those that wait on the user to merge; what cannot be read leaves them out
-      const merges = v.pulls.some((p) => p.woken) && o.redmine?.talk ? toMerge(v.pulls, await o.redmine.talk().catch(() => [])) : [];
-      return json(res, { changes: { ...v, pulls: v.pulls.map(named), merges: merges.map((p) => named({ ...p, reviewer: p.woken!.lane })) } });
+      // E-58, T-896: and those that wait on the user to merge
+      const merges = o.ready ? toMerge(since(o.ready.view(), o.changes)) : [];
+      return json(res, { changes: { ...v, pulls: v.pulls.map(named), merges: merges.map((p) => named({ ...p, title: o.changes!.titleOf(p.name), reviewer: p.lane })) } });
     }
     // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
     if (path === "/api/machines" && method === "GET") {
@@ -1933,11 +1943,18 @@ export function makeServer(o: Options): Server {
     }
 
     // T-893: a ticket's final states, Re-Open and Testing
-    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing|estimate)$/.exec(path);
+    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing|estimate|approval)$/.exec(path);
     if (stateOf && method === "POST") {
       const [, id, what] = stateOf;
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
       if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
+      if (what === "approval") {
+        const flag = await o.marks.approval(id, body.approval, "the user");
+        o.ready?.flagged(id, flag);
+        await o.redmine?.forget(id);
+        log(`${addr} ${me.name}: ${id} ${flag.length ? "is theirs alone to merge" : "no longer needs their approval"}`);
+        return json(res, { ticket: id, approval: flag });
+      }
       const status = what === "estimate" ? await o.marks.estimate(id, body.estimate, "the user, on the ticket's page") : what === "testing" ? await o.marks.testing(id, body.testing, "the user, on the ticket's page")
         : await o.marks.move(id, { state: body.state, why: body.why, of: body.of, cycle: cyclesFrom(utcDay(), utcDay())[0] }, "the user, on the ticket's page");
       await o.redmine?.forget(id);
@@ -1950,8 +1967,9 @@ export function makeServer(o: Options): Server {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
       if (method === "GET") return json(res, o.metronome.view());
       if (method === "POST") {
+        if (body.merge !== undefined && me.kind !== "person") throw new Refused("Only the user says who merges.", 403);
         const v = o.metronome.set(body);
-        log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
+        log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, merged by ${v.merge}, ${v.tickets.length} tickets opted in`);
         return json(res, v);
       }
     }
@@ -2308,6 +2326,14 @@ export function makeServer(o: Options): Server {
       const r = await markChallenges(calledOf(me), body);
       log(`${addr} ${me.name} marked ${r.ids.join(", ")} on THE ALMANAC`);
       return json(res, r);
+    }
+    if (path === "/api/ready" && o.ready) {   // T-896: READY TO MERGE, an admin's
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, sees what is ready to merge.", 403);
+      if (method !== "GET") return notFound(res);
+      await o.changes?.view().catch(() => null);   // GitHub, read again if it was a quarter of an hour ago
+      const v = o.ready.view(), agents = o.accounts.agents(), daemon = (l: string) => { const d = agents.get(l); return d == null ? null : o.avatars.daemon(d)?.name ?? null; };
+      const rows = since(v, o.changes ?? null).map((r) => ({ ...r, prs: r.prs.map((p) => ({ ...p, title: o.changes?.titleOf(p.name) ?? p.name })) }));
+      return json(res, { at: v.at, rows, merge: o.metronome?.view().merge ?? null, stopped: !!o.stops?.view().all, names: Object.fromEntries([...agents.keys()].map((l) => [l, daemon(l)])) });
     }
     if (path === "/api/gameplan" && o.gameplan) {   // T-894: GAMEPLAN, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, changes an estimate here.", 403);

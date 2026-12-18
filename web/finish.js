@@ -31,10 +31,21 @@ export function stateBox(t, moved) {
   const now = t.fields.find((f) => f.name === "Testing")?.value ?? "";
   const testing = t.done && el("label", {}, "Testing ", el("select", { onchange: (e) => send("testing", { testing: e.target.value }, e.target) },
     el("option", { value: "", selected: !now }, "not said yet"), t.tests.map((x) => el("option", { value: x, selected: x === now }, x))));
+  // T-896: a change only the user merges
+  const mine = !t.done && (t.fields.find((f) => f.name === "Needs approval")?.value
+    ? el("button", { type: "button", class: "chip", title: "It may be merged without you again", onclick: (e) => send("approval", { approval: "" }, e.target) }, "LET OTHERS MERGE IT")
+    : el("button", { type: "button", class: "chip", title: "Whatever is approved, it waits for you to merge it", onclick: () => askOnly() }, "ONLY I MERGE IT"));
+  const askOnly = () => {
+    const why = el("input", { required: true, minlength: 3, maxlength: 200 }), go = el("button", { class: "primary" }, "ONLY I MERGE IT");
+    const f = el("form", { class: "ending" }, el("label", {}, "Why it needs you ", why), el("div", { class: "actions" }, el("button", { type: "button", onclick: () => form.replaceChildren() }, "NOT NOW"), go));
+    f.addEventListener("submit", (e) => { e.preventDefault(); void send("approval", { approval: why.value }, go); });
+    form.replaceChildren(f);
+    why.focus();
+  };
   const points = t.fields.find((f) => f.name === "Estimate")?.value ?? "";   // T-894
   const size = !t.done && el("label", {}, "Estimate ", el("select", { onchange: (e) => send("estimate", { estimate: e.target.value }, e.target) },
     el("option", { value: "", selected: !points }, "none yet"), t.sizes.map((x) => el("option", { value: x, selected: x === points }, x))));
   const ends = t.done ? ["Re-Open", "Duplicate"] : ["Done", "Duplicate", "Cancelled"];
-  return el("div", {}, el("div", { class: "controls" }, testing, size, el("span", { class: "ends" }, t.done ? null : el("span", { class: "dim small" }, "End it: "),
+  return el("div", {}, el("div", { class: "controls" }, testing, size, mine && el("span", { class: "ends" }, mine), el("span", { class: "ends" }, t.done ? null : el("span", { class: "dim small" }, "End it: "),
     ends.map((s) => el("button", { type: "button", class: "chip", title: ENDS[s][1], onclick: () => ask(s) }, ENDS[s][0])))), form, err);
 }
