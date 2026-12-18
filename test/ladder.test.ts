@@ -12,6 +12,7 @@ import { Goals } from "../src/goals.ts";
 import { Marks } from "../src/marks.ts";
 import type { Ticket } from "../src/redmine.ts";
 import { makeServer } from "../src/server.ts";
+import { eitherTickets, PraxisTickets } from "../src/tickets.ts";
 
 const NOW = Date.parse("2026-12-18T12:00:00Z");
 const t = (id: string, o: Partial<Ticket> = {}): Ticket => ({ id, project: id[0] === "T" ? "daemons" : "eudaimonia", title: `about ${id}`, status: "Backlog", lane: "game", order: null, updated: "2026-12-17", closed: null, ...o });
@@ -146,4 +147,14 @@ test("THE ALMANAC's lists, marks and new Challenges: read by anyone signed in, c
     assert.ok(ran[0].includes("--title=a new / one") && ran[0].includes("--to=game"));
     assert.equal((await me("POST", "/api/challenges", { new: { title: "x", lane: "nobody", project: "daemons" } })).status, 400);
   } finally { server.close(); }
+});
+
+test("the site's reader passes on everything PRAXIS can list, and lists nothing until PRAXIS holds the tickets", async () => {
+  let ready = true;
+  const all = [t("T-1"), t("T-2", { goal: "G-1" })];
+  const px = Object.assign(Object.create(PraxisTickets.prototype), { ready: () => ready, every: async () => all, goaled: async () => [all[1]] }) as PraxisTickets;
+  const site = eitherTickets(px, {} as never)!;
+  assert.deepEqual([await site.every!(), await site.goaled!()], [all, [all[1]]]);
+  ready = false;
+  assert.deepEqual([await site.every!(), await site.goaled!()], [[], []]);
 });

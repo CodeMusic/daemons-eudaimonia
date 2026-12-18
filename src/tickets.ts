@@ -207,6 +207,8 @@ export function eitherTickets(praxis: PraxisTickets | null, redmine: Tickets | n
     lane: (name) => pick().lane(name),
     talk: async () => (praxis.ready() ? praxis.talk() : []),
     open: async () => (praxis.ready() ? praxis.open() : []),
+    goaled: async () => (praxis.ready() ? praxis.goaled() : []),
+    every: async () => (praxis.ready() ? praxis.every() : []),
     corpus: async (project) => (praxis.ready() ? praxis.corpus(project) : null),
     forget: async (id) => { redmine?.forget(id); return await praxis.forget(id); },
   };
