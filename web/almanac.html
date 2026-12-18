@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- T-890 (the user, 2026-12-17): THE ALMANAC, the game's main screen -- the year as a window of four Quarterly-Harvests, two
+     Revolutions each, with GOALS & CAMPAIGNS beside it (T-880). almanac.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE ALMANAC</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/almanac.js"></script>
+</head>
+<body class="almanac">
+<main>
+  <nav class="go-nav"><a href="/home">HOME</a><a href="/dashboard">THE DASHBOARD</a><a href="/refinement" id="al-refine" hidden>REFINEMENT</a></nav>
+  <header class="al-head">
+    <h1>THE ALMANAC</h1>
+    <div class="al-year"><button id="al-prev" aria-label="The year before">‹</button><b id="al-y"></b><button id="al-next" aria-label="The year after">›</button></div>
+  </header>
+  <p class="error" id="al-error" role="alert"></p>
+  <p id="al-room" class="dim small"></p>
+  <div class="al-page" id="al-page" hidden>
+    <div class="al-window" id="al-window" aria-label="The year, a quarter a pane"></div>
+    <aside class="al-side" id="al-side" aria-label="GOALS & CAMPAIGNS">
+      <h2>GOALS &amp; CAMPAIGNS <button id="al-add" class="al-plus" aria-label="A new Campaign" title="A new Campaign" hidden>+</button></h2>
+      <p class="dim small" id="al-hint"></p>
+      <ol class="al-list" id="al-list"></ol>
+      <details id="al-done" hidden><summary></summary><ol class="al-list" id="al-done-list"></ol></details>
+      <p id="al-said" class="dim small" aria-live="polite"></p>
+    </aside>
+  </div>
+</main>
+<dialog id="al-goal" class="go-goal"><div id="al-goal-body"></div><form method="dialog"><button>CLOSE</button></form></dialog>
+<dialog id="al-new" class="go-goal">
+  <form id="al-new-form" class="go-add">
+    <h2>A NEW CAMPAIGN</h2>
+    <input name="title" maxlength="120" required placeholder="What the MANIFOLD is to build" aria-label="The Campaign">
+    <textarea name="why" maxlength="600" rows="2" placeholder="Its goal: what is true when it is done (optional)" aria-label="Its goal"></textarea>
+    <fieldset class="go-horizon"><legend>Term</legend>
+      <label><input type="radio" name="horizon" value="short" checked> SHORT</label>
+      <label><input type="radio" name="horizon" value="medium"> MEDIUM</label>
+      <label><input type="radio" name="horizon" value="long"> LONG</label>
+    </fieldset>
+    <fieldset class="go-horizon"><legend>Size</legend>
+      <label><input type="radio" name="size" value="large"> LARGE <span class="dim small">more than a Revolution</span></label>
+      <label><input type="radio" name="size" value="medium" checked> MEDIUM <span class="dim small">about a Revolution</span></label>
+      <label><input type="radio" name="size" value="small"> SMALL <span class="dim small">less than a Revolution</span></label>
+    </fieldset>
+    <div class="al-buttons"><button class="primary">ADD IT</button><button type="button" id="al-new-cancel">CANCEL</button></div>
+  </form>
+</dialog>
+</body>
+</html>

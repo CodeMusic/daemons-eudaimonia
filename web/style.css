@@ -940,3 +940,67 @@ body.goals main { max-width: 980px; }
 .go-goal { max-width: 720px; width: calc(100% - 32px); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 14px; }
 .go-goal::backdrop { background: rgb(0 0 0 / .6); }
 .go-tickets { padding-left: 18px; }
+
+/* T-890: THE ALMANAC -- the year in twelve colours, four Harvests, eight Revolutions */
+body.almanac { --jan: #e0524a; --mar: #ef8a3c; --may: #e8c547; --jun: #5bb36a; --aug: #4a8fe0; --oct: #5a5fd0; --dec: #9a5bd0; }
+body.almanac main { max-width: 1280px; }
+.al-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.al-head h1 { margin: 0; }
+.al-year { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+.al-year button { font-size: 18px; padding: 2px 10px; }
+.al-page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .al-page { grid-template-columns: 1fr; } }
+.al-window { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; background: var(--raised); border: 3px solid var(--line); border-radius: 16px; }
+.al-path { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.al-path path { fill: none; stroke: var(--text); stroke-opacity: .3; stroke-width: 2.5; stroke-dasharray: 1 9; stroke-linecap: round; }
+.al-q { position: relative; z-index: 1; border-radius: 10px; padding: 0 8px 8px; border: 1px solid var(--line); overflow: hidden; }
+.al-q.q1 { background: linear-gradient(90deg, color-mix(in srgb, var(--jan) 18%, var(--panel)), color-mix(in srgb, var(--mar) 18%, var(--panel))); }
+.al-q.q2 { background: linear-gradient(90deg, color-mix(in srgb, var(--mar) 18%, var(--panel)), color-mix(in srgb, var(--may) 18%, var(--panel)) 50%, color-mix(in srgb, var(--jun) 18%, var(--panel))); }
+.al-q.q3 { background: linear-gradient(90deg, color-mix(in srgb, var(--jun) 18%, var(--panel)), color-mix(in srgb, var(--aug) 18%, var(--panel)) 50%, color-mix(in srgb, var(--oct) 18%, var(--panel))); }
+.al-q.q4 { background: linear-gradient(90deg, color-mix(in srgb, var(--oct) 18%, var(--panel)), color-mix(in srgb, var(--dec) 18%, var(--panel))); }
+.al-months { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -8px; }
+.al-months .m { font-size: 11px; letter-spacing: .12em; text-align: center; padding: 3px 0; color: #111; font-weight: 700; }
+.m1 { background: var(--jan); } .m2 { background: linear-gradient(90deg, var(--jan), var(--mar)); } .m3 { background: var(--mar); }
+.m4 { background: linear-gradient(90deg, var(--mar), var(--may)); } .m5 { background: var(--may); } .m6 { background: var(--jun); }
+.m7 { background: linear-gradient(90deg, var(--jun), var(--aug)); } .m8 { background: var(--aug); } .m9 { background: linear-gradient(90deg, var(--aug), var(--oct)); }
+.m10 { background: var(--oct); color: #eee !important; } .m11 { background: linear-gradient(90deg, var(--oct), var(--dec)); color: #eee !important; } .m12 { background: var(--dec); color: #eee !important; }
+.al-q h3 { margin: 8px 0 6px; font-size: 12px; letter-spacing: .14em; }
+.al-harvest { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.al-harvest .al-chip { width: 100%; }
+.al-revs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.al-rev { background: rgb(0 0 0 / .22); border: 1px dashed var(--line); border-radius: 8px; padding: 6px; min-height: 150px; display: flex; flex-direction: column; gap: 4px; }
+.al-rev.stretched { border-color: #e0a040; }
+.al-rev-head { font-size: 13px; }
+.al-load { height: 5px; margin: 2px 0 4px; }
+.al-rev.stretched .al-load span { background: #e0a040; }
+.al-cyc { display: grid; grid-template-rows: repeat(3, auto); gap: 3px; }
+.al-third { min-height: 24px; border-radius: 5px; background: rgb(255 255 255 / .04); padding: 2px 4px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.al-third.horizon { background: rgb(255 255 255 / .08); }
+.al-cname { min-width: 2.4em; }
+.al-mediums { display: flex; flex-direction: column; gap: 3px; }
+.al-latent { margin: 2px 0 0; color: var(--accent); }
+.al-over { outline: 2px solid var(--accent); outline-offset: 1px; }
+body.dragging-small .al-third, body.dragging-medium .al-rev, body.dragging-large .al-rev { box-shadow: inset 0 0 0 1px var(--accent); }
+.al-chip { display: flex; align-items: center; gap: 5px; text-align: left; font-size: 12px; padding: 3px 7px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); color: var(--text); cursor: grab; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-chip.t-medium { border-left-color: var(--ok); } .al-chip.t-long { border-left-color: #8a7bd8; }
+.al-chip.s-large { font-weight: 700; }
+.al-side { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; position: sticky; top: 12px; }
+.al-side.al-over { outline: 2px dashed var(--accent); }
+.al-side h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 15px; letter-spacing: .08em; }
+.al-plus { margin-left: auto; font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 50%; padding: 0; }
+.al-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.al-item { background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.al-item.t-medium { border-left-color: var(--ok); } .al-item.t-long { border-left-color: #8a7bd8; }
+.al-item.is-done { opacity: .65; }
+.al-title { display: block; margin: 3px 0 2px; }
+.al-where { margin: 0 0 4px; }
+/* in superposition: every place at once, until it is set */
+.al-item.superposed { position: relative; animation: al-super 3.2s ease-in-out infinite; }
+.al-item.superposed .al-title { animation: al-blur 3.2s ease-in-out infinite; }
+@keyframes al-super { 0%, 100% { box-shadow: 3px -2px 0 -1px color-mix(in srgb, var(--accent) 35%, transparent), -3px 2px 0 -1px color-mix(in srgb, #8a7bd8 35%, transparent); }
+                      50% { box-shadow: -3px -2px 0 -1px color-mix(in srgb, var(--ok) 35%, transparent), 3px 2px 0 -1px color-mix(in srgb, var(--accent) 35%, transparent); } }
+@keyframes al-blur { 0%, 100% { text-shadow: 1px 0 1px rgb(255 255 255 / .35), -1px 0 1px rgb(120 160 255 / .35); } 50% { text-shadow: -1px 0 1px rgb(255 255 255 / .35), 1px 0 1px rgb(255 140 120 / .35); } }
+.al-item.collapsed { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .al-item.superposed, .al-item.superposed .al-title { animation: none; } .al-item.superposed { border-style: dashed; } }
+.al-buttons { display: flex; gap: 8px; }
+.go-goal .go-edit h3 { margin: 0; font-size: 12px; letter-spacing: .12em; }
