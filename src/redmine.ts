@@ -19,7 +19,7 @@ export const PROJECTS = [
 export const MIRRORED = PROJECTS.map((p) => p.prefix) as readonly string[];
 export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"] as const;
 /** The fields a ticket's modal shows, in this order (tools/tickets.py's FIELD_NAMES, less its bookkeeping). */
-export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Branch", "Closed by"];
+export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Branch", "Closed by", "Testing"];
 export const TICKET_ID = /^[TCEB]-\d{1,5}$/;
 /** E-6, DRAFT: ARETE a lane earns for a ticket it finished, by the ticket's kind (Redmine's tracker), paid once per
  *  close and never taken back for a quiet day -- PRAXIS's rule (companion docs/PROJECTS.md 6) on Redmine's tickets until
@@ -75,6 +75,13 @@ export const WORKING = grouped("working");
 /** waiting to be picked up, nearest first: a lane's NEXT lists them in this order, then by Order */
 export const QUEUE = grouped("queued");
 const WAITING = grouped("waiting");
+/** T-893: a ticket's final states. Finished (Done, once Closed), or set aside for good (Duplicate, Cancelled, once Superseded) */
+const FINAL = STATUSES.filter((s) => s.group === "closed");
+export const isFinal = (status: string) => FINAL.some((s) => s.name === status);
+export const isDone = (status: string) => FINAL.some((s) => s.name === status && s.phase === "done");
+export const isSetAside = (status: string) => isFinal(status) && !isDone(status);
+/** T-893: what a Done ticket's Testing may say; none of them: not said yet */
+export const TESTING = ["Does not require testing", "Testing in progress", "Tested"];
 export const isWorking = (status: string) => WORKING.includes(status);
 export const isQueued = (status: string) => QUEUE.includes(status);
 export const byQueue = (a: { status: string }, b: { status: string }) => QUEUE.indexOf(a.status) - QUEUE.indexOf(b.status);
@@ -262,7 +269,7 @@ export class RedmineReader {
     return {
       id, project: ids.get(i.project.id) ?? "", title: i.subject.startsWith(id + " ") ? i.subject.slice(id.length + 1) : i.subject,
       status: i.status.name, lane: laneOf(i.assigned_to?.name), order: Number.isFinite(order) && field(i, "Order") ? order : null,
-      updated: i.updated_on, closed: i.closed_on ?? null,
+      updated: i.updated_on, closed: isFinal(i.status.name) ? i.closed_on ?? null : null,   // reopened, it keeps the day it was closed
     };
   }
 

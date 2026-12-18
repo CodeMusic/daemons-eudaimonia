@@ -12,6 +12,7 @@
 import { $, ago, api, day, el, plural } from "./ui.js";
 import { placeBox } from "./route.js";
 import { ladderBox } from "./ladder.js";   // E-134
+import { stateBox } from "./finish.js";   // T-893
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
 import { standingRows, writing } from "./notices.js";   // E-63
@@ -781,6 +782,7 @@ function drawItem(it, canEdit, t) {
   $("ticket-body").replaceChildren(...[
     title, meta, it.mirrored && !it.closed ? placeBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     it.mirrored ? ladderBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
+    it.mirrored && t ? stateBox(t, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     serves, controls, edit, words, err, decide,
     fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
     t?.waiting ? question(t) : null,

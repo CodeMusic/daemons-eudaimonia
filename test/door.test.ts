@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { px, type Db } from "../src/praxis.ts";
+import { closedStates } from "../src/work.ts";
 import { Door, holderOf, knowsPlaces, OWN_STATUSES, PLACES, type Book } from "../src/door.ts";
 import { Mirror, MIRROR, type Get } from "../src/mirror.ts";
 import { PROJECTS } from "../src/redmine.ts";
@@ -175,13 +176,13 @@ test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and 
   assert.equal(form().version, was + 1);
   const put = (band: string, field: string, goal = "") => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }, { id: 103, value: goal }] } }).code;
   const at = () => one(40).custom_fields.filter((f: Any) => f.id > 100).map((f: Any) => [f.name, f.value]);
-  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null]]);
+  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null], ["Testing", null]]);
   assert.equal(put("band-1", "field-3", "G-2"), 204);
-  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null]]);
+  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null], ["Testing", null]]);
   const it = p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
   assert.deepEqual([it.fields.band, it.fields.field, it.fields.goal, it.fields.run], ["band-1", "field-3", "G-2", "1"]);
   assert.equal(put("", ""), 204);
-  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null]);
+  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null, null]);
 });
 
 test("E-135: the Latent Backlog is a status once the book and the form know it, and no new ticket starts in it", async () => {
@@ -190,11 +191,34 @@ test("E-135: the Latent Backlog is a status once the book and the form know it, 
   assert.equal(ask("PUT", "/issues/40.json", { issue: { status_id: 101 } }).code, 422);
   knowsPlaces(b); knowsPlaces(b);
   assert.equal(b.statuses.filter((s) => s.name === "Latent Backlog").length, 1);
-  const widen = () => mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES.map((s) => s.name));
+  const widen = () => mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES);
   widen(); const version = form().version; widen();
   assert.equal(form().version, version);
   assert.equal(form().kinds.job.states[0].name, first);
   assert.equal(ask("PUT", "/issues/40.json", { issue: { status_id: 101, notes: "An idea." } }).code, 204);
   assert.deepEqual(one(40).status, { id: 101, name: "Latent Backlog", is_closed: false });
   assert.equal(p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!.state, "latent-backlog");
+});
+
+test("T-893: Done pays and takes Testing; opened again it gives both back; a duplicate is closed and pays nothing", async () => {
+  const { p, b, mirror, ask, one } = await made();
+  for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
+  knowsPlaces(b); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES);
+  const id = (name: string) => b.statuses.find((s) => s.name === name)!.id, testing = PLACES.find((f) => f.name === "Testing")!.id;
+  const put = (issue: Any) => ask("PUT", "/issues/40.json", { issue }).code;
+  const said = () => one(40).custom_fields.find((f: Any) => f.name === "Testing").value;
+  const item = () => p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
+  const paid = () => p.ledger().filter((e: Any) => e.item === item().id && e.op === "award" && !e.back).length;
+  const open = () => ask("GET", "/issues.json?status_id=open&limit=100").json.issues.some((i: Any) => i.id === 40);
+  put({ status_id: id("In progress") });
+  assert.equal(put({ custom_fields: [{ id: testing, value: "Tested" }] }), 422);   // not Done
+  assert.equal(put({ status_id: id("Done"), custom_fields: [{ id: testing, value: "Testing in progress" }] }), 204);
+  assert.deepEqual([one(40).status.is_closed, said(), item().state, paid(), open()], [true, "Testing in progress", "done", 1, false]);
+  assert.equal(put({ custom_fields: [{ id: testing, value: "Maybe" }] }), 422);
+  assert.equal(put({ status_id: id("Re-Open"), notes: "Wrong." }), 204);
+  assert.deepEqual([said(), item().state, paid(), open()], [null, "re-open", 0, true]);
+  assert.deepEqual(one(40).journals.at(-1).details.map((d: Any) => d.name), ["status_id", String(testing)]);
+  assert.equal(put({ status_id: id("Duplicate") }), 204);
+  assert.deepEqual([paid(), open()], [0, false]);
+  for (const s of p.spaces().filter((x) => x.form)) assert.equal(new Set(closedStates(s.form)).size, 5);
 });

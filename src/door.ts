@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { type Item, type Praxis } from "./praxis.ts";
 import { actorOf, OURS, PAST, SHELF, shelvesOf, type Issue, type Mirror } from "./mirror.ts";
 import { PROJECTS } from "./redmine.ts";
+import { isDone, TESTING } from "./redmine.ts";
 import { fieldName, kindName, stateName } from "./work.ts";
 
 type Any = Record<string, any>;
@@ -30,9 +31,11 @@ const blank = (v: unknown) => v === null || v === undefined || v === "";
 const text = (v: unknown) => (blank(v) ? "" : String(v));
 /** E-119: the fields that say where a ticket is in the org, and T-880 the goal it serves, by ids of our own: Redmine's were under 100 */
 export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" },
-  /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" }];
-/** E-135: a status of our own, by an id Redmine never gave */
-export const OWN_STATUSES: (Named & { is_closed: boolean; description: null })[] = [{ id: 101, name: "Latent Backlog", is_closed: false, description: null }];
+  /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" },
+  /** T-893: how a Done ticket's testing stands */ { id: 106, name: "Testing" }];
+/** E-135, T-893: statuses of our own, by ids Redmine never gave */
+export const OWN_STATUSES: (Named & { is_closed: boolean; description: null })[] = [["Latent Backlog", false], ["Re-Open", false], ["Done", true], ["Duplicate", true], ["Cancelled", true]]
+  .map(([name, is_closed], i) => ({ id: 101 + i, name: name as string, is_closed: is_closed as boolean, description: null }));
 /** the book with PLACES and OWN_STATUSES in it; true when it had to be told */
 export function knowsPlaces(book: Book): boolean {
   let told = false;
@@ -320,6 +323,18 @@ export class Door {
         if (text(c.value) === text(f.value)) continue;
         note("cf", String(f.id), f.value, c.value);
         f.value = blank(c.value) ? null : String(c.value);
+      }
+    }
+    // T-893: Testing is a Done ticket's; one that leaves Done loses it
+    const testing = json.custom_fields.find((f: Any) => f.name === "Testing");
+    if (testing?.value) {
+      const asked = details.some((d) => d.property === "cf" && d.name === String(testing.id));
+      if (asked && !TESTING.includes(testing.value)) throw new No(422, `Testing is one of ${TESTING.join(", ")}`);
+      if (!isDone(json.status.name)) {
+        if (asked) throw new No(422, "Testing is for a ticket that is Done");
+        note("cf", String(testing.id), testing.value, null);
+        if (json.custom_fields === was.custom_fields) json.custom_fields = was.custom_fields.map((f: Any) => ({ ...f }));
+        json.custom_fields.find((f: Any) => f.name === "Testing").value = null;
       }
     }
     if (said.notes !== undefined && !blank(said.notes) && typeof said.notes !== "string") throw new No(422, "notes is not words");

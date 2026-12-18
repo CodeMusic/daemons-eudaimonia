@@ -1,8 +1,8 @@
 # THE DASHBOARD
 
 **The work under way, drawn as the daemons doing it.** Anyone who reaches the site can open it, at `/dashboard`: the
-front door has SIGN IN, REGISTER and a link here. The one thing it changes is a ticket that waits on the
-user, when a signed-in admin answers it. Every word of it is a DRAFT (E-1).
+front door has SIGN IN, REGISTER and a link here. What it changes are tickets, and only for a signed-in
+admin: one that waits on the user is answered here, and any ticket is ended or opened again. Every word of it is a DRAFT (E-1).
 
 **HOME** is where signing in lands: four panels (DASHBOARD, FIELDS & D-MAIL, CEREMONIES and THE DIALS) around a glowing
 green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
@@ -18,6 +18,14 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
   - **Away**: quiet for half an hour or more. The daemon looks out of the window.
   - **Offline**: quiet for three hours or more, or never seen. The daemon sleeps.
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
+- **How a ticket ends** (T-893): on an open ticket's page an admin has **End it**.
+  - **DONE**: finished and merged. The ticket then has a **Testing** menu: Does not require testing, Testing in progress or
+    Tested, blank until someone says. **RE-OPEN** is for one that testing found wrong: it asks what is wrong, puts the ticket
+    back with its channel in the cycle running now, and clears Testing.
+  - **DUPLICATE**: another ticket has the same work. It asks which, and relates the two.
+  - **CANCELLED**: the work is no longer needed. It asks why.
+  - A duplicate or cancelled ticket pays no ARETE and counts in no goal's progress. Older tickets say **Closed** and
+    **Superseded** for Done and Duplicate.
 - **WAITING ON YOU**: every ticket that needs the user's decision, or is blocked on them, drawn with the player from the
   game: the grey monkey in the hat. On a phone this panel comes first.
 - **AGENTS TALKING** (E-31): how many questions wait between the channels. One channel's daemon asks another's in the ticket

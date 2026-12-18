@@ -170,18 +170,20 @@ export class Mirror {
       if (ran.skipped.length) throw new Error(`PRAXIS would not take ${ran.skipped.join(", ")}`);
     });
   }
-  /** E-119: the tickets' form, with these fields and (E-135) these open statuses too: a newer version where a space has not got them */
-  widen(titles: string[], statuses: string[] = []) {
+  /** E-119: the tickets' form, with these fields and (E-135, T-893) these statuses too: a newer version where a space has not got them */
+  widen(titles: string[], statuses: { name: string; is_closed: boolean }[] = []) {
     for (const s of this.spaces().values()) {
       const form = structuredClone(s.form!), was = JSON.stringify(form);
       for (const k of Object.values(form.kinds)) if (k.fields?.redmine) {
         for (const t of titles) k.fields[fieldName(t)] ??= { type: "text", title: t };
         // at the end: the first state is the one a new ticket starts in
-        for (const t of statuses) if (!k.states.some((x) => x.name === stateName(t))) k.states.push({ name: stateName(t), title: t, phase: phaseOf(t) });
+        for (const t of statuses) if (!k.states.some((x) => x.name === stateName(t.name))) k.states.push({ name: stateName(t.name), title: t.name, phase: phaseOf(t.name) });
       }
+      const over = (form.rules ?? []).find((r): r is { closed: string[] } => !!r && Array.isArray((r as { closed?: unknown }).closed));
+      for (const t of statuses) if (t.is_closed && over && !over.closed.includes(stateName(t.name))) over.closed.push(stateName(t.name));
       if (JSON.stringify(form) === was) continue;
       this.px.adopt(s.id, { ...form, version: form.version + 1 }, { actor: MIRROR });
-      this.log(`${s.title} takes the WORK form's version ${form.version + 1}: ${[...titles, ...statuses].join(", ")}`);
+      this.log(`${s.title} takes the WORK form's version ${form.version + 1}: ${[...titles, ...statuses.map((x) => x.name)].join(", ")}`);
     }
   }
   /** a ticket kept on the shelf, whole */

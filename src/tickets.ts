@@ -69,7 +69,7 @@ export class PraxisTickets implements Tickets {
              band: text(it.fields.band) || null, field: text(it.fields.field) || null, goal: text(it.fields.goal) || null,
              quest: text(it.fields.quest) || null, cycle: text(it.fields.cycle) || null, revolution: text(it.fields.revolution) || null,
              order: typeof order === "number" && Number.isFinite(order) ? order : null,
-             updated: text(it.fields.updated), closed: typeof it.fields.closed === "string" ? it.fields.closed : null },
+             updated: text(it.fields.updated), closed: closed.has(it.state ?? "") && typeof it.fields.closed === "string" ? it.fields.closed : null },
       };
     });
   }

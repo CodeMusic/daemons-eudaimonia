@@ -13,8 +13,8 @@ The numbers come from DAEMONS' `tools/resonance.py`, which reads the night's tic
 | **TEMPO** | tickets closed a week | throughput |
 | **PHRASE** | tickets closed in the cycle | velocity |
 | **ACCELERANDO / RITARDANDO** | PHRASE against the cycle before | rising or falling |
-| **SUSTAIN** | days from In progress to Closed | cycle time |
-| **RING** | days from opened to Closed | lead time |
+| **SUSTAIN** | days from In progress to Done | cycle time |
+| **RING** | days from opened to Done | lead time |
 | **PITCH** | share of the cycle's planned tickets finished in it | predictability |
 | **CHORD** | tickets in progress at once, against the dial | work in progress |
 | **TIE** | tickets carried over from the cycle before | carry-over |
