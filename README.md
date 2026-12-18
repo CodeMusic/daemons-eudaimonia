@@ -39,6 +39,9 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   lanes approved it and its Field's Conductor signed it, as DAEMONS' `tools/reviews.py` finds each half hour
   (`src/merges.ts`). `/ready`, READY TO MERGE, shows an admin every one and those on the way, and holds AUTO MERGE, off until
   the user turns it on.
+  **A ticket's page holds its Waysteps, its links and the set it tests** (T-897): a Waystep is a ticket inside a ticket, one level
+  deep. PRAXIS's door keeps the rules (`src/door.ts`), so the page and DAEMONS' `tools/tickets.py` can't disagree (`src/waysteps.ts`,
+  `web/ties.js`).
 - **THE METRONOME's choices** (E-57), in SETTINGS for a signed-in admin: which lanes are woken with nobody watching (desk
   lanes, every lane, or only tickets opted in, each with a tick on the ticket), and what happens after a merge, which
   nothing acts on yet. Kept in `metronome.json` beside the accounts and read by DAEMONS' `tools/metronome.py`

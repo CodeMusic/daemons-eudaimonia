@@ -3,6 +3,7 @@
 // it), and the tagged lane's agent answers there. Read here from the ticket's notes, never written: a question is a note
 // tagging a lane, its answer the first later note by that lane on the same ticket. A tag that names no lane (the admin,
 // a person) is a question for the user, and WAITING ON YOU already shows those. Every word DRAFT.
+import { WHOLE } from "./waysteps.ts";
 import { choicesOf } from "./answers.ts";
 import { LANES } from "./redmine.ts";
 
@@ -116,7 +117,7 @@ export function talk(tickets: TalkTicket[]): Talk[] {
       }
       for (const to of a.to) {
         if (to === from) continue;   // a lane does not ask itself
-        const reply = t.notes.slice(i + 1).find((x) => laneOfActor(x.actor) === to && !x.text.startsWith(FLAGGED));
+        const reply = t.notes.slice(i + 1).find((x) => laneOfActor(x.actor) === to && !x.text.startsWith(FLAGGED) && !x.text.startsWith(WHOLE));
         const answer = reply ? { at: reply.at, text: reply.text } : null;
         if (consult && from) {
           const k = `${from}>${to}>${consult.topic.toLowerCase()}`;

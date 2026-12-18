@@ -13,7 +13,8 @@ export type PlanField = { name: string; /** what its TEMPO is counted in */ by: 
                           /** what the cycle takes, in that */ room: number;
                           /** what a ticket without an estimate counts as */ typical: number };
 export type PlanTicket = { id: string; title: string; field: string; lane: string | null; /** already in hand: it counts first */ held: boolean;
-                           /** the estimate it had before the vote */ own: string | null; votes: Record<string, string> };
+                           /** the estimate it had before the vote */ own: string | null; votes: Record<string, string>;
+                           /** T-897: counted elsewhere, so never here: in its Challenge ("T-1"), or in its Waysteps ("steps") */ in?: string; /** the Challenge it is a Waystep of */ of?: string };
 type Plan = { cycle: string; long: string; dates: string; start: string; deadline: string; made: string; fields: PlanField[]; tickets: PlanTicket[] };
 type Kept = { plan: Plan; picks: Record<string, string>; applied: string | null };
 
@@ -26,15 +27,28 @@ const card = (v: unknown) => (CARDS.includes(String(v)) ? String(v) : null);
 export const estimateOf = (t: PlanTicket, picks: Record<string, string>) => picks[t.id] ?? t.own ?? offered(Object.values(t.votes), CARDS);
 
 const sizeOf = (f: PlanField, t: PlanTicket, picks: Record<string, string>) => (f.by === "points" ? Number(estimateOf(t, picks) ?? f.typical) : 1);
-const held = (f: PlanField, its: PlanTicket[], picks: Record<string, string>) => its.filter((t) => t.held).reduce((n, t) => n + sizeOf(f, t, picks), 0);
+const held = (f: PlanField, its: PlanTicket[], picks: Record<string, string>) => its.filter((t) => t.held && !t.in).reduce((n, t) => n + sizeOf(f, t, picks), 0);
 
 /** What becomes Ready, in order: each ticket that still fits after what is in hand; a Field with nothing in hand gets one
  *  whatever its size. tools/gameplan.py's fits() is the same. */
 export function fits(f: PlanField, its: PlanTicket[], picks: Record<string, string>): string[] {
+  its = its.filter((t) => !t.in);
   const waits = its.filter((t) => !t.held), got: string[] = [];
   let left = f.room - held(f, its, picks);
   for (const t of waits) if (sizeOf(f, t, picks) <= left) { got.push(t.id); left -= sizeOf(f, t, picks); }
   return got.length || !waits.length || waits.length < its.length ? got : [waits[0].id];
+}
+
+/** Everything that becomes Ready: what fits, and what goes with it (T-897): a Waystep with the Challenge it is counted in, a
+ *  Challenge with the first of its Waysteps. tools/gameplan.py's ready() is the same. */
+export function ready(fields: PlanField[], its: PlanTicket[], picks: Record<string, string>): Set<string> {
+  const got = new Set(fields.flatMap((f) => fits(f, its.filter((t) => t.field === f.name), picks))), out = new Set(got);
+  for (const t of its) {
+    if (!t.in || t.held) continue;
+    const kin = its.filter((x) => (t.in === "steps" ? x.of === t.id : x.id === t.in));
+    if (!kin.length || kin.some((x) => x.held || got.has(x.id))) out.add(t.id);
+  }
+  return out;
 }
 
 export class GamePlan {
@@ -56,8 +70,8 @@ export class GamePlan {
   view(cycle?: string | null) {
     if (this.broken) this.of("");
     const cycles = Object.values(this.kept).map((k) => k.plan).sort((a, b) => b.start.localeCompare(a.start)).map(({ cycle, long, dates, start }) => ({ cycle, long, dates, start }));
-    const which = cycle || cycles[0]?.cycle, k = which ? this.of(which) : null;
-    return { cycles, cards: CARDS, plan: k && { ...k.plan, applied: k.applied, fields: k.plan.fields.map((f) => { const its = k.plan.tickets.filter((t) => t.field === f.name); return { ...f, held: held(f, its, k.picks), ready: fits(f, its, k.picks) }; }),
+    const which = cycle || cycles[0]?.cycle, k = which ? this.of(which) : null, goes = k && ready(k.plan.fields, k.plan.tickets, k.picks);
+    return { cycles, cards: CARDS, plan: k && { ...k.plan, applied: k.applied, fields: k.plan.fields.map((f) => { const its = k.plan.tickets.filter((t) => t.field === f.name); return { ...f, held: held(f, its, k.picks), ready: its.filter((t) => goes!.has(t.id)).map((t) => t.id) }; }),
       tickets: k.plan.tickets.map((t) => ({ ...t, offered: offered(Object.values(t.votes), CARDS), pick: k.picks[t.id] ?? null, estimate: estimateOf(t, k.picks) })) } };
   }
   /** what the tool reads back: its own votes, and the user's numbers */
@@ -72,7 +86,7 @@ export class GamePlan {
     const plan: Plan = {
       cycle, long: text(b.long, 80), dates: text(b.dates, 80), start: text(b.start, 10), deadline: text(b.deadline, 20), made: this.iso(),
       fields: fields.map((f) => ({ name: text(f?.name, 60), by: f?.by === "points" ? "points" : "tickets", tempo: num(f?.tempo), room: num(f?.room), typical: num(f?.typical) || 1 })),
-      tickets: tickets.filter((t) => TICKET_ID.test(text(t?.id, 12))).map((t) => ({ id: text(t.id, 12), title: text(t.title, 300), field: text(t.field, 60), lane: lane(t.lane), held: t.held === true, own: card(t.own),
+      tickets: tickets.filter((t) => TICKET_ID.test(text(t?.id, 12))).map((t) => ({ id: text(t.id, 12), title: text(t.title, 300), field: text(t.field, 60), lane: lane(t.lane), held: t.held === true, own: card(t.own), ...(t.in === "steps" || TICKET_ID.test(text(t.in, 12)) ? { in: String(t.in) } : {}), ...(TICKET_ID.test(text(t.of, 12)) ? { of: String(t.of) } : {}),
         votes: Object.fromEntries(Object.entries((t.votes ?? {}) as Record<string, unknown>).filter(([l, v]) => lane(l) && card(v)).map(([l, v]) => [l, String(v)])) })),
     };
     this.keep(cycle, { plan, picks: was?.picks ?? {}, applied: null });
@@ -82,6 +96,7 @@ export class GamePlan {
     const k = structuredClone(this.of(cycle)), t = k.plan.tickets.find((x) => x.id === ticket);
     if (k.applied) throw new Refused("These estimates have gone into PRAXIS. Change one on its ticket's page now.", 409);
     if (!t) throw new Refused("That ticket is not in this GAMEPLAN.", 404);
+    if (t.in) throw new Refused(`${t.id} is counted in ${t.in === "steps" ? "its Waysteps" : t.in}.`, 409);
     if (estimate !== null && !card(estimate)) throw new Refused(`An estimate is one of ${CARDS.join(", ")}.`);
     delete k.picks[t.id];
     if (estimate !== null) k.picks[t.id] = String(estimate);
