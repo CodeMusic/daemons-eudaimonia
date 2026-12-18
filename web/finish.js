@@ -31,7 +31,10 @@ export function stateBox(t, moved) {
   const now = t.fields.find((f) => f.name === "Testing")?.value ?? "";
   const testing = t.done && el("label", {}, "Testing ", el("select", { onchange: (e) => send("testing", { testing: e.target.value }, e.target) },
     el("option", { value: "", selected: !now }, "not said yet"), t.tests.map((x) => el("option", { value: x, selected: x === now }, x))));
+  const points = t.fields.find((f) => f.name === "Estimate")?.value ?? "";   // T-894
+  const size = !t.done && el("label", {}, "Estimate ", el("select", { onchange: (e) => send("estimate", { estimate: e.target.value }, e.target) },
+    el("option", { value: "", selected: !points }, "none yet"), t.sizes.map((x) => el("option", { value: x, selected: x === points }, x))));
   const ends = t.done ? ["Re-Open", "Duplicate"] : ["Done", "Duplicate", "Cancelled"];
-  return el("div", {}, el("div", { class: "controls" }, testing, el("span", { class: "ends" }, t.done ? null : el("span", { class: "dim small" }, "End it: "),
+  return el("div", {}, el("div", { class: "controls" }, testing, size, el("span", { class: "ends" }, t.done ? null : el("span", { class: "dim small" }, "End it: "),
     ends.map((s) => el("button", { type: "button", class: "chip", title: ENDS[s][1], onclick: () => ask(s) }, ENDS[s][0])))), form, err);
 }

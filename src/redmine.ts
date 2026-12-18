@@ -19,7 +19,7 @@ export const PROJECTS = [
 export const MIRRORED = PROJECTS.map((p) => p.prefix) as readonly string[];
 export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"] as const;
 /** The fields a ticket's modal shows, in this order (tools/tickets.py's FIELD_NAMES, less its bookkeeping). */
-export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Branch", "Closed by", "Testing"];
+export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Branch", "Closed by", "Estimate", "Testing"];
 export const TICKET_ID = /^[TCEB]-\d{1,5}$/;
 /** E-6, DRAFT: ARETE a lane earns for a ticket it finished, by the ticket's kind (Redmine's tracker), paid once per
  *  close and never taken back for a quiet day -- PRAXIS's rule (companion docs/PROJECTS.md 6) on Redmine's tickets until
@@ -82,6 +82,8 @@ export const isDone = (status: string) => FINAL.some((s) => s.name === status &&
 export const isSetAside = (status: string) => isFinal(status) && !isDone(status);
 /** T-893: what a Done ticket's Testing may say; none of them: not said yet */
 export const TESTING = ["Does not require testing", "Testing in progress", "Tested"];
+/** T-894: what a ticket's Estimate may be: GAMEPLAN's cards */
+export const ESTIMATES: readonly string[] = ["1", "2", "3", "5", "8", "13", "21"];
 export const isWorking = (status: string) => WORKING.includes(status);
 export const isQueued = (status: string) => QUEUE.includes(status);
 export const byQueue = (a: { status: string }, b: { status: string }) => QUEUE.indexOf(a.status) - QUEUE.indexOf(b.status);

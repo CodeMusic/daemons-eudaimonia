@@ -1054,3 +1054,10 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 .ending textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
 .tag.st-done { color: var(--ok); border-color: var(--ok); }
 .tag.st-re-open { color: var(--bad); border-color: var(--bad); }
+
+/* T-894: GAMEPLAN */
+.gp-row .re-place span { padding: 8px 9px; min-width: 2.1em; text-align: center; }
+#gp-fields h3 { font-size: 13px; letter-spacing: .06em; color: var(--dim); margin: 16px 0 4px; }
+#gp-fields details { margin-top: 14px; }
+.gp-row button.link { margin-left: 8px; font-size: inherit; }
+@media (max-width: 640px) { .gp-row .re-place { flex-wrap: wrap; } }

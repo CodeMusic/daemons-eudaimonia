@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- T-894 (the user, 2026-12-18): GAMEPLAN, the daemons' estimates for the next cycle, and an admin's. gameplan.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAMEPLAN</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/gameplan.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="refinement">
+<main>
+  <h1>⛳️ GAMEPLAN</h1>
+  <nav class="go-nav"><a href="/dashboard">THE DASHBOARD</a><a href="/refinement">REFINEMENT</a></nav>
+  <p class="error" id="gp-error" role="alert"></p>
+  <div id="gp-page" hidden>
+    <label class="re-which">Cycle <select id="gp-cycle"></select></label>
+    <p id="gp-lede"></p>
+    <details class="dim small"><summary>How it works</summary>
+      <p>Each Field's daemons vote a card on every ticket that came through REFINEMENT into this cycle, and on what it carries. The most
+        picked card is the estimate; on a tie, the higher. Pick another card and yours stands.</p>
+      <p>On the cycle's Monday each Field is filled up to its TEMPO, what it finishes a week times the cycle's weeks. What it carries counts
+        first. Tickets that fit become Ready for Development; the rest wait in the Cycle Backlog. A Field with nothing in hand always
+        gets one. TEMPO is counted in tickets until a Field has finished a cycle of estimated ones, and in points after that.</p>
+    </details>
+    <p class="dim small" id="gp-said" role="status"></p>
+    <div id="gp-fields"></div>
+  </div>
+</main>
+</body>
+</html>

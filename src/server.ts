@@ -107,6 +107,8 @@
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   POST /api/ticket/<id>/state {state, why?, of?}   T-893: (an admin) Done, Duplicate (of), Cancelled (why) or Re-Open (why)
+//   GET  /api/gameplan[?cycle=R2C2F]  POST {cycle, ticket, estimate}   T-894: (an admin) the next cycle's estimates; (ops, by its key) POST {cycle, fields, tickets} | {cycle, applied: true}
+//   POST /api/ticket/<id>/estimate {estimate}        T-894: (an admin) an open ticket's estimate
 //   POST /api/ticket/<id>/testing {testing}          T-893: (an admin) how a Done ticket's testing stands
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
 //   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
@@ -170,7 +172,7 @@ import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
 import { type Egg, isEdition } from "./egg.ts";
-import { isDone, isFinal, isSetAside, TESTING, byQueue, LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
+import { ESTIMATES, isDone, isFinal, isSetAside, TESTING, byQueue, LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { chain, type May, placeOf, placeSaid, type Sends, sendTo } from "./routing.ts";   // THE ROUTE: band > Field > lane
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
@@ -206,6 +208,7 @@ import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // 
 import { toMerge } from "./merges.ts";   // E-58
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
+import type { GamePlan } from "./gameplan.ts";   // T-894
 import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
 import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
 import { cycles as frmCycles } from "./calendar.ts";
@@ -230,7 +233,7 @@ import { Readable } from "node:stream";   // THE MANIFOLD WORKSPACE (d-Suite sta
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
-const BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200;
+const BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200, PLAN_MOST = 512 * 1024;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
@@ -342,8 +345,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-880 */ goals?: Goals | null;
-                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-880 */ goals?: Goals | null;
+                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -771,6 +774,7 @@ export function makeServer(o: Options): Server {
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
       if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
+      if (path === "/gameplan") return o.gameplan ? file(res, join(o.web, "gameplan.html"), "no-cache") : notFound(res);   // T-894
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
@@ -948,6 +952,17 @@ export function makeServer(o: Options): Server {
       if (b.applied !== true) throw new Refused("The ops channel says only that the picks were applied.", 403);
       o.refinement.applied(String(b.cycle ?? ""));
       log(`${addr} lane ops put the picks for ${String(b.cycle)} into PRAXIS`);
+      return json(res, { ok: true });
+    }
+    // T-894: tools/gameplan.py puts the daemons' votes here as the ops lane, reads the user's numbers, and says when they are in PRAXIS
+    if (path === "/api/gameplan" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.gameplan || !o.laneOf) throw new Refused("This site keeps no GAMEPLAN.", 503);
+      if ((await o.laneOf(String(req.headers["x-redmine-key"]))) !== "ops") throw new Refused("Only the ops channel holds GAMEPLAN.", 403);
+      if (method === "GET") return json(res, o.gameplan.tool(url.searchParams.get("cycle") ?? ""));
+      if (method !== "POST") return notFound(res);
+      const b = await read(req, PLAN_MOST);
+      if (b.applied === true) { o.gameplan.applied(String(b.cycle ?? "")); log(`${addr} lane ops put the estimates for ${String(b.cycle)} into PRAXIS`); }
+      else o.gameplan.voted(b);
       return json(res, { ok: true });
     }
     // E-102: a lane reads whether the next cycle was called LATENT
@@ -1375,7 +1390,7 @@ export function makeServer(o: Options): Server {
       const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null) && newestAsks([...t.notes].reverse()) !== "lanes";   // E-47: not a question only between lanes
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
                                    answerable: !!o.answers, kept: !!o.answers?.waiting(t.id),   // E-52
-                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING } });   // T-893
+                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING, sizes: ESTIMATES } });   // T-893
     }
     // E-119: where a ticket is in the org, and the org to choose from; `canSend`: an admin may move it
     const routeOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/route$/.exec(path);
@@ -1918,15 +1933,15 @@ export function makeServer(o: Options): Server {
     }
 
     // T-893: a ticket's final states, Re-Open and Testing
-    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing)$/.exec(path);
+    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing|estimate)$/.exec(path);
     if (stateOf && method === "POST") {
       const [, id, what] = stateOf;
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
       if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
-      const status = what === "testing" ? await o.marks.testing(id, body.testing, "the user, on the ticket's page")
+      const status = what === "estimate" ? await o.marks.estimate(id, body.estimate, "the user, on the ticket's page") : what === "testing" ? await o.marks.testing(id, body.testing, "the user, on the ticket's page")
         : await o.marks.move(id, { state: body.state, why: body.why, of: body.of, cycle: cyclesFrom(utcDay(), utcDay())[0] }, "the user, on the ticket's page");
       await o.redmine?.forget(id);
-      log(`${addr} ${me.name}: ${id} ${what === "testing" ? `testing: ${status || "not said"}` : status}`);
+      log(`${addr} ${me.name}: ${id} ${what === "state" ? status : `${what}: ${status || "none"}`}`);
       return json(res, { ticket: id, [what]: status });
     }
 
@@ -1954,7 +1969,7 @@ export function makeServer(o: Options): Server {
       if (path === "/api/ceremonies")
         return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
-                           refinement: me.admin && me.kind === "person" ? refinements() : [] });   // E-126, E-129, E-130: one a band
+                           refinement: me.admin && me.kind === "person" ? refinements() : [], gameplan: !!o.gameplan && me.admin && me.kind === "person" });   // E-126, E-129, E-130: one a band
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       return json(res, { kind: k, ...ITEMS[k], rows: rows(k), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
@@ -2293,6 +2308,13 @@ export function makeServer(o: Options): Server {
       const r = await markChallenges(calledOf(me), body);
       log(`${addr} ${me.name} marked ${r.ids.join(", ")} on THE ALMANAC`);
       return json(res, r);
+    }
+    if (path === "/api/gameplan" && o.gameplan) {   // T-894: GAMEPLAN, an admin's
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, changes an estimate here.", 403);
+      if (method !== "GET" && method !== "POST") return notFound(res);
+      if (method === "POST") o.gameplan.pick(String(body.cycle ?? ""), body.ticket, body.estimate);
+      const agents = o.accounts.agents(), names = Object.fromEntries([...agents].map(([l, d]) => [l, d == null ? null : o.avatars.daemon(d)?.name ?? null]));
+      return json(res, { ...o.gameplan.view(method === "POST" ? String(body.cycle) : url.searchParams.get("cycle")), names });
     }
     if (path === "/api/refinement" && o.refinement) {   // E-129: FRM REFINEMENT, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, picks what goes into a cycle.", 403);

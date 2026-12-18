@@ -7,7 +7,7 @@ import { call, list as oneoneList } from "./oneone.js";   // E-96
 import { list as parallaxList } from "./parallax.js";   // E-100
 import { list as adhocList } from "./adhoc.js";   // E-101
 
-let items = null, latent = null, refinement = [];
+let items = null, latent = null, refinement = [], gameplan = false;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
 
 // ---- the fly-outs: a click or Enter opens one, Escape or a click outside closes it, arrows walk its items ----------
@@ -184,6 +184,7 @@ function menu() {
       `${i.symbol} ${i.name}`, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))),
     // E-126, E-130: the picks for the next cycle, on their own page, one a band
     ...(refinement ?? []).map((r) => el("a", { class: "fly-foot", href: r.href, role: "menuitem" }, `🔍 ${r.name}: pick the next cycle's tickets`)),
+    gameplan && el("a", { class: "fly-foot", href: "/gameplan", role: "menuitem" }, "⛳️ GAMEPLAN: the next cycle's estimates"),
     // E-102: the fly-out's foot, from THE DIALS' LATENT credit
     ...(latent ? [el("a", { class: "fly-foot", href: "/dials#latent", role: "menuitem" }, `LATENT: ${latent.credit} in credit, next ${latent.next === "the next cycle" ? "is the next cycle" : `in ${latent.next.split(" ")[0]}`}`)] : []));
 }
@@ -204,7 +205,7 @@ function whatsNew() {
 }
 
 async function load() {
-  try { ({ items, latent, refinement } = await api("GET", "/api/ceremonies")); } catch { items = null; }
+  try { ({ items, latent, refinement, gameplan } = await api("GET", "/api/ceremonies")); } catch { items = null; }
   $("ceremonies-fly").hidden = $("new-for-you").hidden = !items;
   if (!items) return;
   menu(); whatsNew();

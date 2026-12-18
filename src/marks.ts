@@ -4,7 +4,7 @@
 import { Refused } from "./accounts.ts";
 import { type Call, doorCall } from "./answers.ts";
 import type { Cycle } from "./calendar.ts";
-import { isDone, isFinal, PROJECTS, TESTING, TICKET_ID } from "./redmine.ts";
+import { ESTIMATES, isDone, isFinal, PROJECTS, TESTING, TICKET_ID } from "./redmine.ts";
 
 /** where a ticket waits before anyone has it in hand: only from these does a mark change its status */
 export const BACKLOGS = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Ready for Development", "Latent Backlog"];
@@ -59,6 +59,16 @@ export class Marks {
     if (!isDone(found.status.name)) throw new Refused(`${id} is ${found.status.name}: Testing is for a ticket that is Done.`, 409);
     if (!f) throw new Refused("PRAXIS's tickets have no Testing field yet: its replica needs this site's version (T-893).", 503);
     if ((f.value ?? "") !== v) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: v }], notes: `Testing: ${v || "not said"}. Set by ${by}.` } });
+    return v;
+  }
+
+  /** T-894: a ticket's estimate; "" takes it away */
+  async estimate(id: string, value: unknown, by: string): Promise<string> {
+    const v = String(value ?? "");
+    if (v && !ESTIMATES.includes(v)) throw new Refused(`An estimate is one of: ${ESTIMATES.join(", ")}.`);
+    const { found } = await this.find(id, true), f = found.custom_fields?.find((x) => x.name === "Estimate");
+    if (!f) throw new Refused("PRAXIS's tickets have no Estimate field yet: its replica needs this site's version (T-894).", 503);
+    if ((f.value ?? "") !== v) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: v }], notes: `Estimate: ${v || "none"}. Set by ${by}.` } });
     return v;
   }
 
