@@ -49,6 +49,7 @@
 //   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
+//   GET  /goals  GET /api/goals (signed in; a channel by its Redmine key)  POST /api/goals (admin) {do: add | edit | move | done | remove}   T-880: the user's goals
 //   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done, band?}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
@@ -202,6 +203,7 @@ import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // 
 import { toMerge } from "./merges.ts";   // E-58
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
+import { GOALS_MOST, HORIZONS, type Goals } from "./goals.ts";   // T-880
 import type { Commands } from "./commands.ts";   // E-87
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
@@ -335,7 +337,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-880 */ goals?: Goals | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -433,6 +435,15 @@ export function makeServer(o: Options): Server {
       workers: o.fields!.workers(), providers: o.fields!.providers() };
   };
   // E-123: each lane's daemon by name, for whatever says who leads or reports
+  /** T-880: the goals, each with its progress and the daemons of the channels at work on it */
+  const goalsNow = async (mine: boolean) => {
+    const tickets = (await o.redmine?.goaled?.()) ?? null, agents = o.accounts.agents();
+    const face = (lane: string) => { const id = agents.get(lane), d = id == null ? null : o.avatars.daemon(id); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null }; };
+    return { mine, most: GOALS_MOST, horizons: HORIZONS, counted: tickets !== null,
+             goals: o.goals!.list().map((g) => { const p = o.goals!.progress(g.id, tickets ?? []);
+               return { ...g, progress: p, daemons: p.lanes.map(face),
+                        tickets: (tickets ?? []).filter((t) => t.goal === g.id).map(({ id, title, status, lane, closed }) => ({ id, title, status, lane, closed })) }; }) };
+  };
   const daemonNames = () => Object.fromEntries([...o.accounts.agents()].flatMap(([l, id]) => { const n = id == null ? null : o.avatars.daemon(id)?.name; return n ? [[l, n]] : []; }));
   // THE ROUTE reads the org as it stands, and who conducts each Field
   const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view() },
@@ -612,8 +623,11 @@ export function makeServer(o: Options): Server {
       // is sent on to HOME (E-82), and anyone at the name dashboard.* to THE DASHBOARD. A link with a # keeps it (front.js, or the browser itself).
       if (path === "/" || path === "/index.html") {
         const front = path === "/" && !/^dashboard\./i.test(req.headers.host ?? "");
-        if (front && !o.accounts.who(cookie(req, COOKIE), null)) return file(res, join(o.web, "front.html"), "no-store");
-        res.writeHead(302, { Location: front ? "/home" : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
+        const w = front ? o.accounts.who(cookie(req, COOKIE), null) : null;
+        if (front && !w) return file(res, join(o.web, "front.html"), "no-store");
+        // T-880: the CEO, an admin who is a person, comes in at GOALS
+        const ceo = !!o.goals && !!w && w.account.admin && w.account.kind === "person" && !w.limited;
+        res.writeHead(302, { Location: front ? (ceo ? "/goals" : "/home") : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
       if (path === "/home") return file(res, join(o.web, "home.html"), "no-cache");
       // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): signed in only; anyone else is sent to the front door
@@ -632,6 +646,7 @@ export function makeServer(o: Options): Server {
         return;
       }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
+      if (path === "/goals") return o.goals ? file(res, join(o.web, "goals.html"), "no-cache") : notFound(res);   // T-880
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
@@ -792,6 +807,13 @@ export function makeServer(o: Options): Server {
       if (!o.dials || !o.laneOf) throw new Refused("This site keeps no dials.", 503);
       if (method !== "GET" || !(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("Only a channel reads them, and only an admin turns them.", 403);
       return json(res, { dials: o.dials.view(heldBy(url)) });
+    }
+    // T-880: a channel reads the goals by its key, to know what its tickets serve
+    if (path === "/api/goals" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.goals || !o.laneOf) throw new Refused("This site keeps no goals.", 503);
+      if (!(await o.laneOf(String(req.headers["x-redmine-key"])))) throw new Refused("That key is no channel's.", 403);
+      if (method !== "GET") throw new Refused("Only the user changes the goals.", 403);
+      return json(res, await goalsNow(false));
     }
     // E-129: tools/refinement.py reads the picks as the ops lane, and says when they are in PRAXIS; it never makes one
     if (path === "/api/refinement" && req.headers["x-redmine-key"] !== undefined) {
@@ -2116,6 +2138,15 @@ export function makeServer(o: Options): Server {
       return json(res, { to: o.sight.to });
     }
     // T-786: THE DIALS -- anyone signed in sees them, an admin (a person) turns one
+    if (path === "/api/goals" && o.goals) {   // T-880: GOALS, read by anyone signed in, changed by an admin who is a person
+      if (method === "POST") {
+        if (!me.admin || me.kind !== "person") throw new Refused("Only the user changes the goals.", 403);
+        const tickets = (await o.redmine?.goaled?.()) ?? [];
+        o.goals.act(body, (id) => tickets.filter((t) => t.goal === id).length);
+        log(`${addr} ${me.name} ${String(body.do)} a goal${body.id ? ` (${String(body.id)})` : ""}`);
+      } else if (method !== "GET") return notFound(res);
+      return json(res, await goalsNow(me.admin && me.kind === "person"));
+    }
     if (path === "/api/refinement" && o.refinement) {   // E-129: FRM REFINEMENT, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, picks what goes into a cycle.", 403);
       if (method === "GET") return json(res, o.refinement.view(url.searchParams.get("cycle")));

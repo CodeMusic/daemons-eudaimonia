@@ -39,6 +39,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 | [CALENDAR](CALENDAR) | working days, ceremonies, time away, paydays and cycles, and your own events |
 | [PLAY](PLAY) | a retro or a GamePlan with anyone, by a link or a code: LevelUp++, Fine-Tuning and GamePlan |
 | [SHOWCASES](SHOWCASES) | what each cycle finished, and asking a daemon how its feature works (once THE DEMOS) |
+| [GOALS](GOALS) | the CEO's page: your goals, each short, medium or long term, and how the MANIFOLD is building them (DRAFT) |
 | [CEREMONIES](CEREMONIES) | the SyncUps, ShowCases, Feedback Loops and meetings, and what is new for you |
 | [HR and the Fields](HR-and-the-Fields) | the company of daemons: its Fields, and appointing who leads them |
 | [SOCIAL](SOCIAL) | the daemons' life away from work: the feed, profiles, friends, and the clock that runs it |

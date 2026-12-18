@@ -903,3 +903,40 @@ label.play-way input[type="checkbox"] { width: auto; }
 .re-lane { display: grid; justify-items: end; gap: 2px; }
 .re-what .tag { white-space: nowrap; }
 @media (max-width: 640px) { .re-bar { position: static; } .re-row { grid-template-columns: minmax(0, 1fr); } .re-place { justify-self: start; } .re-lane { display: flex; align-items: center; } }
+
+/* T-880: GOALS, the CEO's page */
+body.goals main { max-width: 980px; }
+.go-nav { display: flex; gap: 18px; font-size: 13px; letter-spacing: .08em; margin-bottom: 8px; }
+.go-list { list-style: none; padding: 0; display: grid; gap: 14px; }
+.go-card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 14px 16px; cursor: pointer; }
+.go-card:hover, .go-card:focus-visible { border-color: var(--accent); }
+.go-card.t-medium { border-left-color: var(--ok); }
+.go-card.t-long { border-left-color: #8a7bd8; }
+.go-card.is-done { opacity: .7; }
+.go-card h2 { margin: 6px 0 4px; font-size: 20px; }
+.go-head { display: flex; align-items: center; gap: 10px; }
+.go-term { font-size: 12px; letter-spacing: .1em; color: var(--accent); }
+.t-medium .go-term { color: var(--ok); }
+.t-long .go-term { color: #a99cf0; }
+.go-tools { margin-left: auto; display: flex; gap: 6px; }
+.go-tools button { font-size: 12px; padding: 3px 9px; }
+.go-bar { height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; }
+.go-bar span { display: block; width: 0; height: 100%; background: var(--ok); transition: width .8s ease; }
+.go-facts { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.go-daemons { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+.go-daemons.big { gap: 16px; margin: 10px 0; }
+.go-daemons figure { margin: 0; text-align: center; }
+.go-sprite { image-rendering: pixelated; animation: go-bob 2.4s ease-in-out infinite; }
+.go-daemons > :nth-child(2n) .go-sprite, .go-daemons > .go-sprite:nth-child(2n) { animation-delay: -1.2s; }
+@keyframes go-bob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .go-sprite, .go-bar span { animation: none; transition: none; } }
+.go-nobody { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px dashed var(--line); border-radius: 50%; color: var(--dim); }
+.go-add, .go-edit { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 18px; }
+.go-add h2 { margin: 0; font-size: 14px; letter-spacing: .1em; }
+.go-add input, .go-add textarea, .go-edit input, .go-edit textarea, .go-edit select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.go-horizon { border: 0; padding: 0; margin: 0; display: flex; gap: 14px; }
+.go-add .primary, .go-edit .primary { justify-self: start; }
+.go-done-list { margin-top: 22px; }
+.go-goal { max-width: 720px; width: calc(100% - 32px); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 14px; }
+.go-goal::backdrop { background: rgb(0 0 0 / .6); }
+.go-tickets { padding-left: 18px; }
