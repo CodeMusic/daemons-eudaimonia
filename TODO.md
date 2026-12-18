@@ -150,3 +150,7 @@ C-439, which stay there, Superseded, each pointing here. Each one's See names it
 | ~~**E-127**~~ | **GUEST ACCESS: a shared, read-only sign-in an admin switches on in SETTINGS, and removing an account in ACCOUNTS** (*the user, 2026-12-17*) |  |  |
 | ~~**E-128**~~ | **ALIAS: a person's account may have a second name, which signs in too and is the name shown everywhere; and an observer writes nothing in DAEBOOK or CALLOW SCHOOL** (*the user, 2026-12-17*) |  |  |
 | ~~**E-129**~~ | **FRM REFINEMENT on EUDAIMONIA: its own page, the picks kept on the site, read there by the tool** (*the user, 2026-12-17*) |  |  |
+| ~~**E-130**~~ | **REFINEMENT by band: one for each band (ENGINEERING REFINEMENT, DESIGN REFINEMENT), each picked and finished on its own** (*the user, 2026-12-17*) |  |  |
+| **E-131** | **GOALS: a goal's org chart, in a modal over the page: each band's Navigator, each Field's Conductor, the band's workers, with role headers, small sprites, clickable, animated as the goal moves through the MANIFOLD and form appears** (*the user, 2026-12-17*) |  |  |
+| **E-132** | **d-Suite: every item (docs, sheets, slides, the hoard...) belongs to the account that made it, and is shared with the whole org, a band, a Field or one daemon; pages show YOURS and SHARED** (*the user, 2026-12-17*) |  |  |
+| **E-133** | **GOALS for the CEO: pick any daemon to see its metrics and the assets, Fields and D-Mails it has shared** (*the user, 2026-12-17*) |  |  |
