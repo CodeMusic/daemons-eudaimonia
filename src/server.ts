@@ -156,6 +156,7 @@
 // from a browser must come from a page of this site (its Origin is this Host), as JSON -- another site's page cannot
 // sign anyone in, out or anywhere else.
 import { ties } from "./waysteps.ts";   // T-897
+import { pieces, seats } from "./form.ts";   // E-131
 import { askHub, relayed, STUDIO_CSP, STUDIO_FILES, throughRelay, type Hub } from "./downdrift.ts";   // C-507
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
@@ -2341,6 +2342,14 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} ${String(body.do)} a goal${body.id ? ` (${String(body.id)})` : ""}`);
       } else if (method !== "GET") return notFound(res);
       return json(res, await goalsNow(me.admin && me.kind === "person", Number(url.searchParams.get("year") ?? body.year) || undefined));
+    }
+    if (path === "/api/form" && method === "GET" && o.goals && o.fields) {   // E-131: who is building a Campaign or a Quest, read by anyone signed in
+      const of = url.searchParams.get("of") ?? "", g = o.goals.list().find((x) => x.id === of), q = o.goals.quests().find((x) => x.id === of), it = g ?? q;
+      if (!it) throw new Refused("No such Campaign or Quest.", 404);
+      const { org, conductorOf } = routeNow(), agents = o.accounts.agents(), head = company(o.accounts, o.fields).navigator.holder, its = ((await challengesNow(false)) ?? []).filter((t) => (g ? t.goal : t.quest) === of);
+      const seat = (lane: string) => { const n = agents.get(lane), d = n == null ? null : o.avatars.daemon(n); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null, role: o.fields!.note(lane).role }; };
+      return json(res, { id: it.id, title: it.title, why: it.why, pieces: pieces(its, org), bands: seats(org, conductorOf, seat),
+                         navigator: head && { name: head.name, you: head.id === me.id, sprite: o.accounts.get(head.id)?.avatar ?? null } });
     }
     if (path === "/api/challenges" && o.goals) {   // E-134: the Challenges on THE ALMANAC, read by anyone signed in, marked by an admin who is a person
       const mine = me.admin && me.kind === "person";

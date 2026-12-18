@@ -11,6 +11,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **Campaign** (DRAFT; initiative): one of the CEO's seven, short, medium or long term, large, medium or small. Its **goal**
   is what is true when it is done. It holds Quests.
 - **Quest** (DRAFT; project): a PRAXIS project, or a smaller one made on THE ALMANAC. It holds Challenges.
+- **A Campaign's form** (DRAFT): the shape its finished Challenges build, over the chart of who is building it.
 - **Challenge** (DRAFT; ticket): one piece of work. It is in its project's Quest unless it names a smaller one.
 - **Waystep** (DRAFT; sub-ticket): a step on the way to a Challenge, a full ticket with its own channel and status. The
   Challenge is finished last, once its Waysteps are and someone has checked that they work together.
