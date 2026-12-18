@@ -82,6 +82,23 @@ beside Band and Field; a ticket's own Goal comes before its Quest's). From them:
 (acceleration: this week against last; **RITARDANDO** when it slows), and the daemon of each channel holding an open one.
 Click a Campaign for all of it.
 
+### Who is building it (E-131)
+
+**WHO IS BUILDING IT**, on a Campaign's screen or a Quest's, opens a chart over the page. The whole MANIFOLD is always there,
+in the same places: each band with its Navigator, each Field with its Conductor, and the band's workers. Those with a
+Challenge in this Campaign are lit; the rest are dimmed.
+
+- **The lights** are its open Challenges, each resting where it is: with a daemon, in a Field, in a band, or under the form
+  when no band has it yet. A filled, pulsing one is at work; a ring is waiting. Past twelve in one place, the rest are a number.
+- **The form** at the top begins as an outline, each Campaign's its own shape. Each finished Challenge is a piece of it, in
+  the colour of the Field that made it (grey: no Field), and it is whole only when every Challenge is done. Past 90
+  Challenges, a piece stands for more than one.
+- **It is read again each minute.** A Challenge finished meanwhile rises into the form while you watch. With reduced motion
+  set on your machine, nothing moves.
+
+Click anyone for its part, beside the chart: what is at work, waiting and done, each opening its Challenge, and a daemon's own
+page. A Field, a band or the form adds up everything under it. Anyone signed in can open it (`GET /api/form?of=G-1`).
+
 ## For a channel
 
 ```sh
@@ -92,5 +109,4 @@ python3 tools/tickets.py new --lane game --project daemons --title "..." --from 
 
 ## Coming
 
-The org chart of who is building a Campaign
-(E-131), YOURS and SHARED in the d-Suite (E-132), and a daemon's own metrics (E-133).
+YOURS and SHARED in the d-Suite (E-132), and a daemon's own metrics (E-133).

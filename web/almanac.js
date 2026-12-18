@@ -4,6 +4,7 @@
 // of their own; a Quest goes on a Revolution, a Challenge into a cycle's or a Revolution's backlog, and what is marked for
 // each, here or in REFINEMENT, is counted on it. Every word DRAFT.
 import { $, api, day, el, plural } from "./ui.js";
+import { openForm } from "./form.js";   // E-131
 import { ELSEWHERE, ladderBox, putOn, whenSaid } from "./ladder.js";
 
 const TERM = { short: "SHORT TERM", medium: "MEDIUM TERM", long: "LONG TERM" };
@@ -138,11 +139,11 @@ function path() {
   win.prepend(svg);
 }
 
-function card(g, i, open) {
+function card(g, i, count) {
   const p = g.progress, pc = p.total ? Math.round((100 * p.closed) / p.total) : 0;
   const tools = v.mine && !g.done && el("span", { class: "go-tools" },
     el("button", { "aria-label": `Move ${g.id} up`, disabled: i === 0, onclick: (e) => { e.stopPropagation(); change({ do: "move", id: g.id, to: i - 1 }); } }, "↑"),
-    el("button", { "aria-label": `Move ${g.id} down`, disabled: i === open - 1, onclick: (e) => { e.stopPropagation(); change({ do: "move", id: g.id, to: i + 1 }); } }, "↓"));
+    el("button", { "aria-label": `Move ${g.id} down`, disabled: i === count - 1, onclick: (e) => { e.stopPropagation(); change({ do: "move", id: g.id, to: i + 1 }); } }, "↓"));
   return drag(el("li", { class: `al-item t-${g.horizon} s-${g.size}${g.placed ? " collapsed" : " superposed"}${g.done ? " is-done" : ""}`, tabindex: 0,
                          role: "button", "aria-label": `${g.title}: more`, onclick: () => open("campaign", g.id), onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) open("campaign", g.id); } },
     el("div", { class: "go-head" }, el("span", { class: "go-term" }, `${SIZE[g.size][2]} ${SIZE[g.size][0]} · ${TERM[g.horizon]}`), tools),
@@ -251,10 +252,18 @@ const facts = (p) => el("p", { class: "go-facts" }, [`${p.closed} of ${plural(p.
 const faces = (x) => x.daemons.length > 0 && el("div", { class: "go-daemons big" }, x.daemons.map((d) => el("figure", {}, face(d, 64), el("figcaption", { class: "small" }, d.name))));
 const link = (kind, id, words) => el("button", { class: "link", onclick: () => open(kind, id) }, words);
 
+/** E-131: the chart in place of this screen, which comes back when it is put away */
+const building = (kind, id) => {
+  const b = el("button", { class: "mf-open", onclick: () => { $("al-goal").close(); openForm(id, { ticket: (t) => open("challenge", t), closed: () => open(kind, id) }); } });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM3 16h5v5H3zM16 16h5v5h-5zM12 8v4M5.500 16v-4h13v4"/></svg>';
+  b.append("WHO IS BUILDING IT");
+  return b;
+};
+
 function campaignPage(g) {
   const its = v.quests.filter((q) => q.campaign === g.id);
   return [el("p", { class: "go-term", title: ELSEWHERE.campaign }, `CAMPAIGN INITIATIVE · ${SIZE[g.size][2]} ${SIZE[g.size][0]} (${SIZE[g.size][1]}) · ${TERM[g.horizon]} · ${g.id}${g.done ? ` · done ${day(g.done)}` : ""}`),
-    el("h2", {}, g.title), g.why && el("p", {}, g.why), el("p", { class: "dim" }, where(g)), facts(g.progress), faces(g),
+    el("h2", {}, g.title), g.why && el("p", {}, g.why), el("p", { class: "dim" }, where(g)), facts(g.progress), building("campaign", g.id), faces(g),
     el("h3", { title: ELSEWHERE.quest }, `ITS QUESTS (${its.length})`),
     its.length > 0 ? el("ul", { class: "go-tickets" }, its.map((q) => el("li", {}, link("quest", q.id, q.title), el("span", { class: "dim small" }, ` · ${q.progress.closed} of ${q.progress.total} done `),
       v.mine && el("button", { class: "link small", onclick: () => change({ do: "quest-campaign", id: q.id, campaign: null }) }, "take out")))) : el("p", { class: "dim" }, "No Quest yet."),
@@ -270,7 +279,7 @@ function questPage(q) {
   const place = el("select", { "aria-label": "Its Revolution", onchange: () => change(place.value === "" ? { do: "quest-unplace", id: q.id } : { do: "quest-place", id: q.id, slot: Number(place.value) }) },
     el("option", { value: "" }, q.placed && q.placed.year !== v.year ? `Placed in ${q.placed.year}` : "Not on the year"), v.panes.map((p) => el("option", { value: p.slot, selected: q.placed?.year === v.year && q.placed.slot === p.slot }, paneName(p))));
   return [el("p", { class: "go-term", title: ELSEWHERE.quest }, `QUEST${q.project ? " · a PRAXIS project" : ""} · ${q.id}${q.done ? ` · done ${day(q.done)}` : ""}`),
-    el("h2", {}, q.title), q.why && el("p", {}, q.why), g && el("p", { class: "al-ladder" }, "In ", link("campaign", g.id, g.title)), facts(q.progress), faces(q),
+    el("h2", {}, q.title), q.why && el("p", {}, q.why), g && el("p", { class: "al-ladder" }, "In ", link("campaign", g.id, g.title)), facts(q.progress), building("quest", q.id), faces(q),
     v.mine && !q.done && el("div", { class: "controls" }, el("label", { title: ELSEWHERE.campaign }, "Campaign ", campaign), el("label", {}, "Revolution ", place)),
     el("h3", { title: ELSEWHERE.challenge }, "ITS CHALLENGES"), v.mine && !q.done && addChallenges(q), challengeRows(`quest=${q.id}`),
     v.mine && el("form", { class: "go-edit", onsubmit: (e) => { e.preventDefault(); change({ do: "quest-edit", id: q.id, title: title.value, why: why.value }); } }, el("h3", {}, "CHANGE IT"), title, why,
