@@ -25,7 +25,7 @@ const FRM_URL = "https://github.com/CodeMusic/DAEMONS/blob/main/FRM/";
 
 /** where on the site each wiki page's thing is (a page with none is about the playground, or about running it) */
 export const OPEN: Record<string, string> = {
-  "Home": "/home", "The-dashboard": "/dashboard", "PLAY": "/play", "SHOWCASES": "/frm/", "CEREMONIES": "/dashboard",
+  "Home": "/home", "The-dashboard": "/dashboard", "PLAY": "/play", "SHOWCASES": "/frm/", "CEREMONIES": "/ceremonies",
   "HR-and-the-Fields": "/dashboard#hr", "SOCIAL": "/dashboard#social", "Initiatives-and-ENHANCE": "/dashboard#praxis",
   "ON-DUTY": "/dashboard", "Accounts-and-sign-in": "/", "The-easter-egg": "/dashboard#egg", "HELP": "/help",
   "THE-d-SUITE": "/home", "MANIFOLD-WORKSPACE": "/workspace/", "DOCS": "/workspace/#docs", "SHEETS": "/workspace/#sheets", "DECKS": "/workspace/#decks", "DRIVE": "/workspace/#drive", "CALENDAR": "/workspace/#calendar", "THE-COMMONS": "/workspace/#commons",

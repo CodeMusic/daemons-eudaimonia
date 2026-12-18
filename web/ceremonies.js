@@ -182,6 +182,7 @@ function menu() {
   $("ceremonies-menu").replaceChildren(...items.map((i) =>
     el("button", { role: "menuitem", onclick: () => show(i.kind).catch((e) => alert(e.message)) },
       `${i.symbol} ${i.name}`, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))),
+    el("a", { class: "fly-foot", href: "/ceremonies", role: "menuitem" }, "EVERY CEREMONY, on one page"),   // E-84
     // E-126, E-130: the picks for the next cycle, on their own page, one a band
     ...(refinement ?? []).map((r) => el("a", { class: "fly-foot", href: r.href, role: "menuitem" }, `🔍 ${r.name}: pick the next cycle's tickets`)),
     gameplan && el("a", { class: "fly-foot", href: "/gameplan", role: "menuitem" }, "⛳️ GAMEPLAN: the next cycle's estimates"),
@@ -224,6 +225,8 @@ async function fromHash() {
   if (o) openOneone({ id: `oneones:${o[1]}-${o[2]}`, href: o[0] }).catch(() => {});
   const x = /^#parallax=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);
   if (x) openParallax({ id: `parallax:${x[1]}-${x[2]}`, href: x[0] }).catch(() => {});
+  const k = /^#ceremony=([a-z]+)$/.exec(location.hash);   // E-84: one kind's list, from /ceremonies
+  if (k) show(k[1]).catch(() => {});
   const h = /^#adhoc=(R\d+(?:C\d+[FHL]|L))\/([a-z0-9-]+)$/.exec(location.hash);
   if (h) openAdhoc({ id: `adhoc:${h[1]}-${h[2]}`, href: h[0] }).catch(() => {});
 }
