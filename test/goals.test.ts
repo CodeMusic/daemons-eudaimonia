@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
-import { Goals, GOALS_MOST } from "../src/goals.ts";
+import { almanac, Goals, GOALS_MOST, roomFor } from "../src/goals.ts";
+import { cycles } from "../src/calendar.ts";
 import type { Ticket } from "../src/redmine.ts";
 import { makeServer } from "../src/server.ts";
 
@@ -78,8 +79,9 @@ test("the CEO comes in at GOALS; anyone signed in reads them, a channel by its k
   try {
     const cookie = (await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) })).headers.get("set-cookie")!.split(";")[0];
     const me = as({ cookie }), it = as({ authorization: `Bearer ${agent.secret}` }), game = as({ "x-redmine-key": "game-key" }), nobody = as({});
-    assert.equal((await me("GET", "/")).at, "/goals");
-    assert.equal((await nobody("GET", "/goals")).status, 200);   // the page holds nothing; its list does
+    assert.equal((await me("GET", "/")).at, "/almanac");
+    assert.equal((await nobody("GET", "/almanac")).status, 200);   // the page holds nothing; its list does
+    assert.equal((await nobody("GET", "/goals")).at, "/almanac");
     assert.equal((await nobody("GET", "/api/goals")).status, 401);
     const made = await me("POST", "/api/goals", { do: "add", title: "Ship the slice", horizon: "short" });
     assert.equal(made.status, 200);
@@ -93,4 +95,36 @@ test("the CEO comes in at GOALS; anyone signed in reads them, a channel by its k
     assert.equal((await game("GET", "/api/goals")).body.goals[0].tickets.length, 2);
     assert.equal((await me("POST", "/api/goals", { do: "remove", id: "G-1" })).status, 409);
   } finally { server.close(); }
+});
+
+test("T-890: a Campaign has a size, and is placed on a Revolution, a whole Harvest or a cycle, within what the machines allow", () => {
+  const g = new Goals(null, () => NOW), one = roomFor(1);
+  assert.deepEqual(one, { fits: 3, most: 5 });
+  assert.deepEqual(roomFor(2), { fits: 6, most: 9 });
+  g.act({ do: "add", title: "big", horizon: "long", size: "large" });
+  g.act({ do: "add", title: "mid", horizon: "short" });
+  g.act({ do: "add", title: "wee", horizon: "short", size: "small" });
+  assert.equal(g.list()[1].size, "medium");   // the default
+  assert.throws(() => g.act({ do: "add", title: "x", horizon: "short", size: "huge" }), /large, medium or small/);
+  g.act({ do: "place", id: "G-1", year: 2027, slot: 3 }, undefined, one);
+  assert.deepEqual([g.used(2027, 2), g.used(2027, 3), g.used(2027, 4)], [3, 3, 0]);   // a large one covers its Harvest
+  g.act({ do: "place", id: "G-3", year: 2027, slot: 2, third: 1 }, undefined, one);
+  assert.deepEqual(g.list()[2].placed, { year: 2027, slot: 2, third: 1 });
+  assert.equal(g.used(2027, 2), 4);
+  assert.throws(() => g.act({ do: "place", id: "G-2", year: 2027, slot: 2 }, undefined, one), /would hold 7 cycles of work; .* holds 3, and 5 at most/);
+  assert.equal(g.list()[1].placed, null);   // refused, so not moved
+  g.act({ do: "place", id: "G-2", year: 2027, slot: 2 }, undefined, roomFor(2));   // more machines, more room
+  assert.throws(() => g.act({ do: "place", id: "G-2", year: 2027, slot: 8 }), /eight Revolutions/);
+  assert.throws(() => g.act({ do: "edit", id: "G-3", size: "large" }, undefined, one), /at most/);
+  assert.equal(g.list()[2].size, "small");
+  g.act({ do: "unplace", id: "G-1" });
+  assert.equal(g.used(2027, 3), 0);
+});
+
+test("T-890: THE ALMANAC's eight panes take the real Revolutions, a Revolution to the half of the quarter its middle falls in", () => {
+  const panes = almanac(2027, cycles("2026-10-01", "2028-03-31"));
+  assert.deepEqual(panes.map((p) => p.revolution?.name), ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"]);
+  assert.deepEqual([panes[0].from, panes[0].to, panes[1].from, panes[7].to], ["2027-01-01", "2027-02-14", "2027-02-15", "2027-12-31"]);
+  assert.deepEqual(panes.map((p) => p.latent.map((l) => l.name).join("")), ["", "R3L", "", "", "", "R7L", "", ""]);
+  assert.equal(almanac(2026, cycles("2025-10-01", "2027-03-31"))[7].revolution?.name, "R1");
 });

@@ -7,8 +7,9 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 ## The site
 
 - **EUDAIMONIA**: this site, where PRAXIS and ARETE are used together.
-- **Goal** (DRAFT): one of the CEO's seven goals, short, medium or long term. A ticket serves one by naming it in its Goal
-  field ([GOALS](GOALS)).
+- **THE ALMANAC** (DRAFT): the year, the game's main screen ([THE ALMANAC](THE-ALMANAC)).
+- **Campaign** (DRAFT; initiative): one of the CEO's seven, short, medium or long term, large, medium or small. Its **goal**
+  is what is true when it is done. A ticket (Challenge) serves one by naming it in its Goal field.
 - **Channel** (DRAFT; called a *lane* until December 2026): one daemon's place to work, such as game or app. It belongs to
   the company: its tickets and key stay when another daemon is employed in it. Commands and keys still say `lane`.
 - **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a channel's daemon.

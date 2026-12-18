@@ -49,7 +49,7 @@
 //   GET  /api/company/lines      (a lane by its Redmine key) E-95: every reporting line
 //   POST /api/company {hours: {days?, start?, end?, fermata?, usageCap?, creditCap?}}   (admin) E-88: the working hours, and FERMATA (hours.ts)
 //   GET  /api/duty (signed in)  POST /api/duty {on}   (an admin, a person) the DUTY toggle: call the daemons in, or send them home (hours.ts)
-//   GET  /goals  GET /api/goals (signed in; a channel by its Redmine key)  POST /api/goals (admin) {do: add | edit | move | done | remove}   T-880: the user's goals
+//   GET  /almanac (T-890; /goals goes there)  GET /api/goals[?year=2027] (signed in; a channel by its Redmine key)  POST /api/goals (admin) {do: add | edit | move | done | remove}   T-880: the user's goals
 //   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done, band?}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
@@ -203,7 +203,8 @@ import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // 
 import { toMerge } from "./merges.ts";   // E-58
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
-import { GOALS_MOST, HORIZONS, type Goals } from "./goals.ts";   // T-880
+import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
+import { cycles as frmCycles } from "./calendar.ts";
 import type { Commands } from "./commands.ts";   // E-87
 import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
@@ -436,10 +437,16 @@ export function makeServer(o: Options): Server {
   };
   // E-123: each lane's daemon by name, for whatever says who leads or reports
   /** T-880: the goals, each with its progress and the daemons of the channels at work on it */
-  const goalsNow = async (mine: boolean) => {
+  /** T-890: the machines reporting now decide how much a Revolution holds */
+  const machinesUp = () => Math.max(1, (o.machines?.view().machines ?? []).filter((m) => !m.stale).length);
+  const goalsNow = async (mine: boolean, year?: number) => {
     const tickets = (await o.redmine?.goaled?.()) ?? null, agents = o.accounts.agents();
+    const y = year ?? new Date().getUTCFullYear(), room = roomFor(machinesUp());
+    const panes = almanac(y, frmCycles(`${y - 1}-10-01`, `${y + 1}-03-31`, o.latent ? o.latent.view().calls : []))
+      .map((p) => ({ ...p, used: o.goals!.used(y, p.slot) }));
     const face = (lane: string) => { const id = agents.get(lane), d = id == null ? null : o.avatars.daemon(id); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null }; };
-    return { mine, most: GOALS_MOST, horizons: HORIZONS, counted: tickets !== null,
+    return { mine, most: GOALS_MOST, horizons: HORIZONS, sizes: SIZES, thirds: THIRDS, counted: tickets !== null,
+             year: y, panes, room, machines: machinesUp(), channels: [...agents.keys()].length,
              goals: o.goals!.list().map((g) => { const p = o.goals!.progress(g.id, tickets ?? []);
                return { ...g, progress: p, daemons: p.lanes.map(face),
                         tickets: (tickets ?? []).filter((t) => t.goal === g.id).map(({ id, title, status, lane, closed }) => ({ id, title, status, lane, closed })) }; }) };
@@ -627,7 +634,7 @@ export function makeServer(o: Options): Server {
         if (front && !w) return file(res, join(o.web, "front.html"), "no-store");
         // T-880: the CEO, an admin who is a person, comes in at GOALS
         const ceo = !!o.goals && !!w && w.account.admin && w.account.kind === "person" && !w.limited;
-        res.writeHead(302, { Location: front ? (ceo ? "/goals" : "/home") : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
+        res.writeHead(302, { Location: front ? (ceo ? "/almanac" : "/home") : "/dashboard", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
       if (path === "/home") return file(res, join(o.web, "home.html"), "no-cache");
       // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): signed in only; anyone else is sent to the front door
@@ -646,7 +653,8 @@ export function makeServer(o: Options): Server {
         return;
       }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
-      if (path === "/goals") return o.goals ? file(res, join(o.web, "goals.html"), "no-cache") : notFound(res);   // T-880
+      if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
+      if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
       if (path === "/dashboard") return file(res, join(o.web, "index.html"), "no-cache", page);
@@ -2142,10 +2150,10 @@ export function makeServer(o: Options): Server {
       if (method === "POST") {
         if (!me.admin || me.kind !== "person") throw new Refused("Only the user changes the goals.", 403);
         const tickets = (await o.redmine?.goaled?.()) ?? [];
-        o.goals.act(body, (id) => tickets.filter((t) => t.goal === id).length);
+        o.goals.act(body, (id) => tickets.filter((t) => t.goal === id).length, roomFor(machinesUp()));
         log(`${addr} ${me.name} ${String(body.do)} a goal${body.id ? ` (${String(body.id)})` : ""}`);
       } else if (method !== "GET") return notFound(res);
-      return json(res, await goalsNow(me.admin && me.kind === "person"));
+      return json(res, await goalsNow(me.admin && me.kind === "person", Number(url.searchParams.get("year") ?? body.year) || undefined));
     }
     if (path === "/api/refinement" && o.refinement) {   // E-129: FRM REFINEMENT, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, picks what goes into a cycle.", 403);
