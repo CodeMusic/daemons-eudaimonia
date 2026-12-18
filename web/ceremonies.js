@@ -137,34 +137,34 @@ export async function show(kind) {
   shut();
   const v = await api("GET", `/api/ceremonies/${kind}`);
   if (kind === "oneones") {
-    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony-title").textContent = `${v.symbol} ${v.name}`; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
     await oneoneList($("ceremony-body"), v, (r) => openOneone(r).catch((e) => alert(e.message)));
     if (!$("ceremony").open) $("ceremony").showModal();
     return;
   }
   if (kind === "adhoc") {
-    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony-title").textContent = `${v.symbol} ${v.name}`; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
     await adhocList($("ceremony-body"), v, (r) => openAdhoc(r).catch((e) => alert(e.message)));
     if (!$("ceremony").open) $("ceremony").showModal();
     return;
   }
   if (kind === "parallax") {
-    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony-title").textContent = `${v.symbol} ${v.name}`; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
     await parallaxList($("ceremony-body"), v, (r) => openParallax(r).catch((e) => alert(e.message)));
     if (!$("ceremony").open) $("ceremony").showModal();
     return;
   }
   if (kind === "syncups") {
-    $("ceremony-title").textContent = v.name; $("ceremony-line").textContent = v.line;
+    $("ceremony-title").textContent = `${v.symbol} ${v.name}`; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
     await syncups(v);
     if (!$("ceremony").open) $("ceremony").showModal();
     return;
   }
-  $("ceremony-title").textContent = v.name;
+  $("ceremony-title").textContent = `${v.symbol} ${v.name}`;
   $("ceremony-line").textContent = v.line;
   $("ceremony-body").replaceChildren(v.rows.length
     ? el("table", { class: "ceremony-list" },
@@ -181,9 +181,9 @@ function menu() {
   $("ceremonies-count").hidden = !fresh; $("ceremonies-count").textContent = String(fresh);
   $("ceremonies-menu").replaceChildren(...items.map((i) =>
     el("button", { role: "menuitem", onclick: () => show(i.kind).catch((e) => alert(e.message)) },
-      i.name, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))),
+      `${i.symbol} ${i.name}`, i.fresh.length ? el("span", { class: "count" }, String(i.fresh.length)) : "", el("small", {}, i.line))),
     // E-126, E-130: the picks for the next cycle, on their own page, one a band
-    ...(refinement ?? []).map((r) => el("a", { class: "fly-foot", href: r.href, role: "menuitem" }, `${r.name}: pick the next cycle's tickets`)),
+    ...(refinement ?? []).map((r) => el("a", { class: "fly-foot", href: r.href, role: "menuitem" }, `🔍 ${r.name}: pick the next cycle's tickets`)),
     // E-102: the fly-out's foot, from THE DIALS' LATENT credit
     ...(latent ? [el("a", { class: "fly-foot", href: "/dials#latent", role: "menuitem" }, `LATENT: ${latent.credit} in credit, next ${latent.next === "the next cycle" ? "is the next cycle" : `in ${latent.next.split(" ")[0]}`}`)] : []));
 }

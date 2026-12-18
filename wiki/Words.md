@@ -38,6 +38,8 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 
 - **CEREMONIES** (the meetings): the menu of every ceremony, each a list, newest first ([CEREMONIES](CEREMONIES)).
 - **SyncUp** (stand-up): each Field's daily meeting, every working day.
+- **💡ThinkUp** (idea session; THE OFFERINGS until December 2026): before a LATENT cycle, the daemons' own ideas, each an
+  **OFFERING**, for the user to rule on. The people's FRM holds its ThinkUp in the Horizon.
 - **ShowCase** (demo): what a cycle finished, shown by the daemons who made it. Once called THE DEMOS.
 - **Feedback Loop** (retro): a look back after a cycle: **LevelUp++** after a Forward cycle, **Fine-Tuning** after a Horizon.
 - **GamePlan** (planning): planning a cycle together on PLAY.
