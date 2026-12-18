@@ -16,6 +16,7 @@ and **CEREMONIES**.
 | 📣 AD-HOC MEETINGS | Called by someone, about one thing |
 | 💡 THINKUP | Before each LATENT cycle: the daemons' own ideas, each an OFFERING, for you to rule on ([below](#latent-and-thinkup)) |
 | 🔍 REFINEMENT | Picking what goes into the next cycle, one for each band, on [its own page](#refinement) (admins only) |
+| ⛳️ GAMEPLAN | The next cycle's estimates, and what fits each Field, on [its own page](#gameplan) (admins only) |
 
 Each opens a list, newest first: the cycle (*Revolution 1, Cycle 3* and its dates), its HEADING (FORWARD or HORIZON)
 with what it covered beneath, and when it was held. A row shows **NEW** until you open it. The marks are yours alone and
@@ -97,6 +98,22 @@ Anyone signed in can call one: a topic, the ticket it is about, who is invited (
 your question. The daemons get ready in a few minutes, and it plays as a SyncUp does, with only the invited: the
 ticket's channel first, each saying what it is working on, what it finished this past week and what blocks it. Your
 question is the first hand, answered by the daemon it is put to, and RAISE HAND works as in a SyncUp.
+
+## GAMEPLAN
+
+From R2C2F (4 January 2027) on, every ticket in a cycle gets an **estimate**: 1, 2, 3, 5, 8, 13 or 21. From the Thursday before the
+cycle, each Field's daemons vote a card on each of its tickets, and the most picked card is the estimate (on a tie, the
+higher). `/gameplan` shows every vote. Pick another card and yours stands, marked **YOUR CARD**; **Back to the vote** undoes
+it. Nothing waits for you.
+
+Each Field says its **TEMPO** (what it finishes a week), the room that gives the cycle, and how much is already in hand. What
+it carries from the cycle before counts first. Below that are the tickets that will become **READY FOR DEVELOPMENT**, then those
+that **STAY IN THE CYCLE BACKLOG** because the Field is full, then what is **ALREADY IN HAND**. Change a card and the lists change with it.
+
+TEMPO is counted in tickets until a Field has finished one whole cycle of estimated ones, and in points after that.
+
+On the cycle's Monday, right after REFINEMENT's picks, the estimates go into PRAXIS and the tickets that fit become Ready. After
+that the page takes no more: an admin changes an estimate with the **Estimate** menu on the ticket's own page.
 
 ## LATENT, and 💡THINKUP
 

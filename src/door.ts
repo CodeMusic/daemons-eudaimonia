@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { type Item, type Praxis } from "./praxis.ts";
 import { actorOf, OURS, PAST, SHELF, shelvesOf, type Issue, type Mirror } from "./mirror.ts";
 import { PROJECTS } from "./redmine.ts";
-import { isDone, TESTING } from "./redmine.ts";
+import { ESTIMATES, isDone, TESTING } from "./redmine.ts";
 import { fieldName, kindName, stateName } from "./work.ts";
 
 type Any = Record<string, any>;
@@ -32,7 +32,8 @@ const text = (v: unknown) => (blank(v) ? "" : String(v));
 /** E-119: the fields that say where a ticket is in the org, and T-880 the goal it serves, by ids of our own: Redmine's were under 100 */
 export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" },
   /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" },
-  /** T-893: how a Done ticket's testing stands */ { id: 106, name: "Testing" }];
+  /** T-893: how a Done ticket's testing stands */ { id: 106, name: "Testing" },
+  /** T-894: its estimate, voted at GAMEPLAN */ { id: 107, name: "Estimate" }];
 /** E-135, T-893: statuses of our own, by ids Redmine never gave */
 export const OWN_STATUSES: (Named & { is_closed: boolean; description: null })[] = [["Latent Backlog", false], ["Re-Open", false], ["Done", true], ["Duplicate", true], ["Cancelled", true]]
   .map(([name, is_closed], i) => ({ id: 101 + i, name: name as string, is_closed: is_closed as boolean, description: null }));
@@ -325,6 +326,8 @@ export class Door {
         f.value = blank(c.value) ? null : String(c.value);
       }
     }
+    const size = json.custom_fields.find((f: Any) => f.name === "Estimate");   // T-894
+    if (size?.value && !ESTIMATES.includes(size.value) && details.some((d) => d.property === "cf" && d.name === String(size.id))) throw new No(422, `Estimate is one of ${ESTIMATES.join(", ")}`);
     // T-893: Testing is a Done ticket's; one that leaves Done loses it
     const testing = json.custom_fields.find((f: Any) => f.name === "Testing");
     if (testing?.value) {

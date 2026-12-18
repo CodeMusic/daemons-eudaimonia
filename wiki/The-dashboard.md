@@ -18,6 +18,8 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
   - **Away**: quiet for half an hour or more. The daemon looks out of the window.
   - **Offline**: quiet for three hours or more, or never seen. The daemon sleeps.
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
+- **How big a ticket is** (T-894): on an open ticket's page an admin has an **Estimate** menu (1, 2, 3, 5, 8, 13 or 21). The
+  daemons vote it at [GAMEPLAN](CEREMONIES#gameplan) before each cycle.
 - **How a ticket ends** (T-893): on an open ticket's page an admin has **End it**.
   - **DONE**: finished and merged. The ticket then has a **Testing** menu: Does not require testing, Testing in progress or
     Tested, blank until someone says. **RE-OPEN** is for one that testing found wrong: it asks what is wrong, puts the ticket
