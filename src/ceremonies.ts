@@ -10,18 +10,18 @@ import { join } from "node:path";
 import type { Feature } from "./frm.ts";
 import { proposalIn } from "./refinement.ts";   // E-129
 
-export const CEREMONIES = ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc", "offerings"] as const;   // E-102: THE OFFERINGS
+export const CEREMONIES = ["syncups", "showcases", "feedback", "oneones", "parallax", "adhoc", "offerings"] as const;   // E-102; "offerings" is 💡THINKUP (T-891)
 export type Ceremony = (typeof CEREMONIES)[number];
 export const isCeremony = (v: unknown): v is Ceremony => (CEREMONIES as readonly unknown[]).includes(v);
-/** what the fly-out says, every word DRAFT */
-export const ITEMS: Record<Ceremony, { name: string; line: string; one: string; many: string }> = {
-  syncups: { name: "SYNCUPS", line: "Each Field, every working day", one: "SyncUp", many: "SyncUps" },
-  showcases: { name: "SHOWCASES", line: "What each cycle finished, shown by its daemons", one: "ShowCase", many: "ShowCases" },
-  feedback: { name: "FEEDBACK LOOPS", line: "Every retro: LevelUp++, Fine-Tuning, both", one: "Feedback Loop", many: "Feedback Loops" },
-  oneones: { name: "1:1s", line: "A report and its manager, every other week", one: "1:1", many: "1:1s" },
-  parallax: { name: "PARALLAX", line: "Two parts of the company, meeting across", one: "Parallax", many: "Parallaxes" },
-  adhoc: { name: "AD-HOC MEETINGS", line: "Called by someone, about one thing", one: "Ad-Hoc meeting", many: "Ad-Hoc meetings" },
-  offerings: { name: "THE OFFERINGS", line: "Before each LATENT cycle: what the daemons offer of their own", one: "Offering", many: "Offerings" },
+/** what the fly-out says, every word DRAFT; T-891: each ceremony has its symbol */
+export const ITEMS: Record<Ceremony, { symbol: string; name: string; line: string; one: string; many: string }> = {
+  syncups: { symbol: "☀️", name: "SYNCUPS", line: "Each Field, every working day", one: "SyncUp", many: "SyncUps" },
+  showcases: { symbol: "🎬", name: "SHOWCASES", line: "What each cycle finished, shown by its daemons", one: "ShowCase", many: "ShowCases" },
+  feedback: { symbol: "🔁", name: "FEEDBACK LOOPS", line: "Every retro: LevelUp++, Fine-Tuning, both", one: "Feedback Loop", many: "Feedback Loops" },
+  oneones: { symbol: "🤝", name: "1:1s", line: "A report and its manager, every other week", one: "1:1", many: "1:1s" },
+  parallax: { symbol: "👀", name: "PARALLAX", line: "Two parts of the company, meeting across", one: "Parallax", many: "Parallaxes" },
+  adhoc: { symbol: "📣", name: "AD-HOC MEETINGS", line: "Called by someone, about one thing", one: "Ad-Hoc meeting", many: "Ad-Hoc meetings" },
+  offerings: { symbol: "💡", name: "THINKUP", line: "Before each LATENT cycle: the daemons' own ideas, each an OFFERING, for you to rule on", one: "ThinkUp", many: "ThinkUps" },
 };
 /** a 1:1 carries what HR keeps (pay, reviews): an admin's alone (spec section 7) */
 export const ADMIN_ONLY: readonly Ceremony[] = ["oneones"];
@@ -66,7 +66,7 @@ const PAIR = /^([a-z0-9-]{1,24})-([a-z0-9-]{1,24})$/, PAIR_AUDIO = /^[a-z0-9-]{1
 const MEETING = /^[a-z0-9-]{1,40}$/, MEETING_AUDIO = /^[a-z0-9-]{1,40}-(?:[a-z0-9-]{1,24}|hand\d{1,2})\.mp3$/;
 const WD = /^W(\d)D([0-6])$/, AUDIO = /^W\dD[0-6]-(?:[a-z0-9-]{1,24}|hand\d)\.mp3$/;
 const HEADINGS = { F: "FORWARD", H: "HORIZON", L: "LATENT" } as const;
-// E-102: THE OFFERINGS are a LATENT cycle's own page, once DAEMONS makes one (FRM/README.md, "The LATENT cycle")
+// E-102: 💡THINKUP (THE OFFERINGS until T-891) is a LATENT cycle's own page, once DAEMONS makes one (FRM/README.md, "The LATENT cycle")
 const PAGES: Partial<Record<Ceremony, string>> = { showcases: "demo.html", feedback: "retro.html", offerings: "offerings.html" };
 const COVERS_MOST = 140;
 

@@ -93,7 +93,7 @@ function latent(v) {
   const said = el("small", { class: "dim", role: "status" });
   const box = el("section", { id: "latent" }, el("h2", {}, "LATENT"),
     el("p", {}, `${v.credit} in credit. `, v.called ? el("b", {}, `The next cycle is LATENT: called by ${v.called.by}.`) : `The next is planned for ${v.next}, then ${v.planned[1] ?? "the year after"}.`),
-    el("p", { class: "dim small" }, "A LATENT cycle is the daemons' own: they bring their ideas, as OFFERINGS, and you rule on each. Calling one spends a credit and takes the next planned one off. Where the Revolutions move to make room is THE DIALS' rule."),
+    el("p", { class: "dim small" }, "A LATENT cycle is the daemons' own: they bring their ideas, as OFFERINGS, to 💡ThinkUp, and you rule on each. Calling one spends a credit and takes the next planned one off. Where the Revolutions move to make room is THE DIALS' rule."),
     admin && !v.called && v.credit > 0 ? el("div", { class: "ask-hand" }, why, el("button", { class: "chip", onclick: async () => {
       try { box.replaceWith(latent(await api("POST", "/api/latent/call", { why: why.value }))); } catch (e) { said.textContent = e.message; }
     } }, "CALL THE NEXT CYCLE LATENT"), said) : "");
