@@ -106,6 +106,8 @@
 //   GET  /api/speak/<id>             E-29: whether its voice is made yet   GET /api/speak/<id>/voice   the voice itself
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
+//   POST /api/ticket/<id>/state {state, why?, of?}   T-893: (an admin) Done, Duplicate (of), Cancelled (why) or Re-Open (why)
+//   POST /api/ticket/<id>/testing {testing}          T-893: (an admin) how a Done ticket's testing stands
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
 //   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
 //   POST /api/machines               E-26: a machine's sample, with the machines' key (X-Machines-Key)
@@ -168,7 +170,7 @@ import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
 import { type Egg, isEdition } from "./egg.ts";
-import { byQueue, LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
+import { isDone, isFinal, isSetAside, TESTING, byQueue, LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
 import { chain, type May, placeOf, placeSaid, type Sends, sendTo } from "./routing.ts";   // THE ROUTE: band > Field > lane
 import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
@@ -341,7 +343,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
                         /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-880 */ goals?: Goals | null;
-                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -480,6 +482,7 @@ export function makeServer(o: Options): Server {
   const marksIn = (ts: Challenge[]) => {
     const out: Record<string, { total: number; closed: number; planned: number }> = {}, at = (k: string) => (out[k] ??= { total: 0, closed: 0, planned: 0 });
     for (const t of ts) {
+      if (isSetAside(t.status)) continue;
       const on = t.cycle ?? t.revolution;
       if (on) { at(on).total++; if (t.closed) at(on).closed++; }
       if (t.planned) at(t.planned).planned++;
@@ -1371,7 +1374,8 @@ export function makeServer(o: Options): Server {
       if (!t) throw new Refused(`No ticket ${ticket[1]} here.`, 404);
       const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null) && newestAsks([...t.notes].reverse()) !== "lanes";   // E-47: not a question only between lanes
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
-                                   answerable: !!o.answers, kept: !!o.answers?.waiting(t.id) } });   // E-52
+                                   answerable: !!o.answers, kept: !!o.answers?.waiting(t.id),   // E-52
+                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING } });   // T-893
     }
     // E-119: where a ticket is in the org, and the org to choose from; `canSend`: an admin may move it
     const routeOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/route$/.exec(path);
@@ -1911,6 +1915,19 @@ export function makeServer(o: Options): Server {
       log(`${addr} ${me.name} answered ${r.ticket}${body.keep === true ? ", which still waits on the user" : `: back to ${r.status}`}${behind ? "; the board could not be brought up to it" : ""}`);
       if (behind) return json(res, { ...r, behind });
       return json(res, r);
+    }
+
+    // T-893: a ticket's final states, Re-Open and Testing
+    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing)$/.exec(path);
+    if (stateOf && method === "POST") {
+      const [, id, what] = stateOf;
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
+      if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
+      const status = what === "testing" ? await o.marks.testing(id, body.testing, "the user, on the ticket's page")
+        : await o.marks.move(id, { state: body.state, why: body.why, of: body.of, cycle: cyclesFrom(utcDay(), utcDay())[0] }, "the user, on the ticket's page");
+      await o.redmine?.forget(id);
+      log(`${addr} ${me.name}: ${id} ${what === "testing" ? `testing: ${status || "not said"}` : status}`);
+      return json(res, { ticket: id, [what]: status });
     }
 
     // E-57: THE METRONOME's two choices, an admin's

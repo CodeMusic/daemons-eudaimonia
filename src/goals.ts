@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
-import { isWorking, PROJECTS, type Ticket } from "./redmine.ts";
+import { isSetAside, isWorking, PROJECTS, type Ticket } from "./redmine.ts";
 
 export const HORIZONS = ["short", "medium", "long"] as const;
 export type Horizon = (typeof HORIZONS)[number];
@@ -237,7 +237,8 @@ export class Goals {
   /** a goal's progress from the tickets that name it */
   progress(id: string, tickets: Ticket[]): Progress { return this.count(tickets.filter((t) => t.goal === id)); }
   /** what a set of tickets comes to */
-  count(its: Ticket[]): Progress {
+  count(all: Ticket[]): Progress {
+    const its = all.filter((t) => !isSetAside(t.status));   // T-893: a duplicate or a cancelled one is neither done nor to do
     const now = this.now();
     const closedIn = (from: number, to: number) => its.filter((t) => t.closed && Date.parse(t.closed) > now - to * DAY && Date.parse(t.closed) <= now - from * DAY).length;
     const thisWeek = closedIn(0, 7), lastWeek = closedIn(7, 14), open = its.filter((t) => !t.closed);

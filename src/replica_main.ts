@@ -141,7 +141,7 @@ if (doorPort) {
   const bookFile = opt("--book", join(data, "door.json")), book = JSON.parse(readFileSync(bookFile, "utf8")) as Book;
   const count = db.prepare("SELECT COUNT(*) AS n FROM px_events"), stamp = () => (count.get() as { n: number }).n;
   const save = (b: Book) => { writeFileSync(bookFile + ".tmp", JSON.stringify(b, null, 1) + "\n", { mode: 0o600 }); renameSync(bookFile + ".tmp", bookFile); };
-  if (cutover) { if (knowsPlaces(book)) save(book); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES.map((s) => s.name)); }   // E-119, E-135
+  if (cutover) { if (knowsPlaces(book)) save(book); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES); }   // E-119, E-135, T-893
   const door = new Door(praxis, past, mirror, book, { writes: cutover, stamp, save, log: say });
   const odd = door.check();
   if (odd.length) { console.error(`praxis: the door's book (${bookFile}) does not know ${odd.slice(0, 10).join("; ")}: make it again (src/door_book.ts)`); process.exit(78); }

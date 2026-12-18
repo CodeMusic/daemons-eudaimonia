@@ -4,7 +4,7 @@
 import { Refused } from "./accounts.ts";
 import { type Call, doorCall } from "./answers.ts";
 import type { Cycle } from "./calendar.ts";
-import { PROJECTS, TICKET_ID } from "./redmine.ts";
+import { isDone, isFinal, PROJECTS, TESTING, TICKET_ID } from "./redmine.ts";
 
 /** where a ticket waits before anyone has it in hand: only from these does a mark change its status */
 export const BACKLOGS = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Ready for Development", "Latent Backlog"];
@@ -13,6 +13,8 @@ export const revolutionOf = (cycle: string) => /^R\d+/.exec(cycle)![0];
 /** `quest` "" takes it back to its project's; `goal` "" lets a Goal of its own go, so its Quest's Campaign stands */
 export type Mark = { quest?: string; goal?: ""; when?: { cycle: Cycle; ready?: boolean } | { revolution: string } | { backlog: true } | /** E-135: a daemon's own idea */ { latent: true } };
 
+const WHY_MOST = 1000;
+
 type Named = { id: number; name: string };
 type Issue = { id: number; status: { name: string }; assigned_to?: { name: string } | null; fixed_version?: Named | null; custom_fields?: (Named & { value: string | null })[] };
 
@@ -20,12 +22,48 @@ export class Marks {
   private readonly call: Call;
   constructor(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch } = {}) { this.call = doorCall(url, key, o); }
 
-  async put(id: string, m: Mark, note: string): Promise<void> {
+  private async find(id: string, open: boolean): Promise<{ project: (typeof PROJECTS)[number]; found: Issue }> {
     const project = PROJECTS.find((x) => x.prefix === id.split("-")[0]);
     if (!TICKET_ID.test(id) || !project) throw new Refused("No such ticket.", 404);
-    const { issues } = await this.call<{ issues: Issue[] }>("GET", `/issues.json?project_id=${project.ident}&status_id=open&cf_1=${encodeURIComponent(id)}&limit=5`);
+    const { issues } = await this.call<{ issues: Issue[] }>("GET", `/issues.json?project_id=${project.ident}&status_id=${open ? "open" : "*"}&cf_1=${encodeURIComponent(id)}&limit=5`);
     const found = issues.find((i) => i.custom_fields?.find((f) => f.name === "Ticket")?.value === id);
-    if (!found) throw new Refused(`No open ticket ${id} here.`, 404);
+    if (!found) throw new Refused(`No ${open ? "open " : ""}ticket ${id} here.`, 404);
+    return { project, found };
+  }
+
+  /** T-893: a ticket into a final state, or open again: Done; a Duplicate `of` another, related to it; Cancelled, with
+   *  why; Re-Open, for one that was Done and is wrong after all, with why, into the cycle running now */
+  async move(id: string, to: { state: unknown; why?: unknown; of?: unknown; cycle?: Cycle }, by: string): Promise<string> {
+    const state = String(to.state), why = String(to.why ?? "").replace(/\s+/g, " ").trim(), of = String(to.of ?? "").trim().toUpperCase();
+    if (!["Done", "Duplicate", "Cancelled", "Re-Open"].includes(state)) throw new Refused("Choose Done, Duplicate, Cancelled or Re-Open.");
+    if (why.length > WHY_MOST) throw new Refused(`Why, in ${WHY_MOST} letters at most.`);
+    if (!why && (state === "Cancelled" || state === "Re-Open")) throw new Refused(state === "Cancelled" ? "Say why it is no longer needed." : "Say what is wrong with it.");
+    const { project, found } = await this.find(id, false), was = found.status.name;
+    if (was === state) throw new Refused(`${id} is ${state} already.`, 409);
+    if (state === "Re-Open" ? !isDone(was) : isFinal(was) && !(isDone(was) && state === "Duplicate")) throw new Refused(`${id} is ${was}.`, 409);
+    if (state === "Duplicate" && of === id) throw new Refused("A ticket is not its own duplicate.");
+    const other = state === "Duplicate" ? (await this.find(of, false)).found : null;
+    const issue: Record<string, unknown> = { status_id: await this.status(state),
+      notes: `${state === "Duplicate" ? `Duplicate of ${of}` : state}${why ? `: ${why.replace(/\.$/, "")}` : ""}. Set by ${by}.` };
+    if (state === "Re-Open" && to.cycle && found.fixed_version?.name !== to.cycle.name) issue.fixed_version_id = await this.version(project.ident, to.cycle);
+    await this.call("PUT", `/issues/${found.id}.json`, { issue });
+    if (other) await this.call("POST", `/issues/${found.id}/relations.json`, { relation: { issue_to_id: other.id, relation_type: "relates" } }).catch(() => { /* related already */ });
+    return state;
+  }
+
+  /** T-893: how a Done ticket's testing stands; "" is not said yet */
+  async testing(id: string, value: unknown, by: string): Promise<string> {
+    const v = String(value ?? "");
+    if (v && !TESTING.includes(v)) throw new Refused(`Testing is one of: ${TESTING.join(", ")}.`);
+    const { found } = await this.find(id, false), f = found.custom_fields?.find((x) => x.name === "Testing");
+    if (!isDone(found.status.name)) throw new Refused(`${id} is ${found.status.name}: Testing is for a ticket that is Done.`, 409);
+    if (!f) throw new Refused("PRAXIS's tickets have no Testing field yet: its replica needs this site's version (T-893).", 503);
+    if ((f.value ?? "") !== v) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: v }], notes: `Testing: ${v || "not said"}. Set by ${by}.` } });
+    return v;
+  }
+
+  async put(id: string, m: Mark, note: string): Promise<void> {
+    const { project, found } = await this.find(id, true);
     const fields: { id: number; value: string }[] = [], issue: Record<string, unknown> = {};
     const set = (name: string, value: string) => {
       const f = found.custom_fields?.find((x) => x.name === name);

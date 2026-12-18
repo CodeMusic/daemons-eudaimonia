@@ -171,3 +171,40 @@ test("the site's reader passes on everything PRAXIS can list, and lists nothing 
   ready = false;
   assert.deepEqual([await site.every!(), await site.goaled!()], [[], []]);
 });
+
+test("T-893: a ticket ends, opens again and says how its testing stands, each only when it may", async () => {
+  const sent: { method: string; path: string; body: any }[] = [], STATUSES = ["In progress", "Re-Open", "Done", "Duplicate", "Cancelled"].map((name, i) => ({ id: i + 1, name }));
+  const make = (id: number, ticket: string, status: string): any => ({ id, status: { name: status }, fixed_version: { id: 40, name: "R1C1F" }, custom_fields: [{ id: 1, name: "Ticket", value: ticket }, { id: 106, name: "Testing", value: null }] });
+  const a = make(7, "T-1", "In progress"), other = make(8, "T-2", "Backlog");
+  const m = new Marks("http://door", "k", { fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+    const path = String(url).replace("http://door", ""), method = init?.method ?? "GET";
+    if (method !== "GET") sent.push({ method, path, body: JSON.parse(String(init!.body)) });
+    if (method === "POST") return new Response("{}", { status: 422 });   // related already
+    if (method === "PUT") return new Response(null, { status: 204 });
+    return Response.json(path.includes("versions") ? { versions: [{ id: 41, name: "R1C3H" }] } : path.includes("statuses") ? { issue_statuses: STATUSES } : { issues: [a, other] });
+  }) as typeof fetch });
+  const last = () => sent.filter((x) => x.method === "PUT").at(-1)!.body.issue, cycle = cycles("2026-12-18", "2026-12-18")[0];
+  await assert.rejects(m.testing("T-1", "Tested", "me"), code(409));
+  await assert.rejects(m.move("T-1", { state: "Re-Open", why: "x" }, "me"), code(409));
+  for (const bad of [{ state: "Closed" }, { state: "Cancelled" }, { state: "Duplicate", of: "T-1" }]) await assert.rejects(m.move("T-1", bad, "me"), Refused);
+  await assert.rejects(m.move("T-1", { state: "Duplicate", of: "T-9" }, "me"), code(404));
+  assert.equal(sent.length, 0);
+  await m.move("T-1", { state: "Cancelled", why: "not needed" }, "me");
+  assert.deepEqual(last(), { status_id: 5, notes: "Cancelled: not needed. Set by me." });
+  await m.move("T-1", { state: "Duplicate", of: "t-2" }, "me");
+  assert.deepEqual([last().notes, sent.at(-1)!.path, sent.at(-1)!.body.relation.issue_to_id], ["Duplicate of T-2. Set by me.", "/issues/7/relations.json", 8]);
+  a.status.name = "Closed";   // finished before Done was its name
+  await m.testing("T-1", "Tested", "me");
+  assert.deepEqual(last().custom_fields, [{ id: 106, value: "Tested" }]);
+  await assert.rejects(m.testing("T-1", "Perhaps", "me"), Refused);
+  await m.move("T-1", { state: "Re-Open", why: "The door sticks.", cycle }, "me");
+  assert.deepEqual([last().status_id, last().fixed_version_id], [2, 41]);
+  a.status.name = "Cancelled";
+  await assert.rejects(m.move("T-1", { state: "Done" }, "me"), code(409));
+});
+
+test("T-893: a duplicate and a cancelled Challenge count neither as done nor as to do", () => {
+  const g = new Goals(null, () => NOW);
+  const p = g.count([t("T-1", { status: "Done", closed: "2026-12-17T00:00:00Z" }), t("T-2", { status: "Duplicate", closed: "2026-12-17T00:00:00Z" }), t("T-3", { status: "Cancelled", closed: "2026-12-17T00:00:00Z" }), t("T-4")]);
+  assert.deepEqual([p.total, p.closed, p.open], [2, 1, 1]);
+});

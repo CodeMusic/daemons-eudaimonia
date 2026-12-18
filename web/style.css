@@ -1045,3 +1045,12 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 .re-list select, #re-list input { font: inherit; font-size: 14px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 #re-list input { display: block; width: 100%; box-sizing: border-box; }
 @media (max-width: 640px) { .re-list li { flex-direction: column; } .re-list select { width: 100%; } }
+
+/* T-893: a ticket's ending */
+.ends { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ending { margin: 10px 0; padding: 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; }
+.ending label { display: block; margin: 8px 0; }
+.ending textarea, .ending input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.ending textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+.tag.st-done { color: var(--ok); border-color: var(--ok); }
+.tag.st-re-open { color: var(--bad); border-color: var(--bad); }
