@@ -165,7 +165,7 @@ test("a note is taken back by whoever wrote it, or by the sessions, and is nowhe
   assert.equal(one(40).journals.length, 1);
 });
 
-test("E-119: a ticket takes a Band and a Field once the book and the form know them, and is told once", async () => {
+test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and the form know them, and is told once", async () => {
   const { p, b, mirror, ask, one } = await made();
   for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
   const widen = () => mirror.widen(PLACES.map((f) => f.name)), form = () => p.spaces().find((s) => s.prefix === "T")!.form!;
@@ -173,13 +173,13 @@ test("E-119: a ticket takes a Band and a Field once the book and the form know t
   const was = form().version;
   widen(); widen();
   assert.equal(form().version, was + 1);
-  const put = (band: string, field: string) => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }] } }).code;
+  const put = (band: string, field: string, goal = "") => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }, { id: 103, value: goal }] } }).code;
   const at = () => one(40).custom_fields.filter((f: Any) => f.id > 100).map((f: Any) => [f.name, f.value]);
-  assert.deepEqual(at(), [["Band", null], ["Field", null]]);
-  assert.equal(put("band-1", "field-3"), 204);
-  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"]]);
+  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null]]);
+  assert.equal(put("band-1", "field-3", "G-2"), 204);
+  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"]]);
   const it = p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
-  assert.deepEqual([it.fields.band, it.fields.field, it.fields.run], ["band-1", "field-3", "1"]);
+  assert.deepEqual([it.fields.band, it.fields.field, it.fields.goal, it.fields.run], ["band-1", "field-3", "G-2", "1"]);
   assert.equal(put("", ""), 204);
-  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null]);
+  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null]);
 });

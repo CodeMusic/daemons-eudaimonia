@@ -40,7 +40,8 @@ type Issue = {
 };
 
 export type Ticket = { id: string; project: string; title: string; status: string; lane: string | null; order: number | null;
-                       updated: string; closed: string | null; /** E-119: where it waits with no lane, by the org's ids (routing.ts) */ band?: string | null; field?: string | null };
+                       updated: string; closed: string | null; /** E-119: where it waits with no lane, by the org's ids (routing.ts) */ band?: string | null; field?: string | null;
+                       /** T-880: the goal it serves, by id */ goal?: string | null };
 export type Detail = Ticket & { description: string; fields: { name: string; value: string }[];
                                 notes: { at: string; by: string; text: string }[] };
 export type LaneView = { lane: string; working: Ticket[]; next: Ticket[]; done: Ticket[]; open: number; last: string | null };
