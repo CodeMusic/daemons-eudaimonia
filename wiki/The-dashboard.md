@@ -20,6 +20,8 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
   - **Its modal**: AT WORK, NEXT (its ready tickets in order) and LATELY DONE.
 - **How big a ticket is** (T-894): on an open ticket's page an admin has an **Estimate** menu (1, 2, 3, 5, 8, 13 or 21). The
   daemons vote it at [GAMEPLAN](CEREMONIES#gameplan) before each cycle.
+- **Its pull request** (T-896): a ticket in Code Review links each one. **ONLY I MERGE IT**, beside the estimate, keeps it for
+  you whatever is approved, and **LET OTHERS MERGE IT** lets it go. Every one is on [READY TO MERGE](READY-TO-MERGE).
 - **How a ticket ends** (T-893): on an open ticket's page an admin has **End it**.
   - **DONE**: finished and merged. The ticket then has a **Testing** menu: Does not require testing, Testing in progress or
     Tested, blank until someone says. **RE-OPEN** is for one that testing found wrong: it asks what is wrong, puts the ticket

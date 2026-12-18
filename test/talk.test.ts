@@ -118,3 +118,16 @@ test("the parts of a consult's notes", () => {
   assert.deepEqual(brought("Consult: x\n\nWhere I am: E-94, a thing. Done so far: eudaimonia@5e8ef80 on lane/playground/E-94"), ["E-94", "eudaimonia@5e8ef80"]);
   assert.deepEqual(shown("I have not worked on this."), []);
 });
+
+test("T-896: a review handed on replaces the one asked, a new round or sign-off those before it, and a sign-off is a review", () => {
+  const ask = (to: string, more = "") => `**Requesting Feedback From: ${to}**\nCode review, please: DAEMONS@973a33ea.${more} Read it.\n\nChoices:\n- Approve\n- Changes needed`;
+  const sign = (to: string) => `**Requesting Feedback From: @lane-${to}**\nSign-off, please: DAEMONS@973a33ea.\n\nChoices:\n- Ready to merge\n- Not yet`;
+  const live = (...n: [string, string][]) => talk([ticket("T-9", n.map(([by, text], i) => [`2026-12-15T10:0${i}:00Z`, `lane:${by}`, text]))]).filter(isActive).map((x) => [x.to, x.kind]).sort();
+  const first: [string, string] = ["hub", ask("@lane-docs @lane-app")];
+  assert.deepEqual(live(first), [["app", "review"], ["docs", "review"]]);
+  assert.deepEqual(live(first, ["hub", ask("@lane-art", " In place of: app.")]), [["art", "review"], ["docs", "review"]]);
+  assert.deepEqual(live(first, ["hub", ask("@lane-story")]), [["story", "review"]]);
+  assert.deepEqual(live(["hub", sign("ops")]), [["ops", "review"]]);
+  assert.deepEqual(live(["hub", sign("ops")], ["ops", "Needs the user's approval before it is merged: money"]), [["ops", "review"]]);
+  assert.deepEqual(live(["hub", sign("ops")], ["hub", sign("game")]), [["game", "review"]]);
+});

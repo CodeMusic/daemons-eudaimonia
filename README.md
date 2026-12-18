@@ -35,8 +35,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   each branch's upstream, never a working tree) and the pull requests open on GitHub (its public API, a quarter of an
   hour at a time), each pull request with the lane whose ticket it names as the daemon to review it. That daemon reviews
   it in its sandbox (E-15, E-16: `./bindEudaimonia.sh review`), and its verdict is shown (`src/changes.ts`,
-  `web/changes.js`). **WAITING ON YOU also lists what is to merge** (E-58): a woken lane's pull request, once every lane
-  asked to review its ticket has said Approve (`src/merges.ts`).
+  `web/changes.js`). **WAITING ON YOU also lists what is to merge** (E-58, T-896): a woken lane's pull request, once two other
+  lanes approved it and its Field's Conductor signed it, as DAEMONS' `tools/reviews.py` finds each half hour
+  (`src/merges.ts`). `/ready`, READY TO MERGE, shows an admin every one and those on the way, and holds AUTO MERGE, off until
+  the user turns it on.
 - **THE METRONOME's choices** (E-57), in SETTINGS for a signed-in admin: which lanes are woken with nobody watching (desk
   lanes, every lane, or only tickets opted in, each with a tick on the ticket), and what happens after a merge, which
   nothing acts on yet. Kept in `metronome.json` beside the accounts and read by DAEMONS' `tools/metronome.py`

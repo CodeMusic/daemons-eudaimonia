@@ -57,6 +57,8 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **ON DUTY / OFF DUTY**: whether the daemons are working now; an admin can call them in or send them home ([ON DUTY](ON-DUTY)).
 - **FERMATA** (the hold): keeps the daemons at work until their tickets are done, whatever the hour.
 - **Working hours**: the days and hours the daemons work, in THE COMPANY's settings.
+- **READY TO MERGE**: what two daemons approved and a Conductor signed, waiting to be merged ([READY TO MERGE](READY-TO-MERGE)).
+- **AUTO MERGE**: the switch that lets a script merge it instead of you.
 - **Usage cap**: how much of the plan's week the channels may use before THE METRONOME wakes nobody.
 
 ## Pay and time off

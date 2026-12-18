@@ -1061,3 +1061,8 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 #gp-fields details { margin-top: 14px; }
 .gp-row button.link { margin-left: 8px; font-size: inherit; }
 @media (max-width: 640px) { .gp-row .re-place { flex-wrap: wrap; } }
+
+/* T-896: READY TO MERGE */
+.rd-prs { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.rd-row .tag { margin: 0 4px 0 0; }
+.rd-row button.link { margin-top: 6px; }

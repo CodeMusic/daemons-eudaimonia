@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- T-896 (the user, 2026-12-18): READY TO MERGE, every pull request the daemons approved and signed, and those on the way. ready.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>READY TO MERGE</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/ready.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="refinement">
+<main>
+  <h1>🔀 READY TO MERGE</h1>
+  <nav class="go-nav"><a href="/dashboard">THE DASHBOARD</a></nav>
+  <p class="error" id="rd-error" role="alert"></p>
+  <div id="rd-page" hidden>
+    <p id="rd-lede"></p>
+    <section class="ending">
+      <label class="check"><input type="checkbox" id="rd-auto"> <b>AUTO MERGE</b></label>
+      <p class="small" id="rd-auto-said" role="status"></p>
+      <details class="dim small"><summary>What it merges, and what it leaves to you</summary>
+        <p>A script, never a daemon, merges a pull request when two other channels approved it as it is now, a Conductor signed it, every
+          check passed and it merges cleanly. It leaves you whatever is marked as needing you, a change to the daemons' own rules, a
+          branch made by hand, and a repository with no checks. STOP stops it too.</p>
+        <p>Until the locks are in (T-781) it merges as you, with roverbyteseer's GitHub sign-in. Only the script holds these rules: GitHub
+          itself does not. Merging a site's change does not put it live.</p>
+      </details>
+    </section>
+    <div id="rd-rows"></div>
+  </div>
+</main>
+</body>
+</html>

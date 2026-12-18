@@ -19,7 +19,7 @@ export const PROJECTS = [
 export const MIRRORED = PROJECTS.map((p) => p.prefix) as readonly string[];
 export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"] as const;
 /** The fields a ticket's modal shows, in this order (tools/tickets.py's FIELD_NAMES, less its bookkeeping). */
-export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Branch", "Closed by", "Estimate", "Testing"];
+export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Pull request", "Needs approval", "Branch", "Closed by", "Estimate", "Testing"];
 export const TICKET_ID = /^[TCEB]-\d{1,5}$/;
 /** E-6, DRAFT: ARETE a lane earns for a ticket it finished, by the ticket's kind (Redmine's tracker), paid once per
  *  close and never taken back for a quiet day -- PRAXIS's rule (companion docs/PROJECTS.md 6) on Redmine's tickets until

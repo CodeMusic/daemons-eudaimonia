@@ -72,6 +72,18 @@ export class Marks {
     return v;
   }
 
+  /** T-896: only the user merges it, and why; "" lets it go, the channels' reasons with it. What it now says */
+  async approval(id: string, value: unknown, by: string): Promise<string[]> {
+    const v = String(value ?? "").replace(/\s+/g, " ").trim();
+    if (v && (v.length < 3 || v.length > 200)) throw new Refused("Why, in 3 to 200 letters.");
+    const { found } = await this.find(id, true), f = found.custom_fields?.find((x) => x.name === "Needs approval");
+    if (!f) throw new Refused("PRAXIS's tickets have no Needs approval field yet: its replica needs this site's version (T-896).", 503);
+    const was = (f.value ?? "").split("\n").filter(Boolean), now = v ? [...was, `the user: ${v}`] : [];
+    if (now.length !== was.length) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: now.join("\n") }],
+      notes: v ? `Needs the user's approval before it is merged: ${v}. Set by ${by}.` : `It no longer needs the user's approval. Set by ${by}.` } });
+    return now;
+  }
+
   async put(id: string, m: Mark, note: string): Promise<void> {
     const { project, found } = await this.find(id, true);
     const fields: { id: number; value: string }[] = [], issue: Record<string, unknown> = {};
