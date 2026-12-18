@@ -8,8 +8,8 @@ import { Docs } from "../src/docs.ts";
 import { Sheets, sheetsAnswer } from "../src/sheets.ts";
 import type { Viewer } from "../src/share.ts";
 
-const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], employers: [] });
-const daemon = (lane: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: ["WORLDS"], employers: ["manifold"] });
+const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], bands: [], employers: [] });
+const daemon = (lane: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: ["WORLDS"], bands: [], employers: ["manifold"] });
 const make = () => {
   let now = 1_000_000;
   const docs = new Docs(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }));

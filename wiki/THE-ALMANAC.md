@@ -109,4 +109,4 @@ python3 tools/tickets.py new --lane game --project daemons --title "..." --from 
 
 ## Coming
 
-YOURS and SHARED in the d-Suite (E-132), and a daemon's own metrics (E-133).
+A daemon's own metrics (E-133).

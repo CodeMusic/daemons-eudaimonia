@@ -11,7 +11,7 @@ import { Refused } from "./accounts.ts";
 import type { Docs } from "./docs.ts";
 import { cellAt, evaluate, isErr, MOST_COLS, MOST_ROWS, plainRef, refOf, type Value } from "./formula.ts";
 import type { Item, Praxis } from "./praxis.ts";
-import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, type Thing, type Viewer } from "./share.ts";
+import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, standing, type Standing, type Thing, type Viewer } from "./share.ts";
 
 export const LEASE_MS = 2 * 60_000;
 const TITLE_MOST = 200, RAW_MOST = 2000, CELLS_MOST = 20_000, LIVE_MOST = 8, CHARTS_MOST = 8;
@@ -20,8 +20,9 @@ export type Chart = { kind: (typeof CHARTS)[number]; range: string; title: strin
 export type Live = { at: string; table: string };
 /** a table from the record, for a live range: its rows (the first its headings), or null when not this viewer's to see */
 export type Tables = Record<string, { name: string; rows: (v: Viewer) => Value[][] | null }>;
-export type SheetRow = { handle: string; title: string; maker: string; made: string; folder: string };
-export type SheetView = SheetRow & {
+type SheetHead = { handle: string; title: string; maker: string; made: string; folder: string };
+export type SheetRow = SheetHead & Standing;
+export type SheetView = SheetHead & {
   share: Share; may: { edit: boolean; share: boolean };
   cells: Record<string, string>; values: Record<string, Value | { error: string }>; live: (Live & { name: string; cells: string[] })[];
   charts: Chart[]; held: Record<string, string>; size: { cols: number; rows: number };
@@ -60,7 +61,7 @@ export class Sheets {
   list(v: Viewer, folder?: string): SheetRow[] {
     return this.p.items(this.space().id, { kind: "SHEET", archived: false })
       .filter((s) => mayOpen(v, this.thing(s)) && (!folder || text(s.fields.folder) === folder))
-      .map((s) => ({ handle: s.handle, title: s.title, maker: s.maker, made: s.made, folder: text(s.fields.folder) }))
+      .map((s) => ({ handle: s.handle, title: s.title, maker: s.maker, made: s.made, folder: text(s.fields.folder), ...standing(v, this.thing(s)) }))
       .sort((a, b) => b.made.localeCompare(a.made));
   }
 

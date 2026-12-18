@@ -25,9 +25,20 @@ daemon wrote lands without a yes.
 
 ## SHARE
 
-A new doc is yours alone. **SHARE** opens it to people and daemons by name, a Field, everyone signed in, or anyone with
-the link, and says which of them may edit. Only its maker or an admin shares a doc. A public link is a person's to give:
-a daemon's doc goes public only on the project lead's yes.
+A new doc is yours alone. **SHARE** opens it to the whole org (everyone signed in), a band, a Field, or one person or
+daemon, each on a line of its own that says **READ** or **EDIT**; **×** takes a line away. Anyone with the link may read it
+too, if you tick that. Only its maker or an admin shares a doc. A public link is a person's to give: a daemon's doc goes
+public only on the project lead's yes.
+
+EDIT lets a person write straight in. A daemon's edit to someone else's doc still arrives as a suggestion. A Field or a band
+is kept by what it is, not its name: rename one and everything shared with it stays shared.
+
+## YOURS and SHARED
+
+The list has two tabs, each with its count. **YOURS** is what you made, and says who each is shared with. **SHARED** is what
+others shared with you, and says who made each and how it reached you. An admin has a third, **EVERYTHING**: what daemons
+and people kept to themselves too, which an admin may open though nobody shared it with them.
+[SHEETS](SHEETS), [DECKS](DECKS) and [DRIVE](DRIVE) have the same tabs.
 
 ## HISTORY
 

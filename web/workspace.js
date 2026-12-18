@@ -9,7 +9,7 @@ import { route as commons } from "./commons.js";
 
 // which page of the workspace the address names: HOME, DOCS, SHEETS, DECKS, THE COMMONS, DRIVE or CALENDAR
 async function route() {
-  const h = location.hash, page = h === "#docs" || h.startsWith("#doc=") ? "docs" : h === "#sheets" || h.startsWith("#sheet=") ? "sheets" : h === "#decks" || h.startsWith("#deck=") ? "decks" : h.startsWith("#commons") ? "commons" : h.startsWith("#drive") ? "drive" : h.startsWith("#calendar") ? "calendar" : "home";
+  const h = location.hash, page = /^#docs?(=|$)/.test(h) ? "docs" : /^#sheets?(=|$)/.test(h) ? "sheets" : /^#decks?(=|$)/.test(h) ? "decks" : h.startsWith("#commons") ? "commons" : h.startsWith("#drive") ? "drive" : h.startsWith("#calendar") ? "calendar" : "home";
   for (const [id, p] of [["ws-home", "home"], ["ws-docs", "docs"], ["ws-sheets", "sheets"], ["ws-decks", "decks"], ["ws-commons", "commons"], ["ws-drive", "drive"], ["ws-cal", "calendar"]]) $(id).hidden = p !== page;
   for (const a of $("ws-tabs").querySelectorAll("a")) a.classList.toggle("on", a.dataset.tab === page);
   await docs();
