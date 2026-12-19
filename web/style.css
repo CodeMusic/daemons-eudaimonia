@@ -622,7 +622,7 @@ a.chip:hover { border-color: var(--dim); }
 .frame .chips { position: relative; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
 .frame .chips a { pointer-events: auto; text-decoration: none; }
 .frame .panel.soon { opacity: .75; }
-.frame .chip.soon { opacity: 1; border-style: dashed; font-size: inherit; }
+.frame .chip.soon { opacity: 1; border: 1px dashed var(--line); font-size: 13px; }
 @media (max-width: 640px) { .frame > main { grid-template-columns: 1fr; grid-auto-rows: auto; align-content: start; } }
 
 /* HOME's circle, PRAXIS, where the four panels meet: each gives it a corner (orb.js draws what moves) */
@@ -1071,6 +1071,17 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 #gp-fields details { margin-top: 14px; }
 .gp-row button.link { margin-left: 8px; font-size: inherit; }
 @media (max-width: 640px) { .gp-row .re-place { flex-wrap: wrap; } }
+
+/* E-84: /ceremonies, every kind */
+.ceremonies .error:empty { display: none; }
+.ceremonies section h2 { margin: 28px 0 10px; font-size: 14px; letter-spacing: .08em; }
+.cer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.cer-grid .panel { min-height: 0; display: flex; flex-direction: column; }
+.cer-grid .panel.soon { border-style: dashed; }
+.cer-grid .panel p { margin: 0 0 12px; }
+.cer-grid .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: auto 0 0; }
+.cer-grid .chip.soon { border: 1px dashed var(--line); color: var(--dim); }
+.cer-grid .new-bubble { margin-left: 6px; }
 
 /* T-896: READY TO MERGE */
 .rd-prs { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }

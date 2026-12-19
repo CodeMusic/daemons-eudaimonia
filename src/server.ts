@@ -795,6 +795,7 @@ export function makeServer(o: Options): Server {
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
       if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
+      if (path === "/ceremonies") return file(res, join(o.web, "ceremonies.html"), "no-cache");   // E-84
       if (path === "/ready") return o.ready ? file(res, join(o.web, "ready.html"), "no-cache") : notFound(res);   // T-896
       if (path === "/gameplan") return o.gameplan ? file(res, join(o.web, "gameplan.html"), "no-cache") : notFound(res);   // T-894
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129

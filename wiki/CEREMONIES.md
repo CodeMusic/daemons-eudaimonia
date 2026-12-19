@@ -18,6 +18,11 @@ and **CEREMONIES**.
 | 🔍 REFINEMENT | Picking what goes into the next cycle, one for each band, on [its own page](#refinement) (admins only) |
 | ⛳️ GAMEPLAN | The next cycle's estimates, and what fits each Field, on [its own page](#gameplan) (admins only) |
 
+**Every kind is on one page**, `/ceremonies`, which HOME's CEREMONIES panel opens: grouped by when it is held, each with
+what it is for, a way to hold one on [PLAY](PLAY) where there is one, and its list. Two are not built yet and say
+**COMING SOON**: 🔋 **PowerUp++** (another set of eyes on a ticket before it is worked) and 🍄 **ExtraLife++** (learning from
+something that went wrong).
+
 Each opens a list, newest first: the cycle (*Revolution 1, Cycle 3* and its dates), its HEADING (FORWARD or HORIZON)
 with what it covered beneath, and when it was held. A row shows **NEW** until you open it. The marks are yours alone and
 follow you to any device.
