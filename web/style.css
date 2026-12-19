@@ -1131,3 +1131,17 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 @media (prefers-reduced-motion: reduce) { .mf-node.at-work .sprite, .mf-lights i.on { animation: none; } }
 /* a phone: the header wraps, so a page is as wide as its screen */
 @media (max-width: 640px) { .top, #who { flex-wrap: wrap; } #who { justify-content: flex-end; row-gap: 6px; } }
+
+/* E-133: the DAEMONS tab and a daemon's card */
+.al-side .tabs { flex-wrap: wrap; gap: 3px; } .al-side .tab { font-size: 11px; padding-inline: 2px; letter-spacing: 0; }
+.dc-field h3 { margin: 8px 0 4px; font-size: 12px; letter-spacing: .12em; }
+.dc-seats { display: grid; gap: 6px; }
+.dc-seat { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 10px; }
+.dc-head { display: flex; align-items: center; gap: 16px; } .dc-head h2, .dc-head p { margin: 2px 0; }
+.dc-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.dc-pace { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.dc-pace th, .dc-pace td { padding: 4px 10px 4px 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.dc-pace tbody th { font-size: 12px; letter-spacing: .1em; }
+.dc-pace small { display: block; font-size: 12px; font-weight: 400; letter-spacing: 0; }
+.dc-pace th:not(:first-child), .dc-pace td { width: 8.5em; white-space: nowrap; }
+@media (max-width: 560px) { .dc-pace th:not(:first-child), .dc-pace td { width: 4.5em; white-space: normal; } }
