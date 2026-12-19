@@ -99,6 +99,7 @@
 //
 // THE DASHBOARD (E-1), for anyone who reaches the site (the user, 2026-11-21, by multiple choice) -- read-only:
 //   GET  /api/lane/<lane>            one lane's page: a daemon employee's work, ARETE and history (E-6, redmine.ts)
+//   GET  /api/daemon[/<lane>]       E-133: the daemons by Field; one daemon\'s card, to an admin (daemon_card.ts)
 //   GET  /api/board                  the lanes at work, what waits on the user, each project's progress (redmine.ts)
 //   GET  /api/ticket/<T-n|C-n|E-n>   one ticket: its words, fields and last notes, for its modal
 //   GET  /api/talk                   E-31: the questions between lanes' agents and their answers, each lane's daemon
@@ -156,6 +157,7 @@
 // from a browser must come from a page of this site (its Origin is this Host), as JSON -- another site's page cannot
 // sign anyone in, out or anywhere else.
 import { ties } from "./waysteps.ts";   // T-897
+import { comms, letters, pace, serves, sharedBy } from "./daemon_card.ts";   // E-133
 import { pieces, seats } from "./form.ts";   // E-131
 import { askHub, relayed, STUDIO_CSP, STUDIO_FILES, throughRelay, type Hub } from "./downdrift.ts";   // C-507
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -500,11 +502,11 @@ export function makeServer(o: Options): Server {
   // E-135: REFINEMENT's lists: the backlog a ticket is in, or goes into once the picks do
   const LISTED = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Latent Backlog"];
   const backlogOf = (t: Challenge) => (t.closed ? null : t.planned ? (FRM_CYCLE.test(t.planned) ? "Cycle Backlog" : "Revolution Backlog") : LISTED.includes(t.status) ? t.status : null);
-  /** the list behind each tab, cycle, Quest and backlog: ?quest= ?campaign= ?on= (a cycle or Revolution) ?status= ?open=1 ?q= ?from= */
+  /** the list behind each tab, cycle, Quest and backlog: ?quest= ?campaign= ?lane= ?on= (a cycle or Revolution) ?status= ?open=1 ?q= ?from= */
   const challengeList = async (mine: boolean, q: URLSearchParams) => {
     const quests = new Map(o.goals!.quests().map((x) => [x.id, x.title])), words = (q.get("q") ?? "").trim().toLowerCase(), from = Math.max(0, Number(q.get("from")) || 0);
     const is = (k: string, f: (t: Challenge, v: string) => boolean) => { const v = q.get(k); return (t: Challenge) => !v || f(t, v); };
-    const tests = [is("id", (t, v) => t.id === v), is("quest", (t, v) => t.quest === v), is("campaign", (t, v) => t.goal === v), is("on", (t, v) => t.cycle === v || t.revolution === v || t.planned === v),
+    const tests = [is("id", (t, v) => t.id === v), is("quest", (t, v) => t.quest === v), is("campaign", (t, v) => t.goal === v), is("lane", (t, v) => t.lane === v), is("on", (t, v) => t.cycle === v || t.revolution === v || t.planned === v),
                    is("status", (t, v) => t.status === v), is("backlog", (t, v) => backlogOf(t) === v), is("open", (t) => !t.closed), (t: Challenge) => !words || `${t.id} ${t.title} ${t.lane ?? ""}`.toLowerCase().includes(words)];
     const all = (await challengesNow(mine)) ?? [];
     const backlogs = q.get("backlog") || q.get("backlogs") ? Object.fromEntries(LISTED.map((b) => [b, all.filter((t) => backlogOf(t) === b).length])) : undefined;
@@ -2365,6 +2367,26 @@ export function makeServer(o: Options): Server {
       const seat = (lane: string) => { const n = agents.get(lane), d = n == null ? null : o.avatars.daemon(n); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null, role: o.fields!.note(lane).role }; };
       return json(res, { id: it.id, title: it.title, why: it.why, pieces: pieces(its, org), bands: seats(org, conductorOf, seat),
                          navigator: head && { name: head.name, you: head.id === me.id, sprite: o.accounts.get(head.id)?.avatar ?? null } });
+    }
+    const card = /^\/api\/daemon(?:\/([a-z0-9-]{1,20}))?$/.exec(path);
+    if (card && o.goals && o.fields) {   // E-133: a daemon's card on THE ALMANAC, an admin's: D-Mail is in it
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, reads a daemon's card.", 403);
+      if (method !== "GET") return notFound(res);
+      const { org, conductorOf } = routeNow(), agents = o.accounts.agents(), lane = card[1];
+      const seat = (l: string) => { const n = agents.get(l), d = n == null ? null : o.avatars.daemon(n); return { lane: l, name: d?.name ?? l, sprite: d?.id ?? null, role: o.fields!.note(l).role }; };
+      if (!lane) return json(res, { bands: seats(org, conductorOf, seat) });
+      const f = org.fields.find((x) => x.lanes.includes(lane));
+      if (!f) throw new Refused("No daemon holds that channel.", 404);
+      const v = viewerOf(me), ask = async (what: string) => {
+        const r = o.fieldsUrl ? await askFields(o.fieldsUrl, "GET", what, `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE) ?? "")}`) : null;
+        try { return r?.status === 200 ? JSON.parse(String(r.data)) as unknown : null; } catch { return null; }
+      };
+      const [tickets, talks, mail] = await Promise.all([challengesNow(true), ask("/api/comms"), ask("/api/dmail")]);
+      return json(res, { ...seat(lane), field: f.name, band: org.bands.find((b) => b.id === f.band)?.name ?? null, conductor: conductorOf(f) === lane, counted: tickets !== null,
+        names: daemonNames(), serves: serves(lane, tickets ?? [], o.goals), pace: o.resonance ? pace(lane, (c) => o.resonance!.view(c)) : null,
+        assets: sharedBy(lane, { doc: o.docs?.list(v) ?? [], sheet: o.sheets?.list(v) ?? [], deck: o.decks?.list(v) ?? [],
+                                 file: (o.drive?.list(v, "EVERYTHING").files ?? []).map((x) => ({ ...x, title: x.name })) }),
+        comms: talks && comms(lane, talks), letters: mail && letters(lane, mail) });
     }
     if (path === "/api/challenges" && o.goals) {   // E-134: the Challenges on THE ALMANAC, read by anyone signed in, marked by an admin who is a person
       const mine = me.admin && me.kind === "person";

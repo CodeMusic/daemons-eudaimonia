@@ -5,12 +5,13 @@
 // each, here or in REFINEMENT, is counted on it. Every word DRAFT.
 import { $, api, day, el, plural } from "./ui.js";
 import { openForm } from "./form.js";   // E-131
+import { daemonCard } from "./daemon_card.js";   // E-133
 import { ELSEWHERE, ladderBox, putOn, whenSaid } from "./ladder.js";
 
 const TERM = { short: "SHORT TERM", medium: "MEDIUM TERM", long: "LONG TERM" };
 const SIZE = { large: ["LARGE", "more than a Revolution", "◆"], medium: ["MEDIUM", "about a Revolution", "●"], small: ["SMALL", "less than a Revolution", "▪"] };
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const TABS = ["campaigns", "quests", "challenges"];
+const TABS = ["campaigns", "quests", "challenges", "daemons"];
 const SHOWN = [["open=1", "Every open one"], ["status=Backlog", "Backlog"], ["status=Revolution Backlog", "Revolution Backlog"], ["status=Cycle Backlog", "Cycle Backlog"],
   ["status=Latent Backlog", "Latent Backlog"], ["status=Ready for Development", "Ready for Development"], ["status=In progress", "In progress"], ["status=Awaiting Feedback", "Awaiting Feedback"], ["status=Code Review", "Code Review"], ["status=Re-Open", "Re-Open"],
   ["status=Done", "Done"], ["status=Duplicate", "Duplicate"], ["status=Cancelled", "Cancelled"], ["status=Closed", "Closed (before Done)"]];
@@ -19,6 +20,8 @@ const PREFIX = { daemons: "T", companion: "C", eudaimonia: "E", embodied: "B" };
 let v = null, year = new Date().getFullYear(), tab = TABS.find((x) => `#${x}` === location.hash) ?? "campaigns";
 /** the Challenges the tab lists, and how far */
 let found = { total: 0, tickets: [] }, asked = 0;
+/** the bands, their Fields and who sits in each: an admin's tab */
+let org = [];
 /** what the dialog shows, drawn again after a change */
 let shown = null;
 
@@ -293,12 +296,28 @@ function challengePage(id) {
   return [head, ladderBox(id, load)];
 }
 
-/** open a Campaign's, a Quest's or a Challenge's own screen */
+/** E-133: the daemons by Field, each opening its card */
+function roster() {
+  return org.flatMap((b) => b.fields).map((f) => el("li", { class: "dc-field" }, el("h3", {}, `${f.icon ? `${f.icon} ` : ""}${f.name}`),
+    el("div", { class: "dc-seats" }, f.seats.map((s) => el("button", { class: "dc-seat", onclick: () => open("daemon", s.lane) }, face(s, 32),
+      el("span", {}, s.name, el("span", { class: "dim small" }, [s.name !== s.lane && s.lane, f.conductor === s.lane && "Conductor"].filter(Boolean).map((x) => ` ${x}`).join(" ·"))))), !f.seats.length && el("p", { class: "dim small" }, "No daemon here yet."))));
+}
+function daemonPage(lane) {
+  const box = el("div", {}, el("p", { class: "dim" }, "Reading it\u2026"));
+  api("GET", `/api/daemon/${encodeURIComponent(lane)}`).then((d) => daemonCard(d, { face, open: (id) => open("campaign", id), rows: challengeRows }))
+    .then((parts) => box.replaceChildren(...parts)).catch((e) => box.replaceChildren(el("p", { class: "error" }, e.message)));
+  return [box];
+}
+async function readRoster() {
+  try { ({ bands: org } = await api("GET", "/api/daemon")); if (tab === "daemons") drawSide(); } catch (e) { $("al-hint").textContent = e.message; }
+}
+
+/** open a Campaign's, a Quest's, a Challenge's or a daemon's own screen */
 function open(kind, id) { shown = { kind, id }; show(); }
 function show() {
   if (!shown) return;
   const { kind, id } = shown, g = kind === "campaign" && v.goals.find((x) => x.id === id), q = kind === "quest" && v.quests.find((x) => x.id === id);
-  const page = g ? campaignPage(g) : q ? questPage(q) : kind === "challenge" ? challengePage(id) : kind === "on" ? [el("h2", {}, shown.title), challengeRows(`on=${id}`)] : null;
+  const page = g ? campaignPage(g) : q ? questPage(q) : kind === "challenge" ? challengePage(id) : kind === "daemon" ? daemonPage(id) : kind === "on" ? [el("h2", {}, shown.title), challengeRows(`on=${id}`)] : null;
   if (!page) return $("al-goal").close();
   $("al-goal-body").replaceChildren(...page.filter(Boolean));
   if (!$("al-goal").open) $("al-goal").showModal();
@@ -321,29 +340,31 @@ function drawSide() {
   const hint = { campaigns: !open.length ? (v.mine ? "No Campaigns yet. Add the first with +, then give it the Quests you have." : "No Campaigns yet.")
       : `${open.length} of ${v.most} open, in your order.${v.mine ? " Drag one onto the year to set it." : ""}`,
     quests: `The PRAXIS projects, and smaller Quests.${v.mine ? " Drag one onto a Revolution." : ""}`,
-    challenges: `${plural(found.total, "Challenge")}.${v.mine ? " Drag one onto a cycle, or onto a Revolution's name for its backlog." : ""}` };
+    challenges: `${plural(found.total, "Challenge")}.${v.mine ? " Drag one onto a cycle, or onto a Revolution's name for its backlog." : ""}`,
+    daemons: "One at a time: the Campaigns it serves, its pace, and what it has shared. Only an admin sees this." };
   $("al-hint").textContent = hint[tab];
-  $("al-list").replaceChildren(...(tab === "campaigns" ? open.map((g, i) => card(g, i, open.length)) : tab === "quests" ? v.quests.filter((q) => !q.done).map(questCard) : found.tickets.map(challengeCard)));
+  $("al-list").replaceChildren(...(tab === "campaigns" ? open.map((g, i) => card(g, i, open.length)) : tab === "quests" ? v.quests.filter((q) => !q.done).map(questCard) : tab === "daemons" ? roster() : found.tickets.map(challengeCard)));
   $("al-more").hidden = tab !== "challenges" || found.tickets.length >= found.total;
   $("al-done").hidden = !done.length;
   $("al-done").querySelector("summary").textContent = `DONE (${done.length})`;
   $("al-done-list").replaceChildren(...done.map((g, i) => (tab === "quests" ? questCard(g) : card(g, i, 0))));
   const add = $("al-add");
-  add.hidden = !v.mine || tab === "challenges" || (tab === "campaigns" && open.length >= v.most);
+  add.hidden = !v.mine || tab === "challenges" || tab === "daemons" || (tab === "campaigns" && open.length >= v.most);
   add.title = tab === "quests" ? "A new Quest" : "A new Campaign Initiative"; add.setAttribute("aria-label", add.title);
 }
 
 function draw() {
   $("al-y").textContent = v.year;
   $("al-room").textContent = `${plural(v.machines, "machine")} connected · ${plural(v.channels, "channel")} · a Revolution holds ${v.room.fits} cycles of work, ${v.room.most} at most. A large Campaign takes 3 in each Revolution of its Harvest, a medium one 3, a small one 1.`;
-  $("al-refine").hidden = !v.mine;
+  $("al-refine").hidden = $("al-daemons").hidden = !v.mine;
+  if (tab === "daemons" && !v.mine) tab = "campaigns";
   drawSide();
   drawWindow();
   if ($("al-goal").open) show();
 }
 
 async function load() {
-  try { v = await api("GET", `/api/goals?year=${year}`); $("al-page").hidden = false; draw(); if (tab === "challenges") await findChallenges(); }
+  try { v = await api("GET", `/api/goals?year=${year}`); $("al-page").hidden = false; draw(); if (tab === "challenges") await findChallenges(); if (tab === "daemons") await readRoster(); }
   catch (e) { if (e.status === 401) location.href = "/"; else $("al-error").textContent = e.message; }
 }
 
@@ -360,6 +381,7 @@ $("al-tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tab]"); if (!b) return;
   tab = b.dataset.tab; history.replaceState(null, "", `#${tab}`); drawSide();
   if (tab === "challenges") findChallenges();
+  if (tab === "daemons") readRoster();
 });
 $("al-add").addEventListener("click", () => {
   if (tab === "campaigns") return $("al-new").showModal();
