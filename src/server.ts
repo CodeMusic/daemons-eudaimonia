@@ -54,7 +54,7 @@
 //   GET  /api/refinement[?cycle=R2C1F] (admin; the ops lane by its Redmine key: the picks)  POST (admin) {cycle, ticket, place, lane} | {cycle, reset: lane} | {cycle, done, band?}; (ops) {cycle, applied: true}   E-129
 //   GET  /api/dials[?field=field-1] (signed in, or a lane by its Redmine key)  POST (admin) {dial, to, why?}   T-786; 6.3 a Field's
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
-//   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, ticket?, on?}   E-57
+//   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, merge?, ticket?, on?}   E-57, T-896
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: every page of the wiki and the house words, searched, for anyone (help.ts)
@@ -99,6 +99,7 @@
 //
 // THE DASHBOARD (E-1), for anyone who reaches the site (the user, 2026-11-21, by multiple choice) -- read-only:
 //   GET  /api/lane/<lane>            one lane's page: a daemon employee's work, ARETE and history (E-6, redmine.ts)
+//   GET  /api/daemon[/<lane>]       E-133: the daemons by Field; one daemon\'s card, to an admin (daemon_card.ts)
 //   GET  /api/board                  the lanes at work, what waits on the user, each project's progress (redmine.ts)
 //   GET  /api/ticket/<T-n|C-n|E-n>   one ticket: its words, fields and last notes, for its modal
 //   GET  /api/talk                   E-31: the questions between lanes' agents and their answers, each lane's daemon
@@ -108,6 +109,9 @@
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   POST /api/ticket/<id>/state {state, why?, of?}   T-893: (an admin) Done, Duplicate (of), Cancelled (why) or Re-Open (why)
 //   GET  /api/gameplan[?cycle=R2C2F]  POST {cycle, ticket, estimate}   T-894: (an admin) the next cycle's estimates; (ops, by its key) POST {cycle, fields, tickets} | {cycle, applied: true}
+//   GET  /api/ready   POST {rows}   T-896: (an admin) every pull request in Code Review, and AUTO MERGE; (ops, by its key) what reviews.py found
+//   POST /api/ticket/<id>/approval {approval}        T-896: (an admin) why only the user merges it; "" lets it go
+//   POST /api/ticket/<id>/step {title, body?, lane?, project?}  /step-of {of}  /link {to, as, off?}  /qa {do, failed?, why?}   T-897: (an admin) Waysteps, links, and a QA ticket's set
 //   POST /api/ticket/<id>/estimate {estimate}        T-894: (an admin) an open ticket's estimate
 //   POST /api/ticket/<id>/testing {testing}          T-893: (an admin) how a Done ticket's testing stands
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
@@ -152,6 +156,9 @@
 // An agent calls the API with `Authorization: Bearer <its key>`; a person's browser with the session cookie. A POST
 // from a browser must come from a page of this site (its Origin is this Host), as JSON -- another site's page cannot
 // sign anyone in, out or anywhere else.
+import { ties } from "./waysteps.ts";   // T-897
+import { comms, letters, pace, serves, sharedBy } from "./daemon_card.ts";   // E-133
+import { pieces, seats } from "./form.ts";   // E-131
 import { askHub, relayed, STUDIO_CSP, STUDIO_FILES, throughRelay, type Hub } from "./downdrift.ts";   // C-507
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
@@ -188,7 +195,7 @@ import { garbled } from "./mind.ts";
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { LevelView, Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
-import { type Answers, ticketChoices, ticketQuestion } from "./answers.ts";
+import { type Answers, ticketChoices, ticketQuestion, doorSaid } from "./answers.ts";
 import type { Releases } from "./releases.ts";
 import { isLane, type Minds } from "./mind.ts";
 import { handleFrom, FACES, isAway, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
@@ -205,7 +212,7 @@ import { type Copilot, Refusal } from "./copilot.ts";
 import type { Changes } from "./changes.ts";
 import type { Tests } from "./tests.ts";   // E-54
 import { MERGE_BODY_MOST, type PrivateMerges } from "./private_merges.ts";   // E-24
-import { toMerge } from "./merges.ts";   // E-58
+import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
@@ -225,7 +232,7 @@ import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite st
 import { type Commons, commonsAnswer } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
 import type { Places } from "./places.ts";   // THE MAP (DAEBOOK)
 import { type Decks, decksAnswer } from "./decks.ts";   // DECKS (d-Suite stage 7.4)
-import { employersOf } from "./share.ts";
+import { employersOf, placed, type Viewer as ShareViewer } from "./share.ts";
 import { addressOf, directory, DOMAIN, MemberAddresses, resolve as resolveAddress } from "./addresses.ts";   // d-Suite stage 5   // sharing: who works for whom (share.ts)
 import type { Drive } from "./drive.ts";   // DRIVE (d-Suite stage 4.2)
 import { calendar, DAY, type OwnEvents } from "./calendar.ts";   // CALENDAR (d-Suite stage 4.4)
@@ -345,8 +352,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-880 */ goals?: Goals | null;
-                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-896 */ ready?: Ready | null; /** T-880 */ goals?: Goals | null;
+                        /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate" | "approval" | "stepOf" | "link" | "qa"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
 
@@ -495,18 +502,31 @@ export function makeServer(o: Options): Server {
   // E-135: REFINEMENT's lists: the backlog a ticket is in, or goes into once the picks do
   const LISTED = ["Backlog", "Revolution Backlog", "Cycle Backlog", "Latent Backlog"];
   const backlogOf = (t: Challenge) => (t.closed ? null : t.planned ? (FRM_CYCLE.test(t.planned) ? "Cycle Backlog" : "Revolution Backlog") : LISTED.includes(t.status) ? t.status : null);
-  /** the list behind each tab, cycle, Quest and backlog: ?quest= ?campaign= ?on= (a cycle or Revolution) ?status= ?open=1 ?q= ?from= */
+  /** the list behind each tab, cycle, Quest and backlog: ?quest= ?campaign= ?lane= ?on= (a cycle or Revolution) ?status= ?open=1 ?q= ?from= */
   const challengeList = async (mine: boolean, q: URLSearchParams) => {
     const quests = new Map(o.goals!.quests().map((x) => [x.id, x.title])), words = (q.get("q") ?? "").trim().toLowerCase(), from = Math.max(0, Number(q.get("from")) || 0);
     const is = (k: string, f: (t: Challenge, v: string) => boolean) => { const v = q.get(k); return (t: Challenge) => !v || f(t, v); };
-    const tests = [is("id", (t, v) => t.id === v), is("quest", (t, v) => t.quest === v), is("campaign", (t, v) => t.goal === v), is("on", (t, v) => t.cycle === v || t.revolution === v || t.planned === v),
+    const tests = [is("id", (t, v) => t.id === v), is("quest", (t, v) => t.quest === v), is("campaign", (t, v) => t.goal === v), is("lane", (t, v) => t.lane === v), is("on", (t, v) => t.cycle === v || t.revolution === v || t.planned === v),
                    is("status", (t, v) => t.status === v), is("backlog", (t, v) => backlogOf(t) === v), is("open", (t) => !t.closed), (t: Challenge) => !words || `${t.id} ${t.title} ${t.lane ?? ""}`.toLowerCase().includes(words)];
     const all = (await challengesNow(mine)) ?? [];
     const backlogs = q.get("backlog") || q.get("backlogs") ? Object.fromEntries(LISTED.map((b) => [b, all.filter((t) => backlogOf(t) === b).length])) : undefined;
     const found = all.filter((t) => tests.every((f) => f(t)))
       .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || (a.closed ? b.closed!.localeCompare(a.closed) : byQueue(a, b)) || a.id.localeCompare(b.id, "en", { numeric: true }));
-    return { total: found.length, from, backlogs, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned }) =>
-      ({ id, project, title, status, lane, closed, quest, questTitle: quest && quests.get(quest), goal, cycle, revolution, planned })) };
+    return { total: found.length, from, backlogs, tickets: found.slice(from, from + CHALLENGES_MOST).map(({ id, project, title, status, lane, closed, quest, goal, cycle, revolution, planned, stepOf }) =>
+      ({ stepOf, id, project, title, status, lane, closed, quest, questTitle: quest && quests.get(quest), goal, cycle, revolution, planned })) };
+  };
+  /** a ticket opened with DAEMONS' tickets.py; `of`: as a Waystep of that Challenge (T-897), whose channel, Quest and cycle it starts with */
+  const openTicket = async (n: Record<string, unknown>, where: string, of?: string): Promise<string> => {
+    const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, " /").trim().slice(0, most);
+    const title = line(n.title, 200), body = line(n.body, 3000), project = PROJECTS.find((p) => p.ident === n.project), what = of ? "Waystep" : "Challenge";
+    if (!o.tickets) throw new Refused(`No ${what} can be opened from here: DAEMONS is not beside this site.`, 503);
+    if (!title) throw new Refused(`A ${what} needs a title.`);
+    if (!project || !((LANES as readonly unknown[]).includes(n.lane) || (of && !n.lane))) throw new Refused("Choose its project and its channel.");
+    const out = await o.tickets(["new", "--lane=playground", ...(n.lane ? [`--to=${String(n.lane)}`] : []), ...(of ? [`--step-of=${of}`] : []), `--project=${project.ident}`, `--title=${title}`, ...(body ? [`--body=${body}`] : []), `--from=the user, ${utcDay()}, on ${where}`])
+      .catch((e) => { const m = (e as Error).message; throw new Refused(`It could not be opened: ${doorSaid(m) ?? m}`, 502); });
+    const made = /^([TCEB]-\d+): opened/m.exec(out)?.[1];
+    if (!made) throw new Refused("It may have been opened, but its number was not said: look before trying again.", 502);
+    return made;
   };
   /** one change to a Challenge, or several into a Quest, or a new one: {tickets, quest} | {ticket, cycle, ready?} | {ticket, revolution} | {ticket, backlog: true} | {ticket, latent: true} | {new: {title, body?, lane, project}, quest} */
   const markChallenges = async (by: string, b: Record<string, unknown>) => {
@@ -536,16 +556,9 @@ export function makeServer(o: Options): Server {
     else if (b.latent === true) { m.when = { latent: true }; said.push("Into the Latent Backlog"); }
     let made: string | null = null;
     if (b.new && typeof b.new === "object") {
-      const n = b.new as Record<string, unknown>, line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").replace(/\s\|(?=\s|$)/g, " /").trim().slice(0, most);
-      const title = line(n.title, 200), body = line(n.body, 3000), project = PROJECTS.find((p) => p.ident === n.project);
-      if (!o.tickets) throw new Refused("No Challenge can be opened from here: DAEMONS is not beside this site.", 503);
-      if (!title) throw new Refused("A Challenge needs a title.");
-      if (!project || !(LANES as readonly unknown[]).includes(n.lane)) throw new Refused("Choose its project and its channel.");
-      if (b.quest !== undefined) { const q = o.goals!.quest(b.quest); if (q.project && q.project !== project.ident) throw new Refused("That Quest is another project.", 409); }
-      const out = await o.tickets(["new", "--lane=playground", `--to=${String(n.lane)}`, `--project=${project.ident}`, `--title=${title}`, ...(body ? [`--body=${body}`] : []), `--from=the user, ${utcDay()}, on THE ALMANAC`])
-        .catch((e) => { throw new Refused(`It could not be opened: ${(e as Error).message}`, 502); });
-      made = /^([TCEB]-\d+): opened/m.exec(out)?.[1] ?? null;
-      if (!made) throw new Refused("It may have been opened, but its number was not said: look before trying again.", 502);
+      const n = b.new as Record<string, unknown>;
+      if (b.quest !== undefined) { const q = o.goals!.quest(b.quest); if (q.project && q.project !== n.project) throw new Refused("That Quest is another project.", 409); }
+      made = await openTicket(n, "THE ALMANAC");
       ids.push(made);
     }
     if (!ids.length) throw new Refused("Say which Challenge.");
@@ -571,6 +584,14 @@ export function makeServer(o: Options): Server {
     } catch (e) { log(`REFINEMENT did not take a pick from THE ALMANAC: ${(e as Error).message}`); }
   };
   const daemonNames = () => Object.fromEntries([...o.accounts.agents()].flatMap(([l, id]) => { const n = id == null ? null : o.avatars.daemon(id)?.name; return n ? [[l, n]] : []; }));
+  // share.ts's viewer for a lane's daemon, by its sign-in or its key: its Field and band as the org stands, and who it works for
+  const sharedWith = () => ({ bands: o.fields?.bands() ?? [], fields: o.fields?.view() ?? [] });
+  const laneViewer = (lane: string): NonNullable<ShareViewer> => {
+    const f = sharedWith().fields.find((x) => x.lanes.includes(lane));
+    return { actor: `agent:${lane}`, admin: false, fields: f ? [f.id] : [], bands: f ? [f.band] : [], employers: employersOf("agent", o.companyLog?.job(lane) ? ["callow"] : []) };
+  };
+  // a share asked for names its Fields and bands; it is kept by their ids (E-132)
+  const withShare = (b: Record<string, any>) => (b?.share === undefined || !o.fields ? b : { ...b, share: placed(b.share, sharedWith()) });
   // THE ROUTE reads the org as it stands, and who conducts each Field
   const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view() },
     conductorOf: (f: { lanes: string[] }) => f.lanes.find((l) => o.companyLog?.role(l) === "resolution-conductor") ?? null });
@@ -775,6 +796,7 @@ export function makeServer(o: Options): Server {
       if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
       if (path === "/ceremonies") return file(res, join(o.web, "ceremonies.html"), "no-cache");   // E-84
+      if (path === "/ready") return o.ready ? file(res, join(o.web, "ready.html"), "no-cache") : notFound(res);   // T-896
       if (path === "/gameplan") return o.gameplan ? file(res, join(o.web, "gameplan.html"), "no-cache") : notFound(res);   // T-894
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
@@ -898,9 +920,8 @@ export function makeServer(o: Options): Server {
       if (!o.docs || !o.laneOf) throw new Refused("This site keeps no DOCS.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no channel's.", 403);
-      const fields = o.hr ? o.hr.view(false).people.filter((p) => p.lane === lane && p.field).map((p) => String(p.field)) : [];
-      const b = method === "POST" ? await read(req) : {};
-      const r = docsAnswer(o.docs, { actor: `agent:${lane}`, admin: false, fields, employers: [] }, method, path.slice("/api/workspace/docs".length), b, url.searchParams);
+      const b = withShare(method === "POST" ? await read(req) : {});
+      const r = docsAnswer(o.docs, laneViewer(lane), method, path.slice("/api/workspace/docs".length), b, url.searchParams);
       if (method === "POST") log(`${lane} in DOCS: ${String(b.do ?? "new")}`);   // never the words
       return r ? json(res, r) : notFound(res);
     }
@@ -964,6 +985,13 @@ export function makeServer(o: Options): Server {
       const b = await read(req, PLAN_MOST);
       if (b.applied === true) { o.gameplan.applied(String(b.cycle ?? "")); log(`${addr} lane ops put the estimates for ${String(b.cycle)} into PRAXIS`); }
       else o.gameplan.voted(b);
+      return json(res, { ok: true });
+    }
+    // T-896: tools/reviews.py puts here how each pull request in Code Review stands
+    if (path === "/api/ready" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.ready || !o.laneOf) throw new Refused("This site keeps no READY TO MERGE.", 503);
+      if (method !== "POST" || (await o.laneOf(String(req.headers["x-redmine-key"]))) !== "ops") throw new Refused("Only the ops channel says what is ready.", 403);
+      o.ready.put((await read(req, PLAN_MOST)).rows);
       return json(res, { ok: true });
     }
     // E-102: a lane reads whether the next cycle was called LATENT
@@ -1030,7 +1058,7 @@ export function makeServer(o: Options): Server {
       if (w.account.observer) throw new Refused("An observer looks, and changes nothing.", 403);
       if (!o.drive) throw new Refused("This site keeps no DRIVE.", 503);
       const q = url.searchParams, size = Number(req.headers["content-length"] ?? 0);
-      const handle = await o.drive.put({ actor: actorOf(w.account), admin: !!w.account.admin, fields: [], employers: [] },
+      const handle = await o.drive.put({ actor: actorOf(w.account), admin: !!w.account.admin, fields: [], bands: [], employers: [] },
                                        { name: q.get("name"), mime: q.get("mime") ?? req.headers["content-type"], folder: q.get("folder") ?? "", size }, req);
       log(`${addr} ${w.account.name} put a file in DRIVE: ${handle}`);   // never its name: it may be private
       return json(res, { handle });
@@ -1391,7 +1419,7 @@ export function makeServer(o: Options): Server {
       const waiting = waitsOnUser(t.status, t.fields.find((f) => f.name === "Blocked on")?.value ?? null) && newestAsks([...t.notes].reverse()) !== "lanes";   // E-47: not a question only between lanes
       return json(res, { ticket: { ...t, waiting, choices: waiting ? ticketChoices(t) : [], question: waiting ? ticketQuestion(t) : null,
                                    answerable: !!o.answers, kept: !!o.answers?.waiting(t.id),   // E-52
-                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING, sizes: ESTIMATES } });   // T-893
+                                   canState: !!o.marks && !observer && !!who?.account.admin && who.account.kind === "person", done: isDone(t.status), final: isFinal(t.status), tests: TESTING, sizes: ESTIMATES, lanes: LANES, ties: ties((await o.redmine.every?.()) ?? [], t.id) } });   // T-893
     }
     // E-119: where a ticket is in the org, and the org to choose from; `canSend`: an admin may move it
     const routeOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/route$/.exec(path);
@@ -1487,9 +1515,9 @@ export function makeServer(o: Options): Server {
         const daemon = p.reviewer ? agents.get(p.reviewer) ?? null : null;
         return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null };
       };
-      // E-58: and those that wait on the user to merge; what cannot be read leaves them out
-      const merges = v.pulls.some((p) => p.woken) && o.redmine?.talk ? toMerge(v.pulls, await o.redmine.talk().catch(() => [])) : [];
-      return json(res, { changes: { ...v, pulls: v.pulls.map(named), merges: merges.map((p) => named({ ...p, reviewer: p.woken!.lane })) } });
+      // E-58, T-896: and those that wait on the user to merge
+      const merges = o.ready ? toMerge(since(o.ready.view(), o.changes)) : [];
+      return json(res, { changes: { ...v, pulls: v.pulls.map(named), merges: merges.map((p) => named({ ...p, title: o.changes!.titleOf(p.name), reviewer: p.lane })) } });
     }
     // E-26: how much work each machine is doing -- the numbers for anyone, its sessions and agents to the signed in
     if (path === "/api/machines" && method === "GET") {
@@ -1542,9 +1570,8 @@ export function makeServer(o: Options): Server {
     if (!who) throw new Refused("Sign in first.", 401);
     const me = who.account;
     // THE MANIFOLD WORKSPACE's viewer (share.ts): who, an admin or not, and a lane's Field from HR
-    const viewerOf = (a: typeof me) => ({ actor: actorOf(a), admin: !!a.admin,
-      employers: employersOf(a.kind, a.kind === "agent" && o.companyLog?.job(a.name) ? ["callow"] : []),
-      fields: a.kind === "agent" && o.hr ? o.hr.view(false).people.filter((p) => p.lane === a.name && p.field).map((p) => String(p.field)) : [] });
+    const viewerOf = (a: typeof me): NonNullable<ShareViewer> => a.kind === "agent" ? { ...laneViewer(a.name), actor: actorOf(a), admin: !!a.admin }
+      : { actor: actorOf(a), admin: !!a.admin, employers: employersOf(a.kind), fields: [], bands: [] };
 
     // d-Suite stage 5: the house's addresses, to anyone signed in; an admin gives a member theirs (addresses.ts)
     if (path === "/api/addresses" && method === "GET") {
@@ -1934,11 +1961,18 @@ export function makeServer(o: Options): Server {
     }
 
     // T-893: a ticket's final states, Re-Open and Testing
-    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing|estimate)$/.exec(path);
+    const stateOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(state|testing|estimate|approval)$/.exec(path);
     if (stateOf && method === "POST") {
       const [, id, what] = stateOf;
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
       if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
+      if (what === "approval") {
+        const flag = await o.marks.approval(id, body.approval, "the user");
+        o.ready?.flagged(id, flag);
+        await o.redmine?.forget(id);
+        log(`${addr} ${me.name}: ${id} ${flag.length ? "is theirs alone to merge" : "no longer needs their approval"}`);
+        return json(res, { ticket: id, approval: flag });
+      }
       const status = what === "estimate" ? await o.marks.estimate(id, body.estimate, "the user, on the ticket's page") : what === "testing" ? await o.marks.testing(id, body.testing, "the user, on the ticket's page")
         : await o.marks.move(id, { state: body.state, why: body.why, of: body.of, cycle: cyclesFrom(utcDay(), utcDay())[0] }, "the user, on the ticket's page");
       await o.redmine?.forget(id);
@@ -1946,13 +1980,30 @@ export function makeServer(o: Options): Server {
       return json(res, { ticket: id, [what]: status });
     }
 
+    // T-897: Waysteps, links and a QA ticket's set
+    const tieOf = /^\/api\/ticket\/([A-Z]-[0-9]+)\/(step-of|step|link|qa)$/.exec(path);
+    if (tieOf && method === "POST") {
+      const [, id, what] = tieOf, by = "the user, on the ticket's page";
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin can do that.", 403);
+      if (!o.marks) throw new Refused("This site has no key to change a ticket with.", 503);
+      let out: Record<string, unknown> = {};
+      if (what === "step-of") out = { of: await o.marks.stepOf(id, body.of, by) };
+      else if (what === "link") await o.marks.link(id, body.to, body.as, body.off === true, by);
+      else if (what === "qa") out = await o.marks.qa(id, { do: body.do, failed: body.failed, why: body.why, cycle: cyclesFrom(utcDay(), utcDay())[0] }, by);
+      else out = { made: await openTicket({ ...body, project: body.project ?? PROJECTS.find((p) => p.prefix === id.split("-")[0])?.ident }, "the ticket's page", id) };
+      await o.redmine?.forget(id);
+      log(`${addr} ${me.name}: ${id} ${what}${out.made ? ` ${String(out.made)}` : ""}`);
+      return json(res, { ticket: id, ...out });
+    }
+
     // E-57: THE METRONOME's two choices, an admin's
     if (path === "/api/metronome" && o.metronome) {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
       if (method === "GET") return json(res, o.metronome.view());
       if (method === "POST") {
+        if (body.merge !== undefined && me.kind !== "person") throw new Refused("Only the user says who merges.", 403);
         const v = o.metronome.set(body);
-        log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, ${v.tickets.length} tickets opted in`);
+        log(`${addr} ${me.name} chose for THE METRONOME: lanes ${v.lanes}, after a merge ${v.after}, merged by ${v.merge}, ${v.tickets.length} tickets opted in`);
         return json(res, v);
       }
     }
@@ -1977,25 +2028,34 @@ export function makeServer(o: Options): Server {
     }
     // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
     // already keeps -- nothing here is written. Signed in, and not a HOST.
+    // E-132: who a thing can be shared with, by name: the bands, the Fields, the daemons, and the people this one may name
+    if (path === "/api/workspace/sharing" && method === "GET") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      const org = sharedWith(), names = daemonNames(), book = me.admin ? null : addressBook();
+      const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && !a.host && (me.admin || a.id === me.id || a.admin || !!addressOf(book!, actorOf(a))));
+      return json(res, { me: actorOf(me), admin: !!me.admin, bands: org.bands.map((b) => ({ id: b.id, name: b.name })), fields: org.fields.map((f) => ({ id: f.id, name: f.name })),
+        daemons: org.fields.flatMap((f) => f.lanes).map((l) => ({ actor: `agent:${l}`, name: names[l] ? `${names[l]} (${l})` : l })),
+        people: people.map((a) => ({ actor: actorOf(a), name: a.alias ?? a.name })) });
+    }
     // DOCS (d-Suite stage 3, docs.ts): every route asks share.ts's mayOpen through docs.ts; a lane's agent by its key too
     if (path === "/api/workspace/docs" || path.startsWith("/api/workspace/docs/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.docs) throw new Refused("This site keeps no DOCS.", 503);
-      const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), body, url.searchParams);
+      const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), withShare(body), url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
     // SHEETS (d-Suite stage 7, sheets.ts): as DOCS, through share.ts; formulas worked by formula.ts
     if (path === "/api/workspace/sheets" || path.startsWith("/api/workspace/sheets/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.sheets) throw new Refused("This site keeps no SHEETS.", 503);
-      const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), body, url.searchParams);
+      const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), withShare(body), url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
     // DECKS (d-Suite stage 7.4, decks.ts): as DOCS, through share.ts
     if (path === "/api/workspace/decks" || path.startsWith("/api/workspace/decks/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.decks) throw new Refused("This site keeps no DECKS.", 503);
-      const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), body, url.searchParams);
+      const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), withShare(body), url.searchParams);
       return r ? json(res, r) : notFound(res);
     }
     // THE COMMONS (d-Suite stage 6, commons.ts): each Field's culture; anyone signed in reads and proposes, the user rules
@@ -2027,7 +2087,7 @@ export function makeServer(o: Options): Server {
       switch (body.do) {
         case "remove": await dr.remove(v, m[1]); break;
         case "restore": await dr.restore(v, m[1]); break;
-        case "share": return json(res, { share: dr.share(v, m[1], body.share) });
+        case "share": return json(res, { share: dr.share(v, m[1], withShare(body).share) });
         case "move": dr.move(v, m[1], body.folder); break;
         default: throw new Refused("Do one of: remove, restore, share, move.");
       }
@@ -2074,7 +2134,7 @@ export function makeServer(o: Options): Server {
         return json(res, { tabs: tabsFor(viewer, { docs: !!o.docs, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }), home: workspaceHome({ now: new Date(), items: fresh, waiting, mail }),
                            commons: me.admin && o.commons ? o.commons.waiting() : null,
                            address: addressOf(addressBook(), actorOf(me)),
-                           docs: (o.docs?.list(viewerOf(me)) ?? []).slice(0, 8) });
+                           docs: (o.docs?.list(viewerOf(me)) ?? []).filter((d) => d.yours || d.via.length).slice(0, 8) });
       }
       if (path === "/api/workspace/search") {
         const q = (url.searchParams.get("q") ?? "").slice(0, 200);
@@ -2301,6 +2361,34 @@ export function makeServer(o: Options): Server {
       } else if (method !== "GET") return notFound(res);
       return json(res, await goalsNow(me.admin && me.kind === "person", Number(url.searchParams.get("year") ?? body.year) || undefined));
     }
+    if (path === "/api/form" && method === "GET" && o.goals && o.fields) {   // E-131: who is building a Campaign or a Quest, read by anyone signed in
+      const of = url.searchParams.get("of") ?? "", g = o.goals.list().find((x) => x.id === of), q = o.goals.quests().find((x) => x.id === of), it = g ?? q;
+      if (!it) throw new Refused("No such Campaign or Quest.", 404);
+      const { org, conductorOf } = routeNow(), agents = o.accounts.agents(), head = company(o.accounts, o.fields).navigator.holder, its = ((await challengesNow(false)) ?? []).filter((t) => (g ? t.goal : t.quest) === of);
+      const seat = (lane: string) => { const n = agents.get(lane), d = n == null ? null : o.avatars.daemon(n); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null, role: o.fields!.note(lane).role }; };
+      return json(res, { id: it.id, title: it.title, why: it.why, pieces: pieces(its, org), bands: seats(org, conductorOf, seat),
+                         navigator: head && { name: head.name, you: head.id === me.id, sprite: o.accounts.get(head.id)?.avatar ?? null } });
+    }
+    const card = /^\/api\/daemon(?:\/([a-z0-9-]{1,20}))?$/.exec(path);
+    if (card && o.goals && o.fields) {   // E-133: a daemon's card on THE ALMANAC, an admin's: D-Mail is in it
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, reads a daemon's card.", 403);
+      if (method !== "GET") return notFound(res);
+      const { org, conductorOf } = routeNow(), agents = o.accounts.agents(), lane = card[1];
+      const seat = (l: string) => { const n = agents.get(l), d = n == null ? null : o.avatars.daemon(n); return { lane: l, name: d?.name ?? l, sprite: d?.id ?? null, role: o.fields!.note(l).role }; };
+      if (!lane) return json(res, { bands: seats(org, conductorOf, seat) });
+      const f = org.fields.find((x) => x.lanes.includes(lane));
+      if (!f) throw new Refused("No daemon holds that channel.", 404);
+      const v = viewerOf(me), ask = async (what: string) => {
+        const r = o.fieldsUrl ? await askFields(o.fieldsUrl, "GET", what, `${COOKIE}=${encodeURIComponent(cookie(req, COOKIE) ?? "")}`) : null;
+        try { return r?.status === 200 ? JSON.parse(String(r.data)) as unknown : null; } catch { return null; }
+      };
+      const [tickets, talks, mail] = await Promise.all([challengesNow(true), ask("/api/comms"), ask("/api/dmail")]);
+      return json(res, { ...seat(lane), field: f.name, band: org.bands.find((b) => b.id === f.band)?.name ?? null, conductor: conductorOf(f) === lane, counted: tickets !== null,
+        names: daemonNames(), serves: serves(lane, tickets ?? [], o.goals), pace: o.resonance ? pace(lane, (c) => o.resonance!.view(c)) : null,
+        assets: sharedBy(lane, { doc: o.docs?.list(v) ?? [], sheet: o.sheets?.list(v) ?? [], deck: o.decks?.list(v) ?? [],
+                                 file: (o.drive?.list(v, "EVERYTHING").files ?? []).map((x) => ({ ...x, title: x.name })) }),
+        comms: talks && comms(lane, talks), letters: mail && letters(lane, mail) });
+    }
     if (path === "/api/challenges" && o.goals) {   // E-134: the Challenges on THE ALMANAC, read by anyone signed in, marked by an admin who is a person
       const mine = me.admin && me.kind === "person";
       if (method === "GET") return json(res, { mine, ...(await challengeList(mine, url.searchParams)) });
@@ -2309,6 +2397,14 @@ export function makeServer(o: Options): Server {
       const r = await markChallenges(calledOf(me), body);
       log(`${addr} ${me.name} marked ${r.ids.join(", ")} on THE ALMANAC`);
       return json(res, r);
+    }
+    if (path === "/api/ready" && o.ready) {   // T-896: READY TO MERGE, an admin's
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, sees what is ready to merge.", 403);
+      if (method !== "GET") return notFound(res);
+      await o.changes?.view().catch(() => null);   // GitHub, read again if it was a quarter of an hour ago
+      const v = o.ready.view(), agents = o.accounts.agents(), daemon = (l: string) => { const d = agents.get(l); return d == null ? null : o.avatars.daemon(d)?.name ?? null; };
+      const rows = since(v, o.changes ?? null).map((r) => ({ ...r, prs: r.prs.map((p) => ({ ...p, title: o.changes?.titleOf(p.name) ?? p.name })) }));
+      return json(res, { at: v.at, rows, merge: o.metronome?.view().merge ?? null, stopped: !!o.stops?.view().all, names: Object.fromEntries([...agents.keys()].map((l) => [l, daemon(l)])) });
     }
     if (path === "/api/gameplan" && o.gameplan) {   // T-894: GAMEPLAN, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, changes an estimate here.", 403);

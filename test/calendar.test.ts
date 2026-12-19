@@ -44,7 +44,7 @@ test("one week: working days, a ceremony, someone away, someone sick (never why)
 
 test("my own events: a person's, kept to them unless shared; a daemon writes on nobody's", () => {
   const docs = new Docs(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }));
-  const e = new OwnEvents(docs), rowan = { actor: "person:rowan", admin: false, fields: [], employers: [] }, sam = { ...rowan, actor: "person:sam" };
+  const e = new OwnEvents(docs), rowan = { actor: "person:rowan", admin: false, fields: [], bands: [], employers: [] }, sam = { ...rowan, actor: "person:sam" };
   const id = e.add(rowan, { title: "Dentist", day: "2026-12-18", time: "14:00" });
   assert.match(id, /^EVENT-\d+$/);
   assert.deepEqual(e.list(rowan, "2026-12-14", "2026-12-20").map((x) => x.title), ["Dentist"]);

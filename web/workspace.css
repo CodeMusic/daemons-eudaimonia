@@ -95,3 +95,11 @@
 /* 6.5 THE TALK: a member's hand at THE COMMONS */
 .cm-hand.cm-concern { color: #f0c060; }
 .cm-hand.cm-object { color: #ff8a7a; font-weight: 600; }
+
+/* YOURS and SHARED (E-132) */
+.ws-mine-tabs { padding: 0 0 10px; margin-bottom: 8px; }
+.ws-share li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ws-share li > span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ws-share select { width: auto; padding: 2px 6px; font-size: 12px; }
+.ws-dialog { width: min(480px, calc(100vw - 32px)); }
+@media (max-width: 420px) { .ws-dialog { min-width: 0; } }

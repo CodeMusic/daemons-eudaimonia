@@ -68,6 +68,8 @@ export class PraxisTickets implements Tickets {
              lane: typeof it.fields.lane === "string" ? it.fields.lane : null,
              band: text(it.fields.band) || null, field: text(it.fields.field) || null, goal: text(it.fields.goal) || null,
              quest: text(it.fields.quest) || null, cycle: text(it.fields.cycle) || null, revolution: text(it.fields.revolution) || null,
+             stepOf: text(it.fields.waystep_of) || null, duplicateOf: text(it.fields.duplicate_of) || null, tests: text(it.fields.tests) || null,
+             estimate: text(it.fields.estimate) || null, testing: text(it.fields.testing) || null,
              order: typeof order === "number" && Number.isFinite(order) ? order : null,
              updated: text(it.fields.updated), closed: closed.has(it.state ?? "") && typeof it.fields.closed === "string" ? it.fields.closed : null },
       };

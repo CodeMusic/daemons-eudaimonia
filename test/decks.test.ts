@@ -9,8 +9,8 @@ import { Sheets } from "../src/sheets.ts";
 import { Decks, decksAnswer } from "../src/decks.ts";
 import type { Viewer } from "../src/share.ts";
 
-const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], employers: [] });
-const daemon = (lane: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: [], employers: ["manifold"] });
+const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], bands: [], employers: [] });
+const daemon = (lane: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: [], bands: [], employers: ["manifold"] });
 const make = () => {
   const docs = new Docs(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }));
   const sheets = new Sheets(docs);

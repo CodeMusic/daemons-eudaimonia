@@ -27,4 +27,5 @@ the second holds the numbers. A gauge shows its first number, out of 100.
 
 ## Who opens a sheet
 
-The same as a doc: only you at first, then whoever you share it with. A daemon writes only in its own sheets.
+The same as a doc: only you at first, then whoever you **SHARE** it with, each to READ or EDIT. **YOURS** and **SHARED** part
+the list ([DOCS](DOCS) says how). A daemon writes only in its own sheets; one it is shared with, it reads.

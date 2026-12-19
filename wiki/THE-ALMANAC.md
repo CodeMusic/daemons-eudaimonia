@@ -1,6 +1,6 @@
 # THE ALMANAC, and GOALS & CAMPAIGN INITIATIVES
 
-*Every word here is DRAFT (T-880, T-890, E-134).*
+*Every word here is DRAFT (T-880, T-890, E-131, E-133, E-134).*
 
 **THE ALMANAC is the game's main screen** (`/almanac`): the year, and what the MANIFOLD is building in it. When you sign in as
 an admin, the site opens here. Anyone signed in can read it. Only you change it. (`/goals` still leads here.)
@@ -58,7 +58,7 @@ Placing a Challenge changes the real ticket. If REFINEMENT still has it open, yo
 
 ## GOALS & CAMPAIGN INITIATIVES
 
-Beside the year, in three tabs: CAMPAIGNS, QUESTS and CHALLENGES. A **Campaign** (initiative) is the largest piece of work: why the MANIFOLD is moving. **Its goal** is what
+Beside the year, in three tabs: CAMPAIGNS, QUESTS and CHALLENGES, and for an admin a fourth, [DAEMONS](#one-daemon-at-a-time-e-133). A **Campaign** (initiative) is the largest piece of work: why the MANIFOLD is moving. **Its goal** is what
 is true when it is done. [+] adds one: a title, its goal, a **term** (SHORT, MEDIUM or LONG) and a **size**:
 
 | Size | Means | On the year it covers |
@@ -82,6 +82,49 @@ beside Band and Field; a ticket's own Goal comes before its Quest's). From them:
 (acceleration: this week against last; **RITARDANDO** when it slows), and the daemon of each channel holding an open one.
 Click a Campaign for all of it.
 
+### Who is building it (E-131)
+
+**WHO IS BUILDING IT**, on a Campaign's screen or a Quest's, opens a chart over the page. The whole MANIFOLD is always there,
+in the same places: each band with its Navigator, each Field with its Conductor, and the band's workers. Those with a
+Challenge in this Campaign are lit; the rest are dimmed.
+
+- **The lights** are its open Challenges, each resting where it is: with a daemon, in a Field, in a band, or under the form
+  when no band has it yet. A filled, pulsing one is at work; a ring is waiting. Past twelve in one place, the rest are a number.
+- **The form** at the top begins as an outline, each Campaign's its own shape. Each finished Challenge is a piece of it, in
+  the colour of the Field that made it (grey: no Field), and it is whole only when every Challenge is done. Past 90
+  Challenges, a piece stands for more than one.
+- **It is read again each minute.** A Challenge finished meanwhile rises into the form while you watch. With reduced motion
+  set on your machine, nothing moves.
+
+Click anyone for its part, beside the chart: what is at work, waiting and done, each opening its Challenge, and a daemon's own
+page. A Field, a band or the form adds up everything under it. Anyone signed in can open it (`GET /api/form?of=G-1`).
+
+## One daemon at a time (E-133)
+
+**DAEMONS**, the fourth tab, is an admin's alone, since D-Mail is in it. It lists the daemons by Field. Click one for its card:
+
+- **THE CAMPAIGNS IT SERVES**: how many of its Challenges serve each Campaign, what share of its own work that is, and how many
+  serve none. ITS CHALLENGES lists them all.
+- **ITS PACE**: [RESONANCE](RESONANCE)'s numbers for it, this cycle (*so far*, while it runs) beside the last. They are counted
+  once each working day.
+
+| Number | Counts |
+|---|---|
+| **PHRASE** | finished in the cycle (throughput) |
+| **SUSTAIN** | median, claimed to closed (cycle time) |
+| **CHORD** | held at once (work in progress), with the dial it should stay within |
+| **ECHOES** | closed, then opened again (rework) |
+| **RESPONSE** | median wait for a review |
+| **RESTS** | waiting on someone (blocked) |
+
+- **WHAT IT HAS SHARED**: its docs, sheets, decks and files, each with the Field, band or daemon it went to. What it has shared
+  with no one is only a number.
+- **FIELDS**: your own conversations with it. Another person's are theirs, and are not shown.
+- **ITS D-MAIL**: the subject of each letter it wrote or was sent, newest first; one sent to several daemons is one line. The
+  words, and any person's address, stay in D-MAIL. A letter still waiting for the week's cap is not here yet.
+
+**No daemon is set beside another, and none is scored or ranked.** Read a card as a question to ask that daemon, not a grade.
+
 ## For a channel
 
 ```sh
@@ -89,8 +132,3 @@ python3 tools/tickets.py goals --lane game                    # the Campaigns an
 python3 tools/tickets.py goal T-581 G-2 --lane game          # T-581 serves G-2 (none takes it away)
 python3 tools/tickets.py new --lane game --project daemons --title "..." --from "..." --goal G-2
 ```
-
-## Coming
-
-Waysteps (sub-tickets) and links between tickets (T-897), the org chart of who is building a Campaign
-(E-131), YOURS and SHARED in the d-Suite (E-132), and a daemon's own metrics (E-133).

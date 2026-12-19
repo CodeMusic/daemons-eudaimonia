@@ -9,7 +9,7 @@
 // workspace never changes the record: nothing here writes a ticket, pay or a dial. Every word DRAFT.
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
-import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, type Thing, type Viewer } from "./share.ts";
+import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, standing, type Standing, type Thing, type Viewer } from "./share.ts";
 
 export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "picture", "ticket", "daemon"] as const;
 export type BlockType = (typeof BLOCKS)[number];
@@ -52,7 +52,7 @@ export type BlockView = { id: string; type: BlockType; text: string; maker: stri
                           held: { by: string; until: number } | null };
 export type DocView = { handle: string; title: string; maker: string; made: string; folder: string; share: Share;
                         may: { edit: boolean; share: boolean; suggest: boolean }; blocks: BlockView[] };
-export type DocRow = { handle: string; title: string; maker: string; made: string; folder: string; shared: boolean };
+export type DocRow = { handle: string; title: string; maker: string; made: string; folder: string } & Standing;
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const isAgent = (actor: string) => !actor.startsWith("person:");
@@ -103,7 +103,7 @@ export class Docs {
     return this.p.items(this.space().id, { kind: "DOC", archived: false })
       .filter((d) => mayOpen(v, this.thing(d)) && (!folder || text(d.fields.folder) === folder))
       .map((d) => { const t = this.thing(d);
-        return { handle: d.handle, title: d.title, maker: d.maker, made: d.made, folder: text(d.fields.folder), shared: v?.actor !== d.maker || t.share.everyone || t.share.public || t.share.actors.length + t.share.fields.length + t.share.employers.length > 0 }; })
+        return { handle: d.handle, title: d.title, maker: d.maker, made: d.made, folder: text(d.fields.folder), ...standing(v, t) }; })
       .sort((a, b) => b.made.localeCompare(a.made));
   }
 

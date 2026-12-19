@@ -13,7 +13,7 @@ export const OWNER = "CodeMusic";
 /** a ticket's id in a commit's subject or a pull request's title: T-581, C-437, E-1 */
 const IDS = /\b([TCEB]-[0-9]{1,5})\b/g;
 const WOKEN = /^lane\/([a-z0-9-]+)\/([TCEB]-\d{1,5})$/;
-const COMMITS_EACH = 12, COMMITS_MOST = 30, COMMITS_MS = 2 * 60 * 1000, PULLS_MS = 15 * 60 * 1000;
+const COMMITS_EACH = 12, COMMITS_MOST = 30, COMMITS_MS = 2 * 60 * 1000, PULLS_MS = 15 * 60 * 1000, PULLS_EACH = 20;
 
 export type Repo = { name: string; dir: string; title: string };
 export type Change = { repo: string; title: string; sha: string; subject: string; at: string; tickets: string[]; url: string };
@@ -52,26 +52,30 @@ export class Changes {
   private readonly repos: Repo[];
   private readonly git: Git;
   private readonly fetch: Fetch;
-  private readonly now: () => number;
+  private readonly clock: () => number;
   private readonly tickets: Tickets | null;
   private commits: { at: number; v: Change[] } | null = null;
   private pulls: { at: number; v: Pull[]; why: string | null } | null = null;
+  private whole = new Set<string>();   // the repositories whose every open pull request was read last time
 
   constructor(o: { repos: Repo[]; git?: Git; fetch?: Fetch; now?: () => number; tickets?: Tickets | null }) {
     this.repos = o.repos;
     this.git = o.git ?? (async (dir, args) => (await run("git", ["-C", dir, ...args], { timeout: 10_000, maxBuffer: 1 << 20 })).stdout);
     this.fetch = o.fetch ?? ((url, init) => fetch(url, init));
-    this.now = o.now ?? (() => Date.now());
+    this.clock = o.now ?? (() => Date.now());
     this.tickets = o.tickets ?? null;
   }
 
+  /** what a repository is called here: THE GAME, THE COMPANION */
+  titleOf(name: string) { return this.repos.find((r) => r.name === name)?.title ?? name; }
+
   async view(): Promise<ChangesView> {
     const [commits, pulls] = await Promise.all([this.readCommits(), this.readPulls()]);
-    return { at: new Date(this.now()).toISOString(), commits, pulls: pulls.v, pullsWhy: pulls.why };
+    return { at: new Date(this.clock()).toISOString(), commits, pulls: pulls.v, pullsWhy: pulls.why };
   }
 
   private async readCommits(): Promise<Change[]> {
-    if (this.commits && this.now() - this.commits.at < COMMITS_MS) return this.commits.v;
+    if (this.commits && this.clock() - this.commits.at < COMMITS_MS) return this.commits.v;
     const all: Change[] = [];
     for (const r of this.repos) {
       let out = "";
@@ -88,20 +92,23 @@ export class Changes {
       }
     }
     all.sort((a, b) => b.at.localeCompare(a.at));
-    this.commits = { at: this.now(), v: all.slice(0, COMMITS_MOST) };
+    this.commits = { at: this.clock(), v: all.slice(0, COMMITS_MOST) };
     return this.commits.v;
   }
 
   private async readPulls(): Promise<{ v: Pull[]; why: string | null }> {
-    if (this.pulls && this.now() - this.pulls.at < PULLS_MS) return this.pulls;
+    if (this.pulls && this.clock() - this.pulls.at < PULLS_MS) return this.pulls;
     const v: Pull[] = [];
     let why: string | null = null;
+    const whole = new Set<string>();
     for (const r of this.repos) {
       try {
-        const res = await this.fetch(`https://api.github.com/repos/${OWNER}/${r.name}/pulls?state=open&per_page=20`,
+        const res = await this.fetch(`https://api.github.com/repos/${OWNER}/${r.name}/pulls?state=open&per_page=${PULLS_EACH}`,
                                      { headers: { Accept: "application/vnd.github+json", "User-Agent": "eudaimonia-dashboard" } });
         if (!res.ok) { why = `GitHub said ${res.status}`; continue; }
-        for (const p of (await res.json()) as { number: number; title: string; html_url: string; updated_at: string;
+        const open = (await res.json()) as unknown[];
+        if (open.length < PULLS_EACH) whole.add(r.name);
+        for (const p of open as { number: number; title: string; html_url: string; updated_at: string;
                                                   draft?: boolean; user?: { login?: string }; head?: { ref?: string; sha?: string; repo?: { full_name?: string } | null } }[]) {
           const tickets = ticketsIn(`${p.title} ${p.head?.ref ?? ""}`);
           const woken = p.head?.repo?.full_name === `${OWNER}/${r.name}` ? WOKEN.exec(p.head.ref ?? "") : null;
@@ -114,8 +121,15 @@ export class Changes {
     v.sort((a, b) => b.at.localeCompare(a.at));
     // a failure keeps what was read before, rather than showing nothing
     if (why && this.pulls && !v.length) return { ...this.pulls, why };
-    this.pulls = { at: this.now(), v, why };
+    this.pulls = { at: this.clock(), v, why };
+    this.whole = whole;
     return this.pulls;
+  }
+
+  /** T-896: a pull request as GitHub had it when last read, if that was after `since`: its head, or that it is open no more. null: not known */
+  now(repo: string, number: number, since: string): string | null {
+    if (!this.pulls || this.pulls.at <= Date.parse(since)) return null;
+    return this.pulls.v.find((p) => p.repo === repo && p.number === number)?.head ?? (this.whole.has(repo) ? "gone" : null);
   }
 
   /** E-16: a daemon's newest review of it, read back by its marker (none: null) */

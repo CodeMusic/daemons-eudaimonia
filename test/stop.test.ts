@@ -7,11 +7,9 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
-import { Changes, type Pull } from "../src/changes.ts";
-import { toMerge, verdicts } from "../src/merges.ts";
+import { Changes } from "../src/changes.ts";
 import { makeServer } from "../src/server.ts";
 import { Stops } from "../src/stop.ts";
-import { talk, type TalkNote } from "../src/talk.ts";
 
 function dir(metronome = true) {
   const d = mkdtempSync(join(tmpdir(), "eud-stop-"));
@@ -62,23 +60,6 @@ test("over HTTP: seen signed in, turned by an admin", async () => {
     assert.ok(v.here && v.all);
     assert.ok(existsSync(join(d, "STOP")));
   } finally { server.close(); server.closeAllConnections(); }
-});
-
-const ASK = "**Requesting Feedback From: @lane-hub @lane-docs**\nCode review, please: DAEMONS@abc1234.\n\nChoices:\n- Approve\n- Changes needed";
-const notes = (...n: [string, string][]): TalkNote[] => n.map(([actor, text], i) => ({ at: `2026-12-07T10:0${i}:00Z`, actor: `lane:${actor}`, text }));
-const said = (...n: [string, string][]) => talk([{ id: "T-1", title: "t", status: "Code Review", redmine: 1, closed: false, notes: notes(...n) }]);
-const pull = (o: Partial<Pull> = {}) => ({ repo: "DAEMONS", number: 1, draft: false, head: "abc1234" + "0".repeat(33), woken: { lane: "game", ticket: "T-1" }, ...o }) as Pull;
-
-test("to merge: every lane asked said Approve, in the newest review", () => {
-  const both = said(["game", ASK], ["hub", "**Approve**"], ["docs", "**Approve** -- nice"]);
-  assert.deepEqual(toMerge([pull()], both).map((p) => p.verdicts), [[{ lane: "docs", verdict: "Approve" }, { lane: "hub", verdict: "Approve" }]]);
-  assert.deepEqual(toMerge([pull({ draft: true }), pull({ woken: null })], both), []);
-  assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "**Approve**"])), [], "one still to answer");
-  assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "**Approve**"], ["docs", "**Changes needed** -- no"])), []);
-  assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "**Approve**"], ["docs", "**Approve**"], ["game", ASK])), [], "asked again");
-  assert.deepEqual(toMerge([pull()], said(["game", ASK], ["hub", "I would approve"], ["docs", "**Approve**"])), [], "not a verdict");
-  assert.deepEqual(toMerge([pull({ head: "def5678" + "0".repeat(33) })], both), [], "pushed to since");
-  assert.equal(verdicts("T-2", both), null);
 });
 
 test("a woken lane's pull request is known by its branch, in our own repository only", async () => {

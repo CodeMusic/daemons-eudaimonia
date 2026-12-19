@@ -127,6 +127,9 @@ const AFTER_MERGE = [["ops-builds", "OPS BUILDS, YOU RELEASE", "it builds, runs 
   ["by-hand", "AS TODAY", "what is merged waits for a push you start"],
   ["ops-all", "OPS RUNS IT ALL", "the whole push, the release too, without stopping"],
   ["earned", "EARNED RESPONSIBILITY", "an experiment: it starts as today, and the daemons ask for more a step at a time"]];
+const MERGED_BY = [["me", "YOU MERGE", "what is approved and signed waits for you on READY TO MERGE"],
+  ["auto", "AUTO MERGE", "a script merges it once two channels approved it, its Conductor signed it, its checks passed and nothing marks it as yours. Until the locks are in (T-781), "
+    + "it merges as you, with roverbyteseer's GitHub sign-in, and only the script holds these rules: GitHub itself does not"]];
 async function drawMetronome() {
   const all = $("settings-metronome-section"), err = $("settings-metronome-error");
   all.hidden = true; err.textContent = "";
@@ -140,6 +143,7 @@ async function drawMetronome() {
     } }), el("span", {}, el("b", {}, title), el("small", { class: "dim" }, line)))));
   pick("settings-lanes", "lanes", LANES_WOKEN);
   pick("settings-after", "after", AFTER_MERGE);
+  pick("settings-merge", "merge", MERGED_BY);
   all.hidden = false;
 }
 

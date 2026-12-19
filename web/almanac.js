@@ -4,12 +4,14 @@
 // of their own; a Quest goes on a Revolution, a Challenge into a cycle's or a Revolution's backlog, and what is marked for
 // each, here or in REFINEMENT, is counted on it. Every word DRAFT.
 import { $, api, day, el, plural } from "./ui.js";
+import { openForm } from "./form.js";   // E-131
+import { daemonCard } from "./daemon_card.js";   // E-133
 import { ELSEWHERE, ladderBox, putOn, whenSaid } from "./ladder.js";
 
 const TERM = { short: "SHORT TERM", medium: "MEDIUM TERM", long: "LONG TERM" };
 const SIZE = { large: ["LARGE", "more than a Revolution", "◆"], medium: ["MEDIUM", "about a Revolution", "●"], small: ["SMALL", "less than a Revolution", "▪"] };
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const TABS = ["campaigns", "quests", "challenges"];
+const TABS = ["campaigns", "quests", "challenges", "daemons"];
 const SHOWN = [["open=1", "Every open one"], ["status=Backlog", "Backlog"], ["status=Revolution Backlog", "Revolution Backlog"], ["status=Cycle Backlog", "Cycle Backlog"],
   ["status=Latent Backlog", "Latent Backlog"], ["status=Ready for Development", "Ready for Development"], ["status=In progress", "In progress"], ["status=Awaiting Feedback", "Awaiting Feedback"], ["status=Code Review", "Code Review"], ["status=Re-Open", "Re-Open"],
   ["status=Done", "Done"], ["status=Duplicate", "Duplicate"], ["status=Cancelled", "Cancelled"], ["status=Closed", "Closed (before Done)"]];
@@ -18,6 +20,8 @@ const PREFIX = { daemons: "T", companion: "C", eudaimonia: "E", embodied: "B" };
 let v = null, year = new Date().getFullYear(), tab = TABS.find((x) => `#${x}` === location.hash) ?? "campaigns";
 /** the Challenges the tab lists, and how far */
 let found = { total: 0, tickets: [] }, asked = 0;
+/** the bands, their Fields and who sits in each: an admin's tab */
+let org = [];
 /** what the dialog shows, drawn again after a change */
 let shown = null;
 
@@ -138,11 +142,11 @@ function path() {
   win.prepend(svg);
 }
 
-function card(g, i, open) {
+function card(g, i, count) {
   const p = g.progress, pc = p.total ? Math.round((100 * p.closed) / p.total) : 0;
   const tools = v.mine && !g.done && el("span", { class: "go-tools" },
     el("button", { "aria-label": `Move ${g.id} up`, disabled: i === 0, onclick: (e) => { e.stopPropagation(); change({ do: "move", id: g.id, to: i - 1 }); } }, "↑"),
-    el("button", { "aria-label": `Move ${g.id} down`, disabled: i === open - 1, onclick: (e) => { e.stopPropagation(); change({ do: "move", id: g.id, to: i + 1 }); } }, "↓"));
+    el("button", { "aria-label": `Move ${g.id} down`, disabled: i === count - 1, onclick: (e) => { e.stopPropagation(); change({ do: "move", id: g.id, to: i + 1 }); } }, "↓"));
   return drag(el("li", { class: `al-item t-${g.horizon} s-${g.size}${g.placed ? " collapsed" : " superposed"}${g.done ? " is-done" : ""}`, tabindex: 0,
                          role: "button", "aria-label": `${g.title}: more`, onclick: () => open("campaign", g.id), onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) open("campaign", g.id); } },
     el("div", { class: "go-head" }, el("span", { class: "go-term" }, `${SIZE[g.size][2]} ${SIZE[g.size][0]} · ${TERM[g.horizon]}`), tools),
@@ -182,7 +186,7 @@ function questCard(q) {
 function challengeCard(t) {
   return drag(el("li", { class: `al-item challenge${t.closed ? " is-done" : ""}`, tabindex: 0, role: "button", "aria-label": `${t.id}: more`, onclick: () => open("challenge", t.id), onkeydown: (e) => { if (e.key === "Enter") open("challenge", t.id); } },
     el("b", { class: "al-title" }, `${t.id} ${t.title.length > 110 ? t.title.slice(0, 109) + "…" : t.title}`),
-    el("p", { class: "dim small al-in" }, [t.questTitle, t.status, t.lane ? `the ${t.lane} channel` : "no channel", whenSaid(t)].filter(Boolean).join(" · "))), t);
+    el("p", { class: "dim small al-in" }, [t.stepOf && `a Waystep of ${t.stepOf}`, t.questTitle, t.status, t.lane ? `the ${t.lane} channel` : "no channel", whenSaid(t)].filter(Boolean).join(" · "))), t);
 }
 
 /** a list of Challenges that reads itself, sixty at a time */
@@ -195,7 +199,7 @@ function challengeRows(query) {
       const r = await api("GET", `/api/challenges?${query}&from=${n}`);
       n += r.tickets.length;
       ul.append(...r.tickets.map((t) => el("li", {}, el("button", { class: "link", onclick: () => open("challenge", t.id) }, t.id), ` ${t.title}`,
-        el("span", { class: "dim small" }, ` · ${t.lane ? `the ${t.lane} channel` : "no channel"} · ${t.closed ? `closed ${day(t.closed)}` : t.status}${t.planned && !t.cycle && !t.revolution ? ` · planned for ${t.planned}` : ""}`))));
+        el("span", { class: "dim small" }, ` · ${t.stepOf ? `a Waystep of ${t.stepOf} · ` : ""}${t.lane ? `the ${t.lane} channel` : "no channel"} · ${t.closed ? `closed ${day(t.closed)}` : t.status}${t.planned && !t.cycle && !t.revolution ? ` · planned for ${t.planned}` : ""}`))));
       head.textContent = r.total ? plural(r.total, "Challenge") : "No Challenge here yet.";
       more.hidden = n >= r.total;
     } catch (e) { head.textContent = e.message; }
@@ -251,10 +255,18 @@ const facts = (p) => el("p", { class: "go-facts" }, [`${p.closed} of ${plural(p.
 const faces = (x) => x.daemons.length > 0 && el("div", { class: "go-daemons big" }, x.daemons.map((d) => el("figure", {}, face(d, 64), el("figcaption", { class: "small" }, d.name))));
 const link = (kind, id, words) => el("button", { class: "link", onclick: () => open(kind, id) }, words);
 
+/** E-131: the chart in place of this screen, which comes back when it is put away */
+const building = (kind, id) => {
+  const b = el("button", { class: "mf-open", onclick: () => { $("al-goal").close(); openForm(id, { ticket: (t) => open("challenge", t), closed: () => open(kind, id) }); } });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM3 16h5v5H3zM16 16h5v5h-5zM12 8v4M5.500 16v-4h13v4"/></svg>';
+  b.append("WHO IS BUILDING IT");
+  return b;
+};
+
 function campaignPage(g) {
   const its = v.quests.filter((q) => q.campaign === g.id);
   return [el("p", { class: "go-term", title: ELSEWHERE.campaign }, `CAMPAIGN INITIATIVE · ${SIZE[g.size][2]} ${SIZE[g.size][0]} (${SIZE[g.size][1]}) · ${TERM[g.horizon]} · ${g.id}${g.done ? ` · done ${day(g.done)}` : ""}`),
-    el("h2", {}, g.title), g.why && el("p", {}, g.why), el("p", { class: "dim" }, where(g)), facts(g.progress), faces(g),
+    el("h2", {}, g.title), g.why && el("p", {}, g.why), el("p", { class: "dim" }, where(g)), facts(g.progress), building("campaign", g.id), faces(g),
     el("h3", { title: ELSEWHERE.quest }, `ITS QUESTS (${its.length})`),
     its.length > 0 ? el("ul", { class: "go-tickets" }, its.map((q) => el("li", {}, link("quest", q.id, q.title), el("span", { class: "dim small" }, ` · ${q.progress.closed} of ${q.progress.total} done `),
       v.mine && el("button", { class: "link small", onclick: () => change({ do: "quest-campaign", id: q.id, campaign: null }) }, "take out")))) : el("p", { class: "dim" }, "No Quest yet."),
@@ -270,7 +282,7 @@ function questPage(q) {
   const place = el("select", { "aria-label": "Its Revolution", onchange: () => change(place.value === "" ? { do: "quest-unplace", id: q.id } : { do: "quest-place", id: q.id, slot: Number(place.value) }) },
     el("option", { value: "" }, q.placed && q.placed.year !== v.year ? `Placed in ${q.placed.year}` : "Not on the year"), v.panes.map((p) => el("option", { value: p.slot, selected: q.placed?.year === v.year && q.placed.slot === p.slot }, paneName(p))));
   return [el("p", { class: "go-term", title: ELSEWHERE.quest }, `QUEST${q.project ? " · a PRAXIS project" : ""} · ${q.id}${q.done ? ` · done ${day(q.done)}` : ""}`),
-    el("h2", {}, q.title), q.why && el("p", {}, q.why), g && el("p", { class: "al-ladder" }, "In ", link("campaign", g.id, g.title)), facts(q.progress), faces(q),
+    el("h2", {}, q.title), q.why && el("p", {}, q.why), g && el("p", { class: "al-ladder" }, "In ", link("campaign", g.id, g.title)), facts(q.progress), building("quest", q.id), faces(q),
     v.mine && !q.done && el("div", { class: "controls" }, el("label", { title: ELSEWHERE.campaign }, "Campaign ", campaign), el("label", {}, "Revolution ", place)),
     el("h3", { title: ELSEWHERE.challenge }, "ITS CHALLENGES"), v.mine && !q.done && addChallenges(q), challengeRows(`quest=${q.id}`),
     v.mine && el("form", { class: "go-edit", onsubmit: (e) => { e.preventDefault(); change({ do: "quest-edit", id: q.id, title: title.value, why: why.value }); } }, el("h3", {}, "CHANGE IT"), title, why,
@@ -284,12 +296,28 @@ function challengePage(id) {
   return [head, ladderBox(id, load)];
 }
 
-/** open a Campaign's, a Quest's or a Challenge's own screen */
+/** E-133: the daemons by Field, each opening its card */
+function roster() {
+  return org.flatMap((b) => b.fields).map((f) => el("li", { class: "dc-field" }, el("h3", {}, `${f.icon ? `${f.icon} ` : ""}${f.name}`),
+    el("div", { class: "dc-seats" }, f.seats.map((s) => el("button", { class: "dc-seat", onclick: () => open("daemon", s.lane) }, face(s, 32),
+      el("span", {}, s.name, el("span", { class: "dim small" }, [s.name !== s.lane && s.lane, f.conductor === s.lane && "Conductor"].filter(Boolean).map((x) => ` ${x}`).join(" ·"))))), !f.seats.length && el("p", { class: "dim small" }, "No daemon here yet."))));
+}
+function daemonPage(lane) {
+  const box = el("div", {}, el("p", { class: "dim" }, "Reading it\u2026"));
+  api("GET", `/api/daemon/${encodeURIComponent(lane)}`).then((d) => daemonCard(d, { face, open: (id) => open("campaign", id), rows: challengeRows }))
+    .then((parts) => box.replaceChildren(...parts)).catch((e) => box.replaceChildren(el("p", { class: "error" }, e.message)));
+  return [box];
+}
+async function readRoster() {
+  try { ({ bands: org } = await api("GET", "/api/daemon")); if (tab === "daemons") drawSide(); } catch (e) { $("al-hint").textContent = e.message; }
+}
+
+/** open a Campaign's, a Quest's, a Challenge's or a daemon's own screen */
 function open(kind, id) { shown = { kind, id }; show(); }
 function show() {
   if (!shown) return;
   const { kind, id } = shown, g = kind === "campaign" && v.goals.find((x) => x.id === id), q = kind === "quest" && v.quests.find((x) => x.id === id);
-  const page = g ? campaignPage(g) : q ? questPage(q) : kind === "challenge" ? challengePage(id) : kind === "on" ? [el("h2", {}, shown.title), challengeRows(`on=${id}`)] : null;
+  const page = g ? campaignPage(g) : q ? questPage(q) : kind === "challenge" ? challengePage(id) : kind === "daemon" ? daemonPage(id) : kind === "on" ? [el("h2", {}, shown.title), challengeRows(`on=${id}`)] : null;
   if (!page) return $("al-goal").close();
   $("al-goal-body").replaceChildren(...page.filter(Boolean));
   if (!$("al-goal").open) $("al-goal").showModal();
@@ -312,29 +340,31 @@ function drawSide() {
   const hint = { campaigns: !open.length ? (v.mine ? "No Campaigns yet. Add the first with +, then give it the Quests you have." : "No Campaigns yet.")
       : `${open.length} of ${v.most} open, in your order.${v.mine ? " Drag one onto the year to set it." : ""}`,
     quests: `The PRAXIS projects, and smaller Quests.${v.mine ? " Drag one onto a Revolution." : ""}`,
-    challenges: `${plural(found.total, "Challenge")}.${v.mine ? " Drag one onto a cycle, or onto a Revolution's name for its backlog." : ""}` };
+    challenges: `${plural(found.total, "Challenge")}.${v.mine ? " Drag one onto a cycle, or onto a Revolution's name for its backlog." : ""}`,
+    daemons: "One at a time: the Campaigns it serves, its pace, and what it has shared. Only an admin sees this." };
   $("al-hint").textContent = hint[tab];
-  $("al-list").replaceChildren(...(tab === "campaigns" ? open.map((g, i) => card(g, i, open.length)) : tab === "quests" ? v.quests.filter((q) => !q.done).map(questCard) : found.tickets.map(challengeCard)));
+  $("al-list").replaceChildren(...(tab === "campaigns" ? open.map((g, i) => card(g, i, open.length)) : tab === "quests" ? v.quests.filter((q) => !q.done).map(questCard) : tab === "daemons" ? roster() : found.tickets.map(challengeCard)));
   $("al-more").hidden = tab !== "challenges" || found.tickets.length >= found.total;
   $("al-done").hidden = !done.length;
   $("al-done").querySelector("summary").textContent = `DONE (${done.length})`;
   $("al-done-list").replaceChildren(...done.map((g, i) => (tab === "quests" ? questCard(g) : card(g, i, 0))));
   const add = $("al-add");
-  add.hidden = !v.mine || tab === "challenges" || (tab === "campaigns" && open.length >= v.most);
+  add.hidden = !v.mine || tab === "challenges" || tab === "daemons" || (tab === "campaigns" && open.length >= v.most);
   add.title = tab === "quests" ? "A new Quest" : "A new Campaign Initiative"; add.setAttribute("aria-label", add.title);
 }
 
 function draw() {
   $("al-y").textContent = v.year;
   $("al-room").textContent = `${plural(v.machines, "machine")} connected · ${plural(v.channels, "channel")} · a Revolution holds ${v.room.fits} cycles of work, ${v.room.most} at most. A large Campaign takes 3 in each Revolution of its Harvest, a medium one 3, a small one 1.`;
-  $("al-refine").hidden = !v.mine;
+  $("al-refine").hidden = $("al-daemons").hidden = !v.mine;
+  if (tab === "daemons" && !v.mine) tab = "campaigns";
   drawSide();
   drawWindow();
   if ($("al-goal").open) show();
 }
 
 async function load() {
-  try { v = await api("GET", `/api/goals?year=${year}`); $("al-page").hidden = false; draw(); if (tab === "challenges") await findChallenges(); }
+  try { v = await api("GET", `/api/goals?year=${year}`); $("al-page").hidden = false; draw(); if (tab === "challenges") await findChallenges(); if (tab === "daemons") await readRoster(); }
   catch (e) { if (e.status === 401) location.href = "/"; else $("al-error").textContent = e.message; }
 }
 
@@ -351,6 +381,7 @@ $("al-tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tab]"); if (!b) return;
   tab = b.dataset.tab; history.replaceState(null, "", `#${tab}`); drawSide();
   if (tab === "challenges") findChallenges();
+  if (tab === "daemons") readRoster();
 });
 $("al-add").addEventListener("click", () => {
   if (tab === "campaigns") return $("al-new").showModal();

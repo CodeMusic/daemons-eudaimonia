@@ -176,13 +176,25 @@ test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and 
   assert.equal(form().version, was + 1);
   const put = (band: string, field: string, goal = "") => ask("PUT", "/issues/40.json", { issue: { notes: "Sent.", custom_fields: [{ id: 101, value: band }, { id: 102, value: field }, { id: 103, value: goal }] } }).code;
   const at = () => one(40).custom_fields.filter((f: Any) => f.id > 100).map((f: Any) => [f.name, f.value]);
-  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null]]);
+  assert.deepEqual(at(), [["Band", null], ["Field", null], ["Goal", null], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null], ["Pull request", null], ["Needs approval", null], ["Waystep of", null], ["Duplicate of", null], ["Tests", null]]);
   assert.equal(put("band-1", "field-3", "G-2"), 204);
-  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null]]);
+  assert.deepEqual(at(), [["Band", "band-1"], ["Field", "field-3"], ["Goal", "G-2"], ["Quest", null], ["Revolution", null], ["Testing", null], ["Estimate", null], ["Pull request", null], ["Needs approval", null], ["Waystep of", null], ["Duplicate of", null], ["Tests", null]]);
   const it = p.item(p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === "T-1")!.id)!;
   assert.deepEqual([it.fields.band, it.fields.field, it.fields.goal, it.fields.run], ["band-1", "field-3", "G-2", "1"]);
   assert.equal(put("", ""), 204);
-  assert.deepEqual(at().map((f: string[]) => f[1] || null), [null, null, null, null, null, null, null]);
+  assert.deepEqual(at().map((f: string[]) => f[1] || null), Array(PLACES.length).fill(null));
+});
+
+test("T-896: a lane says only the user merges it, adds to that, and never takes it back; the sessions' key may", async () => {
+  const { door, b, mirror, one } = await made();
+  for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
+  knowsPlaces(b); mirror.widen(PLACES.map((f) => f.name));
+  const as = (id: number, value: string) => door.answer("PUT", "/issues/40.json", b.users.find((u) => u.id === id)!, { issue: { custom_fields: [{ id: 109, value }] } }).code;
+  assert.equal(as(6, "game: money"), 204);
+  assert.equal(as(7, "game: money\nart: its words"), 204);
+  for (const v of ["", "game: nothing", "art: its words"]) assert.equal(as(6, v), 403);
+  assert.equal(one(40).custom_fields.find((f: Any) => f.id === 109).value, "game: money\nart: its words");
+  assert.equal(as(5, ""), 204);
 });
 
 test("E-135: the Latent Backlog is a status once the book and the form know it, and no new ticket starts in it", async () => {
@@ -221,4 +233,59 @@ test("T-893: Done pays and takes Testing; opened again it gives both back; a dup
   assert.equal(put({ status_id: id("Duplicate") }), 204);
   assert.deepEqual([paid(), open()], [0, false]);
   for (const s of p.spaces().filter((x) => x.form)) assert.equal(new Set(closedStates(s.form)).size, 5);
+});
+
+test("T-897: a Waystep is one level deep, its Challenge ends after it, and is told when the last one has", async () => {
+  const { door, p, b, mirror, ask, one, ticket } = await made();
+  for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
+  knowsPlaces(b); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES);
+  const st = (name: string) => b.statuses.find((s) => s.name === name)!.id, cf = (id: number, value: string) => ({ custom_fields: [{ id, value }] });
+  const open = (n: string, project = 2, more: Any = {}) => { const t = ticket(n); return ask("POST", "/issues.json", { issue: { ...t.issue, project_id: project, custom_fields: [...t.issue.custom_fields, ...(more.custom_fields ?? [])] } }); };
+  const put = (id: number, issue: Any) => ask("PUT", `/issues/${id}.json`, { issue });
+  const eud = b.projects.eudaimonia.id, made_ = (r: { json: Any }) => r.json.issue.id as number;
+  const t2 = made_(open("T-2", 2, cf(110, "T-1"))), e1 = made_(open("E-1", eud)), t3 = made_(open("T-3"));
+  assert.equal(put(e1, cf(110, "T-1")).code, 204);   // another project's may be one
+  for (const [id, of] of [[40, "T-1"], [t3, "T-2"], [40, "T-3"], [t3, "T-99"], [t3, "nonsense"]] as const) assert.equal(put(id, cf(110, of)).code, 422, `${id} in ${of}`);
+  assert.equal(open("T-4", 2, cf(110, "T-2")).code, 422);
+  const refused = put(40, { status_id: st("Done") });
+  assert.equal(refused.code, 422);
+  assert.match(JSON.stringify(refused.json), /T-1 has Waysteps still open: (T-2, E-1|E-1, T-2)/);
+  assert.equal(put(40, { status_id: st("Cancelled") }).code, 422);
+  const told = () => one(40).journals.filter((j: Any) => j.notes.startsWith("Its Waysteps are all finished"));
+  assert.equal(put(t2, { status_id: st("Done") }).code, 204);
+  assert.equal(told().length, 0);
+  assert.equal(put(e1, { status_id: st("Cancelled") }).code, 204);
+  assert.deepEqual(told().map((j: Any) => [j.user.name, j.notes]), [["Lane game", "Its Waysteps are all finished (T-2): check that they work together, then finish it."]]);
+  assert.equal(one(40).status.is_closed, false);   // never by itself
+  assert.deepEqual(ask("GET", "/issues.json?status_id=closed&cf_110=*").json.issues.map((i: Any) => i.id).sort(), [t2, e1].sort());
+  assert.equal(put(40, { status_id: st("Done") }).code, 204);
+  assert.equal(put(t3, cf(110, "T-1")).code, 422);   // a finished Challenge takes no more
+  assert.equal(new Set(one(40).journals.map((j: Any) => j.id)).size, one(40).journals.length);
+  assert.equal(p.items(p.spaces().find((s) => s.prefix === "T")!.id).find((i) => i.handle === "T-2")!.fields.waystep_of, "T-1");
+  void door;
+});
+
+test("T-897: a Duplicate names its twin and loses it when opened again; a QA ticket's set; links are taken away", async () => {
+  const { b, mirror, ask, one, ticket } = await made();
+  for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];
+  knowsPlaces(b); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES); mirror.widen(PLACES.map((f) => f.name), OWN_STATUSES);
+  const st = (name: string) => b.statuses.find((s) => s.name === name)!.id, said = (id: number, name: string) => one(id).custom_fields.find((f: Any) => f.name === name).value;
+  const put = (id: number, issue: Any) => ask("PUT", `/issues/${id}.json`, { issue }).code;
+  const t2 = ask("POST", "/issues.json", ticket("T-2")).json.issue.id, t3 = ask("POST", "/issues.json", ticket("T-3")).json.issue.id;
+  assert.equal(put(t2, { custom_fields: [{ id: 111, value: "T-1" }] }), 422);   // not a Duplicate
+  assert.equal(put(t2, { status_id: st("Duplicate"), custom_fields: [{ id: 111, value: "T-2" }] }), 422);
+  assert.equal(put(t2, { status_id: st("Duplicate"), custom_fields: [{ id: 111, value: "T-1" }] }), 204);
+  assert.equal(said(t2, "Duplicate of"), "T-1");
+  assert.equal(put(t2, { status_id: st("In progress") }), 204);
+  assert.equal(said(t2, "Duplicate of"), null);
+  assert.equal(put(t3, { custom_fields: [{ id: 112, value: "T-1, T-2 T-1" }] }), 204);
+  assert.equal(said(t3, "Tests"), "T-1 T-2");
+  for (const v of ["T-3", "T-1 T-99"]) assert.equal(put(t3, { custom_fields: [{ id: 112, value: v }] }), 422);
+  const rel = (path: string, to: number) => ask("POST", `/issues/${path}`, { relation: { issue_to_id: to, relation_type: "blocks" } }).code;
+  assert.equal(rel("40/relations.json", t2), 201);
+  assert.equal(one(40).relations.length, 1);
+  assert.equal(rel(`${t2}/unrelate.json`, 40), 204);   // whichever way round
+  assert.deepEqual([one(40).relations, one(t2).relations].map((r) => (r ?? []).length), [0, 0]);
+  assert.equal(rel(`${t2}/unrelate.json`, 40), 404);
+  assert.equal(rel("40/relations.json", t2), 201);
 });

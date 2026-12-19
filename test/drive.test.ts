@@ -8,8 +8,8 @@ import { Docs } from "../src/docs.ts";
 import { Drive } from "../src/drive.ts";
 import type { Viewer } from "../src/share.ts";
 
-const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], employers: [] });
-const daemon = (lane: string, field: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: [field], employers: [] });
+const person = (name: string, admin = false): Viewer => ({ actor: `person:${name}`, admin, fields: [], bands: [], employers: [] });
+const daemon = (lane: string, field: string): Viewer => ({ actor: `agent:${lane}`, admin: false, fields: [field], bands: [], employers: [] });
 
 /** THE HOARD, as MANIFOLD's key sees it: a name put in again replaces (the one before a version) */
 function hoard() {
@@ -74,12 +74,12 @@ test("folders, docs beside files, RECENTLY DELETED", async () => {
   const f = await drive.put(rowan, { name: "a.txt", folder: "MANIFOLD", share: { everyone: true } }, Buffer.from("a"));
   docs.make(rowan, { title: "Plan", folder: "MANIFOLD", share: { everyone: true } });
   const names = drive.folders(sam).map((x) => x.name);
-  assert.deepEqual(names.slice(0, 2), ["MY DRIVE", "SHARED WITH ME"]);
+  assert.deepEqual(names.slice(0, 2), ["YOURS", "SHARED"]);
   assert.ok(["MANIFOLD", "CALLOW SCHOOL", "THE COMMONS", "RECENTLY DELETED"].every((n) => names.includes(n)));
   const m = drive.list(sam, "MANIFOLD");
   assert.deepEqual([m.files.map((x) => x.name), m.docs.map((x) => x.title)], [["a.txt"], ["Plan"]]);
-  assert.equal(drive.list(sam, "SHARED WITH ME").files.length, 1);
-  assert.equal(drive.list(sam, "MY DRIVE").files.length, 0);
+  assert.equal(drive.list(sam, "SHARED").files.length, 1);
+  assert.equal(drive.list(sam, "YOURS").files.length, 0);
   await assert.rejects(drive.remove(sam, f), /maker or an admin/);
   await drive.remove(rowan, f);
   assert.equal(drive.list(sam, "MANIFOLD").files.length, 0);
@@ -101,15 +101,15 @@ test("4.3: what a daemon made lands in its DRIVE once, read where it was made, w
   const docs = new Docs(new px.Praxis(db as unknown as Db, { actor: "eudaimonia" }));
   const there = new Map([["picture:0123456789abcdef", Buffer.from("PNG")]]);
   const d = new Drive(docs, { hoard: null, made: (s) => (there.has(s) ? { bytes: there.get(s)!, mime: "image/png" } : null) });
-  const everyone = { everyone: true, public: false, actors: [], fields: [], employers: [], editors: [] };
+  const everyone = { everyone: true, public: false, actors: [], fields: [], bands: [], employers: [], editors: [] };
   const made = [{ source: "picture:0123456789abcdef", maker: "agent:game", name: "SOCIAL 2026-12-14 the pier.png", mime: "image/png", folder: "", share: everyone }];
   assert.equal(d.gather(made), 1);
   assert.equal(d.gather(made), 0, "once each");
   const game = daemon("game", "WORLDS"), rowan = person("rowan");
-  const row = d.list(game, "MY DRIVE").files[0];
+  const row = d.list(game, "YOURS").files[0];
   assert.equal(row.kept, true);
   assert.equal(row.mine, true);
-  assert.deepEqual(d.list(rowan, "SHARED WITH ME").files.map((f) => f.name), ["SOCIAL 2026-12-14 the pier.png"]);
+  assert.deepEqual(d.list(rowan, "SHARED").files.map((f) => f.name), ["SOCIAL 2026-12-14 the pier.png"]);
   const got = await d.open(rowan, row.handle);
   assert.equal(Buffer.from(await new Response(got.body).arrayBuffer()).toString(), "PNG");
   assert.deepEqual(await d.versions(game, row.handle), []);
@@ -121,4 +121,19 @@ test("4.3: what a daemon made lands in its DRIVE once, read where it was made, w
   const mine = { ...made[0], source: "certificate:CS-0001", maker: "person:rowan", folder: "CALLOW SCHOOL", share: { ...everyone, everyone: false } };
   d.gather([mine]);
   assert.equal(d.list(game, "CALLOW SCHOOL").files.length, 0, "a certificate is its holder's own");
+});
+
+test("E-132: YOURS and SHARED on DRIVE; an admin's SHARED leaves out what nobody shared with them, and EVERYTHING is theirs alone", async () => {
+  const { drive, docs } = make(), lead = person("lead", true), rowan = person("rowan"), game = daemon("game", "field-1");
+  docs.make(game, { title: "Kept" }); docs.make(game, { title: "Said", share: { everyone: true } });
+  await drive.put(rowan, { name: "a.txt", share: { fields: ["field-1"] } }, Buffer.from("a"));
+  const counts = (v: Viewer) => Object.fromEntries(drive.folders(v).slice(0, 3).map((f) => [f.name, f.count]));
+  assert.deepEqual(counts(lead), { YOURS: 0, SHARED: 1, EVERYTHING: 3 });
+  assert.deepEqual(drive.list(lead, "SHARED").docs.map((d) => d.title), ["Said"]);
+  assert.equal(drive.list(lead, "EVERYTHING").docs.length, 2);
+  assert.ok(!drive.folders(rowan).some((f) => f.name === "EVERYTHING"));
+  assert.throws(() => drive.list(rowan, "EVERYTHING"), /an admin's/);
+  const [row] = drive.list(game, "SHARED").files;
+  assert.deepEqual([row.via, row.share], [[{ kind: "field", id: "field-1", edit: false }], null], "how it came, and no list of who else");
+  assert.equal(drive.list(rowan, "YOURS").files[0].share!.fields[0], "field-1");
 });

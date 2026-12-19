@@ -6,15 +6,16 @@
 import { Refused } from "./accounts.ts";
 import type { Docs } from "./docs.ts";
 import type { Item, Praxis } from "./praxis.ts";
-import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, type Thing, type Viewer } from "./share.ts";
+import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, standing, type Standing, type Thing, type Viewer } from "./share.ts";
 import type { Sheets } from "./sheets.ts";
 
 export const SLIDES = ["title", "bullets", "quote", "speaker", "picture", "chart"] as const;
 export type SlideKind = (typeof SLIDES)[number];
 const TITLE_MOST = 200, TEXT_MOST = 4000, SLIDES_MOST = 200;
 export type Slide = { id: string; kind: SlideKind; title: string; text: string; lane: string | null; file: string | null; sheet: string | null; chart: number | null };
-export type DeckRow = { handle: string; title: string; maker: string; made: string; folder: string };
-export type DeckView = DeckRow & { share: Share; may: { edit: boolean; share: boolean }; slides: (Slide & { drawn?: unknown })[] };
+type DeckHead = { handle: string; title: string; maker: string; made: string; folder: string };
+export type DeckRow = DeckHead & Standing;
+export type DeckView = DeckHead & { share: Share; may: { edit: boolean; share: boolean }; slides: (Slide & { drawn?: unknown })[] };
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const isAgent = (actor: string) => actor.startsWith("agent:");
@@ -57,7 +58,7 @@ export class Decks {
   list(v: Viewer, folder?: string): DeckRow[] {
     return this.p.items(this.space().id, { kind: "DECK", archived: false })
       .filter((d) => mayOpen(v, this.thing(d)) && (!folder || text(d.fields.folder) === folder))
-      .map((d) => ({ handle: d.handle, title: d.title, maker: d.maker, made: d.made, folder: text(d.fields.folder) }))
+      .map((d) => ({ handle: d.handle, title: d.title, maker: d.maker, made: d.made, folder: text(d.fields.folder), ...standing(v, this.thing(d)) }))
       .sort((a, b) => b.made.localeCompare(a.made));
   }
 

@@ -13,6 +13,7 @@ import { $, ago, api, day, el, plural } from "./ui.js";
 import { placeBox } from "./route.js";
 import { ladderBox } from "./ladder.js";   // E-134
 import { stateBox } from "./finish.js";   // T-893
+import { tiesBox } from "./ties.js";   // T-897
 import { md, inline } from "./md.js";
 import { whoami as me, pickDaemon, showSecret } from "./app.js";
 import { standingRows, writing } from "./notices.js";   // E-63
@@ -335,10 +336,10 @@ function drawWaiting() {
     // E-63: what the company waits on the user to rule on
     kept ?? (rulings.length ? el("div", { class: "merges rulings" }, el("h4", {}, "TO RULE ON"), el("ul", { class: "pulls" }, rulings)) : null),
     // E-58: a woken lane's pull requests, reviewed and waiting to be merged
-    merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
+    merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), me()?.admin && el("p", { class: "small" }, el("a", { href: "/ready" }, "READY TO MERGE: every one, and those on the way")), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
       p.daemon != null ? sprite(p.daemon, 32, "sprite small") : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),
       el("span", { class: "pull-body" }, el("a", { href: p.url, target: "_blank", rel: "noopener" }, `#${p.number} ${p.subject}`),
-        el("small", { class: "dim" }, `${p.title} · channel ${p.woken.lane} · ${p.verdicts.map((x) => `${x.lane}: ${x.verdict}`).join(", ")} `,
+        el("small", { class: "dim" }, `${p.title} · channel ${p.lane} · ${[...p.verdicts, ...(p.sign ? [p.sign] : [])].map((x) => `${x.lane}: ${x.verdict}`).join(", ")}${p.only.length ? " · needs you" : ""} `,
           el("button", { class: "link tid", onclick: () => openTicket(p.ticket) }, p.ticket))))))) : null,
     w.length ? el("ul", { class: "tickets" }, w.map((t) => ticketRow(t)))
       : all.length && el("p", { class: "dim small" }, "None of these wait on you.")].filter(Boolean));
@@ -678,6 +679,12 @@ async function openTicket(id) {
   $("ticket-body").replaceChildren(el("p", { class: "error" }, (ir.reason ?? tr.reason).message));
 }
 
+/** a field's words; T-896: its pull requests as links */
+const fieldValue = (f) => f.name !== "Pull request" ? md(f.value) : f.value.split("\n").map((u) => {
+  const m = /^https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)$/.exec(u.trim());
+  return el("div", {}, m ? el("a", { href: m[0], target: "_blank", rel: "noopener" }, `${m[1]} #${m[2]}`) : u);
+});
+
 /** the tickets' own view of one, while this site's PRAXIS has not taken it yet */
 function drawTicket(t) {
   $("ticket-title").textContent = `${t.id} · ${t.status.toUpperCase()}`;
@@ -686,7 +693,7 @@ function drawTicket(t) {
     el("p", { class: "dim small" }, [t.lane ? `channel ${t.lane}` : "no channel", `updated ${ago(t.updated)}`, t.closed && `closed ${day(t.closed)}`]
       .filter(Boolean).join(" · ")),
     el("div", { class: "md" }, md(t.description)),
-    t.fields.length ? el("dl", { class: "fields" }, t.fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
+    t.fields.length ? el("dl", { class: "fields" }, t.fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, fieldValue(f))])) : null,
     t.waiting ? question(t) : null,
     t.waiting ? answerForm(t) : null,
     t.notes.length ? el("h3", {}, "LATEST NOTES") : null,
@@ -782,13 +789,14 @@ function drawItem(it, canEdit, t) {
   $("ticket-body").replaceChildren(...[
     title, meta, it.mirrored && !it.closed ? placeBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     it.mirrored ? ladderBox(it.id, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
+    it.mirrored && t ? tiesBox(t, it.links, openTicket, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     it.mirrored && t ? stateBox(t, () => { document.dispatchEvent(new CustomEvent("spaces-changed")); void load(); if (shown === it.id) openTicket(it.id); }) : null,
     serves, controls, edit, words, err, decide,
-    fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, md(f.value))])) : null,
+    fields.length ? el("dl", { class: "fields" }, fields.flatMap((f) => [el("dt", {}, f.name.toUpperCase()), el("dd", {}, fieldValue(f))])) : null,
     t?.waiting ? question(t) : null,
     t?.waiting ? answerForm(t) : null,
     it.mirrored && !it.closed ? optIn(it.id) : null,
-    links && el("h3", {}, "LINKED"), links,
+    ...(t?.ties ? [] : [links && el("h3", {}, "LINKED"), links]),
     (notes.length || noteForm) && el("h3", {}, `NOTES${notes.length ? ` (${notes.length})` : ""}`), noteForm,
     ...notes.map((n) => el("article", { class: "note" }, el("small", { class: "dim" }, `${n.by} · ${ago(n.at)}`), el("div", { class: "md" }, md(n.text)))),
     it.history.length && el("details", { class: "changes" }, el("summary", {}, `ITS HISTORY (${it.history.length})`),

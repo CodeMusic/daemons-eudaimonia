@@ -11,6 +11,7 @@ import { actorOf, OURS, PAST, SHELF, shelvesOf, type Issue, type Mirror } from "
 import { PROJECTS } from "./redmine.ts";
 import { ESTIMATES, isDone, TESTING } from "./redmine.ts";
 import { fieldName, kindName, stateName } from "./work.ts";
+import { names, WHOLE } from "./waysteps.ts";
 
 type Any = Record<string, any>;
 type Named = { id: number; name: string };
@@ -33,7 +34,9 @@ const text = (v: unknown) => (blank(v) ? "" : String(v));
 export const PLACES: Named[] = [{ id: 101, name: "Band" }, { id: 102, name: "Field" }, /** T-880: the goal it serves */ { id: 103, name: "Goal" },
   /** E-134: the smaller Quest it is in, and the Revolution whose backlog it waits in */ { id: 104, name: "Quest" }, { id: 105, name: "Revolution" },
   /** T-893: how a Done ticket's testing stands */ { id: 106, name: "Testing" },
-  /** T-894: its estimate, voted at GAMEPLAN */ { id: 107, name: "Estimate" }];
+  /** T-894: its estimate, voted at GAMEPLAN */ { id: 107, name: "Estimate" },
+  /** T-896: its pull requests, a link a line; and why only the user merges it, a reason a line */ { id: 108, name: "Pull request" }, { id: 109, name: "Needs approval" },
+  /** T-897: the Challenge it is a Waystep of, the ticket it is a Duplicate of, and the ones a QA ticket tests together */ { id: 110, name: "Waystep of" }, { id: 111, name: "Duplicate of" }, { id: 112, name: "Tests" }];
 /** E-135, T-893: statuses of our own, by ids Redmine never gave */
 export const OWN_STATUSES: (Named & { is_closed: boolean; description: null })[] = [["Latent Backlog", false], ["Re-Open", false], ["Done", true], ["Duplicate", true], ["Cancelled", true]]
   .map(([name, is_closed], i) => ({ id: 101 + i, name: name as string, is_closed: is_closed as boolean, description: null }));
@@ -104,6 +107,7 @@ export class Door {
     else if (method === "POST" && (g = m(/^\/projects\/([\w-]+)\/versions\.json$/))) { const id = g[1]; write = () => this.version(this.ident(id), b.version); }
     else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/unsay\.json$/))) { const id = g[1]; write = () => this.unsay(this.find(id), b, who); }
     else if (method === "PUT" && path === "/my/account.json") write = () => this.account(b.user, who);
+    else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/unrelate\.json$/))) { const id = g[1]; write = () => this.unrelate(this.find(id), b.relation, who); }
     if (!write) throw new No(404, "Not found");
     if (!this.o.writes) throw new No(403, "Redmine keeps the tickets still: this only reads");
     return write();
@@ -246,7 +250,7 @@ export class Door {
       else if (k === "offset" && /^\d+$/.test(v)) offset = Number(v);
       else if (k === "assigned_to_id" && /^(me|\d+)$/.test(v)) all = all.filter((h) => h.json.assigned_to?.id === (v === "me" ? who.id : Number(v)));
       else if (k === "fixed_version_id" && /^\d+$/.test(v)) all = all.filter((h) => h.json.fixed_version?.id === Number(v));
-      else if (/^cf_\d+$/.test(k)) all = all.filter((h) => h.json.custom_fields.some((f: Any) => f.id === Number(k.slice(3)) && f.value === v));
+      else if (/^cf_\d+$/.test(k)) all = all.filter((h) => h.json.custom_fields.some((f: Any) => f.id === Number(k.slice(3)) && (v === "*" ? !blank(f.value) : f.value === v)));
       else if (/^(created|updated|closed)_on$/.test(k) && /^>=\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\dZ)?$/.test(v)) all = all.filter((h) => h.json[k] && h.json[k] >= this.moment(v.slice(2)));
       else throw new No(422, `${k}=${v} is not known here`);
     }
@@ -340,11 +344,57 @@ export class Door {
         json.custom_fields.find((f: Any) => f.name === "Testing").value = null;
       }
     }
+    // T-897: what it repeats is a Duplicate's; one that is opened again loses it
+    const twin = json.custom_fields.find((f: Any) => f.name === "Duplicate of");
+    if (twin?.value && !["Duplicate", "Superseded"].includes(json.status.name)) {
+      if (details.some((d) => d.property === "cf" && d.name === String(twin.id))) throw new No(422, "Duplicate of is for a ticket that is a Duplicate");
+      note("cf", String(twin.id), twin.value, null);
+      if (json.custom_fields === was.custom_fields) json.custom_fields = was.custom_fields.map((f: Any) => ({ ...f }));
+      json.custom_fields.find((f: Any) => f.name === "Duplicate of").value = null;
+    }
     if (said.notes !== undefined && !blank(said.notes) && typeof said.notes !== "string") throw new No(422, "notes is not words");
     if (book === undefined) throw new No(422, "No such project");
     return { json, details };
   }
-  private ticketOf(json: Any): string { return text(json.custom_fields.find((f: Any) => f.name === "Ticket")?.value); }
+  private ticketOf(json: Any): string { return this.cf(json, "Ticket"); }
+  private cf(json: Any, name: string): string { return text(json.custom_fields.find((f: Any) => f.name === name)?.value); }
+
+  /** T-897: the Waysteps of a Challenge */
+  private stepsOf(ticket: string): Held[] { return ticket ? [...this.held().values()].filter((h) => this.cf(h.json, "Waystep of") === ticket) : []; }
+  private named(ticket: string): Held {
+    const h = TICKET.test(ticket) ? [...this.held().values()].find((x) => this.ticketOf(x.json) === ticket) : undefined;
+    if (!h) throw new No(422, `There is no ticket ${ticket.slice(0, 20)}`);
+    return h;
+  }
+  /** T-897: what a ticket may be tied to. A Waystep is one level deep, and a ticket ends only once its Waysteps have */
+  private tied(was: Any | null, json: Any) {
+    const me = this.ticketOf(json), steps = this.stepsOf(me), fresh = (name: string) => { const v = this.cf(json, name); return v && v !== (was ? this.cf(was, name) : "") ? v : ""; };
+    const of = fresh("Waystep of"), twin = fresh("Duplicate of"), tests = fresh("Tests");
+    if (of) {
+      const p = this.named(of).json;
+      if (of === me) throw new No(422, "A ticket is not its own Waystep");
+      if (this.cf(p, "Waystep of")) throw new No(422, `${of} is a Waystep itself: a Waystep holds none`);
+      if (steps.length) throw new No(422, `${me} has Waysteps of its own: a Waystep holds none`);
+      if (p.status.is_closed && !json.status.is_closed) throw new No(422, `${of} is ${p.status.name}: open it again first`);
+    }
+    if (twin) { this.named(twin); if (twin === me) throw new No(422, "A ticket is not its own duplicate"); }
+    if (tests) {
+      const set = [...new Set(names(tests))];
+      for (const t of set) { this.named(t); if (t === me) throw new No(422, "A ticket does not test itself"); }
+      json.custom_fields.find((f: Any) => f.name === "Tests").value = set.join(" ");
+    }
+    const left = json.status.is_closed && !was?.status.is_closed ? steps.filter((h) => !h.json.status.is_closed).map((h) => this.ticketOf(h.json)) : [];
+    if (left.length) throw new No(422, `${me} has ${left.length === 1 ? "a Waystep" : "Waysteps"} still open: ${left.join(", ")}`);
+  }
+  /** T-897: the last Waystep has ended: its Challenge says so, to whoever checks the whole */
+  private finishedWhole(h: Held, json: Any, who: Person, now: string): [Any, Held["project"]][] {
+    const of = this.cf(json, "Waystep of");
+    if (!of || !json.status.is_closed || h.json.status.is_closed) return [];
+    const p = [...this.held().values()].find((x) => this.ticketOf(x.json) === of), others = this.stepsOf(of).map((x) => x.json).filter((x) => x.id !== json.id);
+    if (!p?.item || p.json.status.is_closed || others.some((x) => !x.status.is_closed) || ![json, ...others].some((x) => isDone(x.status.name))) return [];
+    const at = [now, clean(new Date(Date.parse(p.json.updated_on) + 1000))].sort()[1], all = [json, ...others].filter((x) => isDone(x.status.name)).map((x) => this.ticketOf(x)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    return [[{ ...p.json, updated_on: at, journals: [{ id: this.nextJournal(), user: this.me(who), notes: `${WHOLE} (${all.join(", ")}): check that they work together, then finish it.`, created_on: at, private_notes: false, details: [] }] }, p.project]];
+  }
 
   private open(said: Any, who: Person): Answer {
     if (!said || typeof said !== "object") throw new No(422, "issue is needed");
@@ -364,6 +414,7 @@ export class Door {
     if (json.status.is_closed) json.closed_on = now;
     const m = TICKET.exec(this.ticketOf(json));
     if (!m || m[1] !== p.prefix) throw new No(422, `Ticket must be ${p.prefix}- and a number`);
+    this.tied(null, json);
     // two sessions at once: the second is set aside on the shelf, beside the first, until its tool has seen it and moves on
     const taken = [...held.values()].some((h) => this.ticketOf(h.json) === this.ticketOf(json))
       || !!this.px.numbered(this.mirror.spaces().get(ident)!.id, Number(m[2]), kindName(tracker.name));
@@ -376,7 +427,11 @@ export class Door {
 
   private change(h: Held, said: Any, who: Person): Answer {
     const { json, details } = this.changed(h.json, h.project.ident, said), notes = text(said.notes);
+    // T-896: a lane adds a reason only the user merges it, and never takes one away
+    const only = (j: Any) => text(j.custom_fields.find((f: Any) => f.name === "Needs approval")?.value);
+    if (!only(json).startsWith(only(h.json)) && actorOf(this.me(who)).startsWith("lane:")) throw new No(403, "Only the user takes back that it needs them");
     if (!details.length && !notes.trim()) return { code: 204 };
+    this.tied(h.json, json);
     // never in the second of the ticket's last change, so what was said first is always read first
     const now = [this.now(), clean(new Date(Date.parse(h.json.updated_on) + 1000))].sort()[1];
     json.updated_on = now;
@@ -384,7 +439,7 @@ export class Door {
     const journal = { id: this.nextJournal(), user: this.me(who), notes, created_on: now, private_notes: false, details };
     if (h.item) {
       if (this.ticketOf(json) !== this.ticketOf(h.json)) throw new No(422, "A ticket keeps its number");
-      this.take([{ ...json, journals: [journal] }, h.project]);
+      this.take([{ ...json, journals: [journal] }, h.project], ...this.finishedWhole(h, json, who, now));
     } else {
       const ticket = this.ticketOf(json), old = this.shelf(json.id);
       if (!ticket) throw new No(422, "A ticket keeps a number");
@@ -422,6 +477,21 @@ export class Door {
     this.take([{ ...a.json, journals: [entry(type, b.json.id)], relations: [relation] }, a.project], [{ ...b.json, journals: [entry(back, a.json.id)] }, b.project]);
     this.cache = null;
     return { code: 201, json: { relation } };
+  }
+
+  /** T-897: every plain link between two tickets taken away, whichever way round; Redmine's API asks for an id, and ours have none */
+  private unrelate(a: Held, said: Any, who: Person): Answer {
+    const b = said && this.held().get(Number(said.issue_to_id));
+    if (!b || !a.item || !b.item) throw new No(422, "Related issue is invalid");
+    const is = (from: Item, to: Item) => this.px.links(from.id).filter((l) => l.to === to.id), gone = [...is(a.item, b.item), ...is(b.item, a.item)];
+    if (!gone.length) throw new No(404, "They are not related");
+    const entry = (name: string, to: number) => ({ id: this.nextJournal(), user: this.me(who), notes: "", created_on: this.now(), private_notes: false, details: [{ property: "relation", name, old_value: String(to), new_value: null }] });
+    this.px.transaction(() => {
+      for (const l of gone) this.px.unlink(l.id, { actor: actorOf(this.me(who)) });
+      this.take([{ ...a.json, journals: [entry(gone[0].type, b.json.id)] }, a.project], [{ ...b.json, journals: [entry(gone[0].type, a.json.id)] }, b.project]);
+    });
+    this.cache = null;
+    return { code: 204 };
   }
 
   private version(ident: string, said: Any): Answer {

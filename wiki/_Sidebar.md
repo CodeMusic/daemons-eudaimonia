@@ -21,6 +21,7 @@
 - [RESONANCE](RESONANCE)
 - [INITIATIVES and ENHANCE](Initiatives-and-ENHANCE)
 - [ON DUTY](ON-DUTY)
+- [READY TO MERGE](READY-TO-MERGE)
 - [PRIVATE MERGES](Private-merges)
 - [Accounts and sign-in](Accounts-and-sign-in)
 - [The easter egg](The-easter-egg)

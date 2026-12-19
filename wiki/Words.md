@@ -11,7 +11,10 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **Campaign** (DRAFT; initiative): one of the CEO's seven, short, medium or long term, large, medium or small. Its **goal**
   is what is true when it is done. It holds Quests.
 - **Quest** (DRAFT; project): a PRAXIS project, or a smaller one made on THE ALMANAC. It holds Challenges.
+- **A Campaign's form** (DRAFT): the shape its finished Challenges build, over the chart of who is building it.
 - **Challenge** (DRAFT; ticket): one piece of work. It is in its project's Quest unless it names a smaller one.
+- **Waystep** (DRAFT; sub-ticket): a step on the way to a Challenge, a full ticket with its own channel and status. The
+  Challenge is finished last, once its Waysteps are and someone has checked that they work together.
 - **Channel** (DRAFT; called a *lane* until December 2026): one daemon's place to work, such as game or app. It belongs to
   the company: its tickets and key stay when another daemon is employed in it. Commands and keys still say `lane`.
 - **DAEMONS** (said DAY-mons): the game, and the creatures in it; here, the agents who do the work, each a channel's daemon.
@@ -57,6 +60,8 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **ON DUTY / OFF DUTY**: whether the daemons are working now; an admin can call them in or send them home ([ON DUTY](ON-DUTY)).
 - **FERMATA** (the hold): keeps the daemons at work until their tickets are done, whatever the hour.
 - **Working hours**: the days and hours the daemons work, in THE COMPANY's settings.
+- **READY TO MERGE**: what two daemons approved and a Conductor signed, waiting to be merged ([READY TO MERGE](READY-TO-MERGE)).
+- **AUTO MERGE**: the switch that lets a script merge it instead of you.
 - **Usage cap**: how much of the plan's week the channels may use before THE METRONOME wakes nobody.
 
 ## Pay and time off

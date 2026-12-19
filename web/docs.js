@@ -2,14 +2,15 @@
 // editor a block: focusing a block holds it, typing renews the hold and saves, leaving it lets it go. Someone who may not
 // edit SUGGESTS instead; a suggestion is ACCEPTED or DECLINED side by side with the words it would replace. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
+import { known, shareBox, shelf, tabOf } from "./share.js";
 
 const TYPES = ["heading", "paragraph", "list", "quote", "table", "picture", "ticket", "daemon"];
 const who = (actor) => String(actor).replace(/^\w+:/, "");
 let doc = null, typing = null, timer = 0, poll = 0;
 
-async function list() {
+async function list(tab) {
   clearInterval(poll); doc = null;
-  const { docs } = await api("GET", "/api/workspace/docs");
+  const [{ docs }] = await Promise.all([api("GET", "/api/workspace/docs"), known()]);
   const title = el("input", { type: "text", placeholder: "A new doc's title", "aria-label": "Title", maxlength: "200" });
   $("ws-docs").replaceChildren(
     el("form", { class: "ws-new", onsubmit: async (ev) => {
@@ -18,10 +19,7 @@ async function list() {
       const { handle } = await api("POST", "/api/workspace/docs", { title: title.value.trim(), blocks: [{ type: "paragraph", text: "" }] });
       location.hash = `#doc=${handle}`;
     } }, title, el("button", { class: "primary" }, "NEW DOC")),
-    docs.length ? el("ul", { class: "ws-list" }, ...docs.map((d) => el("li", {},
-      el("a", { href: `#doc=${d.handle}` }, el("strong", {}, d.title)), " ",
-      el("span", { class: "dim" }, `${d.handle}${d.folder ? " · " + d.folder : ""} · ${who(d.maker)} · ${ago(d.made)}`))))
-      : el("p", { class: "dim" }, "No docs yet. Make the first one."));
+    ...shelf("docs", tab, docs, { icon: "📄 ", href: (d) => `#doc=${d.handle}` }));
 }
 
 const act = (body) => api("POST", `/api/workspace/docs/${doc.handle}`, body);
@@ -64,27 +62,7 @@ async function comment(b) {
   if (text?.trim()) { await act({ do: "comment", block: b.id, text }).catch((e) => alert(e.message)); load(); }
 }
 
-function shareDialog() {
-  const s = doc.share, box = (name, on, words) => el("label", { class: "check" }, el("input", { type: "checkbox", name, ...(on ? { checked: true } : {}) }), words);
-  const line = (name, v, words) => el("label", {}, words, el("input", { type: "text", name, value: v.join(", ") }));
-  const f = el("form", { method: "dialog" },
-    el("h2", {}, "SHARE"),
-    box("everyone", s.everyone, "Everyone signed in"), box("public", s.public, "Anyone with the link"),
-    line("actors", s.actors, "People and daemons (person:name, agent:channel)"), line("fields", s.fields, "Fields (WORLDS, VOICES...)"),
-    line("editors", s.editors, "Of those, who may edit"),
-    el("p", {}, el("button", { class: "primary", value: "save" }, "SAVE"), " ", el("button", { value: "" }, "CANCEL")));
-  const d = el("dialog", { class: "ws-dialog" }, f);
-  d.addEventListener("close", async () => {
-    if (d.returnValue === "save") {
-      const v = new FormData(f), names = (k) => String(v.get(k) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-      await act({ do: "share", share: { everyone: v.get("everyone") === "on", public: v.get("public") === "on", actors: names("actors"), fields: names("fields"), editors: names("editors") } })
-        .catch((e) => alert(e.message));
-      load();
-    }
-    d.remove();
-  });
-  document.body.append(d); d.showModal();
-}
+const share = () => shareBox({ title: doc.title, maker: doc.maker, share: doc.share, save: async (next) => { await act({ do: "share", share: next }); load(); } }).catch((e) => alert(e.message));
 
 async function history() {
   const { history: h } = await api("GET", `/api/workspace/docs/${doc.handle}/history`);
@@ -104,7 +82,7 @@ function draw() {
     el("h2", { class: "ws-title" }, doc.title, " ", el("span", { class: "dim" }, doc.handle)),
     el("p", { class: "ws-tools" },
       el("span", { class: "dim" }, `by ${who(doc.maker)}${doc.folder ? ", in " + doc.folder : ""}${doc.may.edit ? "" : ". You may suggest and comment."}`),
-      doc.may.share ? el("button", { class: "link", onclick: shareDialog }, "SHARE") : "",
+      doc.may.share ? el("button", { class: "link", onclick: share }, "SHARE") : "",
       el("button", { class: "link", onclick: history }, "HISTORY")),
     ...doc.blocks.map(block),
     doc.may.edit ? el("p", {}, el("button", { onclick: () => act({ do: "add", type: "paragraph", text: "" }).then(load) }, "+ BLOCK")) : "");
@@ -118,9 +96,9 @@ async function load() {
 }
 
 export async function route() {
-  const on = location.hash === "#docs" || location.hash.startsWith("#doc=");
+  const tab = tabOf("docs"), on = tab || location.hash.startsWith("#doc=");
   if (!on) { clearInterval(poll); return; }
-  if (location.hash === "#docs") return list();
+  if (tab) return list(tab);
   await load();
   clearInterval(poll);
   poll = setInterval(() => { if (document.visibilityState === "visible" && !typing) load(); }, 5000);

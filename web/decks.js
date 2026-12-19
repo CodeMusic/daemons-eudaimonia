@@ -1,20 +1,19 @@
 // DECKS (d-Suite stage 7.4, src/decks.ts): the list, a deck's slides to change, and PRESENT, full screen, a slide at a
 // time (arrow keys, space, or a click; Escape to stop). A chart slide draws its sheet's chart as SHEETS does. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
+import { known, shareBox, shelf, tabOf } from "./share.js";
 import { chart } from "./sheets.js";
 
 const KINDS = { title: "TITLE", bullets: "BULLETS", quote: "QUOTE", speaker: "A DAEMON SPEAKING", picture: "PICTURE", chart: "CHART" };
 
-async function list() {
-  const { decks } = await api("GET", "/api/workspace/decks");
+async function list(tab = "yours") {
+  const [{ decks }] = await Promise.all([api("GET", "/api/workspace/decks"), known()]);
   const title = el("input", { type: "text", placeholder: "A new deck's title", maxlength: "200", "aria-label": "Title" });
   $("ws-decks").replaceChildren(
     el("form", { class: "ws-new", onsubmit: async (ev) => { ev.preventDefault(); if (!title.value.trim()) return;
       const { handle } = await api("POST", "/api/workspace/decks", { title: title.value.trim() }); location.hash = `#deck=${handle}`; } },
       title, el("button", { type: "submit" }, "NEW DECK")),
-    decks.length ? el("ul", { class: "ws-list" }, ...decks.map((d) => el("li", {}, "🎞️ ", el("a", { href: `#deck=${d.handle}` }, el("strong", {}, d.title)), " ",
-      el("span", { class: "dim" }, `${d.handle} · ${d.maker.replace(/^\w+:/, "")} · ${ago(d.made)}`))))
-      : el("p", { class: "dim" }, "No decks yet."));
+    ...shelf("decks", tab, decks, { icon: "🎞️ ", href: (x) => `#deck=${x.handle}` }));
 }
 
 /** one slide, as it is shown */
@@ -78,16 +77,18 @@ function draw(deck) {
   const kind = el("select", { "aria-label": "A new slide's kind" }, ...Object.entries(KINDS).map(([k, n]) => el("option", { value: k }, n)));
   $("ws-decks").replaceChildren(
     el("p", {}, el("a", { href: "#decks" }, "← DECKS")),
-    el("h2", { class: "ws-title" }, deck.title), el("p", { class: "dim" }, `${deck.handle} · ${deck.maker.replace(/^\w+:/, "")} · ${ago(deck.made)}`),
+    el("h2", { class: "ws-title" }, deck.title), el("p", { class: "dim" }, `${deck.handle} · ${deck.maker.replace(/^\w+:/, "")} · ${ago(deck.made)} `,
+      deck.may.share ? el("button", { class: "link", onclick: () => shareBox({ title: deck.title, maker: deck.maker, share: deck.share, save: async (next) => {
+        const r = await api("POST", `/api/workspace/decks/${deck.handle}`, { do: "share", share: next }); draw(r.deck); } }).catch((e) => alert(e.message)) }, "SHARE") : ""),
     el("p", { class: "ws-tools" }, el("button", { onclick: () => present(deck) }, "PRESENT"),
       deck.may.edit ? el("span", {}, kind, " ", el("button", { onclick: () => post({ do: "add", kind: kind.value }) }, "ADD SLIDE")) : ""),
     ...deck.slides.map(editor));
 }
 
 export async function route() {
-  const on = location.hash === "#decks" || location.hash.startsWith("#deck=");
+  const tab = tabOf("decks"), on = tab || location.hash.startsWith("#deck=");
   if (!on) return;
-  if (location.hash === "#decks") return list();
+  if (tab) return list(tab);
   const h = /^#deck=(DECK-\d+)$/.exec(location.hash)?.[1];
   return h ? open(h) : list();
 }

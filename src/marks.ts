@@ -4,6 +4,7 @@
 import { Refused } from "./accounts.ts";
 import { type Call, doorCall } from "./answers.ts";
 import type { Cycle } from "./calendar.ts";
+import { names } from "./waysteps.ts";
 import { ESTIMATES, isDone, isFinal, PROJECTS, TESTING, TICKET_ID } from "./redmine.ts";
 
 /** where a ticket waits before anyone has it in hand: only from these does a mark change its status */
@@ -13,7 +14,12 @@ export const revolutionOf = (cycle: string) => /^R\d+/.exec(cycle)![0];
 /** `quest` "" takes it back to its project's; `goal` "" lets a Goal of its own go, so its Quest's Campaign stands */
 export type Mark = { quest?: string; goal?: ""; when?: { cycle: Cycle; ready?: boolean } | { revolution: string } | { backlog: true } | /** E-135: a daemon's own idea */ { latent: true } };
 
-const WHY_MOST = 1000;
+const WHY_MOST = 1000, /** how many tickets one QA ticket tests */ SET_MOST = 30;
+const ticketId = (v: unknown, none = false) => {
+  const id = String(v ?? "").trim().toUpperCase();
+  if (!(none && !id) && !TICKET_ID.test(id)) throw new Refused("Name a ticket, like T-540.");
+  return id;
+};
 
 type Named = { id: number; name: string };
 type Issue = { id: number; status: { name: string }; assigned_to?: { name: string } | null; fixed_version?: Named | null; custom_fields?: (Named & { value: string | null })[] };
@@ -46,6 +52,8 @@ export class Marks {
     const issue: Record<string, unknown> = { status_id: await this.status(state),
       notes: `${state === "Duplicate" ? `Duplicate of ${of}` : state}${why ? `: ${why.replace(/\.$/, "")}` : ""}. Set by ${by}.` };
     if (state === "Re-Open" && to.cycle && found.fixed_version?.name !== to.cycle.name) issue.fixed_version_id = await this.version(project.ident, to.cycle);
+    const twin = other && found.custom_fields?.find((f) => f.name === "Duplicate of");   // T-897
+    if (twin) issue.custom_fields = [{ id: twin.id, value: of }];
     await this.call("PUT", `/issues/${found.id}.json`, { issue });
     if (other) await this.call("POST", `/issues/${found.id}/relations.json`, { relation: { issue_to_id: other.id, relation_type: "relates" } }).catch(() => { /* related already */ });
     return state;
@@ -70,6 +78,76 @@ export class Marks {
     if (!f) throw new Refused("PRAXIS's tickets have no Estimate field yet: its replica needs this site's version (T-894).", 503);
     if ((f.value ?? "") !== v) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: v }], notes: `Estimate: ${v || "none"}. Set by ${by}.` } });
     return v;
+  }
+
+  /** T-896: only the user merges it, and why; "" lets it go, the channels' reasons with it. What it now says */
+  async approval(id: string, value: unknown, by: string): Promise<string[]> {
+    const v = String(value ?? "").replace(/\s+/g, " ").trim();
+    if (v && (v.length < 3 || v.length > 200)) throw new Refused("Why, in 3 to 200 letters.");
+    const { found } = await this.find(id, true), f = found.custom_fields?.find((x) => x.name === "Needs approval");
+    if (!f) throw new Refused("PRAXIS's tickets have no Needs approval field yet: its replica needs this site's version (T-896).", 503);
+    const was = (f.value ?? "").split("\n").filter(Boolean), now = v ? [...was, `the user: ${v}`] : [];
+    if (now.length !== was.length) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: now.join("\n") }],
+      notes: v ? `Needs the user's approval before it is merged: ${v}. Set by ${by}.` : `It no longer needs the user's approval. Set by ${by}.` } });
+    return now;
+  }
+
+  // ---- T-897: Waysteps and links -------------------------------------------------------------------------------------------
+  private field(i: Issue, name: string) {
+    const f = i.custom_fields?.find((x) => x.name === name);
+    if (!f) throw new Refused(`PRAXIS's tickets have no ${name} field yet: its replica needs this site's version (T-897).`, 503);
+    return f;
+  }
+  /** a ticket moved inside a Challenge as its Waystep, or ("") out of it */
+  async stepOf(id: string, of: unknown, by: string): Promise<string> {
+    const v = ticketId(of, true), { found } = await this.find(id, false), f = this.field(found, "Waystep of");
+    if (v) await this.find(v, false);
+    if ((f.value ?? "") !== v) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: v }], notes: v ? `Now a Waystep of ${v}. Set by ${by}.` : `No longer a Waystep of ${f.value}. Set by ${by}.` } });
+    return v;
+  }
+  /** a link made or (`off`) taken away: related to it, blocks it, comes after it, or tests it with others */
+  async link(id: string, to: unknown, as: unknown, off: boolean, by: string): Promise<void> {
+    const other = ticketId(to), { found } = await this.find(id, false), b = (await this.find(other, false)).found;
+    if (other === id) throw new Refused("A ticket is not linked to itself.");
+    if (as === "tests") {
+      const f = this.field(found, "Tests"), was = names(f.value), now = off ? was.filter((x) => x !== other) : [...new Set([...was, other])];
+      if (now.length > SET_MOST) throw new Refused(`${SET_MOST} tickets are tested together at most.`, 409);
+      if (now.length !== was.length) await this.call("PUT", `/issues/${found.id}.json`, { issue: { custom_fields: [{ id: f.id, value: now.join(" ") }], notes: `${off ? "No longer tests" : "Tests"} ${other}. Set by ${by}.` } });
+      return;
+    }
+    if (off) return void await this.call("POST", `/issues/${found.id}/unrelate.json`, { relation: { issue_to_id: b.id } });
+    if (!["relates", "blocks", "follows"].includes(String(as))) throw new Refused("A link is relates, blocks, follows or tests.");
+    const [from, at, type] = as === "follows" ? [b, found, "precedes"] : [found, b, String(as)];
+    await this.call("POST", `/issues/${from.id}/relations.json`, { relation: { issue_to_id: at.id, relation_type: type } });
+  }
+  /** A QA ticket's set, updated together. start: its Done ones are in testing. pass: all are Tested. fail: the named ones
+   *  are opened again with why, and the rest are Tested. Each is checked before any is changed. */
+  async qa(id: string, to: { do: unknown; failed?: unknown; why?: unknown; cycle?: Cycle }, by: string): Promise<{ changed: string[]; left: string[] }> {
+    const { found } = await this.find(id, false), set = names(this.field(found, "Tests").value), why = String(to.why ?? "").replace(/\s+/g, " ").trim();
+    const failed = Array.isArray(to.failed) ? [...new Set(to.failed.map(String))] : [];
+    if (!set.length) throw new Refused(`${id} tests no tickets yet.`, 409);
+    if (!["start", "pass", "fail"].includes(String(to.do))) throw new Refused("Send {do: start | pass | fail}.");
+    if (to.do === "fail" && (!failed.length || failed.some((x) => !set.includes(x)))) throw new Refused(`Name the tickets of ${id}'s set that failed.`);
+    if (to.do === "fail" && !why) throw new Refused("Say what is wrong.");
+    if (why.length > WHY_MOST) throw new Refused(`Why, in ${WHY_MOST} letters at most.`);
+    const all = (await Promise.all(set.map(async (t) => ({ t, i: (await this.find(t, false)).found })))).filter((x) => !isFinal(x.i.status.name) || isDone(x.i.status.name));
+    const open = all.filter((x) => !isDone(x.i.status.name)).map((x) => x.t), says = (i: Issue) => this.field(i, "Testing").value ?? "";
+    if (open.length && to.do !== "start") throw new Refused(`Not finished yet, so not tested: ${open.join(", ")}.`, 409);
+    const changed: string[] = [], mark = async (x: { t: string; i: Issue }, value: string, note: string) => {
+      if (says(x.i) === value || says(x.i) === TESTING[0]) return;   // one that needs no testing stays so
+      await this.call("PUT", `/issues/${x.i.id}.json`, { issue: { custom_fields: [{ id: this.field(x.i, "Testing").id, value }], notes: note } });
+      changed.push(x.t);
+    };
+    for (const x of all) {
+      if (open.includes(x.t)) continue;
+      if (to.do === "start") { if (says(x.i) !== TESTING[2]) await mark(x, TESTING[1], `Testing: in progress, with others in ${id}. Set by ${by}.`); }
+      else if (failed.includes(x.t)) { await this.move(x.t, { state: "Re-Open", why: `failed its testing in ${id}: ${why}`, cycle: to.cycle }, by); changed.push(x.t); }
+      else await mark(x, TESTING[2], `Testing: Tested, with others in ${id}. Set by ${by}.`);
+    }
+    const words = to.do === "start" ? `Testing began: ${set.filter((t) => !open.includes(t)).join(", ") || "none is Done yet"}${open.length ? `. Not finished yet: ${open.join(", ")}` : ""}`
+      : to.do === "pass" ? `All passed: ${all.map((x) => x.t).join(", ")}` : `Failed: ${failed.join(", ")}: ${why.replace(/\.$/, "")}. The rest passed`;
+    await this.call("PUT", `/issues/${found.id}.json`, { issue: { notes: `${words}. Set by ${by}.` } });
+    return { changed, left: open };
   }
 
   async put(id: string, m: Mark, note: string): Promise<void> {
