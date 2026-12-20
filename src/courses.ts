@@ -11,10 +11,11 @@
 // exam is open. A short answer is marked by the teacher against its key only; a choice by code. Every word is DRAFT.
 import { Refused } from "./accounts.ts";
 import type { Item, Praxis, Space } from "./praxis.ts";
-import { LEARNING, type Learner } from "./school.ts";
+import { HOUSE_TEACHER, LEARNING, type Learner } from "./school.ts";
+import { disciplineOf, isDiscipline, teacherCard, type Discipline, type Faculty } from "./faculty.ts";
 
 export type Nature = { O: number; C: number; E: number; A: number; N: number };
-export type Teacher = { id: number; name: string; types: string[]; nature: Nature | null; staff: boolean };
+export type Teacher = { id: number; name: string; types: string[]; nature: Nature | null; staff: boolean; faculty?: Faculty };
 export type Hub = (method: string, path: string, body: unknown, ms: number) => Promise<any>;
 export type Cert = { number: string; learner: string; course: string; mark: number; letter: string; teacher: string; day: string };
 /** the school's certificates (school.ts), one series for every course */
@@ -31,10 +32,13 @@ const PASS = 80;
 const clean = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 const isMember = (l: Learner) => l.who.startsWith("person:");
 
-/** 4.6, as the companion's teaching.ts has it: staff, then a type the subject names, then O + C */
-export function teacherFor(subject: string, all: Teacher[], not: number[] = []): Teacher | null {
+/** 4.6, as the companion's teaching.ts has it: staff, then FACULTY in the course's discipline (10 a point of strength;
+ *  without a discipline, a type the subject names), then O + C (the CALLOW SCHOOL design, 2026-12-20) */
+export function teacherFor(subject: string, all: Teacher[], not: number[] = [], discipline: Discipline | null = null): Teacher | null {
   const words = new Set(subject.toLowerCase().split(/[^a-z]+/).filter(Boolean));
-  const score = (c: Teacher) => (c.staff ? 100 : 0) + (c.types.some((t) => words.has(t.toLowerCase())) ? 30 : 0) + (c.nature ? c.nature.O + c.nature.C : 0);
+  const fit = (c: Teacher) => discipline ? 10 * (c.faculty?.find((f) => f.discipline === discipline)?.strength ?? 0)
+    : (c.types.some((t) => words.has(t.toLowerCase())) ? 30 : 0);
+  const score = (c: Teacher) => (c.staff ? 100 : 0) + fit(c) + (c.nature ? c.nature.O + c.nature.C : 0);
   return all.filter((c) => !not.includes(c.id)).sort((a, b) => score(b) - score(a) || a.id - b.id)[0] ?? null;
 }
 /** the midway quiz after the middle module, the final exam after the last (teaching.ts papersAt) */
@@ -82,6 +86,11 @@ export class Courses {
     if (!r || r.error) throw new Error(r?.error ?? "The teacher did not answer.");   // DRAFT
     return r;
   }
+  /** the teacher as a learner meets it (the CALLOW SCHOOL design): no mood, a teacher and not its weather */
+  private card(id: number) {
+    const t = this.o.teachers().find((x) => x.id === id);
+    return t ? teacherCard(t, { passed: this.passedBy(id), withMood: false }) : null;
+  }
   private asking(c: Item) { return /:(asking)$/.test(String(c.fields.tutor ?? "")); }
 
   /** every member's course and its teacher, for the teacher's TAUGHT milestone (stage 5.1): no learner, no subject */
@@ -89,6 +98,13 @@ export class Courses {
     return this.p.spaces().filter((x) => x.form?.name === LEARNING.name).flatMap((x) => this.p.items(x.id, { kind: "course", archived: false }))
       .filter((c) => c.fields.subject !== this.o.house && this.kids(c.id, "module").length)
       .map((c) => ({ teacher: this.teacherOf(c).id, at: c.made, id: c.id }));
+  }
+  /** FACULTY's lean: each member's course a teacher taught whose final exam was passed, by its discipline (read from its words) */
+  passedBy(teacher: number): Discipline[] {
+    return this.p.spaces().filter((x) => x.form?.name === LEARNING.name).flatMap((x) => this.p.items(x.id, { kind: "course", archived: false }))
+      .filter((c) => c.fields.subject !== this.o.house && this.teacherOf(c).id === teacher && this.kids(c.id, "quiz").some((q) =>
+        q.title === EXAM && q.fields.marks && (JSON.parse(String(q.fields.marks)) as { mark: number }).mark >= PASS))
+      .flatMap((c) => { const d = disciplineOf(String(c.fields.subject)); return d ? [d] : []; });
   }
   // ---- reading -------------------------------------------------------------------------------------------------------
   courses(l: Learner) {
@@ -103,7 +119,7 @@ export class Courses {
     const paper = (title: string) => this.kids(c.id, "quiz").filter((q) => q.title === title)
       .map((q) => ({ id: q.id, mark: q.fields.marks ? (JSON.parse(String(q.fields.marks)) as { mark: number }).mark : null }));
     return {
-      id: c.id, subject: String(c.fields.subject), teacher: { id: t.id, name: t.name },
+      id: c.id, subject: String(c.fields.subject), teacher: { id: t.id, name: t.name, card: this.card(t.id) },
       asking: /:asking$/.test(tutor), error: String(c.fields.error ?? "") || null, done: c.phase === "done",
       modules: mods.map((m, i) => ({ id: m.id, title: m.title, edited: this.edited(l, m), done: m.phase === "done",
         quizAfter: at.midway === i, examAfter: at.final === i,
@@ -115,24 +131,38 @@ export class Courses {
   }
 
   // ---- a new course: the member's, given a teacher by fit, its syllabus asked in the background ----------------------
-  start(l: Learner, subject: unknown, not: number[] = []) {
+  /** a course's discipline: asked of the hub once (local first, its school ask "discipline"), else read from its words */
+  async discipline(subject: string): Promise<Discipline | null> {
+    try {
+      const r = this.o.hub ? await this.o.hub("POST", "/api/ai/school", { species: HOUSE_TEACHER.id, ask: "discipline", subject }, 10_000) : null;
+      if (isDiscipline(r?.discipline)) return r.discipline;
+    } catch { /* the keyword fallback */ }
+    return disciplineOf(subject);
+  }
+  /** a new course, its discipline asked first (the route's way in) */
+  async begin(l: Learner, subject: unknown) { this.member(l); return this.start(l, subject, [], await this.discipline(clean(subject, 80))); }
+  async anotherFor(l: Learner, id: unknown) {
+    const c = this.mine(l, id, "course");
+    return this.another(l, id, await this.discipline(String(c.fields.subject)));
+  }
+  start(l: Learner, subject: unknown, not: number[] = [], discipline: Discipline | null = null) {
     this.member(l);
     const sub = clean(subject, 80);
     if (!sub) throw new Refused("Name what you would like to learn.");
     const s = this.spaceOf(l), since = this.now() - WEEK;
     const made = this.p.items(s.id, { kind: "course" }).filter((c) => c.fields.subject !== this.o.house && Date.parse(c.made) > since).length;
     if (made >= this.dial("coursesAWeek")) throw new Refused(`${this.dial("coursesAWeek")} new courses a week: the next one can start later this week.`, 429);   // DRAFT
-    const t = teacherFor(sub, this.o.teachers(), not);
+    const t = teacherFor(sub, this.o.teachers(), not, discipline ?? disciplineOf(sub));
     if (!t) throw new Refused("No teacher is free to take a new course.", 503);
     const id = this.p.make(s.id, "course", { title: sub, subject: sub, tutor: `${t.id}:${t.name}:asking`, error: "" }, { actor: l.who });
     this.later(() => this.syllabus(l, id));
     return this.view(l, id);
   }
   /** another teacher, asked for by the learner (4.6) */
-  another(l: Learner, id: unknown) {
+  another(l: Learner, id: unknown, discipline: Discipline | null = null) {
     const c = this.mine(l, id, "course"), was = this.teacherOf(c);
     const had = this.p.writes(c.id, "tutor").map((w) => Number(String(w.value).split(":")[0]));   // every teacher it has had
-    const t = teacherFor(String(c.fields.subject), this.o.teachers(), [...had, was.id]);
+    const t = teacherFor(String(c.fields.subject), this.o.teachers(), [...had, was.id], discipline ?? disciplineOf(String(c.fields.subject)));
     if (!t) throw new Refused("No other teacher is free for this course.", 409);
     this.p.set(c.id, "tutor", `${t.id}:${t.name}`, { actor: l.who });
     return this.view(l, c.id);
