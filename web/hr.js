@@ -144,8 +144,31 @@ function hireForm(error) {
   const id = el("input", { type: "number", min: 1, placeholder: "its daemon number", "aria-label": "Its daemon number", hidden: true });
   whose.addEventListener("change", () => { id.hidden = whose.value !== "daemon"; });
   const post = el("select", { "aria-label": "Post" }, Object.entries(POSTS).map(([k, t]) => el("option", { value: k }, t)));
-  return el("div", { class: "actions" }, whose, id, post,
-    el("button", { onclick: () => send({ do: "hire", whose: whose.value === "daemon" ? `daemon:${id.value}` : whose.value, post: post.value }, error) }, "HIRE"));
+  // the CALLOW SCHOOL design (2026-12-20): who you are hiring, before HIRE
+  const card = el("div", { class: "hire-card", "aria-live": "polite" });
+  const who = () => (whose.value === "daemon" ? (id.value ? `daemon:${id.value}` : "") : whose.value);
+  const show = async () => {
+    card.replaceChildren();
+    if (!who()) return;
+    try { card.replaceChildren(...hireCard((await api("GET", `/api/hr/teacher?whose=${encodeURIComponent(who())}`)).card)); }
+    catch (e) { card.replaceChildren(el("p", { class: "dim" }, e.message)); }
+  };
+  whose.addEventListener("change", show); id.addEventListener("change", show); show();
+  return el("div", {}, el("div", { class: "actions" }, whose, id, post,
+    el("button", { onclick: () => send({ do: "hire", whose: who(), post: post.value }, error) }, "HIRE")), card);
+}
+// a candidate teacher: its face, its NATURE in words (a pip is two points), how it teaches, its MOOD (shown, never scored),
+// and its FACULTY. Every word DRAFT.
+const MOOD_WORD = { glad: "glad", love: "warm", proud: "proud", wow: "excited", sad: "low", mad: "cross", yikes: "uneasy" };
+const pips = (n, most) => "●".repeat(n) + "○".repeat(Math.max(0, most - n));
+function hireCard(c) {
+  const mood = !c.mood?.known ? "not known yet" : [c.mood.face ? MOOD_WORD[c.mood.face] ?? c.mood.face : null, c.mood.blend].filter(Boolean).join(", ") || "settled";
+  return [el("div", { class: "pull" }, el("img", { class: "sprite", src: `/sprite/${c.id}.png`, width: 48, height: 48, alt: "" }),
+    el("span", { class: "pull-body" }, el("b", {}, `${c.name} `), el("span", { class: "dim" }, c.types.join(" / ")),
+      el("small", {}, el("b", {}, "NATURE "), c.nature.length ? c.nature.map((x) => `${x.word} ${pips(x.pips, 5)}`).join(" · ") : "even, without a strong lean"),
+      el("small", { class: "dim" }, c.teaches),
+      el("small", {}, el("b", {}, "MOOD "), mood),
+      el("small", {}, el("b", {}, "FACULTY "), c.faculty.length ? c.faculty.map((f) => `${f.discipline} ${pips(f.strength, 3)}`).join(" · ") : "none yet")))];
 }
 function daysForm(x, error) {
   const boxes = DAYS.map((d) => el("label", { class: "small" }, el("input", { type: "checkbox", value: d, ...(x.shift?.days.includes(d) ? { checked: true } : {}) }), ` ${d}`));

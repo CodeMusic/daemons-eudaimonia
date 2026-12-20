@@ -5,15 +5,19 @@
 // own gfx/daemons -- ours, never Nintendo's. Nothing is copied into this repository.
 import { existsSync, readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
+import type { Faculty, Nature } from "./faculty.ts";
 
 export type Daemon = { id: number; number: string; name: string; types: string[]; category: string; front: string };
 export type Group = { type: string; colour: string; daemons: Omit<Daemon, "front">[] };
 
-type Card = { number: string; name: string; types: string[]; category: string; art: { front: string } };
+type Card = { number: string; name: string; types: string[]; category: string; art: { front: string };
+              nature?: Nature; faculty?: Faculty };
 
 export class Avatars {
   readonly groups: Group[];
   private readonly byId = new Map<number, Daemon>();
+  /** the CALLOW SCHOOL design (2026-12-20): who each daemon is, as its card carries it, for the hire card and a course */
+  private readonly selves = new Map<number, { nature: Nature; faculty: Faculty }>();
   private readonly daemonsRoot: string;
 
   /** `cards` is index_cards.json; `daemonsRoot` the DAEMONS checkout its art paths are relative to. */
@@ -26,6 +30,7 @@ export class Avatars {
       if (!c?.name || !c.art?.front || !c.types?.length) continue;
       const d: Daemon = { id: Number(key), number: c.number, name: c.name, types: c.types, category: c.category, front: c.art.front };
       this.byId.set(d.id, d);
+      if (c.nature) this.selves.set(d.id, { nature: c.nature, faculty: Array.isArray(c.faculty) ? c.faculty : [] });
       const t = c.types[0];
       grouped.set(t, [...(grouped.get(t) ?? []), d]);
     }
@@ -47,6 +52,8 @@ export class Avatars {
     return null;
   }
   daemon(id: number) { return this.byId.get(id) ?? null; }
+  /** its species' nature and FACULTY, where its card has them */
+  self(id: number) { return this.selves.get(id) ?? null; }
 
   /** The front sprite's file, or null: only a path the INDEX names, inside DAEMONS' gfx/daemons. */
   sprite(id: number): string | null {

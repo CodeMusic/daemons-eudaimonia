@@ -178,6 +178,7 @@ import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
+import type { TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design
 import { type Egg, isEdition } from "./egg.ts";
 import { ESTIMATES, isDone, isFinal, isSetAside, TESTING, byQueue, LANES, PROJECTS, TICKET_ID, waitsOnUser } from "./redmine.ts";
 import type { Tickets } from "./tickets.ts";
@@ -302,6 +303,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         socialVoices?: SocialVoices | null;
                         /** E-63: what the log has to tell the user */ notices?: Notices | null;
                         /** E-65: the company as people read it */ hr?: Hr | null;
+                        /** the CALLOW SCHOOL design (2026-12-20): a candidate teacher as the hire card shows it (faculty.ts) */
+                        hireCard?: ((whose: string) => TeacherCard | null) | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
                         presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
@@ -1205,8 +1208,8 @@ export function makeServer(o: Options): Server {
       const cs = o.courses;
       if (!cs) throw new Refused("CALLOW SCHOOL takes: enrol, read, quiz, sit, answer.");
       switch (b.do) {
-        case "start": return json(res, cs.start(learner, b.subject));
-        case "another-teacher": return json(res, cs.another(learner, b.course));
+        case "start": return json(res, await cs.begin(learner, b.subject));   // the CALLOW SCHOOL design: its discipline asked first
+        case "another-teacher": return json(res, await cs.anotherFor(learner, b.course));
         case "rename": return json(res, cs.rename(learner, b.id, b.title));
         case "regenerate": return json(res, cs.regenerate(learner, b.course, b.module === undefined ? undefined : { module: b.module, lesson: b.lesson }));
         case "lesson-done": return json(res, cs.done(learner, b.lesson));
@@ -1485,6 +1488,14 @@ export function makeServer(o: Options): Server {
       return json(res, { waiting: rows.map(({ maker, ...r }) => r) });
     }
 
+    if (path === "/api/hr/teacher" && method === "GET") {   // the CALLOW SCHOOL design: who a candidate teacher is, to an admin alone
+      const a = who && !who.limited ? who.account : null;
+      if (!a?.admin || a.kind !== "person") return json(res, { error: "Admins hire." }, 403);
+      const whose = url.searchParams.get("whose") ?? "";
+      if (!/^([a-z][a-z0-9-]{1,15}|daemon:\d{1,4})$/.test(whose)) return json(res, { error: "whose: a lane, or daemon:<number>" }, 400);
+      const card = o.hireCard?.(whose) ?? null;
+      return card ? json(res, { card }) : json(res, { error: "No such daemon." }, 404);
+    }
     if (path === "/api/hr" && method === "GET") {   // E-65: the company of daemons; what is private of it, to an admin alone
       if (!o.hr) return json(res, { hr: null });
       const a = who && !who.limited ? who.account : null, v = o.hr.view(!!a?.admin && a.kind === "person"), agents = o.accounts.agents();

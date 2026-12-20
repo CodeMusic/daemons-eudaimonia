@@ -77,7 +77,8 @@ import { Sends } from "./routing.ts";
 import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
-import { Courses, type Teacher } from "./courses.ts";   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
+import { Courses, type Teacher } from "./courses.ts";
+import { leaned, teacherCard, type TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design: FACULTY and the hire card   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
 import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
 import { SALARIED } from "./hr.ts";
 import { WorkingHours } from "./hours.ts";   // E-88
@@ -364,6 +365,20 @@ const school = new School(schoolPx, readHouse(new URL("../school/house.json", im
 const dials = new Dials(join(DAEMONS, "FRM", "dials.json"), join(data, "dials.json"));   // T-786; CALLOW SCHOOL's two read here too
 const dialNumber = (id: string, start: number) => { try { const v = dials.view().find((d) => d.id === id)?.value; return typeof v === "number" ? v : start; } catch { return start; } };
 const lanesDaemon = () => new Map([...accounts.agents()].map(([lane, id]) => [lane, id] as const));
+// the CALLOW SCHOOL design (2026-12-20): a teacher's nature (a lane's as its mind last read, else its species') and its
+// FACULTY, leaned by the courses it taught that were passed. teacherFor once had nature: null, so O + C never counted.
+const selfOf = (id: number, lane: string | null | undefined) => {
+  const own = avatars.self(id), mind = lane ? socialClock.lastMinds.get(lane) : undefined;
+  return { nature: mind?.nature ?? own?.nature ?? null, faculty: leaned(own?.faculty ?? [], courses.passedBy(id)) };
+};
+const hireCard = (whose: string): TeacherCard | null => {
+  const lane = /^daemon:\d+$/.test(whose) ? null : whose;
+  const id = lane ? accounts.agents().get(lane) ?? null : Number(whose.slice(7));
+  const d = id == null ? null : avatars.daemon(id);
+  if (!d) return null;
+  const self = selfOf(d.id, lane);
+  return teacherCard({ id: d.id, name: d.name, types: d.types, ...self }, { mood: lane ? socialClock.lastMinds.get(lane)?.mood ?? null : null });
+};
 const courses = new Courses(schoolPx, {
   house: readHouse(new URL("../school/house.json", import.meta.url).pathname).title,
   certify: { make: (l, course, mark, teacher) => school.certifyCourse(l, course, mark, teacher), of: (l, course) => school.certificateFor(l, course) },
@@ -372,9 +387,9 @@ const courses = new Courses(schoolPx, {
     const byLane = lanesDaemon(), out: Teacher[] = [];
     for (const s of companyLog.staff("callow")) {
       const id = s.daemon ?? (s.lane ? byLane.get(s.lane) ?? null : null), d = id == null ? null : avatars.daemon(id);
-      if (d && !out.some((x) => x.id === d.id)) out.push({ id: d.id, name: d.name, types: d.types, nature: null, staff: s.daemon != null });
+      if (d && !out.some((x) => x.id === d.id)) out.push({ id: d.id, name: d.name, types: d.types, staff: s.daemon != null, ...selfOf(d.id, s.lane) });
     }
-    if (!out.some((x) => x.id === HOUSE_TEACHER.id)) out.push({ ...HOUSE_TEACHER, types: avatars.daemon(HOUSE_TEACHER.id)?.types ?? [], nature: null, staff: true });
+    if (!out.some((x) => x.id === HOUSE_TEACHER.id)) out.push({ ...HOUSE_TEACHER, types: avatars.daemon(HOUSE_TEACHER.id)?.types ?? [], staff: true, ...selfOf(HOUSE_TEACHER.id, null) });
     return out;
   },
   hub: hub ? async (m, p, b, ms) => {
@@ -491,7 +506,7 @@ const sheets = new Sheets(docs, { tables: {
 } });
 
 const server = makeServer({ textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), guest: new Guest(join(data, "guest.json")), refinement: new Refinement(DAEMONS, join(data, "refinement.json")), gameplan: new GamePlan(join(data, "gameplan.json")), ready: new Ready(join(data, "ready.json")), goals: new Goals(join(data, "goals.json")), marks: aw ? new Marks(aw.url, aw.key, { as: aw.as }) : null, tickets: ticketsPy(DAEMONS), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, route, hours, hr, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, route, hours, hr, hireCard, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,
