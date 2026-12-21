@@ -17,6 +17,7 @@ export function slotFor(path, me) {
 }
 /** THE COMPANY'S SETTINGS (E-143), a tab each: what the company's icon opens, and the window's own tabs */
 export const COMPANY = [
+  { id: "farm", name: "FARMERY", line: "The farm, its colours, and you" },
   { id: "hours", name: "WORKING HOURS", line: "When the daemons work, and their caps" },
   { id: "bands", name: "BANDS", line: "The company, its teams and who sits where" },
   { id: "harnesses", name: "HARNESSES", line: "What can work a channel" },

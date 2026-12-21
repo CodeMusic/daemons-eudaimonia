@@ -9,6 +9,15 @@ to go back up to that level.
 **SAVE** keeps a page. If you changed something and leave without it, the window asks first. Adding and removing happen at
 once, and anything that can't be undone asks before it does it.
 
+## FARMERY
+
+- **The farm**: its name, what it is for, where it is, and since when. The name reads with MANIFOLD after it, so Farmery is
+  THE FARMERY MANIFOLD at the top of the window.
+- **Its colours**: the accent, the colour for good and the colour for trouble. The whole site takes them, for everyone. You see
+  them as you choose, and only SAVE keeps them. One that would be hard to read is refused. **AS THEY WERE** brings back the
+  site's own.
+- **You**: your first and last name, which only you and the admins see; your user name, which everyone does; and your role.
+
 ## WORKING HOURS
 
 The days the daemons work, the hour each day starts and ends, [FERMATA](ON-DUTY), and the limits past which nobody is woken:

@@ -6,11 +6,12 @@ import { api, el } from "./ui.js";
 import { ask, sheet } from "./ask.js";
 import { COMPANY, companyName, companyOver } from "./bar_model.js";
 import * as bands from "./company_bands.js";
+import * as farm from "./company_farm.js";
 import * as harnesses from "./company_harnesses.js";
 import * as hours from "./company_hours.js";
 import * as reporting from "./company_reporting.js";
 
-const PAGES = { bands, harnesses, hours, reporting };
+const PAGES = { farm, bands, harnesses, hours, reporting };
 const TABS = COMPANY.filter((t) => PAGES[t.id]);
 
 let d = null, v = null, at = { tab: "bands" }, page = { changed: false, keep: null }, saidFor = 0;
@@ -78,14 +79,15 @@ async function mayLeave() {
 /** to a tab, or a place within BANDS */
 async function go(to) {
   if (!(await mayLeave())) return;
+  PAGES[at.tab].left?.();
   at = { band: null, field: null, lane: null, ...to };
   say(""); draw(); body.scrollTop = 0;
 }
-async function shut() { if (await mayLeave()) d.close(); }
+async function shut() { if (await mayLeave()) { PAGES[at.tab].left?.(); d.close(); } }
 
 function draw() {
   page = { changed: false, keep: null };
-  const name = companyName(v.farm?.name), you = v.navigator?.holder?.name, one = TABS.find((t) => t.id === at.tab);
+  const name = companyName(v.farm?.name), you = v.you?.first || v.you?.name, one = TABS.find((t) => t.id === at.tab);
   title.textContent = v.farm?.name ? `${name} \u00B7 SETTINGS` : `${name} SETTINGS`;
   tabs.replaceChildren(...TABS.map((t) => el("button", { type: "button", role: "tab", "aria-selected": String(t.id === at.tab), title: t.line, onclick: () => go({ tab: t.id }) }, t.name)));
   tabs.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });

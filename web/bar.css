@@ -1,6 +1,7 @@
 /* ONE TOP BAR (bar.js, E-139) and the corner's ? and egg (spot.js, E-138). A file of its own, every rule under #topbar or
    #corner: some pages load no style.css, and FIELDS' and the FRM's have rules of their own for header, nav and button. */
-#topbar { --b-bg: var(--bar-bg, #171a21); --b-raised: #1e222b; --b-line: #2a2f3a; --b-text: #e8e6e3; --b-dim: #9aa0aa; --b-accent: var(--accent, #e9c46a); --b-ok: #81b29a;
+@import url("/farm.css");   /* the farm's own colours, where it has any (E-144): every page loads this file */
+#topbar { --b-bg: var(--bar-bg, #171a21); --b-raised: #1e222b; --b-line: #2a2f3a; --b-text: #e8e6e3; --b-dim: #9aa0aa; --b-accent: var(--accent, #e9c46a); --b-ok: var(--ok, #81b29a);
   display: flex; align-items: center; justify-content: flex-start; flex-wrap: nowrap; gap: 8px 14px; box-sizing: border-box; width: 100%; max-width: none; min-height: 72px; margin: 0; padding: 9px 16px;
   position: sticky; top: 0; z-index: 20; background: var(--b-bg); color: var(--b-text); border: 0; border-bottom: 1px solid var(--b-line);
   font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: left; }
