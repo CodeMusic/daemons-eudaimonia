@@ -9,7 +9,7 @@ import { dayColours, dayTile } from "./syncup.js";
 const GROUPS = ["REQUESTED", "CEO", "NAVIGATORS", "CONDUCTORS"];
 const FACES = { glad: "😊", proud: "😌", worried: "😟", thinking: "🤔", neutral: "" };
 const name = (w) => (w.lane === "navigator" ? "YOU" : (w.name ?? w.lane).toUpperCase());
-const sprite = (w, size) => (w.sprite != null ? el("img", { class: "sprite", src: `/sprite/${w.sprite}.png`, width: size, height: size, alt: "" })
+const sprite = (w, size) => (w.picture || w.sprite != null ? el("img", { class: "sprite", src: w.picture ?? `/sprite/${w.sprite}.png`, width: size, height: size, alt: "" })
   : el("span", { class: "sprite nobody", "aria-hidden": "true" }, w.lane === "navigator" ? "YOU" : "?"));
 
 let openGroup = null;

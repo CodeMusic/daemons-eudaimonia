@@ -119,6 +119,8 @@
 //   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
 //   POST /api/machines               E-26: a machine's sample, with the machines' key (X-Machines-Key)
 //   POST /api/names {first?, last?}   E-144: (a person) their own two names, told to them and the admins alone
+//   GET  /api/characters            E-145: (an admin) their characters, the stock, and which is their face; POST {do: draw | wear | discard}
+//   GET  /face/<picture>.png         E-145: one of them, to anyone signed in
 //   GET  /farm.css                     E-144: the site's colours, where the farm has changed them (farm.ts)
 //   POST /api/alias {alias}         E-128: (a person) a second name of their own, or null for none: it signs in too, and is the one shown
 //   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
@@ -170,7 +172,7 @@ import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
 import { inward, outward, type Aliases } from "./alias.ts";
-import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, namesOf, shown, shownToSelf } from "./accounts.ts";
+import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, faceOf, namesOf, shown, shownToSelf } from "./accounts.ts";
 import { appList, appMay } from "./apps.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
@@ -231,6 +233,7 @@ import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm, type Run } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
 import type { Farm } from "./farm.ts";   // E-144
+import type { Characters, Draws } from "./characters.ts";   // E-145
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
@@ -269,7 +272,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         fields?: Fields;   // E-59
                         addresses?: MemberAddresses | null;   // d-Suite stage 5: the members' addresses (addresses.ts)
                         /** E-88: the company's working hours, and FERMATA */
-                        hours?: WorkingHours | null; farm?: Farm | null;
+                        hours?: WorkingHours | null; farm?: Farm | null; characters?: Characters | null; draws?: Draws | null;
                         /** E-24: the private files in conflict (null: none kept here) */ merges?: PrivateMerges | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
@@ -379,6 +382,7 @@ export function makeServer(o: Options): Server {
     if (!f) throw new Refused("There is no such Field.", 404);
     return { name: f.name, held: o.commons ? o.commons.held(f.id) : {} };
   };
+  const drawings = new Jobs({ keepMs: 10 * 60_000 });   // E-145
   const tiinyJobs = new Jobs();   // T-661
   const enhanceJobs = new Jobs();   // INITIATIVES: the sparkles' rewrites, each the asking account's alone
   const secure = (req: IncomingMessage) => (isPublic(req) ? "; Secure" : "");
@@ -621,7 +625,7 @@ export function makeServer(o: Options): Server {
     const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: asked(url, "by") });
     const lanes = laneCards();
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && a.level !== "guest")
-      .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.alias ?? a.name, daemon: a.avatar }));
+      .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.alias ?? a.name, daemon: a.avatar, picture: a.picture }));
     // E-125: a daemon with no lane now is still who wrote its posts
     const away = v.profiles.flatMap((p) => { const d = isAway(p.who) ? o.avatars.daemon(Number(p.who.slice(7))) : null;
       return d ? [{ who: p.who, kind: "daemon", lane: null, daemon: d.id, species: d.name, types: d.types ?? [], category: d.category ?? null,
@@ -815,6 +819,12 @@ export function makeServer(o: Options): Server {
       if (m) {
         const p = o.avatars.sprite(Number(m[1]));
         return p ? file(res, p, "public, max-age=86400") : notFound(res);
+      }
+      const worn = /^\/face\/([a-z0-9-]{3,40})\.png$/.exec(path);   // E-145: a character someone wears, to anyone signed in; the stock ones are the game's
+      if (worn) {
+        const b = worn[1].startsWith("stock-") || o.accounts.who(cookie(req, COOKIE), null) ? o.characters?.picture(worn[1]) : null;
+        if (!b) return notFound(res);
+        res.writeHead(200, { "Content-Type": "image/png", "Content-Length": b.length, "Cache-Control": "private, max-age=86400", ...HEADERS }).end(method === "HEAD" ? undefined : b); return;
       }
       if (path === "/farm.css") { res.writeHead(200, { "Content-Type": TYPES[".css"], "Cache-Control": "no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : o.farm?.css() ?? ""); return; }   // E-144: the site's colours, as the farm has them
       if (/^\/[a-z0-9_-]+\.(js|css|svg|png|json|wav)$/.test(path)) return file(res, join(o.web, path.slice(1)), "no-cache");   // E-29: silence.wav
@@ -1707,6 +1717,27 @@ export function makeServer(o: Options): Server {
       log(`${addr} ${me.name} ${a.alias ? `is shown as ${a.alias}` : "has no alias now"}`);
       return json(res, { account: shownToSelf(a) });
     }
+    // E-145: YOUR CHARACTER. SETTINGS is an admin's, and so is asking the Tiiny to draw
+    const drawn = /^\/api\/characters(?:\/job\/([0-9a-f]{24}))?$/.exec(path);
+    if (drawn && o.characters && (method === "GET" || method === "POST")) {
+      const ch = o.characters, all = () => ({ mine: ch.of(me.id), stock: ch.stock(), draws: !!o.draws, now: me.picture ?? null });
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (method === "GET") {
+        if (!drawn[1]) return json(res, all());
+        const j = drawings.get(me.id, drawn[1]); if (!j) throw new Refused("That drawing is not kept any more. Ask again.", 404);
+        return json(res, j);
+      }
+      if (body.do === "draw") {
+        const words = ch.words(me.id, body.words), draws = o.draws; if (!draws) throw new Refused("This site cannot reach the Tiiny to draw.", 503);
+        log(`${addr} ${me.name} asked for a character`);
+        return json(res, { job: drawings.start(me.id, async () => ch.add(me.id, words, await draws(words))) }, 202);
+      }
+      if (body.do === "wear") o.accounts.setPicture(me, body.picture === null ? null : ch.wearable(me.id, body.picture));
+      else if (body.do === "discard") { const id = ch.discard(me.id, body.id); if (me.picture?.startsWith(id)) o.accounts.setPicture(me, null); }
+      else throw new Refused("Send {do: draw | wear | discard}.");
+      log(`${addr} ${me.name} ${body.do === "wear" ? "chose a face" : "discarded a character"}`);
+      return json(res, { ...all(), account: shownToSelf(me) });
+    }
     if (path === "/api/names" && method === "POST") return json(res, { account: shownToSelf(o.accounts.setNames(me, body)) });   // E-144: a person's own first and last
     if (path === "/api/player" && method === "POST") {   // E-8: a person's own player, or none
       if (body.player !== null && !isPlayer(body.player)) throw new Refused("A player is REASON or INSTINCT, or none.");
@@ -2292,7 +2323,7 @@ export function makeServer(o: Options): Server {
       if (last?.endsWith(".mp3")) { const p = cer.oneoneAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.oneone(cycle, last);
       if (!one) return notFound(res);
-      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? calledOf(me) : lane), sprite: d?.id ?? null }; };
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? calledOf(me) : lane), sprite: d?.id ?? null, picture: lane === "navigator" && me.admin ? faceOf(me) : null }; };
       return json(res, { oneone: { ...one, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
     }
     // E-100: PARALLAX -- seen by anyone signed in; changed, held live and asked for by an admin who is a person
@@ -2360,7 +2391,7 @@ export function makeServer(o: Options): Server {
       if (last?.endsWith(".mp3")) { const p = cer.parallaxAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.parallax(cycle, last);
       if (!one) return notFound(res);
-      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? (me.admin ? calledOf(me) : "the Navigator") : lane), sprite: d?.id ?? null }; };
+      const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? (me.admin ? calledOf(me) : "the Navigator") : lane), sprite: d?.id ?? null, picture: lane === "navigator" && me.admin ? faceOf(me) : null }; };
       const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
       return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
     }
@@ -2394,7 +2425,7 @@ export function makeServer(o: Options): Server {
       const { org, conductorOf } = routeNow(), agents = o.accounts.agents(), head = company(o.accounts, o.fields).navigator.holder, its = ((await challengesNow(false)) ?? []).filter((t) => (g ? t.goal : t.quest) === of);
       const seat = (lane: string) => { const n = agents.get(lane), d = n == null ? null : o.avatars.daemon(n); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null, role: o.fields!.note(lane).role }; };
       return json(res, { id: it.id, title: it.title, why: it.why, pieces: pieces(its, org), bands: seats(org, conductorOf, seat),
-                         navigator: head && { name: head.name, you: head.id === me.id, sprite: o.accounts.get(head.id)?.avatar ?? null } });
+                         navigator: head && { name: head.name, you: head.id === me.id, sprite: o.accounts.get(head.id)?.avatar ?? null, picture: faceOf(o.accounts.get(head.id)!) } });
     }
     const card = /^\/api\/daemon(?:\/([a-z0-9-]{1,20}))?$/.exec(path);
     if (card && o.goals && o.fields) {   // E-133: a daemon's card on THE ALMANAC, an admin's: D-Mail is in it

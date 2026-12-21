@@ -66,6 +66,7 @@ export const PAGES = {
       ["Climb back up to the whole company", "crumbs", "Each name in the line goes back to that level."],
       ["Give the daemons a day off", "tabs", "WORKING HOURS has the days they work, the hour each starts and ends, and their limits."],
       ["Choose who the channels report to", "tabs", "REPORTING: their Conductor, or the Navigator."],
+      ["Draw your character", "tabs", "On FARMERY, say what it looks like and press DRAW IT. Then choose a view for your face."],
       ["Change the colours of the whole site", "tabs", "FARMERY has three. You see them as you choose, and SAVE keeps them."],
       ["Change your mind", "shut", "It closes. If you changed something it asks whether to save it first."]] },
   ceremonies: { name: "CEREMONIES", at: "/ceremonies", read: ["ceremonies"], line: "The meetings of the company, grouped by when they are held.",

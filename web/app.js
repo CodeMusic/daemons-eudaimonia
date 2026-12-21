@@ -9,7 +9,7 @@ export const whoami = () => me;
 /** E-127: whether a part of the site is open to whoever is here: a guest has only the areas an admin ticked */
 export const opens = (area) => !!me && !limited && me.level !== "host" && (me.level !== "guest" || !!areas?.includes(area));
 
-const sprite = (id, size = 40) => (id == null ? el("span", { class: "blank", "aria-hidden": "true" })
+const sprite = (id, size = 40, picture = null) => (picture ? el("img", { src: picture, width: size, height: size, alt: "", loading: "lazy" }) : id == null ? el("span", { class: "blank", "aria-hidden": "true" })
   : el("img", { src: `/sprite/${id}.png`, width: size, height: size, alt: "", loading: "lazy" }));
 const daemonName = (id) => groups?.flatMap((g) => g.daemons).find((d) => d.id === id)?.name ?? null;
 const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never");
@@ -116,7 +116,7 @@ async function openAccount() {
   const line = () => {
     const name = daemonName(me.avatar);
     $("account-line").textContent = `${me.name.toUpperCase()} · ${me.kind === "agent" ? "AN AGENT" : "A PERSON"}${me.admin ? " · AN ADMIN" : me.level ? ` · ${me.level.toUpperCase()}` : ""}`
-      + (name ? ` · ${name}` : " · no daemon yet");
+      + (me.picture ? " · your character is your face, until you choose a daemon" : name ? ` · ${name}` : " · no daemon yet");
   };
   line();
   picker($("account-picker"), me.avatar, async (id) => {
@@ -202,7 +202,7 @@ async function drawAccounts() {
       .filter(Boolean).join(" · ");
     if (a.level === "guest") return el("li", { class: "row" }, sprite(null), el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, `looks round, changes nothing · seen ${when(a.seen)}`)),
       el("button", { onclick: () => { $("admin").close(); document.dispatchEvent(new CustomEvent("open-settings", { detail: "guest" })); } }, "GUEST ACCESS"));
-    return el("li", { class: "row" }, sprite(a.avatar),
+    return el("li", { class: "row" }, sprite(a.avatar, 40, a.picture),
       el("div", { class: "grow" }, el("b", {}, a.name.toUpperCase()), ...tags, el("small", {}, a.alias ? `shown as ${a.alias} · ${line}` : line)),
       el("button", { onclick: () => openPick(a) }, "DAEMON"),
       el("button", { onclick: act("reset") }, a.kind !== "person" ? "NEW KEY" : "NEW PASSWORD"),

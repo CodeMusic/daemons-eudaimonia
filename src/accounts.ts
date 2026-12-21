@@ -37,6 +37,7 @@ export type Account = {
   guest?: boolean;            // E-127: GUEST ACCESS's one shared sign-in (guest.ts)
   alias?: string;             // E-128: a person's second name: it signs in too, and is the one shown (alias.ts)
   first?: string; last?: string;   // E-144: a person's own names, said to them and to the admins alone
+  picture?: string;           // E-145: the character that is their face (characters.ts); with none, their daemon
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
@@ -85,8 +86,11 @@ export const PLAYERS = ["REASON", "INSTINCT"] as const;
 export type Player = (typeof PLAYERS)[number];
 export const isPlayer = (v: unknown): v is Player => typeof v === "string" && (PLAYERS as readonly string[]).includes(v);
 
+/** E-145: the picture of the character they chose for a face, or null: then it is their daemon */
+export const faceOf = (a: Account) => (a.picture ? `/face/${a.picture}.png` : null);
+
 export function shown(a: Account) {
-  return { id: a.id, name: a.name, alias: a.alias ?? null, kind: a.kind, admin: a.admin, avatar: a.avatar, player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
+  return { id: a.id, name: a.name, alias: a.alias ?? null, kind: a.kind, admin: a.admin, avatar: a.avatar, picture: faceOf(a), player: a.player ?? null, mustChange: !!(a.mustChange || a.firstPassword), host: !!a.host, level: levelOf(a),
            first: !!a.firstPassword,
            key: a.key?.shown ?? null, disabled: !!a.disabled, made: a.made, seen: a.seen ?? null };
 }
@@ -324,8 +328,16 @@ export class Accounts {
     return a;
   }
 
+  /** E-145: a character for a face, or none; a daemon chosen later takes its place */
+  setPicture(a: Account, picture: string | null) {
+    if (a.kind !== "person" || a.guest) throw new Refused("Only a person has a character.");
+    if (picture) a.picture = picture; else delete a.picture;
+    this.save();
+    return a;
+  }
+
   setAvatar(a: Account, species: number | null) {
-    a.avatar = species;
+    a.avatar = species; delete a.picture;
     this.save();
     return shown(a);
   }

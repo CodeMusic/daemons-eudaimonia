@@ -72,7 +72,7 @@ function avatar(w, size = 44) {
   ring.style.width = ring.style.height = `${size}px`;
   ring.style.borderColor = p.colour ?? (p.kind === "person" ? "var(--accent)" : "var(--line)");
   if (p.colour) ring.style.background = p.colour;
-  ring.append(p.daemon != null ? el("img", { src: `/sprite/${p.daemon}.png`, alt: "", width: size - 6, height: size - 6, loading: "lazy" })
+  ring.append(p.picture || p.daemon != null ? el("img", { src: p.picture ?? `/sprite/${p.daemon}.png`, alt: "", width: size - 6, height: size - 6, loading: "lazy" })
     : el("span", { class: "so-blank", "aria-hidden": "true" }, nameOf(w).slice(0, 1).toUpperCase()));
   return ring;
 }

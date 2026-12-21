@@ -45,7 +45,7 @@ export function openForm(id, { ticket, closed = () => {} }) {
                           "aria-label": `${name}: ${said(its)}`, title: `${name}: ${said(its)}`, onclick: () => { chosen = key; shown = LIST_STEP; mark(); side();
                             if (panel.offsetTop > chart.offsetTop) panel.scrollIntoView({ block: "start" }); } }, kids);   // on a phone the panel is under the chart
   };
-  const picture = (sprite, player) => (sprite != null ? el("img", { class: "sprite", src: `/sprite/${sprite}.png`, width: 48, height: 48, alt: "" })
+  const picture = (sprite, player, own) => (own || sprite != null ? el("img", { class: "sprite", src: own ?? `/sprite/${sprite}.png`, width: 48, height: 48, alt: "" })
     : player ? el("img", { class: "sprite", src: "/art/player.png", width: 48, height: 48, alt: "" }) : el("span", { class: "go-nobody" }, "?"));
   const seat = (s, role) => node(`lane:${s.lane}`, `${s.name}, the ${s.lane} channel`, "mf-seat", role && el("span", { class: "mf-role" }, role), picture(s.sprite), el("span", { class: "mf-name" }, s.name), lights(under(`lane:${s.lane}`)));
 
@@ -72,7 +72,7 @@ export function openForm(id, { ticket, closed = () => {} }) {
       node("all", v.title, "mf-top", form(), el("span", { class: "mf-count" }, v.pieces.length ? `${done} of ${plural(v.pieces.length, "Challenge")} done` : "No Challenges yet"), lights(homeless)),
       el("div", { class: "mf-bands" }, v.bands.map((b) => el("section", { class: "mf-band" },
         node(`band:${b.id}`, `${b.name}, its Navigator ${v.navigator?.name ?? "nobody yet"}`, "mf-seat mf-navigator", el("span", { class: "mf-role" }, `${b.icon} ${b.name}`), el("span", { class: "mf-role dim" }, "NAVIGATOR"),
-          picture(v.navigator?.sprite, !!v.navigator), el("span", { class: "mf-name" }, v.navigator ? (v.navigator.you ? "you" : v.navigator.name) : "nobody yet"), lights(under(`band:${b.id}`).filter((p) => !p.field))),
+          picture(v.navigator?.sprite, !!v.navigator, v.navigator?.picture), el("span", { class: "mf-name" }, v.navigator ? (v.navigator.you ? "you" : v.navigator.name) : "nobody yet"), lights(under(`band:${b.id}`).filter((p) => !p.field))),
         el("div", { class: "mf-fields" }, b.fields.length ? b.fields.map((f) => {
           const head = f.seats.find((s) => s.lane === f.conductor), rest = f.seats.filter((s) => s !== head);
           return el("div", { class: "mf-field" },

@@ -1,0 +1,3 @@
+/* a character someone wears for a face (E-145): its head and shoulders, wherever a daemon's small square would be. Every
+   page has it, from bar.css. The gallery in SETTINGS shows them in its own way. */
+img[src^="/face/"]:not(#cs img) { object-fit: cover; object-position: top; image-rendering: auto; }

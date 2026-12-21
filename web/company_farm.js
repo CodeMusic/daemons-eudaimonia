@@ -1,5 +1,6 @@
 // FARMERY (E-144): the farm and its colours, and you. The colours are tried on the page as they are chosen, and put back
 // when the page is left without SAVE. DRAFT
+import { character } from "./company_character.js";
 import { api, el } from "./ui.js";
 
 const FIRST = { accent: "#e9c46a", ok: "#81b29a", bad: "#e07a5f" }, SAID = { accent: "Accent", ok: "Good", bad: "Trouble" };
@@ -32,5 +33,5 @@ export function draw(c) {
     el("section", {}, el("h3", {}, "YOU"), el("div", { class: "cs-pair" }, el("label", {}, "First name", first), el("label", {}, "Last name", last)),
       el("p", { class: "cs-dim" }, "Only you and the admins see these two."),
       el("label", {}, "User name", called), el("p", { class: "cs-dim" }, `The one people see. You can always sign in as ${you.login} too.`),
-      el("p", {}, "Your role: ", el("b", {}, you.role)))))];
+      el("p", {}, "Your role: ", el("b", {}, you.role)), character())))];
 }
