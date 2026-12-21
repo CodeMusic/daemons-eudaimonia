@@ -1,11 +1,12 @@
 // THE ROUTE on a ticket's page (E-119): its band, Field and lane, read from the ticket, and changed there by an admin.
 // Work in hand is moved only after a yes. Every word DRAFT.
 import { api, el } from "./ui.js";
+import { sure } from "./ask.js";
 
 /** send a ticket somewhere; when the site answers that it is being worked, ask, and send it again only on a yes */
 export async function send(body) {
   try { return (await api("POST", "/api/routing", body)).route; } catch (e) {
-    if (e.status !== 409 || !/work in hand/.test(e.message) || !confirm(`${e.message}\n\nMove it anyway?`)) throw e;
+    if (e.status !== 409 || !/work in hand/.test(e.message) || !(await sure("IT IS BEING WORKED ON", e.message, "MOVE IT ANYWAY", { no: "LEAVE IT" }))) throw e;
     return (await api("POST", "/api/routing", { ...body, sure: true })).route;
   }
 }

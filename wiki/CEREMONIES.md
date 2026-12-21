@@ -73,7 +73,7 @@ waits for you in **WAITING ON YOU**, with what was said and a link back to the m
 ## 1:1s
 
 Every daemon meets the one it reports to, every other week, in the week without a ShowCase. Who reports to whom is set
-on THE COMPANY page, under REPORTING: an engineer to its Field's conductor or to a navigator; conductors and navigators
+in [THE COMPANY'S SETTINGS](Company-settings), under REPORTING: an engineer to its Field's conductor or to a navigator; conductors and navigators
 to you. The list opens grouped: **REQUESTED** first, then CEO (yours), NAVIGATORS and CONDUCTORS, one group open at a
 time.
 

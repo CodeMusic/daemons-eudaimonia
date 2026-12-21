@@ -29,10 +29,10 @@ export const helpFor = (path, hash) => `/help?page=${pageAt(path, hash)}${/^\/pl
 const KEY = "help.from";
 const own = (to) => typeof to === "string" && /^\/(?![/\\])/.test(to);   // a path of this site's own, never another's
 const kept = (store) => { try { const v = JSON.parse(store.getItem(KEY) ?? "null"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
-/** the ? was pressed: where to come back to, for the page this place is */
-export function leave(to, store) {
+/** the ? was pressed: where to come back to, for the page this place is, or the one a dialog over it names */
+export function leave(to, store, page) {
   const u = new URL(to, "http://here");
-  try { (store ?? sessionStorage).setItem(KEY, JSON.stringify({ ...kept(store ?? sessionStorage), [pageAt(u.pathname, u.hash)]: u.pathname + u.search + u.hash })); } catch { /* no store: the page's own address does */ }
+  try { (store ?? sessionStorage).setItem(KEY, JSON.stringify({ ...kept(store ?? sessionStorage), [page ?? pageAt(u.pathname, u.hash)]: u.pathname + u.search + u.hash })); } catch { /* no store: the page's own address does */ }
 }
 /** where a page's help goes back to: where the reader was on it, or else the page's own address */
 export function back(page, at, store) {

@@ -1,0 +1,12 @@
+/* the site's own questions (ask.js, E-143). It leans on no other sheet: a page that names no colours gets the site's. */
+dialog.ask { --a-bg: var(--panel, #171a21); --a-raised: var(--raised, #1e222b); --a-line: var(--line, #2a2f3a); --a-text: var(--text, #e8e6e3); --a-accent: var(--accent, #e9c46a); --a-bad: var(--bad, #e07a5f);
+  width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; margin: auto; padding: 20px; border: 1px solid var(--a-line); border-radius: 16px;
+  background: var(--a-bg); color: var(--a-text); font: 16px/1.5 system-ui, sans-serif; text-align: left; box-shadow: 0 24px 60px rgb(0 0 0 / .6); }
+dialog.ask::backdrop { background: rgb(0 0 0 / .6); }
+dialog.ask h2 { margin: 0 0 8px; font-size: 17px; letter-spacing: .06em; color: var(--a-text); }
+dialog.ask p { margin: 0 0 8px; max-width: none; color: inherit; font-size: 15px; }
+dialog.ask .ask-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+dialog.ask button { font: inherit; font-size: 14px; letter-spacing: .04em; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--a-line); background: var(--a-raised); color: var(--a-text); cursor: pointer; }
+dialog.ask button.main { background: var(--a-accent); border-color: var(--a-accent); color: #111; font-weight: 700; }
+dialog.ask button.bad { color: var(--a-bad); }
+dialog.ask button:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }

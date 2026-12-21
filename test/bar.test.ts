@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { COMPANY, companyHref, live, seat, slotFor, stands } from "../web/bar_model.js";
+import { COMPANY, companyAsked, companyAt, companyHref, companyName, companyOver, companyPlace, live, seat, slotFor, stands } from "../web/bar_model.js";
 
 const ROOT = join(import.meta.dirname, ".."), web = (f: string) => readFileSync(join(ROOT, "web", f), "utf8");
 const person = (more = {}) => ({ account: { name: "admin", kind: "person", level: "admin", admin: true, ...more }, limited: false });
@@ -33,9 +33,32 @@ test("the bar stands everywhere but over a live session of someone with no accou
   assert.equal(stands("/play", NOBODY), true);
 });
 
-test("each thing the company's icon opens is a part THE COMPANY has", () => {
+test("each thing the company's icon opens is a tab of SETTINGS, with a page of its own", () => {
   const js = web("company.js");
-  for (const c of COMPANY) { assert.match(js, new RegExp(`id: "company-${c.id}"`)); assert.equal(companyHref(c.id), `/dashboard#company=${c.id}`); }
+  for (const c of COMPANY) {
+    assert.match(js, new RegExp(`import \\* as ${c.id} from "\\./company_${c.id}\\.js"`));
+    assert.match(web(`company_${c.id}.js`), /export function draw\(c\)/);
+    assert.equal(companyHref(c.id), `/dashboard#company=${c.id}`); assert.equal(companyPlace(c.id)?.tab, c.id);
+  }
+});
+
+test("a place in SETTINGS goes in an address and comes back; THE COMPANY's old one still opens", () => {
+  const deep = { tab: "bands", band: "band-1", field: "field-2", lane: "pi-zero" };
+  assert.equal(companyAt(deep), "bands:band-1:field-2:pi-zero"); assert.deepEqual(companyPlace(companyAt(deep)), deep);
+  assert.deepEqual(companyPlace("org"), { tab: "bands", band: null, field: null, lane: null });
+  assert.equal(companyPlace("nowhere"), null); assert.equal(companyPlace("bands:<b>:field-1")!.field, null, "a Field with no band is no place");
+  assert.equal(companyAsked("/dashboard", "", "#company")!.tab, "bands"); assert.equal(companyAsked("/dashboard", "", "#company=hours")!.tab, "hours");
+  assert.equal(companyAsked("/almanac", "", "#company=hours"), null); assert.equal(companyAsked("/dashboard", "", "#companyx"), null);
+  assert.equal(companyOver("/almanac", "?view=year&company=hours", "#june", deep), "/almanac?view=year&company=bands:band-1:field-2:pi-zero#june");
+  assert.deepEqual(companyAsked("/almanac", "?view=year&company=bands:band-1:field-2:pi-zero", "#june"), deep);
+});
+
+test("the company in words", () => {
+  assert.equal(companyName("Farmery"), "THE FARMERY MANIFOLD"); assert.equal(companyName("The Farmery"), "THE FARMERY MANIFOLD"); assert.equal(companyName(""), "YOUR COMPANY");
+});
+
+test("SETTINGS asks in the site's own dialogs, never the browser's", () => {
+  for (const f of readdirSync(join(ROOT, "web")).filter((x) => /^(company.*|ask|route|bar)\.js$/.test(x))) assert.doesNotMatch(web(f), /(^|[^.\w])(confirm|alert|prompt)\(/m, f);
 });
 
 // every page's shell, FIELDS' two among them: a new page that forgets either fails here

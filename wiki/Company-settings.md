@@ -1,0 +1,37 @@
+# THE COMPANY'S SETTINGS
+
+**The whole company in one window.** The farmhouse in [the bar](THE-TOP-BAR) opens it over whatever page you are on, at the
+part you choose, and closing it leaves you where you were. For an admin. Every word of it is a DRAFT.
+
+Under the tabs, a line of names says where you are: the company, a **band**, a **Field**, a **channel**. Press any name in it
+to go back up to that level.
+
+**SAVE** keeps a page. If you changed something and leave without it, the window asks first. Adding and removing happen at
+once, and anything that can't be undone asks before it does it.
+
+## WORKING HOURS
+
+The days the daemons work, the hour each day starts and ends, [FERMATA](ON-DUTY), and the limits past which nobody is woken:
+how much of the plan's week, how much of the usage credits, and how many wakes a day.
+
+## BANDS
+
+The company's sectors, each with its Fields inside, and each Field with its channels.
+
+- **Press a name** to go in.
+- **CHANGE** gives a band or a Field another symbol or name, or says what it is for. A Field can move to another band.
+- **REMOVE** takes away an empty one, after asking. One with something in it says what to move first.
+- **WAITING HERE** lists the tickets waiting at that level, with where each may go next.
+- A **channel's** page has the daemon who works it, its name, its role, where it likes to focus, its Field, what works it, and
+  a Claude session it should use. **ITS CHANNEL** opens its page in a new window.
+
+**Choosing a daemon** opens the picker: find one by name, by type, or by the edition it comes from.
+
+## HARNESSES
+
+What can work a channel. THE METRONOME wakes only Claude's channels; the others can be kept and chosen, and say so.
+
+## REPORTING
+
+Who each daemon answers to and meets for its 1:1: channels to their Conductor and Conductors to the Navigator, or everyone to
+the Navigator. Under the choice, who reports to whom as it stands.

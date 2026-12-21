@@ -9,8 +9,8 @@ From the left:
   opens [THE ALMANAC](THE-ALMANAC).
 - **EUDAIMONIA**, which goes home too. Point at it, and press it.
 - under the name, **[ON DUTY or OFF DUTY](ON-DUTY)**: whether the daemons are working now.
-- beside that, for an admin, **the farmhouse**: THE COMPANY. It opens a short menu, and each line of it opens THE COMPANY
-  at that part: BANDS AND FIELDS, WORKING HOURS, REPORTING.
+- beside that, for an admin, **the farmhouse**. It opens a short menu, and each line of it opens
+  [THE COMPANY'S SETTINGS](Company-settings) at that part, over the page you are on.
 
 In the middle, a page may say its name or its facts. At the right: NOTICES (the bell), [THE DIALS](THE-DIALS), SETTINGS, your own
 menu, and the hexagon of [THE d-SUITE](THE-d-SUITE). On a phone THE DIALS and SETTINGS move into your menu.

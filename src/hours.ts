@@ -80,7 +80,7 @@ export class WorkingHours {
   /** the DUTY toggle: an admin calls them in (true) or sends them home (false); to what the schedule says, it lets go */
   flip(on: unknown, by: string, at: Date = new Date()): ReturnType<WorkingHours["now"]> {
     if (typeof on !== "boolean") throw new Refused("On duty or off: true or false.");
-    if (this.kept.fermata) throw new Refused("FERMATA is on: they work until their tickets are done. Let it go in THE COMPANY first.");
+    if (this.kept.fermata) throw new Refused("FERMATA is on: they work until their tickets are done. Let it go in the company's SETTINGS first, under WORKING HOURS.");
     this.duty = on === this.scheduled(at) ? null : { on, until: this.turn(on, at), by };
     this.keep();
     return this.now(at);

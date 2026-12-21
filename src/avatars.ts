@@ -7,11 +7,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import type { Faculty, Nature } from "./faculty.ts";
 
-export type Daemon = { id: number; number: string; name: string; types: string[]; category: string; front: string };
+export type Daemon = { id: number; number: string; name: string; types: string[]; category: string; front: string;
+                       /** the one edition it is native to; null for both */ editions: string[] | null };
 export type Group = { type: string; colour: string; daemons: Omit<Daemon, "front">[] };
 
 type Card = { number: string; name: string; types: string[]; category: string; art: { front: string };
-              nature?: Nature; faculty?: Faculty };
+              nature?: Nature; faculty?: Faculty; native?: { editions?: string[] | null } | null };
 
 export class Avatars {
   readonly groups: Group[];
@@ -28,7 +29,7 @@ export class Avatars {
     const grouped = new Map<string, Daemon[]>();
     for (const [key, c] of Object.entries(data.cards ?? {}) as [string, Card][]) {
       if (!c?.name || !c.art?.front || !c.types?.length) continue;
-      const d: Daemon = { id: Number(key), number: c.number, name: c.name, types: c.types, category: c.category, front: c.art.front };
+      const d: Daemon = { id: Number(key), number: c.number, name: c.name, types: c.types, category: c.category, front: c.art.front, editions: c.native?.editions ?? null };
       this.byId.set(d.id, d);
       if (c.nature) this.selves.set(d.id, { nature: c.nature, faculty: Array.isArray(c.faculty) ? c.faculty : [] });
       const t = c.types[0];

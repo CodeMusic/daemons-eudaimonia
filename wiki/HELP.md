@@ -6,7 +6,7 @@
 
 - the **?** beside the egg, at the bottom right of every page;
 - or press **?** anywhere on the site, unless you are typing into something;
-- in THE COMPANY and in a space's window, the **?** at the top.
+- in THE COMPANY'S SETTINGS and in a space's window, the **?** at the top.
 
 It opens the help of the page you are on: THE DASHBOARD HELP, D-MAIL HELP. The arrow at the top left goes back to the very
 place you left. From a live session at [PLAY](PLAY) it opens in a tab of its own, so the session is never left.

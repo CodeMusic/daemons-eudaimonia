@@ -4,7 +4,7 @@
 // A page says where it goes with <header class="top" id="topbar">; one with none (the FRM's) gets it at the top. Its own
 // stylesheet, bar.css, because some pages load no style.css. Every word DRAFT.
 import { api, el } from "./ui.js";
-import { COMPANY, companyHref, live, seat, slotFor, stands } from "./bar_model.js";
+import { COMPANY, companyAsked, companyHref, companyPlace, live, seat, slotFor, stands } from "./bar_model.js";
 
 const path = location.pathname, dash = path === "/dashboard", EVERY_MS = 60_000;
 if (!document.querySelector('link[href="/bar.css"]')) document.head.append(el("link", { rel: "stylesheet", href: "/bar.css" }));
@@ -26,9 +26,9 @@ const slot = el("a", { id: "bar-slot", class: "bar-slot", href: "/" }, ICONS.gri
 const name = el("a", { id: "bar-name", class: "bar-name", href: "/home", "aria-label": "EUDAIMONIA: home" },
   [..."EUDAIMONIA"].map((l, i) => el("span", { "aria-hidden": "true", class: i > 1 && i < 8 ? "in" : "out" }, l)));
 const duty = el("button", { id: "duty", class: "duty", role: "switch", "aria-checked": "false", hidden: true });
-const farm = el("button", { id: "company-icon", class: "bar-farm", type: "button", "aria-label": "THE COMPANY", title: "THE COMPANY", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "company-menu" }, ICONS.farm());
+const farm = el("button", { id: "company-icon", class: "bar-farm", type: "button", "aria-label": "THE COMPANY'S SETTINGS", title: "THE COMPANY'S SETTINGS", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "company-menu" }, ICONS.farm());
 const farmMenu = el("div", { id: "company-menu", class: "bar-menu", role: "menu", "aria-label": "THE COMPANY", hidden: true },
-  COMPANY.map((c) => el("a", { role: "menuitem", href: companyHref(c.id) }, c.name, el("small", {}, c.line))));
+  COMPANY.map((c) => el("a", { role: "menuitem", href: companyHref(c.id), "data-company": c.id }, c.name, el("small", {}, c.line))));
 const farmBox = el("div", { class: "bar-fly", hidden: true }, farm, farmMenu);
 const line = el("p", { class: "bar-line", hidden: true }, "PRAXIS and ARETE, held together");   // to a visitor, who has no DUTY to read
 const mid = el("div", { id: "bar-mid", class: "bar-mid" }, bar.dataset.here ? el("p", { class: "bar-here" }, bar.dataset.here) : null);
@@ -36,7 +36,7 @@ const item = (id, words, to, props = {}) => el("button", { role: "menuitem", id,
 const menu = el("div", { id: "menu", class: "bar-menu", role: "menu", hidden: true },
   item("account-item", "YOUR ACCOUNT", "/dashboard#account", { "data-open": "account" }),
   item("admin-item", "ACCOUNTS", "/dashboard#accounts", { "data-open": "admin", hidden: true }),
-  item("company-open", "THE COMPANY", "/dashboard#company", { hidden: true }),
+  el("a", { role: "menuitem", id: "company-open", href: companyHref("bands"), "data-company": "bands", hidden: true }, "THE COMPANY'S SETTINGS"),
   el("a", { role: "menuitem", class: "narrow", href: "/dials" }, "THE DIALS"), el("a", { role: "menuitem", class: "narrow", href: "/dashboard#settings" }, "SETTINGS"),
   item("signout", "SIGN OUT"));
 const face = el("img", { id: "me-avatar", alt: "", hidden: true }), who = el("span", { id: "me-name" });
@@ -64,7 +64,7 @@ function draw() {
   slot.replaceChildren(ICONS[at.icon]()); slot.href = at.href; slot.title = at.name; slot.setAttribute("aria-label", at.name);
   if (at.here) slot.setAttribute("aria-current", "page"); else slot.removeAttribute("aria-current");
   name.href = s.inside ? "/home" : "/";
-  line.hidden = s.inside; farmBox.hidden = !s.admin;
+  line.hidden = s.inside; farmBox.hidden = !s.ceo;
   meBox.hidden = !s.account; signin.hidden = !!s.account;
   face.hidden = s.account?.avatar == null;
   if (s.account?.avatar != null) face.src = `/sprite/${s.account.avatar}.png`;
@@ -74,8 +74,9 @@ function draw() {
   const accounts = document.getElementById("admin-item");
   accounts.hidden = !s.admin; accounts.textContent = me?.waiting ? `ACCOUNTS (${me.waiting} WAITING)` : "ACCOUNTS";
   meOpen.classList.toggle("asked", !!me?.waiting);
-  document.getElementById("company-open").hidden = !s.admin;
+  document.getElementById("company-open").hidden = !s.ceo;
   document.body.classList.toggle("guest", s.guest);
+  askedFor();
 }
 async function read() { me = await api("GET", "/api/me").catch(() => null); draw(); }
 /** NOTICES' count on a page that does not draw them itself (notices.js does, on THE DASHBOARD) */
@@ -84,6 +85,22 @@ async function count() {
   bell.hidden = !v; bell.classList.toggle("standing", !!v?.standing.length); bellCount.textContent = n || "";
   bell.setAttribute("aria-label", n ? `NOTICES, ${n}` : "NOTICES");
 }
+// ---- THE COMPANY'S SETTINGS (E-143): it opens over the page you are on, at the tab pressed, or where the address says ----
+const openCompany = async (at) => { try { (await import("./company.js")).openCompany(at); } catch { location.href = companyHref(at.tab); } };
+bar.addEventListener("click", (ev) => {
+  const a = ev.target.closest?.("[data-company]");
+  if (!a || live(location.pathname) || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;   // over a live session it is THE DASHBOARD's, in a tab of its own
+  ev.preventDefault(); void openCompany(companyPlace(a.dataset.company));
+});
+function askedFor() {
+  const at = companyAsked(location.pathname, location.search, location.hash);
+  if (!at || !seat(me).ceo) return;
+  const q = new URLSearchParams(location.search); q.delete("company");
+  history.replaceState(null, "", location.pathname + (q.size ? `?${q}` : "") + (/^#company/.test(location.hash) ? "" : location.hash));
+  void openCompany(at);
+}
+addEventListener("hashchange", askedFor);
+
 // THE DASHBOARD reads who is here itself (app.js) and says so; a page that signs someone in or out says "me" too
 document.addEventListener("me", (ev) => { if (ev.detail) { me = ev.detail; draw(); } else void read().then(() => dash || count()); });
 if (!dash) {
