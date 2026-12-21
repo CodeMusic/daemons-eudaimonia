@@ -205,7 +205,7 @@ export class Run {
     const merging = j.kind === "conflict" ? `\n\nThe newest ${this.copies[0].into} is being merged into your branch now. Where both changed the same lines, the file has <<<<<<< and >>>>>>> around them (git status lists them). Settle each so that both changes stand, take the marks away, then call finish.` : "";
     const talk: Msg[] = [{ role: "system", content: systemWords(j, this.copies.map((c) => c.repo), h.code) }, { role: "user", content: ticketWords(j, holds * (change ? 0.25 : 0.4)) + change + merging }];
     for (const m of talk) this.record(m);
-    let idle = 0, same = "", times = 0;
+    let idle = 0, same = "", times = 0; const since = new Map<string, number>();   // how often each thing was asked since something was changed
     try {
       for (let turn = 0; turn < (j.asked ? TURNS_ANSWER : TURNS); turn++) {
         const t = await mind.say(talk, tools), told: Msg = { role: "assistant", content: t.text, calls: t.calls };
@@ -221,9 +221,11 @@ export class Run {
         for (const c of t.calls) {
           if (signal.aborted) throw new Halt("stopped", String(signal.reason));
           const what = JSON.stringify([c.name, c.args]); times = what === same ? times + 1 : 0; same = what;
-          if (times > 5) return { how: "early", why: "it asked for the same thing again and again" };
+          since.set(what, (since.get(what) ?? 0) + 1);
+          if (times > 5 || since.get(what)! > 8) return { how: "early", why: "it asked for the same thing again and again" };
           const r = times > 1 ? { out: "You asked for just this before, and it is the same. Do something else." } : await this.use(c);
           if ("end" in r && r.end) return r.end;
+          if (/^(Written|Changed|Added)/.test(r.out)) since.clear();
           talk.push({ role: "tool", id: c.id, name: c.name, content: r.out || "(nothing)" }); this.record(talk.at(-1));
         }
       }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { type AddressInfo, createServer } from "node:net";
+import { type AddressInfo, connect, createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -15,7 +15,7 @@ const mac = process.platform === "darwin" && spawnSync("/usr/bin/sandbox-exec", 
 const skip = !mac && "needs macOS's sandbox-exec, and not to be in one";
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "walls-"))), root = join(dir, "box"), kit = join(dir, "kit"), secret = join(dir, "secret");
 const door = createServer((s) => s.on("error", () => {}).end("hello")), SRC = join(import.meta.dirname, "../src");
-let box: Box, port = 0;
+let box: Box, port = 0, ports: number[] = [];
 
 before(async () => {
   if (!mac) return;
@@ -23,7 +23,7 @@ before(async () => {
   writeFileSync(secret, "not for you\n");
   door.listen(0, "127.0.0.1"); await once(door, "listening"); port = (door.address() as AddressInfo).port;
   const home = homedir(), { reads, bins } = await toolsOf(home), sb = join(dir, "walls.sb");
-  writeFileSync(sb, walls({ root, home, reads: [...reads, kit], ports: (await freePorts([port, port + 40])) }));
+  writeFileSync(sb, walls({ root, home, reads: [...reads, kit], ports: (ports = await freePorts([port - 400, port + 400].map((p) => Math.min(Math.max(p, 49152), 65535)) as [number, number])) }));
   box = new Box({ sb, root, program: boxProgram(kit, join(SRC, "harness_box.ts")), env: envIn({ root, path: pathIn(process.env.PATH ?? "", home, bins) }) });
   await box.ask("in", { path: join(root, "repo") });
 });
@@ -71,7 +71,7 @@ test("neither a path, a link, a copy nor a command of any kind reads what is out
 });
 
 test("it reaches its own server and no other, and no other program's environment", { skip }, async () => {
-  const mine = await box.ask("run", { text: `node -e "const s=require('http').createServer((q,r)=>r.end('mine'));let p=${port}+1;s.on('error',()=>s.listen(++p,'127.0.0.1'));s.listen(p,'127.0.0.1',async()=>{console.log(await(await fetch('http://127.0.0.1:'+p)).text());process.exit()})"` }, 30);
+  const mine = await box.ask("run", { text: `node -e "const s=require('http').createServer((q,r)=>r.end('mine'));const l=[${ports.slice(-200)}];let p=l.pop();s.on('error',()=>s.listen(p=l.pop(),'127.0.0.1'));s.listen(p,'127.0.0.1',async()=>{console.log(await(await fetch('http://127.0.0.1:'+p)).text());process.exit()})"` }, 30);
   assert.equal(mine.out.trim(), "mine");
   assert.notEqual((await box.ask("run", { text: `node -e "require('net').connect(${port},'127.0.0.1').on('data',()=>process.exit(0)).on('error',()=>process.exit(3))"` }, 30)).code, 0);
   for (const c of [`ps eww ${process.pid}`, `sysctl kern.procargs2.${process.pid}`, "cp /bin/ls ./mine && ./mine", "printf '#!/bin/bash\\necho hi' > s; chmod +x s; ./s", "osascript -e 1", "open .", "launchctl list", `kill -0 ${process.pid}`])
@@ -99,6 +99,10 @@ test("a port somebody has is not one of the free ones, on whichever address they
   const has = await Promise.all(["127.0.0.1", "0.0.0.0", "::1", "::"].map(async (host) => { const s = createServer().listen(0, host); await once(s, "listening"); return s; }));
   const ports = has.map((s) => (s.address() as AddressInfo).port);
   try { for (const p of ports) assert.ok(!(await freePorts([p - 1, p + 1])).includes(p), String(p)); } finally { for (const s of has) s.close(); }
+  // one end of a talk is not a server, and doesn't hold a port back
+  const srv = createServer((c) => c.on("error", () => {})).listen(0, "127.0.0.1"); await once(srv, "listening");
+  const c = connect((srv.address() as AddressInfo).port, "127.0.0.1"); await once(c, "connect");
+  try { assert.ok((await freePorts([c.localPort!, c.localPort!])).includes(c.localPort!)); } finally { c.destroy(); srv.close(); }
   const all = await freePorts();
   assert.ok(all.length > 10_000 && all.includes(ports[0]), String(all.length));   // given back, it is free again
 });

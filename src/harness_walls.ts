@@ -8,6 +8,9 @@
 // one, only named tools start, and the few pieces of Python that call the kernel by hand are out of reach. The run tries its
 // own walls before it begins (harness_box.ts, TRY), and does not begin if one has moved.
 import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { type AddressInfo, connect, createServer } from "node:net";
+import { networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -32,7 +35,17 @@ def free(p):
             except OSError: return False
     return True
 print(*filter(free, range(int(sys.argv[1]), int(sys.argv[2]) + 1)))`;
-  return (await run("python3", ["-c", ask, String(from), String(to)], { maxBuffer: 1 << 26, timeout: 60_000 })).stdout.trim().split(" ").filter(Boolean).map(Number);
+  const free = new Set((await run("python3", ["-c", ask, String(from), String(to)], { maxBuffer: 1 << 26, timeout: 60_000 })).stdout.trim().split(" ").filter(Boolean).map(Number));
+  // what is left is somebody's: a server's, or only one end of a talk that will be over in a moment. Nobody answers on the second.
+  // Asked at each address of this machine's, since the box can reach them all; one that no open port answers at (a tunnel's) reaches nobody
+  const says = (host: string, port: number) => new Promise<string>((done) => { const c = connect({ host, port, timeout: 1000 }), end = (r: string) => { c.destroy(); done(r); }; c.on("connect", () => end("open")).on("timeout", () => end("")).on("error", (e: NodeJS.ErrnoException) => end(e.code ?? "")); });
+  const own = createServer((c) => c.on("error", () => {}).destroy()).listen(0, "::"); await once(own, "listening");
+  const at = (await Promise.all(Object.entries(networkInterfaces()).flatMap(([name, l]) => (l ?? []).map((a) => (a.scopeid ? `${a.address}%${name}` : a.address))).map(async (h) => ((await says(h, (own.address() as AddressInfo).port)) === "open" ? [h] : [])))).flat();
+  own.close();
+  if (!at.includes("127.0.0.1")) throw new Error("this machine does not answer itself, so its free ports can't be told");
+  const all = Array.from({ length: to - from + 1 }, (_, i) => from + i), held = all.filter((p) => !free.has(p));
+  for (let i = 0; i < held.length; i += 20) await Promise.all(held.slice(i, i + 20).map(async (p) => { if ((await Promise.all(at.map((h) => says(h, p)))).every((w) => w === "ECONNREFUSED")) free.add(p); }));
+  return all.filter((p) => free.has(p));
 }
 
 // what may start, by name. No Perl, Ruby, Tcl, Swift or debugger: each can call the kernel by hand
