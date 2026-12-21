@@ -23,7 +23,7 @@ import { answerOf, by, byFile, diffWords, type Job, oneLine, plain, systemWords,
 import { goesOut, HarnessKeys, money, readiness, tryHarness } from "./harnesses.ts";
 
 const run = promisify(execFile), ROOT = resolve(import.meta.dirname, "..");
-const TURNS = 80, TURNS_ANSWER = 30, HOURS = 2, BEAT = 5 * 60_000, TRIES = 3, KEEP_DAYS = 14;
+const TURNS = 80, TURNS_ANSWER = 30, HOURS = 2, BEAT = 30_000, TRIES = 3, KEEP_DAYS = 14;
 /** a repository by the name tickets call it */
 const SHORT: Record<string, string> = { "pokefirered-daemons": "engineGba", "gpt-play-pokemon-firered-daemons": "engineAi", "daemons-companion": "companion", "daemons-eudaimonia": "eudaimonia", "daemons-embodied": "embodied", "daemons-praxis": "praxis" };
 
