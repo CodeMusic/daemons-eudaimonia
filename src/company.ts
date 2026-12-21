@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { type Accounts, Refused } from "./accounts.ts";
+import { type Kind, KINDS, kindOf } from "./harnesses.ts";
 import { type Day, dayOf } from "./hours.ts";
 import { LANES } from "./redmine.ts";
 
@@ -43,8 +44,9 @@ export type Limit = { kind: (typeof LIMITS)[number]; most: number };
 /** E-149: a channel removed, with the Field it left. It is in no Field and woken no more; its history stays, and it can come back */
 export type Retired = { lane: string; field: string; at: string };
 /** E-121: what works a seat. THE METRONOME wakes only Claude's seats; the others have no runner yet, and say so. */
-export type Provider = { id: string; name: string; url: string; model: string };
-const CLAUDE = "claude", WORKERS = [{ id: CLAUDE, name: "Claude, woken by THE METRONOME", runs: true }, { id: "tiiny", name: "The Tiiny", runs: false }];
+/** `kind`: how it is spoken to (harnesses.ts), and its symbol. Whether it has a key is not known here. */
+export type Provider = { id: string; name: string; url: string; model: string; kind: Kind; icon: string };
+const CLAUDE = "claude", WORKERS = [{ id: CLAUDE, name: "Claude, woken by THE METRONOME", icon: "\u{1F3BC}", runs: true }, { id: "tiiny", name: "The Tiiny", icon: "\u{1F4E6}", runs: false }];
 type State = { bands: Band[]; fields: FieldRow[]; notes: Record<string, LaneNote>; providers: Provider[]; nicknames: Record<string, string>; retired: Retired[] };
 
 const NAME_MOST = 40, ABOUT_MOST = 400, BANDS_MOST = 12, FIELDS_MOST = 40, PLANNED_MOST = 40, ROLE_MOST = 60, PROVIDERS_MOST = 20, NICKNAME_MOST = 24;
@@ -63,8 +65,9 @@ export const SESSION_LINK = /^https:\/\/claude\.ai\/code\/[A-Za-z0-9_\-/]{1,160}
 const line = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 /** an icon is one emoji or sign, or none */
 const icon = (v: unknown) => { const x = line(v); return [...new Intl.Segmenter().segment(x)].length === 1 && x.length <= 16 && !/[<>&"'\w]/.test(x) ? x : ""; };
+const iconOf = (kind: unknown) => KINDS.find((k) => k.id === kindOf(kind))!.icon;
 /** a provider's address: https anywhere, http only at home (an address of this house or the tailnet, or a bare name) */
-const providerUrl = (v: unknown) => {
+export const providerUrl = (v: unknown) => {
   let u: URL;
   try { u = new URL(line(v)); } catch { return ""; }
   const home = !u.hostname.includes(".") || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(u.hostname) || /\.(local|ts\.net)$/.test(u.hostname);
@@ -100,7 +103,7 @@ function whole(v: unknown): State {
   }
   const providers: Provider[] = [];
   for (const p of Array.isArray(o.providers) ? o.providers as Provider[] : []) if (/^provider-\d{1,4}$/.test(p?.id) && line(p.name) && providerUrl(p.url) && !providers.some((x) => x.id === p.id))
-    providers.push({ id: p.id, name: line(p.name).slice(0, NAME_MOST), url: providerUrl(p.url), model: line(p.model).slice(0, 100) });
+    providers.push({ id: p.id, name: line(p.name).slice(0, NAME_MOST), url: providerUrl(p.url), model: line(p.model).slice(0, 100), kind: kindOf(p.kind), icon: icon(p.icon) || iconOf(p.kind) });
   const notes: Record<string, LaneNote> = {};
   for (const [l, n] of Object.entries((o.notes ?? {}) as Record<string, LaneNote>)) if (/^[a-z][a-z0-9-]{0,19}$/.test(l) && n) notes[l] = { title: line(n.title).slice(0, NAME_MOST), role: line(n.role).slice(0, ROLE_MOST), about: line(n.about).slice(0, ABOUT_MOST),
     session: SESSION_LINK.test(String(n.session)) ? String(n.session) : "", worker: WORKERS.some((w) => w.id === n.worker) || providers.some((p) => p.id === n.worker) ? n.worker : CLAUDE, temp: daemonId(n.temp),
@@ -136,7 +139,7 @@ export class Fields {
   nicknames(): Record<string, string> { return { ...this.s.nicknames }; }
   /** E-121: the providers kept, and every worker a seat may have; `runs`: something wakes it today */
   providers(): Provider[] { return this.s.providers.map((p) => ({ ...p })); }
-  workers() { return [...WORKERS, ...this.s.providers.map((p) => ({ id: p.id, name: p.name, runs: false }))]; }
+  workers() { return [...WORKERS, ...this.s.providers.map((p) => ({ id: p.id, name: p.name, icon: p.icon, runs: false }))]; }
   /** E-59's own call, kept: a Field renamed and described */
   set(b: Record<string, unknown>) { return this.act({ ...b, do: "field-edit" }); }
 
@@ -203,7 +206,7 @@ export class Fields {
         const had = this.note(l), kept = (k: "title" | "role" | "worker") => (b[k] === undefined ? had[k] : line(b[k])), title = kept("title"), role = kept("role"), worker = kept("worker");
         if (title.length > NAME_MOST) throw new Refused(`A seat's name is ${NAME_MOST} letters at most.`);
         if (role.length > ROLE_MOST) throw new Refused(`Its role is ${ROLE_MOST} letters at most.`);
-        if (!this.workers().some((w) => w.id === worker)) throw new Refused("No such worker.", 404);
+        if (!this.workers().some((w) => w.id === worker)) throw new Refused("No such harness.", 404);
         const p = s.fields.flatMap((f) => f.planned).find((k) => k.lane === l);
         if (p) p.about = about;
         // E-149: each kept as it was unless it is said
@@ -249,18 +252,21 @@ export class Fields {
       }
       case "provider-add": case "provider-edit": {
         const had = b.do === "provider-edit" ? s.providers.find((p) => p.id === b.provider) : undefined, name = line(b.name), url = providerUrl(b.url), model = line(b.model);
-        if (b.do === "provider-edit" && !had) throw new Refused("No such provider.", 404);
-        if (!had && s.providers.length >= PROVIDERS_MOST) throw new Refused(`${PROVIDERS_MOST} providers at most.`, 409);
-        if (!name || name.length > NAME_MOST) throw new Refused(`A provider's name is 1 to ${NAME_MOST} letters.`);
-        if (!url) throw new Refused("A provider's address begins https:// (http:// only at home), with no key in it.");
+        if (b.do === "provider-edit" && !had) throw new Refused("No such harness.", 404);
+        if (b.kind !== undefined && !KINDS.some((k) => k.id === b.kind)) throw new Refused("No such kind of harness.", 404);
+        const kind = kindOf(b.kind ?? had?.kind), sign = icon(b.icon) || (had && had.kind === kind && b.icon === undefined ? had.icon : iconOf(kind));
+        if (line(b.icon) && !icon(b.icon)) throw new Refused("A symbol is one emoji.");
+        if (!had && s.providers.length >= PROVIDERS_MOST) throw new Refused(`${PROVIDERS_MOST} harnesses at most.`, 409);
+        if (!name || name.length > NAME_MOST) throw new Refused(`A harness's name is 1 to ${NAME_MOST} letters.`);
+        if (!url) throw new Refused("Its address begins https:// (http:// only at home), with no key in it.");
         if (model.length > 100) throw new Refused("A model's name is 100 letters at most.");
-        if (s.providers.some((p) => p !== had && p.name.toLowerCase() === name.toLowerCase())) throw new Refused("Another provider has that name.", 409);
-        if (had) Object.assign(had, { name, url, model });
-        else s.providers.push({ id: `provider-${Math.max(0, ...s.providers.map((p) => Number(p.id.slice(9)))) + 1}`, name, url, model });
+        if (s.providers.some((p) => p !== had && p.name.toLowerCase() === name.toLowerCase())) throw new Refused("Another harness has that name.", 409);
+        if (had) Object.assign(had, { name, url, model, kind, icon: sign });
+        else s.providers.push({ id: `provider-${Math.max(0, ...s.providers.map((p) => Number(p.id.slice(9)))) + 1}`, name, url, model, kind, icon: sign });
         break;
       }
       case "provider-remove": {
-        if (!s.providers.some((p) => p.id === b.provider)) throw new Refused("No such provider.", 404);
+        if (!s.providers.some((p) => p.id === b.provider)) throw new Refused("No such harness.", 404);
         const on = Object.entries(s.notes).filter(([, n]) => n.worker === b.provider).map(([l]) => l);
         if (on.length) throw new Refused(`It still works ${on.join(", ")}: choose another worker there first.`, 409);
         s.providers = s.providers.filter((p) => p.id !== b.provider); break;

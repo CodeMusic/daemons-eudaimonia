@@ -94,7 +94,19 @@ Find one by name, by type, or by the edition it comes from.
 
 ## HARNESSES
 
-What can work a channel. THE METRONOME wakes only Claude's channels; the others can be kept and chosen, and say so.
+What can work a channel. **THE METRONOME wakes only Claude's channels.** The others can be set up, tested and chosen, but
+nothing wakes them yet, and a channel worked by one says so.
+
+- **Add a harness**: OpenRouter, an OpenAI-compatible address, Ollama or LM Studio. Give it a symbol, a name, its address
+  and a model. The address is the one the site's own machine uses, so `localhost` means that machine, not yours.
+- **Its key**, if it needs one, is kept apart from everything else and is never shown again. The site says only that one is
+  kept. It goes only to the address you gave it for: change the address to another place and it asks for a new key.
+  **FORGET ITS KEY** takes it away.
+- **TEST** asks the harness which models it has. It writes nothing and costs nothing. It says whether the harness answers,
+  whether it takes the key, and whether it has the model you named. Then the models can be picked from the box.
+- **REMOVE** takes one away with its key, once no channel uses it.
+
+The gears beside **Worked by** on a channel's page open the same list over it, and keep what you had typed there.
 
 ## REPORTING
 

@@ -387,9 +387,12 @@ a PRAXIS user and key is in one Field, or **retired** (E-149): in none, woken no
 waiting at the Field it left and nothing written on them, until `lane-restore` puts it back. **Plan a channel** keeps a place
 for one that has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
 
-**What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. The Tiiny, and any provider
-added under HARNESSES (a name, an address, a model; no key is kept), can be chosen, but nothing runs them yet: such a
-seat is not woken, and says so.
+**What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. The Tiiny, and any harness
+added under HARNESSES, can be chosen, but nothing runs them yet: such a seat is not woken, and says so. **A harness**
+(E-150, `src/harnesses.ts`) is an OpenRouter, OpenAI-compatible, Ollama or LM Studio address with a symbol and a model.
+**Its key is never in `fields.json`, an answer or a log**: it is in `~/.eudaimonia-harnesses.json` (0600, outside the site's
+data and its backups; `EUDAIMONIA_HARNESS_KEYS` moves it), bound to the address it was given for, and the site says only that
+one is kept. TEST (`POST /api/company/harness`) lists its models, follows no redirect, and says nothing of what it answered.
 
 `POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
 lane-edit | lane-add | lane-remove | lane-restore | provider-add | provider-edit | provider-remove}`; `GET /api/company` returns it whole

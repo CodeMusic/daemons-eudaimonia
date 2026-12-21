@@ -65,6 +65,7 @@ export const PAGES = {
     quests: [["Go down to one channel", "page", "BANDS, then a band, a Field and a channel. Each page lists the tickets waiting there."],
       ["Give a band its Navigator, or a Field a second Conductor", "page", "Each place is a card. Press an empty one and choose a daemon; TEMP if it is only standing in."],
       ["Tell one channel when to work, and how much", "page", "On the channel's page: its own days and hours, FERMATA, and a limit under USAGE MONITOR."],
+      ["Set up something besides Claude", "tabs", "HARNESSES adds OpenRouter, Ollama, LM Studio or another address. TEST says whether it answers. Nothing wakes them yet."],
       ["Take a channel away, and bring it back", "page", "REMOVE says what will happen. What was removed waits on its Field's page."],
       ["Climb back up to the whole company", "crumbs", "Each name in the line goes back to that level."],
       ["Give the daemons a day off", "tabs", "WORKING HOURS has the days they work, the hour each starts and ends, and their limits."],
