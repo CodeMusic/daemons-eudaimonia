@@ -41,8 +41,33 @@ The company's sectors, each with its Fields inside, and each Field with its chan
 - **CHANGE** gives a band or a Field another symbol or name, or says what it is for. A Field can move to another band.
 - **REMOVE** takes away an empty one, after asking. One at work says what it holds, and what to move first.
 - **WAITING HERE** lists the tickets waiting at that level, with where each may go next.
-- A **channel's** page has the daemon who works it, its name, its role, where it likes to focus, its Field, what works it, and
-  a Claude session it should use. **ITS CHANNEL** opens its page in a new window.
+- **PLAN IT** keeps a place for a new channel, then opens its page so you can say the rest. It works once it has a PRAXIS
+  user and key.
+
+### A channel's page
+
+- **The daemon** who works it, its nickname, its role and where it likes to focus. **ITS CHANNEL** opens its page in a new
+  window; that page's **ITS SETTINGS** comes back here.
+- **Its Field**: choose another to move it. Its open tickets go with it.
+- **Reports to**: its Field's Conductor. With several, choose one, or leave **No preference** and it goes to the one with
+  the fewest.
+- **A Claude session it should use**: paste the link of a session already going. THE METRONOME then wakes no second one
+  while that channel has been heard from in the last three hours. It can't send work to that session itself. **ITS SESSION**
+  opens it; empty the box to take the link away.
+- **Worked by**: what does its work ([HARNESSES](#harnesses)).
+- **The company's days and hours**: ticked, it keeps them. Untick it to give this channel days and hours of its own, even
+  ones when the company is closed. **FERMATA** has it work until its tickets are done, whatever the hour. OFF DUTY, pressed
+  by hand, still sends every channel home.
+- **USAGE MONITOR**: stop waking it at a percent of the plan's week, a percent of the usage credits, or a number of wakes a
+  day. The company's own limits still hold, so this can only stop it sooner. Claude says how much of the plan is used, not
+  how much one channel used, so the two percents read the whole plan.
+
+### Removing a channel
+
+**REMOVE** says what will happen first. A channel that has worked is never lost: its open tickets wait at its Field, it is
+woken no more and is not paid, and what it did stays. **REMOVED**, on the Field's page, has **BRING IT BACK**, which gives it
+back its tickets and everything it was set to. A Conductor's channel can go once its place is given to another or left empty.
+One that was only planned is simply gone.
 
 ### Who navigates a band, and who conducts a Field
 

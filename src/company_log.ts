@@ -10,7 +10,7 @@
 // user, a signed-in admin, rules. Pay is an amount on a PAY item, never PRAXIS's awards: those are ARETE, the user's own.
 // Every word DRAFT.
 import { Refused } from "./accounts.ts";
-import { bandsNow, fieldsNow } from "./company.ts";
+import { bandsNow, fieldsNow, homeOf, retiredNow } from "./company.ts";
 import { DEFAULT_EMPLOYER, EMPLOYERS, employerOf, isEmployer, POSTS, TEACHING_LADDER, WEEKDAYS, type Employer } from "./employers.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
@@ -227,7 +227,7 @@ export class CompanyLog {
       this.p.transaction(() => { this.p.set(i.id, "daemon", d, { actor: "eudaimonia" }); this.p.set(i.id, "field", this.field(l).id, { actor: "eudaimonia" }); });
     }
   }
-  field(l: string) { return fieldsNow().find((f) => f.lanes.includes(l))!; }   // the org as it stands (company.ts)
+  field(l: string) { return homeOf(l); }   // the org as it stands (company.ts)
 
   /** the user gives the daemon in a lane its role. A Field has one Resolution Conductor: a new one takes the place of the last. */
   setRole(by: string, l0: unknown, r0: unknown) {
@@ -257,7 +257,7 @@ export class CompanyLog {
   /** who holds a Field's or a band's places, the longest there first */
   holders(at: { field: string } | { band: string }): Holder[] {
     return this.inPlace(at).map((i) => { const daemon = typeof i.fields.daemon === "number" ? i.fields.daemon : null;
-      return { daemon, lane: "field" in at ? this.seatOf(i) : LANES.find((l) => daemon !== null && this.daemonOf?.(l) === daemon) ?? null, temp: i.fields.temp === "yes" }; });
+      return { daemon, lane: "field" in at ? this.seatOf(i) : LANES.find((l) => daemon !== null && !retiredNow(l) && this.daemonOf?.(l) === daemon) ?? null, temp: i.fields.temp === "yes" }; });
   }
   /** the channels a band's Navigators work in; one with no channel has no key to write with, so its band answers to the user */
   navigators(band: string): string[] { return this.holders({ band }).flatMap((h) => (h.lane ? [h.lane] : [])); }
@@ -495,6 +495,7 @@ export class CompanyLog {
   /** which lanes are on now, for whatever wakes them (T-780). A lane with no shift set is on. */
   available(at = this.now()): Record<string, { on: boolean; why: string | null }> {
     return Object.fromEntries(LANES.map((l) => {
+      if (retiredNow(l)) return [l, { on: false, why: "retired" }];   // E-149
       const s = this.shift(l), local = clock(at, s?.zone ?? "UTC");
       if (this.items("AWAY", l).some((i) => i.state === "approved" && str(i.fields.from) <= local.day && local.day <= str(i.fields.to)))
         return [l, { on: false, why: "time off" }];

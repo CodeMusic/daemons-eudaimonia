@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
-import { Fields } from "./company.ts";
+import { Fields, retiredNow } from "./company.ts";
 import type { CompanyLog, Entry } from "./company_log.ts";
 import { EMPLOYERS } from "./employers.ts";
 
@@ -75,7 +75,7 @@ export class Hr {
     const words = (es: Entry[]) => es.map((e) => ({ at: e.at, words: str(e.fields.words), state: e.state })).sort((a, b) => b.at.localeCompare(a.at));
     const s = this.o.settings.view(), log = this.o.log;
     const people = v.daemons.map((d) => ({
-      lane: d.lane, role: d.role, field: d.field, shift: d.shift,
+      lane: d.lane, role: d.role, field: d.field, shift: d.shift, retired: retiredNow(d.lane),
       rungs: d.rungs.filter((r) => r.held).map((r) => r.rung),
       feats: of(d.lane, "FEAT").filter((e) => e.state === "confirmed").map((e) => e.title),
       private: !admin ? null : {

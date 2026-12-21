@@ -5,6 +5,7 @@ import { sure, tell } from "./ask.js";
 import { send } from "./route.js";
 import { pickDaemon } from "./company_pick.js";
 import { numberBox } from "./company_hours.js";
+import { assign, channel, face, lanePage, remove, who, worker } from "./company_channel.js";
 
 // bands many companies have (E-147), offered while the company has none of that name. DRAFT
 const COMMON = [["\u{1F6E0}", "Engineering", "Builds it, and keeps it running."], ["\u{1F3A8}", "Design", "How it looks, sounds and feels."], ["\u{1F9ED}", "Product", "What to build next, and why."],
@@ -22,7 +23,6 @@ const find = (c) => {
   const org = c.v.org, band = org.bands.find((b) => b.id === c.at.band), field = band?.fields.find((f) => f.id === c.at.field), lane = field?.lanes.find((l) => l.lane === c.at.lane);
   return { org, band, field, lane };
 };
-const who = (l) => l.nickname || l.title || l.daemonName || l.lane;
 export function path(c) {
   const { band, field, lane } = c.v.org ? find(c) : {}, tab = "bands";
   return [...(band ? [[`Band: ${band.name}`, { tab, band: band.id }]] : []), ...(field ? [[`Field: ${field.name}`, { tab, band: band.id, field: field.id }]] : []), ...(lane ? [[`Channel: ${who(lane)}`, null]] : [])];
@@ -37,7 +37,7 @@ function waiting(c, w, what, key, choices, back) {
     return el("div", { class: "cs-row" }, el("div", { class: "cs-grow" }, el("span", {}, el("a", { href: `/dashboard#ticket=${t.id}`, target: "_blank", rel: "noopener" }, t.id), ` ${t.title}`), el("small", {}, t.status)),
       choices.length > 0 && to, back && el("button", { "aria-label": `Send ${t.id} back up`, onclick: () => go({ ticket: t.id, back: true }) }, "BACK UP"));
   };
-  return [el("h3", {}, `WAITING HERE \u00B7 ${w.count}`), w.count ? w.tickets.map(one) : el("p", { class: "cs-dim" }, "Nothing waits here."),
+  return [el("h3", {}, `WAITING HERE \u00B7 ${w.count}`), ...(w.count ? w.tickets.map(one) : [el("p", { class: "cs-dim" }, "Nothing waits here.")]),
     w.count > w.tickets.length && el("p", { class: "cs-dim" }, `The first ${w.tickets.length} are shown.`)];
 }
 
@@ -94,7 +94,6 @@ function places(c, { name, does, seats, set, at, note }) {
     Array.from({ length: Math.max(0, seats.places - held.length) }, () => el("button", { class: "cs-place cs-open", onclick: () => fill(null) }, el("span", { "aria-hidden": "true" }, "+"), `CHOOSE A ${name.toUpperCase()}`))),
     el("div", { class: "cs-line" }, box.node), el("p", { class: "cs-dim" }, note)];
 }
-const channel = (lane) => el("a", { class: "cs-button", href: `/dashboard#lane=${lane}`, target: "_blank", rel: "noopener" }, "ITS CHANNEL \u2197");
 function company(c) {
   const { org } = find(c);
   return [el("p", { class: "cs-dim" }, "The company's sectors, each with its Fields inside. Press a name to go in."),
@@ -116,16 +115,11 @@ function bandPage(c) {
     editing ? null : form(c, "Field", null, { do: "field-add", band: band.id }), waiting(c, r?.waiting, "Field", "field", band.fields, true)];
 }
 
-const face = (l, size) => (l.daemon != null ? el("img", { class: "cs-face", src: `/sprite/${l.daemon}.png`, width: size, height: size, alt: "" }) : el("span", { class: "cs-mark", "aria-hidden": "true" }, "\u25CB"));
-const worker = (c, l) => c.v.org.workers.find((w) => w.id === l.worker) ?? c.v.org.workers[0];
 const has = (c, l) => ticketsOf(c.at.band, c.at.field, l.lane);
-/** another daemon for a channel, TEMP or not, and its nickname */
-async function assign(c, l) {
-  const p = await pickDaemon({ title: `A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, chosen: l.daemon, temp: l.temp, nicknames: c.v.org.nicknames, none: "NO DAEMON" });
-  if (p) await c.run(() => c.post({ do: "assign", lane: l.lane, daemon: p.daemon, temp: p.temp, ...(p.nickname === null ? {} : { nickname: p.nickname }) }), "Saved.");
-}
 function fieldPage(c) {
-  const { band, field } = find(c), leads = field.lanes.filter((l) => l.harness);
+  const { org, band, field } = find(c), leads = field.lanes.filter((l) => l.harness);
+  // the channels that left this Field, and any whose own Field has gone since
+  const gone = org.retired.filter((r) => r.field === field.id || !org.bands.some((b) => b.fields.some((f) => f.id === r.field)));
   const name = el("input", { maxlength: 20, placeholder: "small letters" }), about = el("input", { maxlength: 400 });
   return [el("p", {}, field.about), el("h3", {}, "WHO CONDUCTS IT"),
     places(c, { name: "Conductor", at: field.name, does: { role: "resolution-conductor", field: field.id }, seats: field.conductors, set: (n) => ({ do: "field-edit", field: field.id, name: field.name, about: field.about, conductors: n }),
@@ -134,40 +128,17 @@ function fieldPage(c) {
     field.lanes.length ? field.lanes.map((l) => el("div", { class: "cs-row" }, l.account ? el("button", { class: "cs-swap", title: "Change its daemon", "aria-label": `Change the ${l.lane} channel's daemon`, onclick: () => assign(c, l) }, face(l, 40)) : face(l, 40), el("div", { class: "cs-grow" }, el("button", { class: "cs-link", onclick: () => c.go({ tab: "bands", band: band.id, field: field.id, lane: l.lane }) }, who(l)),
         el("small", {}, [l.duty, l.about].filter(Boolean).join(": ") || "Nothing said about it yet"),
         el("small", {}, [l.lane, l.temp && "TEMP", l.harness ? l.role?.replace(/-/g, " ") : "planned", l.presence?.state, l.harness && count(has(c, l), "open ticket"), worker(c, l).name].filter(Boolean).join(" \u00B7 "))),
-      l.harness && channel(l.lane)))
+      l.harness && channel(l.lane), el("button", { class: "bad", "aria-label": `Remove the ${l.lane} channel`, onclick: async () => { if (await remove(c, field, l, has(c, l))) void readRoute(c); } }, "REMOVE")))
       : el("p", { class: "cs-dim" }, "No channels yet. Plan one here, or move one in from its own page."),
-    el("form", { class: "cs-box", onsubmit: (ev) => { ev.preventDefault(); void c.run(() => c.post({ do: "lane-add", field: field.id, lane: name.value, about: about.value }), "It is planned."); } },
+    gone.length > 0 && el("h3", {}, "REMOVED"), gone.map((r) => el("div", { class: "cs-row" }, face(r, 40), el("div", { class: "cs-grow" }, el("b", {}, who(r)), el("small", {}, `The ${r.lane} channel \u00B7 removed ${new Date(r.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`)),
+      el("button", { "aria-label": `Bring back the ${r.lane} channel`, onclick: () => c.run(async () => { await c.post({ do: "lane-restore", lane: r.lane, field: field.id }); await readRoute(c); }, `The ${r.lane} channel is back, with its tickets.`) }, "BRING IT BACK"))),
+    el("form", { class: "cs-box", onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (await c.run(() => c.post({ do: "lane-add", field: field.id, lane: name.value, about: about.value }))) { await c.go({ tab: "bands", band: band.id, field: field.id, lane: name.value.trim().toLowerCase() }); c.say("It is planned. Say the rest here."); }
+    } },
       el("b", {}, "Plan a channel"), el("div", { class: "cs-two" }, el("label", {}, "Its name", name), el("label", {}, "What it will work on", about)),
       el("p", { class: "cs-dim" }, "A planned channel has a name and a place. It works once it has a PRAXIS user and key."), el("div", { class: "cs-act" }, el("button", { class: "main" }, "PLAN IT"))),
     waiting(c, route?.bands.find((b) => b.id === band.id)?.fields.find((f) => f.id === field.id)?.waiting, "channel", "lane", leads.map((l) => ({ id: l.lane, name: l.daemonName ? `${l.daemonName} (${l.lane})` : l.lane })), true)];
-}
-
-function lanePage(c) {
-  const { org, band, field, lane: l } = find(c), text = (value, most, hint = "") => el("input", { maxlength: most, placeholder: hint, value: value ?? "" });
-  const nickname = text(l.nickname, 24, "None"), duty = text(l.duty, 60, "e.g. Sprite artist"), about = el("textarea", { rows: 2, maxlength: 400 }, l.about ?? "");
-  const link = el("input", { type: "url", maxlength: 200, placeholder: "https://claude.ai/code/...", value: l.link ?? "" });
-  const home = el("select", {}, org.bands.flatMap((b) => b.fields.map((f) => el("option", { value: f.id, selected: f.id === field.id }, `${b.name} > ${f.name}`))));
-  const works = el("select", { onchange: () => say() }, org.workers.map((w) => el("option", { value: w.id, selected: w.id === worker(c, l).id }, w.runs ? w.name : `${w.name} (not woken yet)`)));
-  const note = el("p", { class: "cs-dim" }), say = () => { note.textContent = org.workers.find((w) => w.id === works.value)?.runs ? "" : "Nothing wakes this channel while that works it."; };
-  say();
-  const keep = async () => {
-    const moves = home.value !== field.id, other = works.value !== worker(c, l).id;
-    if ((moves || other) && l.presence?.state === "working" && !(await sure(`${who(l).toUpperCase()} IS WORKING NOW`, `Change its ${moves ? "Field" : "harness"} anyway?`, "CHANGE IT"))) throw new Error("Nothing was changed.");
-    if (moves) { await c.post({ do: "lane-move", lane: l.lane, field: home.value }); c.at.field = home.value; c.at.band = org.bands.find((b) => b.fields.some((f) => f.id === home.value)).id; void readRoute(c); }
-    await c.post({ do: "lane-edit", lane: l.lane, role: duty.value, about: about.value, session: link.value, worker: works.value });
-    if (!nickname.disabled && nickname.value.trim() !== (l.nickname ?? "")) await c.post({ do: "nickname", daemon: l.daemon, name: nickname.value });
-  };
-  nickname.disabled = l.daemon == null || l.temp;
-  return [el("div", { class: "cs-row" }, face(l, 64), el("div", { class: "cs-grow" }, el("b", {}, who(l)), el("small", {}, l.duty || "No role said yet"),
-      el("small", {}, [l.nickname && l.daemonName, l.temp && "TEMP", l.lane, l.harness ? l.role?.replace(/-/g, " ") : "planned: it has no PRAXIS user and key yet", l.presence ? l.presence.state : l.harness && "no session seen", l.harness && count(has(c, l), "open ticket")].filter(Boolean).join(" \u00B7 "))),
-      l.harness && channel(l.lane), l.session && el("a", { class: "cs-button", href: l.session, target: "_blank", rel: "noopener" }, "ITS SESSION \u2197"),
-      l.account && el("button", { onclick: () => assign(c, l) }, l.daemon != null ? "CHANGE THE DAEMON" : "CHOOSE A DAEMON")),
-    l.role === "resolution-conductor" && el("p", { class: "cs-dim" }, `${who(l)} conducts ${field.name}. The role is the daemon's: put another here and ${field.name} has no Conductor until one is chosen.`),
-    c.form(keep, el("div", { class: "cs-two" }, el("div", {}, el("label", {}, "Its nickname", nickname), l.temp && el("p", { class: "cs-dim" }, "It is only standing in, so it has no nickname."), el("label", {}, "Its role", duty), el("label", {}, "Where it likes to focus", about), el("label", {}, "Its Field", home)),
-      el("div", {}, el("label", {}, "Worked by", works), note, el("label", {}, "A Claude session it should use", link)))),
-    !l.harness && el("button", { class: "bad", onclick: async () => {
-      if (await sure(`REMOVE ${who(l).toUpperCase()}?`, "It is only planned, so nothing else is lost.", "REMOVE IT") && await c.run(() => c.post({ do: "lane-remove", lane: l.lane }))) void c.go({ tab: "bands", band: band.id, field: field.id });
-    } }, "REMOVE THIS CHANNEL")];
 }
 
 export function draw(c) {
@@ -175,7 +146,7 @@ export function draw(c) {
   if (!routeRead) void readRoute(c);
   const { band, field, lane } = find(c);
   if (!band) c.at.band = c.at.field = c.at.lane = null; else if (!field) c.at.field = c.at.lane = null; else if (!lane) c.at.lane = null;   // an old address, or one that has gone
-  return lane ? lanePage(c) : field ? fieldPage(c) : band ? bandPage(c) : company(c);
+  return lane ? lanePage(c, { band, field, lane, open: has(c, lane), moved: () => void readRoute(c) }) : field ? fieldPage(c) : band ? bandPage(c) : company(c);
 }
 /** the window opens again: what waits may have moved */
 export function fresh() { routeRead = 0; editing = null; }

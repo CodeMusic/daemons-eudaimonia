@@ -15,7 +15,9 @@ import { ladderBox } from "./ladder.js";   // E-134
 import { stateBox } from "./finish.js";   // T-893
 import { tiesBox } from "./ties.js";   // T-897
 import { md, inline } from "./md.js";
-import { whoami as me, pickDaemon, showSecret } from "./app.js";
+import { whoami as me, showSecret } from "./app.js";
+import { tell } from "./ask.js";
+import { pickDaemon } from "./company_pick.js";
 import { standingRows, writing } from "./notices.js";   // E-63
 import { ladder } from "./ladders.js";   // E-64
 import { drawInitiative } from "./initiatives.js";   // INITIATIVES
@@ -530,7 +532,7 @@ async function openLane(name) {
   const admin = me()?.admin && !me()?.mustChange;
   $("lane-admin").hidden = !admin || !l;
   if (admin && l) {
-    $("lane-admin").replaceChildren(el("button", { onclick: () => giveDaemon(l) }, l.account ? "ANOTHER DAEMON FOR IT" : "GIVE IT A DAEMON"),
+    $("lane-admin").replaceChildren(el("button", { onclick: () => giveDaemon(l) }, l.account ? "ANOTHER DAEMON FOR IT" : "GIVE IT A DAEMON"), el("button", { onclick: () => settingsOf(l.lane) }, "ITS SETTINGS"),
       el("small", { class: "dim" }, l.account ? ` Its agent account, ${l.lane}, carries it.` : ` An agent account called ${l.lane} is made to carry it.`), laneStop(l.lane));
   }
   show("lane", `#lane=${name}`);
@@ -572,19 +574,26 @@ async function openLane(name) {
       el("h3", {}, "ITS HISTORY"), history)));
 }
 
-/** The admin picks a lane's daemon: its agent account's avatar, the account made if there is none yet. */
+/** a channel's own page in the company's SETTINGS, over this one */
+async function settingsOf(lane) {
+  const { org } = await api("GET", "/api/company"), at = org.bands.flatMap((b) => b.fields.filter((f) => f.lanes.some((x) => x.lane === lane)).map((f) => ({ band: b.id, field: f.id })))[0];
+  await (await import("./company.js")).openCompany({ tab: "bands", ...at, ...(at ? { lane } : {}) });
+}
+
+/** The admin picks a lane's daemon, TEMP or not, and its nickname (E-149, as in SETTINGS); the lane's agent account is made
+ *  if there is none yet, and that one is no stand-in until it is there. */
 async function giveDaemon(l) {
-  await pickDaemon(`A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, l.daemon, async (id) => {
-    if (l.account) {
-      const { accounts } = await api("GET", "/api/accounts");
-      const a = accounts.find((x) => x.kind === "agent" && x.name === l.lane);
-      if (!a) throw new Error(`No agent account called ${l.lane}.`);
-      await api("POST", `/api/accounts/${a.id}`, { action: "avatar", avatar: id });
-    } else {
-      const r = await api("POST", "/api/accounts", { name: l.lane, kind: "agent", avatar: id });
+  try {
+    const { org } = await api("GET", "/api/company"), its = org.bands.flatMap((b) => b.fields.flatMap((f) => f.lanes)).find((x) => x.lane === l.lane);
+    const p = await pickDaemon({ title: `A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, chosen: l.daemon,
+      ...(l.account ? { temp: its?.temp ?? false, nicknames: org.nicknames, none: "NO DAEMON" } : {}) });
+    if (!p) return;
+    if (l.account) await api("POST", "/api/company", { do: "assign", lane: l.lane, daemon: p.daemon, temp: p.temp, ...(p.nickname === null ? {} : { nickname: p.nickname }) });
+    else {
+      const r = await api("POST", "/api/accounts", { name: l.lane, kind: "agent", avatar: p.daemon });
       showSecret(r.account, r.secret);
     }
-  });
+  } catch (e) { return void await tell("IT IS AS IT WAS", e.message); }
   await load();
   openLane(l.lane);
 }
@@ -869,5 +878,6 @@ fromHash();
 addEventListener("hashchange", fromHash);
 setInterval(() => { if (document.visibilityState === "visible") load().catch(() => {}); }, REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && board && Date.now() - new Date(board.at) > REFRESH_MS) load(); });
-document.addEventListener("me", () => { decisions = []; void loadDecisions(); void loadStop(); draw(); if ($("ticket").open && shown) openTicket(shown); });   // signed in: the answer appears
+document.addEventListener("me", () => { decisions = []; void loadDecisions(); void loadStop(); draw(); if ($("ticket").open && shown) openTicket(shown);
+  if ($("lane").open && $("lane").dataset.speaks) void openLane($("lane").dataset.speaks); });   // signed in: the answer appears, and a channel's buttons
 document.addEventListener("open-ticket", (e) => openTicket(e.detail));   // from THE SPACES (spaces.js)

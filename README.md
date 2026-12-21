@@ -63,7 +63,9 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   daemon picker. **Places** (E-147): a band has places for its Navigators and a Field for its Conductors, one or more; how many
   is `fields.json`'s, who holds each is a ROLE in the company log, and a daemon Navigator with a channel has its band's 1:1s
   (`lines()`) and its letters before the user (`fields/src/dmail/letters.ts`). **TEMP and nicknames** (E-148): a stand-in
-  works and has no pay, days off or reviews; a nickname is the daemon's, wherever it sits. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
+  works and has no pay, days off or reviews; a nickname is the daemon's, wherever it sits. **A channel's own settings** (E-149,
+  `web/company_channel.js`): its hours, FERMATA, limit and Conductor are in `fields.json`, and `GET /api/company/available`
+  tells THE METRONOME; a removed channel is retired, not deleted, and comes back whole. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
   `/farm.css`, each refused if words in it would be hard to read. **YOUR CHARACTER** (E-145, `src/characters.ts`): drawn by the Tiiny from
   your words, cut into views by the site itself (`src/png.ts`), kept beside the accounts, and worn as your face; the Tiiny's
   address and key are read from `~/daemons-litellm-config.yaml` and never leave the server ([its wiki page](https://github.com/CodeMusic/daemons-eudaimonia/wiki/Company-settings)).
@@ -381,15 +383,16 @@ and removed (one with anything in it is refused). A band's page has a card for e
 Field's for each Conductor's. A seat's page
 gives its daemon a nickname, a role, what it works on, its daemon, its Field, what works it, and its session's page on claude.ai: the
 page its heartbeat said (`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A seat whose lane has
-a PRAXIS user and key is never removed here and is always in exactly one Field; **Plan a channel** keeps a place for one that
-has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
+a PRAXIS user and key is in one Field, or **retired** (E-149): in none, woken no more, unpaid, its open tickets shown as
+waiting at the Field it left and nothing written on them, until `lane-restore` puts it back. **Plan a channel** keeps a place
+for one that has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
 
 **What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. The Tiiny, and any provider
 added under HARNESSES (a name, an address, a model; no key is kept), can be chosen, but nothing runs them yet: such a
 seat is not woken, and says so.
 
 `POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
-lane-edit | lane-add | lane-remove | provider-add | provider-edit | provider-remove}`; `GET /api/company` returns it whole
+lane-edit | lane-add | lane-remove | lane-restore | provider-add | provider-edit | provider-remove}`; `GET /api/company` returns it whole
 as `org` (`src/company.ts`, `web/company_bands.js`). DAEMONS' tools read it by a lane's key, `GET /api/company/org`
 (`tools/org.py`, T-875), and the ceremonies, RESONANCE, THE COMMONS and the company log follow it.
 
