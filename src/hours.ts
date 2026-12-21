@@ -32,6 +32,22 @@ const hour = upTo(23), percent = upTo(99);   // percent: the wakes a day too
 /** the DUTY toggle's override: on or off until a moment (ms), after which the schedule speaks again */
 export type Duty = { on: boolean; until: number; by: string };
 const HOUR = 3_600_000;
+/** the days and the hours of a day, the company's or a channel's own (E-149) */
+export type Day = Pick<Hours, "days" | "start" | "end">;
+/** a channel's own say over its hours (E-149): its own days and hours, or null for the company's; and its own FERMATA */
+export type OwnHours = { hours: Day | null; fermata: boolean };
+
+/** days and hours as they may be kept, or null */
+export function dayOf(v: unknown): Day | null {
+  const o = (v ?? {}) as Record<string, unknown>, start = hour(o.start), end = hour(o.end);
+  return Array.isArray(o.days) && o.days.length === 7 && o.days.every((d) => typeof d === "boolean") && start !== null && end !== null ? { days: [...o.days] as boolean[], start, end } : null;
+}
+/** whether a moment is inside these days and hours */
+function within(h: Day, at: Date): boolean {
+  const hr = at.getHours(), inHours = h.start === h.end || (h.start < h.end ? h.start <= hr && hr < h.end : hr >= h.start || hr < h.end);
+  // past midnight, the small hours are the day the work began
+  return inHours && h.days[(at.getDay() + (h.start > h.end && hr < h.end ? 6 : 0)) % 7];
+}
 
 export class WorkingHours {
   private readonly file: string | null;
@@ -60,11 +76,18 @@ export class WorkingHours {
 
   /** what the days and hours alone say at this moment, FERMATA and the toggle aside */
   scheduled(at: Date): boolean {
-    const h = this.kept, hr = at.getHours();
-    const inHours = h.start === h.end || (h.start < h.end ? h.start <= hr && hr < h.end : hr >= h.start || hr < h.end);
-    // past midnight, the small hours are the day the work began
-    const day = (at.getDay() + (h.start > h.end && hr < h.end ? 6 : 0)) % 7;
-    return inHours && h.days[day];
+    return within(this.kept, at);
+  }
+
+  /** a channel's working time at this moment (E-149): its own hours where it has them, and its own FERMATA. The DUTY
+   *  toggle is above both: sent home, every channel is; called in, every channel is */
+  lane(own: OwnHours, at: Date = new Date()): { on: boolean; why: string | null; fermata: boolean } {
+    const all = this.now(at);
+    if (all.duty || all.fermata) return { on: all.on, why: all.why, fermata: all.fermata };
+    if (own.fermata) return { on: true, why: null, fermata: true };
+    if (!own.hours) return { on: all.on, why: all.why, fermata: false };
+    const on = within(own.hours, at);
+    return { on, why: on ? null : "outside its own hours", fermata: false };
   }
 
   /** when an override flipped at this moment gives way: called in, the next end hour; sent home, the next start on a working day */

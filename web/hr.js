@@ -12,6 +12,8 @@ const face = (d, size = 48) => (d?.daemon != null ? el("img", { class: "sprite",
   : el("span", { class: "sprite nobody", "aria-hidden": "true" }, "?"));
 const name = (p) => (p?.nickname || (p?.daemonName ?? p?.lane) || "").toUpperCase();   // E-148: a nickname, to the signed in
 const of = (lane) => v.people.find((p) => p.lane === lane);
+/** who is here now: a channel that was removed (E-149) keeps its record, and is on no list */
+const now = () => v.people.filter((p) => !p.retired);
 const field = (id) => v.fields.find((f) => f.id === id);
 const shift = (s) => s && `on shift from ${s.start}, ${s.hours} h (${s.zone})`;
 const said = (title, list, line) => list.length ? [el("h4", {}, title), el("ul", { class: "small" }, list.map((x) => el("li", {}, el("small", { class: "dim" }, day(x.at)), ` ${line?.(x) ?? ""}${x.words}`)))] : [];
@@ -107,7 +109,7 @@ function timeOff() {
 let asking = false;
 function askFor(error) {
   if (!asking) return el("div", { class: "actions" }, el("button", { onclick: () => { asking = true; draw(); } }, "Send a daemon on time off"));
-  const lane = el("select", { "aria-label": "Which daemon" }, v.people.map((p) => el("option", { value: p.lane }, `${name(p)} (${p.lane})`)));
+  const lane = el("select", { "aria-label": "Which daemon" }, now().map((p) => el("option", { value: p.lane }, `${name(p)} (${p.lane})`)));
   const from = el("input", { type: "date", "aria-label": "First day" }), to = el("input", { type: "date", "aria-label": "Last day" });
   const why = el("input", { type: "text", placeholder: "Why", maxlength: 400 }), where = el("input", { type: "text", placeholder: "Where (optional)", maxlength: 120 });
   return el("div", { class: "panel" }, el("div", { class: "actions" }, lane, from, to), el("div", { class: "actions" }, why, where),
@@ -139,7 +141,7 @@ function schoolTab() {
     admin && hireForm(error), error, v.school?.length ? el("ul", { class: "pulls" }, v.school.map(one)) : el("p", { class: "dim" }, "Nobody teaches there yet.")];
 }
 function hireForm(error) {
-  const whose = el("select", { "aria-label": "Who" }, v.people.map((p) => el("option", { value: p.lane }, `${name(p)} (${p.lane}), a second job`)),
+  const whose = el("select", { "aria-label": "Who" }, now().map((p) => el("option", { value: p.lane }, `${name(p)} (${p.lane}), a second job`)),
     el("option", { value: "daemon" }, "a daemon of the school's own…"));
   const id = el("input", { type: "number", min: 1, placeholder: "its daemon number", "aria-label": "Its daemon number", hidden: true });
   whose.addEventListener("change", () => { id.hidden = whose.value !== "daemon"; });
@@ -181,7 +183,7 @@ function daysForm(x, error) {
 const DRAW = {
   school: schoolTab,
   timeoff: timeOff,
-  people: () => [el("div", { class: "people" }, v.people.map(person))],
+  people: () => [el("div", { class: "people" }, now().map(person))],
   fields: () => [...cadence(), ...v.fields.map((f) => el("article", { class: "panel" }, el("h3", {}, f.name.toUpperCase()), el("p", { class: "dim" }, f.about),
     el("p", { class: "small" }, el("span", { class: "dim" }, "RESOLUTION CONDUCTOR "), f.conductors.length ? f.conductors.map((h) => name(h) + (h.temp ? ", TEMP" : "")).join(" and ") : "nobody yet"),
     // E-147: a Field with several places has them filled in the company's SETTINGS

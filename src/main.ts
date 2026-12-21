@@ -325,7 +325,7 @@ const workLife = new WorkLife({
   entries: () => companyLog.view("user").entries,
   roleOf: (l) => companyLog.role(l),
   fieldOf: (l) => { const f = companyLog.field(l); return f ? { id: f.id, name: fields.view().find((x) => x.id === f.id)?.name ?? f.name } : null; },
-  lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence(), { navigators: (b) => companyLog.navigators(b) }),
+  lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence(), { navigators: (b) => companyLog.navigators(b), prefers: (l) => fields.note(l).reports }),
   releases: () => new Releases(egg).list(),
   solos: () => resonance.solos(),
   joined: (l) => accounts.list().find((a) => a.kind === "agent" && a.name === l)?.made ?? null,

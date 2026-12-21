@@ -277,16 +277,6 @@ $("egg-form").addEventListener("submit", (ev) => {
   busy(f, async () => { await api("POST", "/api/egg", { password: f.password.value }); f.reset(); await drawEgg(); });
 });
 
-/** The daemon picker in its own modal, for dashboard.js's lanes: resolves when it closes. */
-export async function pickDaemon(title, chosen, onPick) {
-  await loadGroups();
-  $("pick-title").textContent = title;
-  const done = new Promise((resolve) => $("pick").addEventListener("close", resolve, { once: true }));
-  picker($("pick-picker"), chosen, async (id) => { await onPick(id); $("pick").close(); });
-  $("pick").showModal();
-  return done;
-}
-
 export function showSecret(a, secret) {
   $("secret-line").textContent = a.kind === "agent"
     ? `${a.name.toUpperCase()}'s key. The agent sends it as: Authorization: Bearer <key>`

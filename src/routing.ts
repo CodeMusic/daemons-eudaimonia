@@ -6,13 +6,14 @@
 // through the door (door.ts). Every word DRAFT.
 import { Refused } from "./accounts.ts";
 import { type Call, doorCall } from "./answers.ts";
-import type { Band, FieldRow } from "./company.ts";
+import type { Band, FieldRow, Retired } from "./company.ts";
 import { isWorking, PROJECTS, TICKET_ID, type Ticket } from "./redmine.ts";
 
 export type Stage = "company" | "band" | "field" | "lane";
 export type Place = { band: string | null; field: string | null; lane: string | null };
-export type Placed = Ticket & Place & { stage: Stage };
-export type Org = { bands: readonly Band[]; fields: readonly FieldRow[] };
+/** `held`: the channel the ticket itself still names, when that is one that was retired (E-149) */
+export type Placed = Ticket & Place & { stage: Stage; held?: string };
+export type Org = { bands: readonly Band[]; fields: readonly FieldRow[]; retired?: readonly Retired[] };
 /** what an asker may do: everything (the Navigator: an admin), or give its own Field's tickets to its own lanes (a Conductor) */
 export type May = { all: boolean; field: string | null };
 /** how many waiting tickets a page is given at each place */
@@ -22,6 +23,9 @@ export const WAITING_MOST = 50;
 export function placeOf(t: Ticket, org: Org): Placed {
   const home = t.lane ? org.fields.find((f) => f.lanes.includes(t.lane!)) : undefined;
   if (home) return { ...t, stage: "lane", band: home.band, field: home.id };
+  // E-149: a retired channel's tickets wait at the Field it left, and are its own again if it comes back
+  const gone = t.lane ? org.retired?.find((r) => r.lane === t.lane) : undefined, left = gone && org.fields.find((x) => x.id === gone.field);
+  if (left) return { ...t, stage: "field", band: left.band, field: left.id, lane: null, held: gone.lane };
   const f = org.fields.find((x) => x.id === t.field);
   if (f) return { ...t, stage: "field", band: f.band, field: f.id, lane: null };
   const b = org.bands.find((x) => x.id === t.band);
@@ -82,7 +86,7 @@ export class Sends {
   private readonly call: Call;
   constructor(url: string, key: string, o: { as?: string | null; fetch?: typeof fetch } = {}) { this.call = doorCall(url, key, o); }
 
-  async put(id: string, was: Place, p: Place, note: string, sure = false): Promise<void> {
+  async put(id: string, was: Place & { held?: string }, p: Place, note: string, sure = false): Promise<void> {
     const project = PROJECTS.find((x) => x.prefix === id.split("-")[0]);
     if (!TICKET_ID.test(id) || !project) throw new Refused("No such ticket.", 404);
     const { issues } = await this.call<{ issues: Issue[] }>("GET", `/issues.json?project_id=${project.ident}&status_id=open&cf_1=${encodeURIComponent(id)}&limit=5`);
@@ -90,8 +94,8 @@ export class Sends {
     if (!found) throw new Refused(`No open ticket ${id} here.`, 404);
     // the site's copy can be a minute old: the door says whose it is now
     const now = /^Lane (.+)$/.exec(found.assigned_to?.name ?? "")?.[1] ?? null;
-    if (now !== was.lane) throw new Refused(`${id} has just gone to ${now ? `the ${now} channel` : "no channel"}: look again.`, 409);
-    if (p.lane !== now) inHand(id, found.status?.name ?? "", now, sure);
+    if (now !== (was.held ?? was.lane)) throw new Refused(`${id} has just gone to ${now ? `the ${now} channel` : "no channel"}: look again.`, 409);
+    if (p.lane !== now && !was.held) inHand(id, found.status?.name ?? "", now, sure);
     const custom = (name: string) => found.custom_fields?.find((f) => f.name === name)?.id;
     const band = custom("Band"), field = custom("Field");
     if (band === undefined || field === undefined) throw new Refused("PRAXIS's tickets have no Band and Field yet: its replica needs this site's version (E-119).", 503);

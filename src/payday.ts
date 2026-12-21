@@ -5,6 +5,7 @@
 import { execFile } from "node:child_process";
 import type { CompanyLog } from "./company_log.ts";
 import type { HrSettings } from "./hr.ts";
+import { retiredNow } from "./company.ts";
 import { LANES } from "./redmine.ts";
 
 export type Cycle = { name: string; weeks: number };
@@ -21,6 +22,6 @@ export function ended(daemons: string, from: string): Promise<Cycle[]> {
 export function payday(log: CompanyLog, settings: HrSettings, cycles: Cycle[]): number {
   const { salaries } = settings.view();
   let n = 0;
-  for (const c of cycles) for (const l of LANES) if (!log.temp(l) && log.pay(l, salaries[log.paidAs(l)] * c.weeks, `salary ${c.name}`)) n++;
+  for (const c of cycles) for (const l of LANES) if (!log.temp(l) && !retiredNow(l) && log.pay(l, salaries[log.paidAs(l)] * c.weeks, `salary ${c.name}`)) n++;
   return n;
 }
