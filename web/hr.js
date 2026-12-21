@@ -10,7 +10,7 @@ let v = null, why = "", tab = "people", open = null, daemons = null, solos = {};
 
 const face = (d, size = 48) => (d?.daemon != null ? el("img", { class: "sprite", src: `/sprite/${d.daemon}.png`, width: size, height: size, alt: "" })
   : el("span", { class: "sprite nobody", "aria-hidden": "true" }, "?"));
-const name = (p) => (p?.daemonName ?? p?.lane ?? "").toUpperCase();
+const name = (p) => (p?.nickname || (p?.daemonName ?? p?.lane) || "").toUpperCase();   // E-148: a nickname, to the signed in
 const of = (lane) => v.people.find((p) => p.lane === lane);
 const field = (id) => v.fields.find((f) => f.id === id);
 const shift = (s) => s && `on shift from ${s.start}, ${s.hours} h (${s.zone})`;
@@ -32,7 +32,7 @@ function work(w) {
 function person(p) {
   const x = p.private, isOpen = open === p.lane;
   return el("article", { class: "person" }, el("div", { class: "person-head" }, face(p), el("div", { class: "grow" }, el("b", {}, name(p)),
-      el("small", { class: "dim" }, [`${ROLES[p.role] ?? p.role}, ${p.lane}`, field(p.field)?.name, shift(p.shift), school(p.lane)].filter(Boolean).join(" · ")))),
+      el("small", { class: "dim" }, [`${ROLES[p.role] ?? p.role}, ${p.lane}`, p.nickname && p.daemonName, p.temp && "TEMP", field(p.field)?.name, shift(p.shift), school(p.lane)].filter(Boolean).join(" · ")))),
     el("p", { class: "small" }, el("span", { class: "dim" }, "TRUSTED TO "), p.rungs.length ? p.rungs.map((r) => r.replace(/-/g, " ")).join(", ") : "nothing alone yet"),
     el("p", { class: "small" }, el("span", { class: "dim" }, "FEATS "), p.feats.length ? p.feats.join("; ") : "none yet"),
     p.address ? el("p", { class: "small" }, el("span", { class: "dim" }, "ADDRESS "), p.address) : "",
@@ -183,8 +183,9 @@ const DRAW = {
   timeoff: timeOff,
   people: () => [el("div", { class: "people" }, v.people.map(person))],
   fields: () => [...cadence(), ...v.fields.map((f) => el("article", { class: "panel" }, el("h3", {}, f.name.toUpperCase()), el("p", { class: "dim" }, f.about),
-    el("p", { class: "small" }, el("span", { class: "dim" }, "RESOLUTION CONDUCTOR "), f.conductor ? name(of(f.conductor)) : "nobody yet"),
-    appoint(`${f.name}'s Resolution Conductor`, f.conductor ?? "", f.lanes.map((l) => el("option", { value: l, disabled: !of(l)?.daemonName && l !== f.conductor }, of(l)?.daemonName ? `${name(of(l))} (${l})` : `${l}, no daemon yet`)),
+    el("p", { class: "small" }, el("span", { class: "dim" }, "RESOLUTION CONDUCTOR "), f.conductors.length ? f.conductors.map((h) => name(h) + (h.temp ? ", TEMP" : "")).join(" and ") : "nobody yet"),
+    // E-147: a Field with several places has them filled in the company's SETTINGS
+    f.places === 1 && appoint(`${f.name}'s Resolution Conductor`, f.conductor ?? "", f.lanes.map((l) => el("option", { value: l, disabled: !of(l)?.daemonName && l !== f.conductor }, of(l)?.daemonName ? `${name(of(l))} (${l})` : `${l}, no daemon yet`)),
       (x) => [x ? { do: "role", lane: x, role: "resolution-conductor" } : { do: "role", lane: f.conductor, role: "engineer" }]),
     el("div", { class: "field-lanes" }, f.lanes.map((l) => el("button", { class: "lane-chip", onclick: () => { location.hash = `lane=${l}`; } }, face(of(l), 32), el("span", {}, name(of(l)), el("small", { class: "dim" }, ` ${l}`)))))))],
   feed: () => [v.feed.length ? el("ul", { class: "pulls" }, v.feed.map((f) => el("li", { class: "pull" }, f.lane ? face(of(f.lane), 32) : null,

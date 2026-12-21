@@ -447,18 +447,23 @@ export function makeServer(o: Options): Server {
   };
   // THE ORG for an admin: MANIFOLD > band > Field > lane, each lane with its daemon, what it works on, where it is now
   // and its session's page (the one its hook said, else the one an admin wrote); a planned lane has a name and no harness
+  /** E-148: what the user calls a daemon, if anything */
+  const calls = (daemon: number | null) => o.fields?.nickname(daemon) || null;
   const orgNow = () => {
     const agents = o.accounts.agents(), accounts = o.accounts.list();
     const lane = (l: string) => {
       const id = agents.get(l) ?? null, n = o.fields!.note(l);
       return { lane: l, harness: true, account: accounts.find((a) => a.kind === "agent" && a.name === l)?.id ?? null, daemon: id,
-               daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, role: o.companyLog?.role(l) ?? "engineer",
+               daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, nickname: calls(id), temp: id != null && n.temp === id, role: o.companyLog?.role(l) ?? "engineer",
                title: n.title, duty: n.role, worker: n.worker, link: n.session, about: n.about, session: o.presence?.link(l) ?? (n.session || null), presence: o.presence?.of(l) ?? null };
     };
+    // E-147: the places for a Navigator or a Conductor, and who holds each
+    const seats = (places: number, at: { band: string } | { field: string }) => ({ places, holders: (o.companyLog?.holders(at) ?? []).map((h) => ({
+      ...h, daemonName: h.daemon === null ? h.lane : o.avatars.daemon(h.daemon)?.name ?? h.lane, nickname: calls(h.daemon) })) });
     const fields = o.fields!.view();
-    return { company: "MANIFOLD", bands: o.fields!.bands().map((b) => ({ ...b, fields: fields.filter((f) => f.band === b.id).map((f) => ({
-      id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, lanes: [...f.lanes.map(lane),
-        ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, session: n.session || null, presence: null }; })] })) })),
+    return { company: "MANIFOLD", nicknames: o.fields!.nicknames(), bands: o.fields!.bands().map((b) => ({ ...b, navigators: seats(b.navigators, { band: b.id }), fields: fields.filter((f) => f.band === b.id).map((f) => ({
+      id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, conductors: seats(f.conductors, { field: f.id }), lanes: [...f.lanes.map(lane),
+        ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, nickname: null, temp: false, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, session: n.session || null, presence: null }; })] })) })),
       workers: o.fields!.workers(), providers: o.fields!.providers() };
   };
   // E-123: each lane's daemon by name, for whatever says who leads or reports
@@ -606,6 +611,8 @@ export function makeServer(o: Options): Server {
   // THE ROUTE reads the org as it stands, and who conducts each Field
   const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view() },
     conductorOf: (f: { lanes: string[] }) => f.lanes.find((l) => o.companyLog?.role(l) === "resolution-conductor") ?? null });
+  /** any of a Field's Conductors acts for it (E-147) */
+  const conducts = (f: { lanes: string[] } | null, lane: string) => !!f && f.lanes.includes(lane) && o.companyLog?.role(lane) === "resolution-conductor";
   // one ticket sent to a band, a Field or a lane: worked out against the org now, written on the ticket in PRAXIS, and read again
   const sendTicket = async (by: string, b: Record<string, unknown>, may: May) => {
     if (!o.route) throw new Refused("This site has no key to change a ticket with.", 503);
@@ -879,7 +886,7 @@ export function makeServer(o: Options): Server {
       if (!(await o.laneOf?.(String(req.headers["x-redmine-key"] ?? "")))) throw new Refused("That key is no channel's.", 403);
       const { org, conductorOf } = routeNow();
       return json(res, { company: "MANIFOLD", bands: org.bands.map((b) => ({ id: b.id, name: b.name })),
-                         fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f) })), daemons: daemonNames(),
+                         fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f), conductors: f.lanes.filter((l) => conducts(f, l)) })), daemons: daemonNames(),
                          workers: Object.fromEntries(org.fields.flatMap((f) => f.lanes).map((l) => [l, o.fields!.note(l).worker])) });   // E-121: THE METRONOME wakes only "claude"
     }
     // THE ROUTE (routing.ts), for a lane by its key: GET, a Field's Resolution Conductor, what waits at its Field;
@@ -892,13 +899,13 @@ export function makeServer(o: Options): Server {
       const r = routeNow(), mine = r.org.fields.find((f) => f.lanes.includes(lane)) ?? null;
       if (method === "POST") {
         const b = await read(req);
-        if (!mine || r.conductorOf(mine) !== lane) throw new Refused("Only a Field's Resolution Conductor gives its tickets on.", 403);
+        if (!mine || !conducts(mine, lane)) throw new Refused("Only a Field's Resolution Conductor gives its tickets on.", 403);
         const sent = await sendTicket(`the ${lane} lane`, { ...b, sure: false }, { all: false, field: mine.id });
         log(`${addr} the ${lane} lane sent ${String(b.ticket)} to ${sent.lane ?? "its Field"}`);
       }
       const f = chain(await o.redmine.open(), r.org, r.conductorOf).bands.flatMap((x) => x.fields).find((x) => x.lanes.some((l) => l.lane === lane));
       return json(res, { lane, sent: { count: 0, tickets: [] },
-                         field: f && f.conductor === lane ? { id: f.id, name: f.name, waiting: f.waiting } : null });
+                         field: f && conducts(mine, lane) ? { id: f.id, name: f.name, waiting: f.waiting } : null });
     }
     // E-48: a session of a lane says it is at work, waiting, or gone -- as the lane, with its own key
     const beatAt = /^\/api\/presence\/([a-z0-9-]{1,20})$/.exec(path);
@@ -919,7 +926,7 @@ export function makeServer(o: Options): Server {
     }
     // E-61: the company log, for a lane -- its Redmine key says which, and a request with a key is never anyone else's
     const logAt = path === "/api/company/log" || path === "/api/company/available" || path === "/api/company/lines";   // E-95: lines, for tools/oneone.py
-    const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence()), names: daemonNames() });
+    const linesNow = (c: CompanyLog) => ({ engineers: o.reporting?.engineers ?? "conductor", lines: lines((l) => c.role(l), o.reporting?.engineers ?? "conductor", c.cadence(), { navigators: (b) => c.navigators(b) }), names: daemonNames() });
     // whether each lane is on, never why: a daemon's time off is its own
     const onNow = (c: CompanyLog) => ({ lanes: Object.fromEntries(Object.entries(c.available()).map(([l, v]) => [l, { on: v.on }])),
                                         ...(o.hours ? { hours: { ...o.hours.now(), days: o.hours.view().days }, caps: { usage: o.hours.view().usageCap, credit: o.hours.view().creditCap, wakes: o.hours.view().wakes } } : {}) });   // E-88: the company's, for every lane at once; T-835: its days, for the SyncUps
@@ -1379,7 +1386,7 @@ export function makeServer(o: Options): Server {
       const board = await o.redmine.board(), agents = o.accounts.agents();
       return json(res, { board: { ...board, lanes: board.lanes.map((l) => {
         const daemon = agents.get(l.lane) ?? null;
-        return { ...l, account: agents.has(l.lane), daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null,
+        return { ...l, account: agents.has(l.lane), daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, ...(who && !who.limited ? { nickname: calls(daemon) } : {}),
                  mind: mindOf(l.lane), presence: presenceOf(l.lane) };
       }) } });
     }
@@ -1459,7 +1466,7 @@ export function makeServer(o: Options): Server {
       if (!l) throw new Refused(`No channel ${lane[1]} here.`, 404);
       const agents = o.accounts.agents(), daemon = agents.get(l.lane) ?? null;
       return json(res, { lane: { ...l, account: agents.has(l.lane), daemon,
-                                 daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, mind: mindOf(l.lane), presence: presenceOf(l.lane) } });
+                                 daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, ...(who && !who.limited ? { nickname: calls(daemon) } : {}), mind: mindOf(l.lane), presence: presenceOf(l.lane) } });
     }
     // ---- THE SPACES (E-10): read by anyone, a space of the site's own only when signed in or public -----------------
     // ---- TYPES and TENANCIES (E-35): signed in only, since a tenancy may hold a life ------------------------------------
@@ -1517,7 +1524,8 @@ export function makeServer(o: Options): Server {
       if (!o.hr) return json(res, { hr: null });
       const a = who && !who.limited ? who.account : null, v = o.hr.view(!!a?.admin && a.kind === "person"), agents = o.accounts.agents();
       const book = a ? addressBook() : null;
-      return json(res, { hr: { ...v, cadence: { daemon: v.cadence, daemonName: v.cadence == null ? null : o.avatars.daemon(v.cadence)?.name ?? null }, people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null,
+      return json(res, { hr: { ...v, cadence: { daemon: v.cadence, daemonName: v.cadence == null ? null : o.avatars.daemon(v.cadence)?.name ?? null },
+        fields: v.fields.map((f) => ({ ...f, conductors: f.conductors.map((h) => ({ ...h, daemonName: h.daemon === null ? null : o.avatars.daemon(h.daemon)?.name ?? null, ...(a ? { nickname: calls(h.daemon) } : {}) })) })), people: v.people.map((p) => { const daemon = agents.get(p.lane) ?? null; return { ...p, daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, ...(a ? { nickname: calls(daemon), temp: o.companyLog?.temp(p.lane) ?? false } : {}),
         // d-Suite 5.3: its address, to the signed in only
         address: a ? addressOf(book!, `agent:${p.lane}`) : null }; }) } });
     }
@@ -1922,8 +1930,29 @@ export function makeServer(o: Options): Server {
       if (body.do === "lane-move" && o.companyLog && (LANES as readonly string[]).includes(String(body.lane)) && o.companyLog.role(String(body.lane)) === "resolution-conductor"
           && !o.fields.view().find((f) => f.id === body.field)?.lanes.includes(String(body.lane)))
         throw new Refused(`${daemonNames()[String(body.lane)] ?? "The daemon in that channel"} is its Field's Resolution Conductor: give the role to another daemon first.`, 409);
-      const fields = o.fields.act(body);
-      log(`${addr} ${me.name} changed the org: ${body.do} ${String(body.band ?? body.field ?? body.lane ?? body.name ?? "")}`);
+      const what = `${body.do} ${String(body.field ?? body.band ?? body.lane ?? body.name ?? "")}`, org = o.fields;
+      // E-148: a nickname is the daemon's, so it is not said with one that is only standing in
+      const nickname = (daemon: number | null) => { if (daemon !== null && body.temp !== true && body.nickname !== undefined) org.act({ do: "nickname", daemon, name: body.nickname }); };
+      if (body.do === "place") {   // E-147: who holds a Navigator's or a Conductor's place
+        if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
+        const daemon = avatar(body.daemon ?? null);
+        nickname(daemon);
+        o.companyLog.setPlace(actorOf(me), { ...body, daemon });
+      } else if (body.do === "assign") {   // E-148: the daemon in a channel, TEMP or not
+        const lane = String(body.lane), daemon = avatar(body.daemon ?? null), a = o.accounts.list().find((x) => x.kind === "agent" && x.name === lane);
+        if (!a || !(LANES as readonly string[]).includes(lane)) throw new Refused("That channel has no PRAXIS user and key yet.", 409);
+        nickname(daemon);
+        if (a.avatar !== daemon) { o.accounts.adminAvatar(me, a.id, daemon); if (daemon !== null) await toRedmine(lane, daemon); }
+        org.act({ do: "lane-temp", lane, temp: body.temp === true && daemon !== null ? daemon : 0 });
+      } else {
+        const at = body.do === "band-edit" || body.do === "band-remove" ? { band: String(body.band) } : { field: String(body.field) }, many = Number("band" in at ? body.navigators : body.conductors);
+        const held = o.companyLog?.holders(at).length ?? 0;
+        if (/^(band|field)-edit$/.test(body.do) && many < held) throw new Refused(`${held} of its places are filled. Empty one first.`, 409);
+        org.act(body);
+        if (/^(band|field)-remove$/.test(body.do)) o.companyLog?.emptyPlaces(actorOf(me), at);
+      }
+      const fields = org.view();
+      log(`${addr} ${me.name} changed the org: ${what}`);
       return json(res, { fields, bands: o.fields.bands(), org: orgNow() });
     }
     if (path === "/api/company" && method === "POST" && o.fields) {   // E-59: a Field renamed
@@ -1980,6 +2009,7 @@ export function makeServer(o: Options): Server {
       else if (action === "avatar") {
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
         if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);
+        if (a.kind === "agent" && o.fields?.note(a.name).temp) o.fields.act({ do: "lane-temp", lane: a.name, temp: 0 });   // chosen here, it is no stand-in
         r = { account: a };
       }
       else if (action === "unalias") {   // E-128
@@ -2424,7 +2454,8 @@ export function makeServer(o: Options): Server {
       if (!it) throw new Refused("No such Campaign or Quest.", 404);
       const { org, conductorOf } = routeNow(), agents = o.accounts.agents(), head = company(o.accounts, o.fields).navigator.holder, its = ((await challengesNow(false)) ?? []).filter((t) => (g ? t.goal : t.quest) === of);
       const seat = (lane: string) => { const n = agents.get(lane), d = n == null ? null : o.avatars.daemon(n); return { lane, name: d?.name ?? lane, sprite: d?.id ?? null, role: o.fields!.note(lane).role }; };
-      return json(res, { id: it.id, title: it.title, why: it.why, pieces: pieces(its, org), bands: seats(org, conductorOf, seat),
+      return json(res, { id: it.id, title: it.title, why: it.why, pieces: pieces(its, org), bands: seats(org, conductorOf, seat).map((b) => ({ ...b,
+                           navigators: (o.companyLog?.holders({ band: b.id }) ?? []).map((h) => { const d = h.daemon === null ? null : o.avatars.daemon(h.daemon); return { name: calls(h.daemon) ?? d?.name ?? "?", sprite: d?.id ?? null }; }) })),
                          navigator: head && { name: head.name, you: head.id === me.id, sprite: o.accounts.get(head.id)?.avatar ?? null, picture: faceOf(o.accounts.get(head.id)!) } });
     }
     const card = /^\/api\/daemon(?:\/([a-z0-9-]{1,20}))?$/.exec(path);
@@ -2441,7 +2472,7 @@ export function makeServer(o: Options): Server {
         try { return r?.status === 200 ? JSON.parse(String(r.data)) as unknown : null; } catch { return null; }
       };
       const [tickets, talks, mail] = await Promise.all([challengesNow(true), ask("/api/comms"), ask("/api/dmail")]);
-      return json(res, { ...seat(lane), field: f.name, band: org.bands.find((b) => b.id === f.band)?.name ?? null, conductor: conductorOf(f) === lane, counted: tickets !== null,
+      return json(res, { ...seat(lane), field: f.name, band: org.bands.find((b) => b.id === f.band)?.name ?? null, conductor: conducts(f, lane), counted: tickets !== null,
         names: daemonNames(), serves: serves(lane, tickets ?? [], o.goals), pace: o.resonance ? pace(lane, (c) => o.resonance!.view(c)) : null,
         assets: sharedBy(lane, { doc: o.docs?.list(v) ?? [], sheet: o.sheets?.list(v) ?? [], deck: o.decks?.list(v) ?? [],
                                  file: (o.drive?.list(v, "EVERYTHING").files ?? []).map((x) => ({ ...x, title: x.name })) }),

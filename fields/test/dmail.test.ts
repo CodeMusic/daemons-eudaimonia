@@ -37,6 +37,24 @@ test("an engineer's letter goes to its Conductor, who sends it up; with none, or
   assert.throws(() => m.send(ORG, "game", L({ kind: "reply" })), /A letter is/);
 });
 
+test("a daemon Navigator stands between its band's Conductors and the user (E-147)", () => {
+  const { m } = rig(), led: Daemon[] = ORG.map((d) => ({ ...d, navigators: ["body"] })), waits = (lane: string, org = led) => ids(m.mailbox(org, lane).waiting).sort();
+  const a = m.send(led, "game", L());
+  assert.deepEqual([waits("art"), waits("body")], [[a], []], "its Conductor first");
+  m.forward(led, "art", a, "worth it");
+  assert.deepEqual([waits("art"), waits("body"), ids(m.user().inbox)], [[], [a], []], "then the Navigator, and not yet the user");
+  assert.equal(m.user().company[0].navigator, true);
+  assert.deepEqual(waits("art", ORG), [a], "with no Navigator any more it is the Conductor's again");
+  m.forward(led, "body", a, "");
+  assert.deepEqual(ids(m.user().inbox), [a]);
+  const b = m.send(led, "art", L()), c = m.send(led, "app", L()), d = m.send(led, "body", L()), e = m.send(led, "game", L({ kind: "complaint", chain: true }));
+  assert.deepEqual([waits("body"), ids(m.user().inbox).sort()], [[b, c], [a, d, e]], "a Conductor's own, and one from a Field with none; its own and a complaint about the chain go to the user");
+  const f = m.fold(led, "body", [b, c], "both", "they ask");
+  assert.ok(ids(m.user().inbox).includes(f));
+  const [g, h] = [1, 2].map(() => m.send(led, "game", L())), i = m.fold(led, "art", [g, h], "both", "they ask");
+  assert.deepEqual(waits("body"), [i], "what a Conductor folds goes to the Navigator too");
+});
+
 test("a new Conductor takes up what the last one held", () => {
   const { m } = rig(), a = m.send(ORG, "game", L());
   const now = ORG.map((d) => (d.lane === "art" ? { ...d, role: "engineer" } : d.lane === "game" ? { ...d, role: "resolution-conductor" } : d));

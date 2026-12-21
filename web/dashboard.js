@@ -131,9 +131,9 @@ function laneTile(l) {
   const what = working ? `${plural(l.working.length, "at work", "at work")}${l.next.length ? ` · ${l.open - l.working.length} more` : ""}`
     : held ? `holds ${held.id}, in progress` : l.open ? `${l.open} waiting for it` : "nothing waiting for it";
   const tile = el("button", { class: `lane ${w.cls}`, onclick: () => openLane(l.lane),
-                        "aria-label": `${l.daemonName ?? l.lane}, the ${l.lane} lane: ${what}` },
+                        "aria-label": `${l.nickname ?? l.daemonName ?? l.lane}, the ${l.lane} channel: ${what}` },
     scene,
-    el("span", { class: "who" }, el("b", {}, (l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `channel ${l.lane}`)),
+    el("span", { class: "who" }, el("b", {}, (l.nickname ?? l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `channel ${l.lane}`)),
     el("span", { class: "what" }, working && held ? inline(`${held.id} ${held.title}`) : what),
     el("span", { class: `seen st-${w.state}` }, working ? (w.seen ? `AT WORK · SEEN ${w.seen.toUpperCase()}` : "AT WORK") : `${w.word.toUpperCase()}${w.when.toUpperCase()}`),
     l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words || RESTRICTED).join("\n") }, `IN MIND · ${l.mind[0].words || garble(l.mind[0])}`) : null);
@@ -520,7 +520,7 @@ async function openLane(name) {
       v.daemon != null ? speakButton(name, v.daemonName ?? name, v.daemon, () => ($("lane").classList.contains("full") ? "full" : "modal")) : null));
     $("lane").dataset.speaks = name;
     paintVoices();
-    $("lane-title").textContent = (v.daemonName ?? v.lane).toUpperCase();
+    $("lane-title").textContent = (v.nickname ? `${v.nickname}, ${v.daemonName}` : v.daemonName ?? v.lane).toUpperCase();
     const w = whereIs(v);
     $("lane-line").textContent = [`The ${v.lane} channel`, v.presence && `${w.word}${w.when}`, v.since && `on the tickets since ${day(v.since)}`, v.last && `last moved ${ago(v.last)}`,
       v.stale && "the tickets can't be reached: as they last stood"].filter(Boolean).join(" · ");

@@ -80,7 +80,7 @@ export class WorkLife {
       } else if (e.kind === "ROLE" && school) {
         out.push({ id: `m:${e.id}`, kind: "JOINED", lane, at: e.at, words: `joined CALLOW SCHOOL as ${str(e.fields.role) === "marker" ? "a marker" : "a teacher"}`, evidence: e.id });
       } else if (e.kind === "ROLE" && e.state === "held") {
-        out.push({ id: `m:${e.id}`, kind: "NEW ROLE", lane, at: e.at, words: `became ${roleName(str(e.fields.role))}`, evidence: e.id });
+        out.push({ id: `m:${e.id}`, kind: "NEW ROLE", lane, at: e.at, words: `${e.fields.temp === "yes" ? "is standing in as" : "became"} ${roleName(str(e.fields.role))}`, evidence: e.id });
       } else if (e.kind === "FEAT" && e.state === "confirmed") {
         out.push({ id: `m:${e.id}`, kind: "SHIPPED", lane, at: when("confirmed").at(-1) ?? e.at, words: e.title, evidence: e.id });
       }

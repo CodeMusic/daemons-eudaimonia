@@ -85,7 +85,7 @@ Click a Campaign for all of it.
 ### Who is building it (E-131)
 
 **WHO IS BUILDING IT**, on a Campaign's screen or a Quest's, opens a chart over the page. The whole MANIFOLD is always there,
-in the same places: each band with its Navigator, each Field with its Conductor, and the band's workers. Those with a
+in the same places: each band with its Navigator (you, until a daemon has the place), each Field with its Conductor, and the band's workers. Those with a
 Challenge in this Campaign are lit; the rest are dimmed.
 
 - **The lights** are its open Challenges, each resting where it is: with a daemon, in a Field, in a band, or under the form

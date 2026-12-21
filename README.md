@@ -60,7 +60,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   question before a changed page is left); each tab is a `web/company_<tab>.js` with a `draw(c)`, and `web/bar_model.js`'s
   `COMPANY` lists them for the tabs and the farmhouse's menu alike. `?company=<place>` on any page opens it there. **Every
   question is the site's own** (`web/ask.js`: `ask`, `sure`, `tell`), never the browser's; `web/company_pick.js` is the one
-  daemon picker. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
+  daemon picker. **Places** (E-147): a band has places for its Navigators and a Field for its Conductors, one or more; how many
+  is `fields.json`'s, who holds each is a ROLE in the company log, and a daemon Navigator with a channel has its band's 1:1s
+  (`lines()`) and its letters before the user (`fields/src/dmail/letters.ts`). **TEMP and nicknames** (E-148): a stand-in
+  works and has no pay, days off or reviews; a nickname is the daemon's, wherever it sits. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
   `/farm.css`, each refused if words in it would be hard to read. **YOUR CHARACTER** (E-145, `src/characters.ts`): drawn by the Tiiny from
   your words, cut into views by the site itself (`src/png.ts`), kept beside the accounts, and worn as your face; the Tiiny's
   address and key are read from `~/daemons-litellm-config.yaml` and never leave the server ([its wiki page](https://github.com/CodeMusic/daemons-eudaimonia/wiki/Company-settings)).
@@ -374,8 +377,9 @@ path beyond a repository's name (`src/machines.ts`, `src/machine_report.ts`, `we
 Under BANDS in the company's SETTINGS an admin walks it down a layer at a time, and back by its crumbs. **MANIFOLD** is made of
 **bands** (its sectors: Engineering, Design, Product at first), a band of **Fields** (its teams), a Field of **seats**: a
 lane and the daemon employed in it. Bands and Fields have an icon, a name and what they are for, and are added, changed
-and removed (one with anything in it is refused). A Field's page says who its Resolution Conductor is. A seat's page
-gives it a name, a role, what it works on, its daemon, its Field, what works it, and its session's page on claude.ai: the
+and removed (one with anything in it is refused). A band's page has a card for each Navigator's place and a
+Field's for each Conductor's. A seat's page
+gives its daemon a nickname, a role, what it works on, its daemon, its Field, what works it, and its session's page on claude.ai: the
 page its heartbeat said (`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A seat whose lane has
 a PRAXIS user and key is never removed here and is always in exactly one Field; **Plan a channel** keeps a place for one that
 has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
