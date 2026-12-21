@@ -40,7 +40,7 @@ export function draw(c) {
   day.node.disabled = h.fermata;
   const usage = numberBox("Stop at this much of the plan's week, %", h.usageCap, 99, TIP.usageCap), credit = numberBox("Stop at this much of the usage credits, %", h.creditCap, 99, TIP.creditCap),
     wakes = numberBox("Wakes a day, every channel together", h.wakes, 99, TIP.wakes);
-  return [el("p", { class: "cs-dim" }, "When THE METRONOME may wake a daemon. These are the company's, for every channel."),
+  return [el("p", { class: "cs-dim" }, "When THE METRONOME may wake a daemon. These are the company's, for every channel without days and hours of its own."),
     c.form(() => c.post({ hours: { ...day.read(), fermata: fermata.checked, usageCap: usage.num, creditCap: credit.num, wakes: wakes.num } }),
       el("label", { class: "cs-tick", title: TIP.fermata }, fermata, el("span", {}, el("b", {}, "FERMATA"), ": keep working until your tickets are done, whatever the day or the hour")),
       day.node,
