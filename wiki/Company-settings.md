@@ -118,6 +118,10 @@ change as ready and never merges one: two other channels review its work, a Cond
 
 One that is **outside this house** is sent the ticket, its notes and the files it reads. Its row says so.
 
+**A small model at home** (4 billion parameters was tried) can answer a question and do a very small ticket. It is a poor reviewer:
+it asked for changes to work that was right. Try one on questions first, and give its channel a limit of its own under **USAGE
+MONITOR**, since every wake it takes is one of the company's for the day.
+
 ### What it may spend
 
 **MOST A DAY** is in dollars and starts at **0**, where nothing that costs money runs. The amount you type is your yes to that

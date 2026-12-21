@@ -13,7 +13,7 @@ DRAFT wording throughout. The user's four answers, 2026-12-21, by multiple choic
 nothing woke it. Now it works, and the same people still look at what it makes: two other channels, a Conductor, the user.
 
 **Anti-goals**, a failure even if it works: a model holds a key or a sign-in; money is spent that nobody said yes to; a weak
-model's work reaches `main` without the usual eyes; a run goes on while STOP is on.
+model's work reaches `main` without the usual eyes; a run goes on while STOP is on. (It looks every half minute.)
 
 ## Ways considered
 
@@ -112,5 +112,18 @@ channel and ticket, what came of it, tokens and dollars; never what was said. Th
 
 ## Tried on a copy
 
-A scratch tracker, a scratch site and a stand-in GitHub, with the free models on the house's own machine; see E-152 for what
-came of it.
+2026-12-21, with a scratch tracker, a scratch site, a stand-in GitHub, and one free model of 4 billion parameters (gemma-3-4b, in
+LM Studio). THE METRONOME woke it each time.
+
+- **A question** was answered right in 5 turns, though it left out one of the three things asked.
+- **A ticket that adds one line** was done in 4 turns: claimed, changed, tested, a pull request opened, two reviewers asked.
+- **Two tickets before it were not done.** In the first it changed the wrong words; the tests caught it, three tries were not enough, and
+  the ticket got a note and no pull request. In the second it asked the user, and then went in circles until STOP ended it. What
+  they showed is mended: `diff` shows the whole branch, a failed test is told with why, a line is added by its number, and going in
+  circles ends a run.
+- **Its reviews were poor.** It asked for changes to a change that was right, and the author, the same model, then added its line twice.
+
+So a model this small can answer, and do the smallest tickets. Its reviews are not to be leaned on. Nothing larger was tried: none was free.
+
+The walls were tried on both of the house's Macs, macOS 26 and 27. On 27 the list of who listens came back empty to Node, so a free
+port is now asked for one at a time.
