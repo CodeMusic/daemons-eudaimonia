@@ -9,7 +9,8 @@ import { afterEach, test } from "node:test";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { Fields, useFields } from "../src/company.ts";
-import { endpoints, HarnessKeys, keyOf, tryHarness } from "../src/harnesses.ts";
+import { Ledger } from "../src/harness_ledger.ts";
+import { atHome, endpoints, goesOut, type Harness, HarnessKeys, keyOf, readiness, tryHarness } from "../src/harnesses.ts";
 import { makeServer } from "../src/server.ts";
 
 const dir = () => mkdtempSync(join(tmpdir(), "eud-harness-")), KEY = "test-key-one";
@@ -50,6 +51,54 @@ test("a key is in its own file for this account alone, and belongs to the addres
   for (const bad of ["two words", 5, "x".repeat(501), "a\nb"]) assert.throws(() => keyOf(bad), /one word/);
 });
 
+const LOCAL: Harness = { id: "provider-1", name: "Llama", kind: "ollama", url: "http://localhost:11434", model: "x", code: false, most: 0, price: null, tested: "2026-12-21T10:00:00Z" };
+const PAID: Harness = { ...LOCAL, kind: "openrouter", url: "https://openrouter.ai/api/v1", price: { in: 1, out: 5 } };
+
+test("E-152: one is ready when its TEST has passed and it is free, or has some of its day left", () => {
+  const why = (h: Harness, spent = 0) => readiness(h, spent).why;
+  assert.deepEqual(readiness(LOCAL, 0), { runs: true, why: "", costs: false, left: 0 });
+  assert.match(why({ ...LOCAL, tested: "" }), /TEST has not passed/);
+  assert.match(why({ ...LOCAL, model: "" }), /no model/);
+  assert.match(why(PAID), /MOST A DAY is \$0/);
+  assert.deepEqual(readiness({ ...PAID, most: 2 }, 0.5), { runs: true, why: "", costs: true, left: 1.5 });
+  assert.match(why({ ...PAID, most: 2 }, 2), /\$2\.00 for today is spent/);
+  assert.match(why({ ...PAID, most: 2 }, Infinity), /is spent/, "a file that can't be read is everything spent");
+  assert.equal(readiness({ ...PAID, price: { in: 0, out: 0 } }, 0).runs, true, "a free model outside");
+  assert.match(why({ ...PAID, price: null, most: 5 }), /prices are not known/);
+  assert.match(why(LOCAL, 0.02), /it cost \$0\.02 today/, "one at home that turned out to cost money stops");
+  assert.deepEqual(["http://localhost:1", "http://studio:1234/v1", "http://100.80.1.2/v1", "https://x.ts.net", "https://example.com", "https://10.example.com", "nope"].map(atHome), [true, true, true, true, false, false, false]);
+  assert.deepEqual([LOCAL, PAID, { ...LOCAL, model: "gpt-oss:120b-cloud" }].map(goesOut), [false, true, true]);
+});
+
+test("E-152: the ledger adds up a day, says what came last, and lets no gap be free", () => {
+  const file = join(dir(), "deep", "runs.jsonl"), l = new Ledger(file), row = { run: "r1", harness: "provider-1", lane: "art", ticket: "T-1", in: 10, out: 5 };
+  assert.deepEqual(l.today("provider-1"), { spent: 0, runs: 0, last: null });
+  const now = new Date(2026, 11, 21, 12), before = new Date(2026, 11, 20, 23, 59);
+  l.add({ ...row, run: "r0", cost: 9, came: "answered" }, before);
+  l.add({ ...row, cost: 0.25 }, now); l.add({ ...row, cost: 0.5 }, now); l.add({ ...row, harness: "provider-2", cost: 7 }, now);
+  writeFileSync(file, readFileSync(file, "utf8") + '{"harness": "provider-1", "at');   // a line cut short
+  const t = new Ledger(file).today("provider-1", now);
+  assert.deepEqual([t.spent, t.runs, t.last?.came], [0.75, 1, "answered"]);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(new Ledger(dir()).today("provider-1").spent, Infinity);
+});
+
+test("E-152: what it may do and spend is kept, and a change to what answers wants another TEST", () => {
+  const file = join(dir(), "fields.json"), f = new Fields(file), last = () => new Fields(file).providers().at(-1)!, at = new Date().toISOString();
+  const b = { do: "provider-add", name: "Router", url: "https://openrouter.ai/api/v1", model: "a", kind: "openrouter" }, edit = { ...b, do: "provider-edit", provider: "provider-1" };
+  f.act(b);
+  assert.deepEqual([last().code, last().most, last().price, last().tested], [false, 0, null, ""], "a new one answers, spends nothing and is not woken");
+  f.tested("provider-1", at, { in: 1, out: 2 });
+  f.act({ ...edit, code: true, most: 1.5 });
+  assert.deepEqual([last().code, last().most, last().price, last().tested], [true, 1.5, { in: 1, out: 2 }, at]);
+  assert.equal(f.workers().at(-1)!.runs, true);
+  f.act({ ...edit, model: "b" });
+  assert.deepEqual([last().code, last().most, last().price, last().tested], [true, 1.5, null, ""]);
+  f.tested("provider-1", at); f.act({ ...edit, model: "b", key: "new" });
+  assert.equal(last().tested, "", "another key wants another TEST");
+  for (const bad of [{ most: -1 }, { most: 501 }, { most: "5" }, { code: "yes" }, { price: { in: 1 } }]) assert.throws(() => f.act({ ...edit, ...bad }), /MOST A DAY|on or off|dollars for a million/);
+});
+
 /** something that answers as a harness does; what it was asked and with which key is in `seen` */
 async function fake(models: unknown, o: { needs?: string; status?: number; to?: string } = {}) {
   const seen: string[] = [];
@@ -85,6 +134,13 @@ test("TEST says whether it answers, takes the key and has the model, and never w
     assert.equal((await tryHarness({ kind: "openrouter", url: `${openai.url}/v1`, model: "", key: "wrong" })).words, "It answers, and refuses the key.");
     assert.equal((await tryHarness({ kind: "openrouter", url: `${openai.url}/v1`, model: "", key: "" })).words, "It needs a key.");
     assert.equal((await tryHarness({ kind: "openrouter", url: `${openai.url}/v1`, model: "a", key: KEY })).ok, true);
+    const priced = await fake({ data: [{ id: "a", pricing: { prompt: "0.0000005", completion: "0.0000015" }, supported_parameters: ["tools"] }, { id: "auto", pricing: { prompt: "-1", completion: "-1" } }, { id: "talks", supported_parameters: ["seed"] }] });
+    const router = (model: string) => tryHarness({ kind: "openrouter", url: `${priced.url}/v1`, model, key: KEY });
+    try {
+      assert.deepEqual([(await router("a")).price, (await router("auto")).price, (await router("auto")).ok], [{ in: 0.5, out: 1.5 }, undefined, true]);
+      const talks = await router("talks");
+      assert.deepEqual([talks.ok, /can't use tools/.test(talks.words)], [false, true]);
+    } finally { priced.close(); }
     const slow = (_: unknown, i?: RequestInit) => new Promise<Response>((_ok, no) => i!.signal!.addEventListener("abort", () => no(i!.signal!.reason)));
     assert.match((await tryHarness({ kind: "openai", url: "https://x.example", model: "", key: "" }, slow as typeof fetch, 20)).words, /in time/);
   } finally { for (const s of [openai, ollama, page, odd, lost, other, sends]) s.close(); }
@@ -95,7 +151,7 @@ test("over HTTP: a key is taken and never given back, moves with nothing, and go
   writeFileSync(join(at, "cards.json"), JSON.stringify({ type_colours: {}, cards: {} }));
   const accounts = new Accounts(null, 1 << 10), fields = new Fields(join(at, "fields.json")), harnessKeys = new HarnessKeys(file), said: string[] = [], there = await fake({ data: [{ id: "a" }] }, { needs: KEY }), elsewhere = await fake({ data: [] });
   await accounts.open(); useFields(fields);
-  const server = makeServer({ accounts, avatars: new Avatars(join(at, "cards.json"), at), web: at, fields, harnessKeys, log: (x: string) => { said.push(x); } });
+  const server = makeServer({ accounts, avatars: new Avatars(join(at, "cards.json"), at), web: at, fields, harnessKeys, laneOf: async (k: string) => (k === "key-game" ? "game" : null), log: (x: string) => { said.push(x); } });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, admin = accounts.byName("admin")!;
   delete admin.mustChange; delete admin.firstPassword;
@@ -113,6 +169,11 @@ test("over HTTP: a key is taken and never given back, moves with nothing, and go
     assert.deepEqual(elsewhere.seen, ["/v1/models -"], "a kept key is not sent to an address it was not given for");
     assert.equal((await post("/api/company/harness", { provider: "provider-1", url: "http://example.com" })).status, 400);
     const edit = { do: "provider-edit", provider: "provider-1", name: "House", url: add.url, model: "a" };
+    assert.equal(fields.providers()[0].tested !== "", true, "a TEST of it as it is kept is remembered");
+    const org = async (key: string) => (await fetch(base + "/api/company/org", { headers: { "x-redmine-key": key } })).json() as any;
+    assert.deepEqual((({ id, runs, why, costs, code, out }) => ({ id, runs, why, costs, code, out }))((await org("key-game")).harnesses[0]), { id: "provider-1", runs: true, why: "", costs: false, code: false, out: false });
+    assert.equal((await post("/api/company/harness", { provider: "provider-1", key: "wrong" })).ok, false);
+    assert.notEqual(fields.providers()[0].tested, "", "a TEST of what is only typed changes nothing");
     assert.equal(one(await post("/api/company", { ...edit, model: "b" })).keyed, true, "left alone, it is kept");
     assert.equal(one(await post("/api/company", { ...edit, key: null })).keyed, false);
     await post("/api/company", { ...edit, key: KEY });

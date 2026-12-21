@@ -133,7 +133,7 @@ test("over HTTP: what THE METRONOME is told of each channel, and a Conductor is 
     await post(edit({ lane: "story", hours: { days: Array(7).fill(false), start: 0, end: 0 } }));
     assert.deepEqual([(await told()).story.on, (await told()).story.why], [false, "outside its own hours"]);
     await post(edit({ lane: "audio", worker: "tiiny" }));
-    assert.match((await told()).audio.why, /nothing wakes yet/);
+    assert.match((await told()).audio.why, /worked by The Tiiny: it has no runner/);
     const gone = await post({ do: "lane-remove", lane: "audio" });
     assert.deepEqual([gone.org.retired.map((r: any) => [r.lane, r.field, r.worker]), (await told()).audio.why], [[["audio", "field-1", "tiiny"]], "retired"]);
     log.setRole("person:ada", "game", "resolution-conductor");

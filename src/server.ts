@@ -179,7 +179,7 @@ import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { company, type Fields, fieldsNow, type LaneNote, lines, type Reporting, providerUrl, retiredNow } from "./company.ts";   // E-59, E-95
-import { endpoints, type HarnessKeys, keyOf, kindOf, KINDS, tryHarness } from "./harnesses.ts";   // E-150
+import { endpoints, goesOut, type HarnessKeys, keyOf, kindOf, KINDS, money, readiness, tryHarness } from "./harnesses.ts";   // E-150
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
@@ -468,7 +468,8 @@ export function makeServer(o: Options): Server {
       id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, conductors: seats(f.conductors, { field: f.id }), lanes: [...f.lanes.map(lane),
         ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, nickname: null, temp: false, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, ...own(n), session: n.session || null, presence: null }; })] })) })),
       retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS,
-      providers: o.fields!.providers().map((p) => ({ ...p, keyed: o.harnessKeys?.has(p.id, p.url) ?? false, asks: endpoints(p.kind, p.url) })) };   // E-150: that a key is kept, and never the key
+      providers: o.fields!.providers().map((p) => { const today = o.fields!.ledger.today(p.id);   // E-150: that a key is kept, and never the key; E-152: whether it is ready, and its day
+        return { ...p, keyed: o.harnessKeys?.has(p.id, p.url) ?? false, asks: endpoints(p.kind, p.url), out: goesOut(p), today: { ...today, spent: money(today.spent) }, ...readiness(p, today.spent) }; }) };
   };
   // E-123: each lane's daemon by name, for whatever says who leads or reports
   /** T-880: the goals, each with its progress and the daemons of the channels at work on it */
@@ -891,7 +892,9 @@ export function makeServer(o: Options): Server {
       const { org, conductorOf } = routeNow();
       return json(res, { company: "MANIFOLD", bands: org.bands.map((b) => ({ id: b.id, name: b.name })),
                          fields: org.fields.map((f) => ({ id: f.id, name: f.name, band: f.band, lanes: f.lanes, conductor: conductorOf(f), conductors: f.lanes.filter((l) => conducts(f, l)) })), daemons: daemonNames(),
-                         workers: Object.fromEntries(org.fields.flatMap((f) => f.lanes).map((l) => [l, o.fields!.note(l).worker])) });   // E-121: THE METRONOME wakes only "claude"
+                         workers: Object.fromEntries(org.fields.flatMap((f) => f.lanes).map((l) => [l, o.fields!.note(l).worker])),   // E-121: what works each channel
+                         // E-152: the others, and whether each may be woken now; never a key, and not whether there is one
+                         harnesses: o.fields.providers().map((p) => { const r = readiness(p, o.fields!.ledger.today(p.id).spent); return { id: p.id, name: p.name, kind: p.kind, url: p.url, model: p.model, code: p.code, price: p.price, most: p.most, tested: p.tested, out: goesOut(p), ...r }; }) });
     }
     // THE ROUTE (routing.ts), for a lane by its key: GET, a Field's Resolution Conductor, what waits at its Field;
     // POST {ticket, lane | back}: a Conductor gives its Field's tickets on, and never one that is being worked.
@@ -936,7 +939,7 @@ export function makeServer(o: Options): Server {
     const channelNow = (l: string, v: { on: boolean }) => {
       if (!o.fields) return { on: v.on };
       const n = o.fields.note(l), hours = o.hours?.lane(n), works = o.fields.workers().find((w) => w.id === n.worker), at = o.presence?.of(l).state;
-      const why = o.fields.retired().some((r) => r.lane === l) ? "retired" : works && !works.runs ? `worked by ${works.name}, which nothing wakes yet`
+      const why = o.fields.retired().some((r) => r.lane === l) ? "retired" : works && !works.runs ? `worked by ${works.name}: ${works.why}`
         : hours && !hours.on && n.hours ? hours.why : null;
       return { on: v.on && !why, ...(why ? { why } : {}), ...(n.session && at && at !== "offline" ? { busy: "its linked session is still open" } : {}), ...(hours ? { hours: { on: hours.on, why: hours.why, fermata: hours.fermata } } : {}), ...(n.limit ? { limit: n.limit } : {}) };
     };
@@ -1941,7 +1944,11 @@ export function makeServer(o: Options): Server {
       const had = o.fields.providers().find((p) => p.id === body.provider), url = providerUrl(body.url ?? had?.url);
       if (!url) throw new Refused("Its address begins https:// (http:// only at home), with no key in it.");
       const key = keyOf(body.key) || (had ? o.harnessKeys?.get(had.id, url) ?? "" : "");
-      return json(res, await tryHarness({ kind: kindOf(body.kind ?? had?.kind), url, model: String(body.model ?? had?.model ?? "").trim().slice(0, 100), key }, o.harnessFetch));
+      const kind = kindOf(body.kind ?? had?.kind), model = String(body.model ?? had?.model ?? "").trim().slice(0, 100), said = await tryHarness({ kind, url, model, key }, o.harnessFetch);
+      // E-152: a TEST of it just as it is kept is what lets it be woken; a TEST of what is only typed is not
+      const now = o.fields.providers().find((p) => p.id === had?.id);
+      if (now && now.url === url && now.kind === kind && now.model === model && key === (o.harnessKeys?.get(now.id, url) ?? "")) o.fields.tested(now.id, said.ok ? new Date().toISOString() : "", said.price);
+      return json(res, said);
     }
     if (path === "/api/company" && method === "POST" && o.fields && typeof body.do === "string") {   // THE ORG: bands, Fields and lanes
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
