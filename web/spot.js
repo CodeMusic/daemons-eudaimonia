@@ -25,7 +25,7 @@ help.addEventListener("click", () => leave(location.pathname + location.search +
 // a dialog that is a place of its own (THE COMPANY, a space) has its own ?, which comes back to it open: data-help-to, or its FULL VIEW's address
 document.addEventListener("click", (ev) => {
   const a = ev.target instanceof Element && ev.target.closest("a[data-help]");
-  if (a) { const full = a.dataset.helpTo ? null : a.closest("dialog")?.querySelector("a.full-link:not([data-help])"); leave(a.dataset.helpTo ?? full?.getAttribute("href") ?? location.pathname); }
+  if (a) { const full = a.dataset.helpTo ? null : a.closest("dialog")?.querySelector("a.full-link:not([data-help])"); leave(a.dataset.helpTo ?? full?.getAttribute("href") ?? location.pathname, undefined, a.dataset.helpTo ? a.dataset.help : undefined); }
 }, true);
 corner.append(help, egg);
 document.body.append(corner);

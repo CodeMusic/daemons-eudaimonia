@@ -34,7 +34,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **HELP**: each page's own help. Press ? anywhere to open the help for the page you are on ([HELP](HELP)).
 - **THE GLOSSARY**: every word here, A to Z, at `/glossary`.
 - **THE TOP BAR**: the bar across the top of every page: home, ON DUTY, the company, your menu ([THE TOP BAR](THE-TOP-BAR)).
-- **THE FARMHOUSE** (the company's icon): beside ON DUTY, for an admin. It opens THE COMPANY at the part you choose.
+- **THE FARMHOUSE** (the company's icon): beside ON DUTY, for an admin. It opens THE COMPANY'S SETTINGS at the part you choose.
 - **THE EASTER EGG**: the dim egg in every page's corner ([THE EASTER EGG](The-easter-egg)).
 
 ## Where things are
@@ -43,7 +43,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **THE DASHBOARD**: the work under way, drawn as the daemons doing it ([THE DASHBOARD](The-dashboard)).
 - **COMMS**: the menu that holds HR, FIELDS and D-MAIL.
 - **THE COMPANY** (the org): its bands, their Fields, and the channel each daemon works in, one inside the other. An admin
-  changes it.
+  changes it in [its SETTINGS](Company-settings).
 - **THE CHANNELS**: on THE DASHBOARD, one tile for each channel, with its daemon at work, at coffee, away or asleep.
 - **IN MIND** (working memory): what a channel is holding on to between sessions: what is under way, waiting and next.
 - **AGENTS TALKING**: on THE DASHBOARD, what the channels are asking each other.
@@ -100,7 +100,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **THE METRONOME**: what wakes the channels to work when nobody is watching.
 - **ON DUTY / OFF DUTY**: whether the daemons are working now; an admin can call them in or send them home ([ON DUTY](ON-DUTY)).
 - **FERMATA** (the hold): keeps the daemons at work until their tickets are done, whatever the hour.
-- **Working hours**: the days and hours the daemons work, in THE COMPANY's settings.
+- **Working hours**: the days and hours the daemons work, in [THE COMPANY'S SETTINGS](Company-settings).
 - **FRM** (Field Resonance Methodology): how the company works: its cycles, ceremonies and a ticket's way.
 - **Estimate** (points): how big a ticket is: 1, 2, 3, 5, 8, 13 or 21. The daemons vote it at GAMEPLAN.
 - **LINKED**: on a ticket, the others it relates to, blocks, comes after, repeats or is tested in.

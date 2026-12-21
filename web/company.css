@@ -1,0 +1,64 @@
+/* THE COMPANY'S SETTINGS (E-143) and the daemon picker (E-148): over any page. It leans on no other sheet, and
+   its rules go by id, so that no page's own sheet reaches in. */
+#cs, #cs-pop { --c-bg: var(--bg, #0f1115); --c-panel: var(--panel, #171a21); --c-raised: var(--raised, #1e222b); --c-line: var(--line, #2a2f3a); --c-text: var(--text, #e8e6e3); --c-dim: var(--dim, #a3a9b3); --c-accent: var(--accent, #e9c46a); --c-bad: var(--bad, #e07a5f); --c-ok: var(--ok, #81b29a);
+  box-sizing: border-box; padding: 0; margin: auto; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-panel); color: var(--c-text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: normal; text-align: left; box-shadow: 0 24px 60px rgb(0 0 0 / .6); }
+#cs[open] { display: flex; flex-direction: column; width: min(980px, calc(100vw - 32px)); max-width: none; height: min(780px, calc(100dvh - 32px)); max-height: none; overflow: hidden; }
+#cs-pop { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); overflow: auto; padding: 0 16px 16px; }
+:is(#cs, #cs-pop)::backdrop { background: rgb(0 0 0 / .6); }
+:is(#cs, #cs-pop) *, :is(#cs, #cs-pop) *::before { box-sizing: border-box; min-width: 0; }
+:is(#cs, #cs-pop) [hidden] { display: none !important; }
+:is(#cs, #cs-pop) .cs-head { display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--c-line); }
+#cs-pop .cs-head { padding: 10px 0; margin-bottom: 12px; position: sticky; top: 0; background: var(--c-panel); z-index: 1; }
+:is(#cs, #cs-pop) .cs-head h2 { flex: 1; margin: 0; font-size: 18px; line-height: 1.25; letter-spacing: .06em; color: var(--c-text); }
+:is(#cs, #cs-pop) .cs-head .cs-sign { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--c-text); font-size: 19px; text-decoration: none; cursor: pointer; }
+:is(#cs, #cs-pop) .cs-head .cs-sign:hover { background: var(--c-raised); }
+:is(#cs, #cs-pop) .cs-tabs { flex: none; display: flex; gap: 2px; overflow-x: auto; padding: 4px 12px 0; border-bottom: 1px solid var(--c-line); scrollbar-width: none; }
+:is(#cs, #cs-pop) .cs-tabs button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--c-dim); font-size: 14px; letter-spacing: .05em; }
+:is(#cs, #cs-pop) .cs-tabs button[aria-selected=true] { color: var(--c-text); border-color: var(--c-accent); }
+:is(#cs, #cs-pop) .cs-crumbs { flex: none; margin: 0; padding: 10px 16px 0; max-width: none; font-size: 14px; color: var(--c-dim); }
+:is(#cs, #cs-pop) .cs-crumbs button { min-height: 32px; padding: 0 2px; border: 0; background: none; color: #a8c7fa; font-size: 14px; text-align: left; letter-spacing: normal; }
+:is(#cs, #cs-pop) .cs-crumbs b { color: var(--c-text); }
+:is(#cs, #cs-pop) .cs-error, :is(#cs, #cs-pop) .cs-said { flex: none; margin: 8px 16px 0; max-width: none; font-size: 14px; }
+:is(#cs, #cs-pop) .cs-error { color: var(--c-bad); } :is(#cs, #cs-pop) .cs-said { color: var(--c-ok); } :is(#cs, #cs-pop) .cs-error:empty, :is(#cs, #cs-pop) .cs-said:empty { display: none; }
+:is(#cs, #cs-pop) .cs-body { flex: 1; overflow: auto; padding: 14px 16px 24px; overscroll-behavior: contain; }
+:is(#cs, #cs-pop) p { margin: 0 0 12px; max-width: 68ch; color: inherit; font-size: 15px; }
+:is(#cs, #cs-pop) .cs-dim { color: var(--c-dim); }
+:is(#cs, #cs-pop) h3 { margin: 22px 0 10px; font-size: 14px; letter-spacing: .06em; color: var(--c-dim); font-weight: 600; }
+:is(#cs, #cs-pop) small { display: block; font-size: 14px; color: var(--c-dim); }
+:is(#cs, #cs-pop) :is(button, .cs-button) { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-panel); color: var(--c-text); font: inherit; font-size: 14px; letter-spacing: .03em; text-decoration: none; cursor: pointer; }
+:is(#cs, #cs-pop) :is(button, .cs-button):hover { border-color: var(--c-dim); }
+:is(#cs, #cs-pop) button.main { background: var(--c-accent); border-color: var(--c-accent); color: #111; font-weight: 700; }
+:is(#cs, #cs-pop) button.bad { color: var(--c-bad); }
+:is(#cs, #cs-pop) button:disabled { opacity: .45; cursor: default; }
+:is(#cs, #cs-pop) :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+:is(#cs, #cs-pop) .cs-link { min-height: 28px; padding: 0; border: 0; background: none; font-size: 16px; font-weight: 700; letter-spacing: normal; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+:is(#cs, #cs-pop) .cs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 8px; padding: 12px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-raised); }
+:is(#cs, #cs-pop) .cs-row + .cs-form { margin-top: 16px; }
+:is(#cs, #cs-pop) .cs-grow { flex: 1 1 220px; }
+:is(#cs, #cs-pop) .cs-mark { flex: none; width: 36px; text-align: center; font-size: 24px; } :is(#cs, #cs-pop) .cs-face { flex: none; object-fit: contain; image-rendering: pixelated; }
+:is(#cs, #cs-pop) .cs-row a:not(.cs-button) { color: #a8c7fa; } :is(#cs, #cs-pop) .cs-row select { flex: 0 1 200px; width: auto; margin: 0; }
+:is(#cs, #cs-pop) .cs-box { margin: 0 0 14px; padding: 14px; border: 1px solid var(--c-line); border-radius: 12px; } :is(#cs, #cs-pop) .cs-box > b { display: block; margin-bottom: 10px; }
+:is(#cs, #cs-pop) label { display: block; margin: 0 0 12px; font-size: 14px; color: var(--c-dim); letter-spacing: normal; }
+:is(#cs, #cs-pop) :is(select, textarea, input:not([type=checkbox], [type=radio], [type=color])) { display: block; width: 100%; min-height: 42px; margin: 4px 0 0; padding: 8px 10px; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-bg); color: var(--c-text); font: inherit; font-size: 16px; }
+#cs-pop input:disabled { opacity: .45; }
+:is(#cs, #cs-pop) .cs-tick { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; color: var(--c-text); font-size: 15px; }
+:is(#cs, #cs-pop) :is(.cs-tick, .cs-choice) input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--c-accent); }
+:is(#cs, #cs-pop) .cs-choice { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-raised); color: var(--c-text); font-size: 16px; cursor: pointer; } :is(#cs, #cs-pop) .cs-choice input { margin-top: 3px; }
+:is(#cs, #cs-pop) .cs-days { margin: 8px 0 0; padding: 0; border: 0; } :is(#cs, #cs-pop) .cs-days:disabled { opacity: .45; } :is(#cs, #cs-pop) .cs-days legend { padding: 0; font-size: 14px; color: var(--c-dim); } :is(#cs, #cs-pop) .cs-ticks { display: flex; flex-wrap: wrap; gap: 0 18px; }
+:is(#cs, #cs-pop) .cs-line { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 8px 0; } :is(#cs, #cs-pop) .cs-num { display: flex; align-items: center; gap: 8px; margin: 0; } :is(#cs, #cs-pop) .cs-num input { flex: none; width: calc(3ch + 26px); margin: 0; text-align: center; }
+:is(#cs, #cs-pop) .cs-two, :is(#cs, #cs-pop) .cs-three { display: grid; gap: 0 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); } :is(#cs, #cs-pop) .cs-three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 0 12px; }
+:is(#cs, #cs-pop) .cs-named { display: flex; gap: 12px; } :is(#cs, #cs-pop) .cs-named > :first-child { flex: 0 0 84px; } :is(#cs, #cs-pop) .cs-named .cs-icon { text-align: center; }
+:is(#cs, #cs-pop) .cs-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+:is(#cs, #cs-pop) .cs-form > .cs-act { position: sticky; bottom: -24px; margin: 16px -16px -24px; padding: 12px 16px; border-top: 1px solid var(--c-line); background: var(--c-panel); }
+:is(#cs, #cs-pop) .cs-lines { margin: 0; padding-left: 1.2em; font-size: 15px; } :is(#cs, #cs-pop) .cs-lines li { margin-bottom: 4px; }
+/* the picker */
+:is(#cs, #cs-pop) .cs-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; max-height: 300px; overflow: auto; margin: 0 0 12px; padding: 2px; }
+#cs-pop .cs-pick button { flex-direction: column; gap: 2px; padding: 6px 2px; border: 2px solid var(--c-line); background: var(--c-raised); font-size: 12px; }
+#cs-pop .cs-pick button:hover { border-color: var(--type); } #cs-pop .cs-pick button[aria-pressed=true] { border-color: var(--c-accent); }
+:is(#cs, #cs-pop) .cs-pick span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } :is(#cs, #cs-pop) .cs-pick img { image-rendering: pixelated; }
+@media (max-width: 640px) {
+  #cs[open] { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  :is(#cs, #cs-pop) .cs-head h2 { font-size: 16px; }
+  :is(#cs, #cs-pop) .cs-pick { max-height: 260px; }
+}

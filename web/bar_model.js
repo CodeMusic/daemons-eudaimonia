@@ -15,12 +15,36 @@ export function slotFor(path, me) {
   if (path === "/home" && s.ceo) return { icon: "almanac", href: "/almanac", name: "THE ALMANAC" };
   return { icon: "grid", href: s.inside ? "/home" : "/", name: s.inside ? "Home" : "The front door", here: path === "/home" };
 }
-/** what the company's icon opens: a part of THE COMPANY each, on THE DASHBOARD */
+/** THE COMPANY'S SETTINGS (E-143), a tab each: what the company's icon opens, and the window's own tabs */
 export const COMPANY = [
-  { id: "org", name: "BANDS AND FIELDS", line: "The company, its teams and who sits where" },
   { id: "hours", name: "WORKING HOURS", line: "When the daemons work, and their caps" },
+  { id: "bands", name: "BANDS", line: "The company, its teams and who sits where" },
+  { id: "harnesses", name: "HARNESSES", line: "What can work a channel" },
   { id: "reporting", name: "REPORTING", line: "Who reports to whom" },
 ];
+/** a place in the window, as it goes in an address: "bands:band-1:field-2:game", or a tab's id. THE COMPANY's old "org" is BANDS. */
+export const companyAt = (at) => [at.tab, at.band, at.field, at.lane].filter(Boolean).join(":");
+export function companyPlace(said) {
+  const [t, band, field, lane] = String(said ?? "").split(":"), tab = t === "org" ? "bands" : t;
+  if (!COMPANY.some((c) => c.id === tab)) return null;
+  const id = (v, re) => (tab === "bands" && re.test(v ?? "") ? v : null), b = id(band, /^band-\d+$/), f = b && id(field, /^field-\d+$/);
+  return { tab, band: b, field: f, lane: f && id(lane, /^[a-z][a-z0-9-]*$/) };
+}
 export const companyHref = (id) => `/dashboard#company=${id}`;
+/** what an address asks the window to open at: ?company=<place> on any page, #company or #company=<place> on THE DASHBOARD */
+export function companyAsked(path, search, hash) {
+  const q = new URLSearchParams(search).get("company");
+  if (q !== null) return companyPlace(q) ?? companyPlace("bands");
+  const h = /^\/dashboard\/?$/.test(path) && /^#company(?:=(.*))?$/.exec(hash);
+  return h ? companyPlace(h[1]) ?? companyPlace("bands") : null;
+}
+/** the address of the page underneath with the window open at a place on it, for coming back to */
+export function companyOver(path, search, hash, at) {
+  const q = new URLSearchParams(search); q.delete("company");
+  const rest = q.toString();
+  return `${path}?${rest ? `${rest}&` : ""}company=${companyAt(at)}${hash}`;
+}
+/** the company in words: THE FARMERY MANIFOLD, or YOUR COMPANY while it has no name */
+export const companyName = (name) => (name ? `THE ${name.replace(/^the\s+/i, "").toUpperCase()} MANIFOLD` : "YOUR COMPANY");
 /** whether the bar stands: always, but over a live session of someone with no account, who came by a code to play */
 export const stands = (path, me) => !live(path) || !!me?.account;

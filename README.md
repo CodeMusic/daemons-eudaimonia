@@ -51,10 +51,16 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   runs. A session at work finishes its step and ends (`src/stop.ts`).
 
 - **THE TOP BAR** (E-139, the user, 2026-12-21): the same on every page. One symbol (HOME's grid; on HOME, THE ALMANAC's),
-  EUDAIMONIA with ON DUTY and THE COMPANY's farmhouse under it, then NOTICES, THE DIALS, SETTINGS, who is here and THE
+  EUDAIMONIA with ON DUTY and the company's farmhouse under it, then NOTICES, THE DIALS, SETTINGS, who is here and THE
   d-SUITE. `web/spot.js` brings it with the ? and the egg, so a page's shell needs that script, `<header class="top"
   id="topbar">` and `web/bar.css` (`web/bar.js`; what it holds for whom, `web/bar_model.js`). Not at the front door, nor over
   a live session of someone with no account ([THE TOP BAR](https://github.com/CodeMusic/daemons-eudaimonia/wiki/THE-TOP-BAR)).
+- **THE COMPANY'S SETTINGS** (E-143, the user, 2026-12-21; [design](docs/superpowers/specs/2026-12-21-company-settings-design.md)): one
+  window for the whole company, over whatever page is open. `web/company.js` is the frame (tabs, the path of names, the
+  question before a changed page is left); each tab is a `web/company_<tab>.js` with a `draw(c)`, and `web/bar_model.js`'s
+  `COMPANY` lists them for the tabs and the farmhouse's menu alike. `?company=<place>` on any page opens it there. **Every
+  question is the site's own** (`web/ask.js`: `ask`, `sure`, `tell`), never the browser's; `web/company_pick.js` is the one
+  daemon picker ([its wiki page](https://github.com/CodeMusic/daemons-eudaimonia/wiki/Company-settings)).
 - **HELP BY PAGE** (E-140, for anyone): the dim **?** beside the egg on every page, or the **?** key, opens the help of the
   page it is pressed on, and its arrow goes back to the very place (`web/help_where.js`). Your daemon asks where things are
   and you show it on a small map of the page; the maps and questions are `web/help_pages.js`'s, drawn by `web/help_page.js`.
@@ -151,7 +157,7 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   `tools/syncup.py`'s, one a Field a working day: a Field, then WEEK and DAY in the day's colour (`web/week.json`, the
   companion's), then THE SYNCUP PLAYER (`web/syncup.js`), the seats round the table in their daemons' voices, the hands
   raised and PARKED, and RAISE HAND answered live by the daemon speaking (`/api/syncup/ask`, `src/speak.ts`). **1:1s**
-  (E-95 to E-98) are DAEMONS' `tools/oneone.py`'s, from the reporting lines set on THE COMPANY (`/api/company/lines`):
+  (E-95 to E-98) are DAEMONS' `tools/oneone.py`'s, from the reporting lines set in the company's SETTINGS (`/api/company/lines`):
   grouped REQUESTED, CEO, NAVIGATORS, CONDUCTORS; played as a call (`web/oneone.js`), or live with you through the
   speaker (`/api/oneone/*`, `src/oneones.ts`). **PARALLAX** (E-100) is
   `tools/parallax.py`'s: two parts of the company with no reporting line, grouped by the parts they join, THE YEAR'S
@@ -360,24 +366,24 @@ agent), sending its sample with the machines' key from `~/.eudaimonia-machines.e
 random secret on every machine; `EUDAIMONIA_SITE`; `EUDAIMONIA_MACHINE_NAME`). Numbers only: never a file's words, never a
 path beyond a repository's name (`src/machines.ts`, `src/machine_report.ts`, `web/machines.js`).
 
-### THE ORG: MANIFOLD > band > Field > seat (DRAFT, E-120)
+### THE ORG: the company > band > Field > channel (DRAFT, E-120)
 
-On THE COMPANY an admin walks the company down a layer at a time, and back by its crumbs. **MANIFOLD** is made of
+Under BANDS in the company's SETTINGS an admin walks it down a layer at a time, and back by its crumbs. **MANIFOLD** is made of
 **bands** (its sectors: Engineering, Design, Product at first), a band of **Fields** (its teams), a Field of **seats**: a
 lane and the daemon employed in it. Bands and Fields have an icon, a name and what they are for, and are added, changed
 and removed (one with anything in it is refused). A Field's page says who its Resolution Conductor is. A seat's page
 gives it a name, a role, what it works on, its daemon, its Field, what works it, and its session's page on claude.ai: the
 page its heartbeat said (`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A seat whose lane has
-a PRAXIS user and key is never removed here and is always in exactly one Field; **PLAN A SEAT** keeps a place for one that
+a PRAXIS user and key is never removed here and is always in exactly one Field; **Plan a channel** keeps a place for one that
 has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
 
 **What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. The Tiiny, and any provider
-added on MANIFOLD's page (a name, an address, a model; no key is kept), can be chosen, but nothing runs them yet: such a
+added under HARNESSES (a name, an address, a model; no key is kept), can be chosen, but nothing runs them yet: such a
 seat is not woken, and says so.
 
 `POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
 lane-edit | lane-add | lane-remove | provider-add | provider-edit | provider-remove}`; `GET /api/company` returns it whole
-as `org` (`src/company.ts`, `web/company.js`). DAEMONS' tools read it by a lane's key, `GET /api/company/org`
+as `org` (`src/company.ts`, `web/company_bands.js`). DAEMONS' tools read it by a lane's key, `GET /api/company/org`
 (`tools/org.py`, T-875), and the ceremonies, RESONANCE, THE COMMONS and the company log follow it.
 
 **THE ROUTE** (DRAFT, E-119, `src/routing.ts`): a ticket goes to a band, whose Navigator gives it to a Field, whose

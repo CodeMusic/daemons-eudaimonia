@@ -656,10 +656,6 @@ dialog#merges.full .full-link { display: inline-block; }
 .merge-side.none { border: 1px dashed var(--line); }
 .merge-out { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 13px/1.45 ui-monospace, Menlo, monospace; }
 
-/* E-88: THE COMPANY's working hours, greyed out while FERMATA holds */
-.working-hours { border: 0; padding: 0; margin: 0 0 .5em; }
-.working-hours:disabled { opacity: .45; }
-.working-hours input[type=text], #company-body input[inputmode=numeric] { width: calc(3ch + 26px); text-align: center; }   /* its padding too, or the number has no room */
 
 /* INITIATIVES (the user, 2026-12-13): the form with its sparkles, the ENHANCE dialog, the list and the page */
 .initiative-form { display: flex; flex-direction: column; gap: 12px; background: var(--raised); border: 1px solid var(--line);
@@ -829,19 +825,7 @@ a.parked { text-decoration: none; }
 .parked-note { display: flex; align-items: center; gap: 6px; }
 
 /* THE ORG (E-120): one layer at a time */
-.org-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.org-crumbs { margin: 6px 0; font-size: 14px; }
-.org-sign { font-size: 24px; width: 32px; text-align: center; flex: none; }
-.org-name { display: flex; gap: 6px; }
-.org-name .org-icon { width: 4em; flex: none; text-align: center; }
-.org-add { margin: 10px 0; }
-.org-add summary { cursor: pointer; color: var(--dim); font-size: 12px; letter-spacing: .1em; }
-.org-add form { margin-top: 8px; }
-.org-seat { display: grid; gap: 8px; margin-top: 12px; }
-.org-seat label { margin: 0; font-size: 13px; }
-.org-seat select { margin-left: 6px; }
 .row button.link { padding: 0; font-size: 14px; }
-#company .error:empty { display: none; }
 /* E-127: what a guest can't use is not drawn; the server refuses it whatever is drawn */
 .guest :is(.ask-hand, .call-meeting, .hand-up, .so-compose, .so-new, .so-acts, .so-cms button.link) { display: none; }
 .guest-password { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }

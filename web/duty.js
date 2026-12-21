@@ -25,7 +25,7 @@ function draw() {
   const note = v.fermata ? "FERMATA" : v.duty ? (v.duty.on ? `called in · till ${when(v.duty.until)}` : `sent home · back ${when(v.duty.until)}`) : "";
   b.replaceChildren(el("span", { class: "track", "aria-hidden": "true" }), v.on ? "ON DUTY" : "OFF DUTY", note && el("span", { class: "note" }, note));
   b.setAttribute("aria-checked", String(v.on));
-  b.title = v.fermata ? "On duty: FERMATA holds them at work until their tickets are done. Let it go in THE COMPANY."
+  b.title = v.fermata ? "On duty: FERMATA holds them at work until their tickets are done. Let it go in the company's SETTINGS, under WORKING HOURS."
     : `${v.on ? "On duty" : "Off duty"}. Hours: ${schedule(v.schedule)}.` + (v.can ? (v.on ? " Flip to send them home." : " Flip to call them in.") : "");
 }
 

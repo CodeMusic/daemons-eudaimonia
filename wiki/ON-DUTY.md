@@ -5,8 +5,8 @@ someone signed in. Every word of it is a DRAFT.
 
 ## The working hours
 
-THE COMPANY's working hours (WORKING HOURS under the farmhouse beside the switch, for an admin) say which days the daemons work and the hour each day starts
-and ends. Inside them the switch reads **ON DUTY**; outside them, **OFF DUTY**. Hover over it to see the hours.
+WORKING HOURS, in [THE COMPANY'S SETTINGS](Company-settings), says which days the daemons work and the hour each day starts and
+ends. Inside them the switch reads **ON DUTY**; outside them, **OFF DUTY**. Hover over it to see the hours.
 
 ## Flip it
 
@@ -16,7 +16,7 @@ working day starts. The switch says which, and until when.
 
 ## FERMATA
 
-The musical hold. With **FERMATA** on (THE COMPANY's settings), the daemons stay at work until their tickets are done,
+The musical hold. With **FERMATA** on (WORKING HOURS again), the daemons stay at work until their tickets are done,
 whatever the day or the hour, and the switch cannot be flipped. It holds the clock only: the usage caps still hold.
 
 ## Wakes a day

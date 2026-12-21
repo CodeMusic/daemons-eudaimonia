@@ -4,6 +4,7 @@
 - [Words](Words)
 
 - [THE TOP BAR](THE-TOP-BAR)
+- [THE COMPANY'S SETTINGS](Company-settings)
 - [THE ALMANAC](THE-ALMANAC)
 - [THE DASHBOARD](The-dashboard)
 - [THE d-SUITE](THE-d-SUITE)

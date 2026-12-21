@@ -202,7 +202,7 @@ const DRAW = {
       return el("label", { class: "dial" }, el("span", {}, label, el("small", { class: "dim" }, ` ${note}`)), i);
     };
     const s = v.settings, d = v.dials;
-    return [el("p", { class: "dim" }, "Payday reads the salaries, and time off its four dials; the reviews and the letters will read the rest. The Fields, the Navigator and working hours are THE COMPANY's, in your menu."),
+    return [el("p", { class: "dim" }, "Payday reads the salaries, and time off its four dials; the reviews and the letters will read the rest. The Fields, who reports to whom and the working hours are in the company's SETTINGS, under the farmhouse."),
       dial("A daemon's year", "in Revolutions", s.year, d.year, { dial: "year" }), dial("Letters to you", "a week, at most", s.letters, d.letters, { dial: "letters" }),
       dial("A raise", "per cent", s.raise, d.raise, { dial: "raise" }),
       dial("Vacation days", "a daemon year", s.pto, d.pto, { dial: "pto" }), dial("Notice", "working days ahead, at least", s.notice, d.notice, { dial: "notice" }),
