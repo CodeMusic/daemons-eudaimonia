@@ -345,7 +345,7 @@ branch and a pull request**. On the Mac that holds the repositories:
     ./bindEudaimonia.sh sandbox scope --lane game --ticket T-604        # which repositories, and the tickets why
     ./bindEudaimonia.sh sandbox run --lane game --ticket T-604 --pass ANTHROPIC_API_KEY -- <the agent's command>
 
-Three walls, none of them the agent's good manners (`src/sandbox.ts`, `src/sandbox_main.ts`):
+Four walls, none of them the agent's good manners (`src/sandbox.ts`, `src/sandbox_main.ts`):
 
 - **Files**: macOS's own sandbox (`sandbox-exec`, a profile written for the run). Under the home folder it reads only its
   root and the real repositories' object stores, and it writes only in its root. Each repository is a `git clone
@@ -354,7 +354,10 @@ Three walls, none of them the agent's good manners (`src/sandbox.ts`, `src/sandb
   which could start something outside, are refused too.
 - **Network**: one connection, to the runner's proxy on this machine, which forwards only to GitHub, npm, the model's
   API (port 443 or 80) and the tailnet (a name only when it looks up to a tailnet address, and reached by that address).
-  Everything refused is counted in the run's log.
+  Everything refused is counted in the run's log. The only sockets it may speak to are its own, in its root: not Docker's,
+  which would give it the whole machine, nor the system's that looks names up, since the proxy does that (E-153).
+- **Other programs**: it can see which are running, and nothing more. Their environments, where keys can be kept, and their
+  memory are refused it (E-153); its own programs it can still debug.
 - **Out**: when the agent stops, the runner -- outside the sandbox, with the user's own GitHub sign-in -- fetches the
   branch alone into a clean copy and pushes it from there, so a hook or a setting the agent wrote into its `.git` never
   runs out here, then opens a pull request (or finds the open one). The agent never holds a credential: only what
