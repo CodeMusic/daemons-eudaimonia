@@ -112,8 +112,11 @@ function edit(a: Ask): Said {
     return { ok: false, out: `That text is not in the file just as you wrote it. Spaces and line ends count, and line numbers are not part of it.${near.length ? `\nLines like its first:\n${near.join("\n")}` : ""}` };
   }
   if (n > 1 && !a.all) return { ok: false, out: `That text is in the file ${n} times. Give more of what is around it, or say all: true.` };
-  writeFileSync(p, s.split(old).join(a.new ?? ""));
-  return { ok: true, out: `Changed in ${n} place${n === 1 ? "" : "s"}.` };
+  const now = s.split(old).join(a.new ?? "");
+  writeFileSync(p, now);
+  // the lines as they are now, so one who changed the wrong words sees it here
+  const first = s.slice(0, s.indexOf(old)).split("\n").length, rows = now.split("\n").slice(first - 1, first + Math.min((a.new ?? "").split("\n").length, 20) - 1);
+  return { ok: true, out: `Changed in ${n} place${n === 1 ? "" : "s"}. ${n === 1 ? "It" : "The first"} reads now:\n${rows.map((l, i) => `${first + i}\t${l.length > 600 ? l.slice(0, 600) + "..." : l}`).join("\n")}` };
 }
 
 const DOES: Record<string, (a: Ask) => Said | Promise<Said>> = {

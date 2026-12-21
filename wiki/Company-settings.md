@@ -94,8 +94,8 @@ Find one by name, by type, or by the edition it comes from.
 
 ## HARNESSES
 
-What can work a channel. **THE METRONOME wakes only Claude's channels.** The others can be set up, tested and chosen, but
-nothing wakes them yet, and a channel worked by one says so.
+What can work a channel. **THE METRONOME wakes Claude's channels, and those of any other harness once its TEST has passed.**
+Choose one under **Worked by** on a channel's page. Its row here says whether it is ready to be woken, and if not, why.
 
 - **Add a harness**: OpenRouter, an OpenAI-compatible address, Ollama or LM Studio. Give it a symbol, a name, its address
   and a model. The address is the one the site's own machine uses, so `localhost` means that machine, not yours.
@@ -104,7 +104,32 @@ nothing wakes them yet, and a channel worked by one says so.
   **FORGET ITS KEY** takes it away.
 - **TEST** asks the harness which models it has. It writes nothing and costs nothing. It says whether the harness answers,
   whether it takes the key, and whether it has the model you named. Then the models can be picked from the box.
+- **SAVE** does a TEST too. Change its address, its model or its key, and it waits until a TEST passes again.
 - **REMOVE** takes one away with its key, once no channel uses it.
+
+### What it may do
+
+A new harness **answers only**: other channels' questions, and their reviews. The tickets of its channels wait. Tick **CHANGES
+CODE** and it also takes tickets, changes the code and opens pull requests.
+
+Whatever it may do, it works in its own copy, in a sandbox with no internet, where it can read nothing of yours. It never signs a
+change as ready and never merges one: two other channels review its work, a Conductor signs it, and it waits in
+[READY TO MERGE](READY-TO-MERGE) as every change does. What it wrote says which harness and which model wrote it.
+
+One that is **outside this house** is sent the ticket, its notes and the files it reads. Its row says so.
+
+### What it may spend
+
+**MOST A DAY** is in dollars and starts at **0**, where nothing that costs money runs. The amount you type is your yes to that
+much, each day. What each answer really cost is added up; its row shows what was spent today, and at the most it stops until
+tomorrow. OpenRouter says its own prices, and TEST reads them. For another address, type them in; leave them empty for one at
+home that is free.
+
+### When it works
+
+The same rules as Claude's channels: STOP, working hours, FERMATA, the wakes a day, and two channels at once at most. The usage
+and credit caps are of Claude's plan, so they don't hold it. One harness works one channel at a time. THE METRONOME runs in the
+Claude app, so nothing is woken while that is closed.
 
 The gears beside **Worked by** on a channel's page open the same list over it, and keep what you had typed there.
 

@@ -34,25 +34,39 @@ starts the run and goes on           the note, the pull request                 
                                      the model
 ```
 
-- **`tools/metronome.py`** still decides who is woken. For a channel another harness works, it takes the lock, writes down the
-  job (the ticket, its notes, what was asked) and starts the run in the background. Claude's own run goes on as before.
+- **`tools/metronome.py`** still decides who is woken. For a channel another harness works, it takes the lock, and
+  **`tools/harness.py`** writes down the job (the ticket, its notes, what was asked) and starts the run in the background.
+  Claude's own run goes on as before.
 - **`src/harness_main.ts`** is the run. It asks the model, hands its tool calls to the box, and stops at STOP, at the money, at
   80 turns or at two hours.
 - **`src/harness_box.ts`** runs inside the walls, and is the only thing that touches files or commands for the model. So a link
   that points at a key leads nowhere, because the walls are the kernel's.
 - **`src/harness_ledger.ts`** keeps what each run did and cost, in a file beside the keys.
+- Each with one job: `harness_walls.ts` (the profile), `harness_copy.ts` (the copies in, the bundle out), `harness_model.ts`
+  (talking to each kind; Ollama by its own chat, which can say how long a talk it holds), `harness_tests.ts` (each repository's
+  tests) and `harness_words.ts` (what the model is told).
 
-The repositories are E-15's: a `git clone --shared` of each in the run's own folder, pushed from a clean copy out here.
+**What comes in** is the newest of the ticket's repositories from GitHub, with only the history its branches reach. The box gets a
+copy of that, never this machine's own checkout or its git objects, where private work that was never pushed could be found.
+**What goes out** is a bundle, which is only data. The program out here looks at every file that changed and writes the commit
+itself, so no hook, setting or name made in the box comes out.
 
 ## The walls
 
 E-15's, made stricter, because here a model chooses the commands:
 
-- Nothing under the home folder, other disks or the shared temporary folders is read but the run's own folder and the borrowed
-  git objects. Never `docs/private/`.
+- Nothing under the home folder, other disks or the shared temporary folders is read but the run's own folder. Never `docs/private/`.
+- Nothing it writes can be started as a program. A script runs by its interpreter, inside the same walls; so a change to
+  EUDAIMONIA, PRAXIS or the game can be tested, and a tool built in the box can't step round the kernel.
 - No internet and no name lookups. On this machine it reaches only high ports nobody was using when it began, so a test can talk
   to its own server and never to PRAXIS, the site, LiteLLM or Docker.
 - No clipboard, no Apple events, no program started outside the box, and no signal to a program that is not its own.
+
+**They are tried before every run**, by the box itself: a key file, the home folder, a server of this machine's, the internet,
+Docker, a program it wrote, the kernel by hand. If one gives way, the run ends there and says which.
+
+One thing is left open: a server started in the box on every address can be reached from the house's own network while the run
+lasts. It could serve only the box's own copy, which is public code.
 
 ## What it may do
 
@@ -65,7 +79,9 @@ E-15's, made stricter, because here a model chooses the commands:
 | a sign-off (*Ready to merge*) | never: another Conductor, or the user | never |
 
 It never merges and never reads D-Mail. It may not change `.github/` or `.claude/`. Its pull request opens only when the
-repository's tests pass, run by the program in the box and not on the model's word. If it stops early, what it has goes to its
+repository's tests pass, run by the program in the box and not on the model's word. A few can't pass in a box whatever is changed,
+so what fails is set against the branch the work goes into: **nothing that passed before may fail now.** What broke goes back to the
+model with why, three tries at most. If it stops early, what it has goes to its
 branch with a note, and it is woken once more, as Claude is.
 
 What it wrote says so: the note, the commit and the pull request name the harness and its model.
@@ -93,3 +109,8 @@ channel and ticket, what came of it, tokens and dollars; never what was said. Th
 
 1. The ledger, and what makes a harness ready. 2. The box and its walls. 3. The run. 4. The page. 5. THE METRONOME.
 6. A real ticket and a real answer on a copy. 7. FRM, the wiki and HELP. 8. Live.
+
+## Tried on a copy
+
+A scratch tracker, a scratch site and a stand-in GitHub, with the free models on the house's own machine; see E-152 for what
+came of it.

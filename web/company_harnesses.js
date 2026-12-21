@@ -1,6 +1,7 @@
-// HARNESSES (E-121, E-150; its own tab since E-143): what can work a channel. OpenRouter, any OpenAI-compatible address,
-// Ollama and LM Studio, each with a symbol, an address, a model and a key the site never shows again, and a TEST. Only
-// Claude is woken today; the others say so. The gears beside a channel's "Worked by" open the same list. DRAFT
+// HARNESSES (E-121, E-150, E-152; its own tab since E-143): what can work a channel. OpenRouter, any OpenAI-compatible address,
+// Ollama and LM Studio, each with a symbol, an address, a model and a key the site never shows again, and a TEST. One whose TEST
+// passed is woken, and its row says what it may do, what it spent, or why it is not. The gears beside a channel's "Worked by"
+// open the same list. DRAFT
 import { api, el } from "./ui.js";
 import { ask, sheet, sure } from "./ask.js";
 
@@ -12,6 +13,8 @@ export const fresh = () => { editing = null; tested = {}; };
 export const left = fresh;
 
 const test = async (b) => { try { return await api("POST", "/api/company/harness", b); } catch (x) { return { ok: false, words: x.message, models: [] }; } };
+/** a TEST of one as it is kept: what it says is remembered, and may be what lets it be woken, so the company is read again */
+const testKept = async (c, id) => { tested[id] = await test({ provider: id }); await c.read(); };
 const said = (t) => t && el("p", { class: t.ok ? "cs-good" : "cs-bad", role: "status" }, t.words);
 
 function form(c, p, kind) {
@@ -20,22 +23,38 @@ function form(c, p, kind) {
   const url = text({ type: "url", maxlength: 200, placeholder: start.address || "https://.../v1", value: p?.url ?? start.address });
   const names = el("datalist", { id: `cs-models-${p?.id ?? "new"}` }), model = text({ maxlength: 100, value: p?.model ?? "", list: names.id, placeholder: "TEST lists them" });
   const key = text({ type: "password", maxlength: 500, autocomplete: "new-password", placeholder: p?.keyed ? "One is kept. Type another to change it" : start.keyed ? "It needs one" : "None" });
+  // what it may do and spend (E-152). OpenRouter says its own prices, when it is tested
+  const code = el("input", { type: "checkbox", checked: p?.code ?? false }), amount = (v) => text({ type: "number", min: 0, step: "any", inputmode: "decimal", value: v ?? "" });
+  const most = amount(p?.most ?? 0), reads = amount(p?.price?.in), writes = amount(p?.price?.out), says = start.id === "openrouter";
+  const prices = () => { if (says) return {}; if (!reads.value && !writes.value) return { price: null }; return { price: { in: Number(reads.value || NaN), out: Number(writes.value || NaN) } }; };
   const out = el("div"), sent = () => ({ provider: p?.id, kind: start.id, url: url.value, model: model.value, ...(key.value ? { key: key.value } : {}) });
   const trying = el("button", { type: "button", onclick: async () => {
     trying.disabled = true; out.replaceChildren(el("p", { class: "cs-dim", role: "status" }, "Asking it\u2026"));
     const t = await test(sent());
     trying.disabled = false; names.replaceChildren(...t.models.map((m) => el("option", { value: m }))); out.replaceChildren(said(t));
   } }, "TEST");
-  return c.form(async () => { await c.post({ do: p ? "provider-edit" : "provider-add", name: name.value, icon: icon.value, ...sent() }); if (p) delete tested[p.id]; editing = null; },
+  const keep = async () => {
+    const r = await c.post({ do: p ? "provider-edit" : "provider-add", name: name.value, icon: icon.value, ...sent(), code: code.checked, most: Number(most.value || 0), ...prices() });
+    out.replaceChildren(el("p", { class: "cs-dim", role: "status" }, "Saved. Asking it\u2026"));
+    const now = r.org.providers.find((x) => (p ? x.id === p.id : x.name.toLowerCase() === name.value.trim().toLowerCase()));
+    if (now) await testKept(c, now.id);
+    editing = null;
+  };
+  return c.form(keep,
     el("h3", {}, p ? `CHANGE ${p.name.toUpperCase()}` : `ADD ${start.name.toUpperCase()}`),
     el("div", { class: "cs-two" },
       el("div", {}, el("div", { class: "cs-named" }, el("label", {}, "Symbol", icon), el("label", { class: "cs-grow" }, "Its name", name)), el("label", {}, "Its address, as the site's own machine reaches it", url)),
       el("div", {}, el("label", {}, "Its model", model, names), el("label", {}, "Its key", key), el("p", { class: "cs-dim" }, "A key is kept apart from everything else and is never shown again. It goes only to this address."))),
+    el("div", { class: "cs-two" },
+      el("div", {}, el("label", { class: "cs-tick" }, code, el("span", {}, el("b", {}, "CHANGES CODE"), ": it takes tickets and opens pull requests")),
+        el("p", { class: "cs-dim" }, "Without this it answers questions and reviews, and the tickets of its channels wait. It never merges, and never signs a change as ready.")),
+      el("div", {}, el("label", {}, "MOST A DAY, in dollars", most), el("p", { class: "cs-dim" }, "At 0, nothing that costs money runs. Its real cost is counted, and it stops there."),
+        says ? el("p", { class: "cs-dim" }, "TEST reads its prices.") : [el("div", { class: "cs-named cs-even" }, el("label", {}, "$ for a million tokens read", reads), el("label", {}, "$ for a million written", writes)), el("p", { class: "cs-dim" }, "Its prices. Leave them empty for one at home that is free.")])),
     el("div", { class: "cs-line" }, trying, el("button", { type: "button", onclick: () => { editing = null; c.draw(); } }, "NOT NOW"),
       p?.keyed && el("button", { type: "button", class: "bad", onclick: async () => {
         if (await sure("FORGET ITS KEY?", `${p.name} will have none until you give it one.`, "FORGET IT")) await c.run(() => c.post({ do: "provider-edit", provider: p.id, name: p.name, url: p.url, model: p.model, key: null }), "Its key is gone.");
       } }, "FORGET ITS KEY")), out,
-    el("p", { class: "cs-dim" }, "TEST asks which models it has. It writes nothing and costs nothing."));
+    el("p", { class: "cs-dim" }, "TEST asks which models it has. It writes nothing and costs nothing. SAVE does one too, since only a harness whose TEST passed is woken."));
 }
 
 export function draw(c) {
@@ -47,10 +66,15 @@ export function draw(c) {
   const built = org.workers.filter((w) => !org.providers.some((x) => x.id === w.id));
   const row = (x, lines, ...kids) => el("div", { class: "cs-row" }, el("span", { class: "cs-mark", "aria-hidden": "true" }, x.icon), el("div", { class: "cs-grow" }, el("b", {}, x.name), lines.filter(Boolean).map((s) => el("small", {}, s))), ...kids);
   const on = (id) => { const u = uses(id); return u.length ? `Works ${u.join(", ")}` : "Works no channel"; };
-  return [el("p", { class: "cs-dim" }, "What works a channel. THE METRONOME wakes only Claude's channels. The others can be set up, tested and chosen, but nothing wakes them yet."),
-    ...built.map((w) => row(w, [w.runs ? "Works every channel that names no other" : `Not woken yet \u00B7 ${on(w.id)}`])),
-    ...org.providers.map((x) => row(x, [[org.kinds.find((k) => k.id === x.kind)?.name, x.model].filter(Boolean).join(" \u00B7 "), `Its models: ${x.asks.models}`, `Its chat: ${x.asks.chat}`, `${x.keyed ? "A key is kept" : "No key"} \u00B7 not woken yet \u00B7 ${on(x.id)}`],
-      el("div", { class: "cs-does" }, el("button", { "aria-label": `Test ${x.name}`, onclick: async (ev) => { ev.currentTarget.disabled = true; tested[x.id] = await test({ provider: x.id }); c.draw(); } }, "TEST"),
+  // what it may do, whether it is woken, what it spent and what it did last, each on a line of its own
+  const does = (x) => (x.code ? "Answers, reviews and changes code" : "Answers and reviews only"), dear = (n) => `$${Number.isInteger(n) || !Number.isInteger(n * 100) ? n : n.toFixed(2)}`;
+  const spends = (x) => x.costs && [`${x.today.spent} of ${dear(x.most)} spent today`, x.price && `${dear(x.price.in)} read and ${dear(x.price.out)} written, a million tokens`].filter(Boolean).join(" \u00B7 ");
+  const last = (x) => x.today.last && `Last: ${x.today.last.ticket} for ${x.today.last.lane}, ${x.today.last.came}`;
+  return [el("p", { class: "cs-dim" }, "What works a channel. THE METRONOME wakes Claude's channels, and the channels of any other harness once its TEST has passed. Choose one under Worked by, on a channel's page."),
+    ...built.map((w) => row(w, [w.runs ? "Works every channel that names no other" : `Not woken: ${w.why} \u00B7 ${on(w.id)}`])),
+    ...org.providers.map((x) => row(x, [[org.kinds.find((k) => k.id === x.kind)?.name, x.model].filter(Boolean).join(" \u00B7 "), `${does(x)} \u00B7 ${on(x.id)}`, x.runs ? "Ready to be woken" : `Not woken: ${x.why}`, spends(x), last(x),
+        x.out && "Outside this house: it is sent the ticket, its notes and the files it reads", `Its chat: ${x.asks.chat} \u00B7 ${x.keyed ? "a key is kept" : "no key"}`],
+      el("div", { class: "cs-does" }, el("button", { "aria-label": `Test ${x.name}`, onclick: async (ev) => { ev.currentTarget.disabled = true; await c.run(() => testKept(c, x.id)); } }, "TEST"),
         el("button", { "aria-label": `Change ${x.name}`, onclick: () => edit({ id: x.id }) }, "CHANGE"),
         el("button", { class: "bad", "aria-label": `Remove ${x.name}`, onclick: async () => { if (await sure(`REMOVE ${x.name.toUpperCase()}?`, "Its name, its address and its key go for good. No channel uses it, or it would say so.", "REMOVE IT")) await c.run(() => c.post({ do: "provider-remove", provider: x.id }), "It is gone."); } }, "REMOVE")),
       said(tested[x.id]))),
@@ -65,7 +89,7 @@ export function allHarnesses(c) {
   const say = (words, bad = false) => { error.textContent = bad ? words : ""; word.textContent = bad ? "" : words; };
   const paint = () => { changed = false; keep = null; body.replaceChildren(...draw(its).filter(Boolean)); };
   const save = async () => { say(""); try { await keep(); } catch (x) { say(x.message, true); return false; } paint(); say("Saved."); return true; };
-  const its = { get v() { return c.v; }, post: c.post, say, draw: paint,
+  const its = { get v() { return c.v; }, post: c.post, read: c.read, say, draw: paint,
     async run(does, done = "") { say(""); try { await does(); } catch (x) { say(x.message, true); return false; } paint(); if (done) say(done); return true; },
     form(k, ...kids) {
       const f = el("form", { class: "cs-form", novalidate: true, onsubmit: (ev) => { ev.preventDefault(); void save(); } }, ...kids, el("div", { class: "cs-act" }, el("button", { class: "main" }, "SAVE")));

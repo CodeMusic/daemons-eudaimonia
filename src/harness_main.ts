@@ -70,7 +70,7 @@ export class Run {
     if (this.dry) return true;
     try {
       const now = JSON.parse(await this.python("harness.py", ["beat", this.j.lane, this.j.harness.id])) as Job["harness"] | null, h = this.j.harness;
-      if (now && (now.url !== h.url || now.kind !== h.kind || now.model !== h.model || !now.tested)) this.stop.abort("its harness was changed or taken away while it worked");
+      if (now && (now.url !== h.url || now.kind !== h.kind || now.model !== h.model || !now.tested || (!this.j.asked && !now.code))) this.stop.abort("its harness was changed or taken away while it worked");
       else if (now) Object.assign(h, { most: now.most, price: now.price });
     } catch (e) {
       const code = (e as { code?: unknown }).code;
@@ -133,7 +133,7 @@ export class Run {
       case "write": return { out: (await box.ask("write", { path: s(a.path), text: s(a.text) })).out };
       case "edit": return { out: (await box.ask("edit", { path: s(a.path), old: s(a.old), new: s(a.new), all: a.all === true })).out };
       case "run": { const r = await box.ask("run", { text: s(a.command) }, Math.min(n(a.seconds) || 120, 600)); return { out: `${r.out || "(it said nothing)"}\n(${r.code === 0 ? "it went well" : `it ended with ${r.code}`})` }; }
-      case "diff": return { out: this.j.asked ? this.diffOf(s(a.path)) : (await box.exec(["git", "diff", "HEAD", ...(s(a.path) ? ["--", s(a.path)!] : [])], this.copies[0].dir, 60, 20_000)).out || "Nothing is changed." };
+      case "diff": return { out: this.j.asked ? this.diffOf(s(a.path)) : await this.changed(s(a.path)) || "Nothing is changed." };
       case "answer": { const r = answerOf(this.j, a); return typeof r === "string" ? { out: r } : { out: "", end: { how: "answer", ...r } }; }
       case "ask": { const question = oneLine(a.question, 500), choices = (Array.isArray(a.choices) ? a.choices : []).map((x) => oneLine(x)).filter(Boolean).slice(0, 8); return question.length < 10 ? { out: "Say the question whole." } : { out: "", end: { how: "ask", question, choices } }; }
       default: return await this.finish(oneLine(a.title, 90), plain(a.summary));
@@ -143,6 +143,20 @@ export class Run {
     if (!path) return [...this.diffs.keys()].join("\n");
     const f = this.diffs.get(path) ?? [...this.diffs].find(([k]) => k.endsWith("/" + path.replace(/^\/+/, "")))?.[1];
     return f ? f.slice(0, 24_000) + (f.length > 24_000 ? "\n(there is more: read the file itself)" : "") : `The change has no file called ${path}. It has:\n${[...this.diffs.keys()].join("\n")}`;
+  }
+
+  /** all the work changes: what its branch had before this run, what a try committed, and what is new, set against where it left the main one */
+  private async changed(path?: string): Promise<string> {
+    const said: string[] = [], file = path && resolve(this.copies[0].dir, path);
+    for (const c of this.copies) {
+      if (file && file !== c.dir && !file.startsWith(c.dir + "/")) continue;
+      const git = (...a: string[]) => this.box!.exec(["git", ...a], c.dir, 60, 20_000);
+      await git("add", "--intent-to-add", ".");   // so a new file is in it
+      const left = this.j.kind === "conflict" ? null : await git("merge-base", "HEAD", `origin/${c.into}`);
+      const d = (await git("diff", left ? (left.code === 0 ? left.out.trim() : c.from) : "HEAD", ...(file ? ["--", file] : []))).out;
+      if (d.trim()) said.push(this.copies.length > 1 ? `In ${c.repo}:\n${d}` : d);
+    }
+    return said.join("\n");
   }
 
   /** what is there now, committed in the box and taken out, looked at. Nothing of it is anywhere else yet */
@@ -185,7 +199,8 @@ export class Run {
   private async work(): Promise<End> {
     const { j } = this, h = j.harness, tools = toolsFor(j, h.code), signal = AbortSignal.any([this.stop.signal, this.late.signal]);
     const mind = new Mind({ h, key: this.key, ledger: this.ledger, run: this.id, lane: j.lane, ticket: j.ticket, signal, log: (w) => this.say(w) });
-    const holds = await mind.holds(), change = this.diffs.size ? diffWords(this.diffs, holds * 0.3) : "";
+    const holds = await mind.holds(), change = this.diffs.size ? diffWords(this.diffs, holds * 0.3)
+      : !j.asked && j.kind !== "conflict" && this.copies.some((c) => c.had) ? diffWords(byFile(await this.changed()), holds * 0.2, "What your branch changes already, before you begin") : "";
     const merging = j.kind === "conflict" ? `\n\nThe newest ${this.copies[0].into} is being merged into your branch now. Where both changed the same lines, the file has <<<<<<< and >>>>>>> around them (git status lists them). Settle each so that both changes stand, take the marks away, then call finish.` : "";
     const talk: Msg[] = [{ role: "system", content: systemWords(j, this.copies.map((c) => c.repo), h.code) }, { role: "user", content: ticketWords(j, holds * (change ? 0.25 : 0.4)) + change + merging }];
     for (const m of talk) this.record(m);

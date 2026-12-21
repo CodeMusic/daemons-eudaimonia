@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { laneBranch, reposOf } from "../src/harness_copy.ts";
-import { namesIn, TESTS } from "../src/harness_tests.ts";
+import { namesIn, TESTS, whyIn } from "../src/harness_tests.ts";
 import { answerOf, byFile, plain, ticketWords, toolsFor } from "../src/harness_words.ts";
 import { job, QUESTION } from "./harness_kit.ts";
 
@@ -32,4 +32,12 @@ test("what failed, by name, for each kind of test", () => {
   assert.deepEqual(namesIn("ok 1 - a\nnot ok 2 - b # time=4.2ms\n    not ok 1 - inner\n", f("daemons-praxis", 0)), ["b"]);
   assert.deepEqual(namesIn("src/a.ts(12,4): error TS2304: Cannot find name 'x'.\n", f("daemons-eudaimonia", 0)), ["src/a.ts: error TS2304: Cannot find name 'x'."]);
   assert.deepEqual(namesIn("test_org.py: FAIL: test_a (x)\ntest_org.py: ERROR: it did not end well\n", f("DAEMONS", 0)), ["test_org.py: FAIL: test_a (x)", "test_org.py: ERROR: it did not end well"]);
+});
+
+test("what broke is told with why, and nothing of what passed", () => {
+  const tap = "ok 1 - a\n  ---\n  duration_ms: 1\n  ...\nnot ok 2 - b\n  ---\n  error: '1 is not 3'\n  ...\nok 3 - c\nnot ok 4 - was broken before\n  ---\n  error: 'old'\n  ...\n", s = TESTS["daemons-eudaimonia"][1];
+  assert.equal(whyIn(tap, s, ["b"]), "not ok 2 - b\n  ---\n  error: '1 is not 3'");
+  assert.match(whyIn("    not ok 1 - inner\n      error: 'deep'\n    1..1\nnot ok 1 - outer\n  ---\n  failureType: 'subtestsFailed'\n  ...\n", s, ["outer"]), /inner\n.*deep/);
+  assert.match(whyIn("cc a.c\na.c:4: parse error\nmake: *** [build/a.o] Error 1\n", TESTS["pokefirered-daemons"][0], ["[build/a.o] Error 1"]), /a\.c:4: parse error/);
+  assert.equal(whyIn("it fell over", s, ["its tests did not end well"]), "it fell over");
 });

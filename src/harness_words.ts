@@ -33,7 +33,7 @@ export function toolsFor(j: Pick<Job, "asked">, code: boolean): Tool[] {
   const a = j.asked;
   if (!a) return [...LOOK, tool("write", "Write a whole file: a new one, or in place of what is there.", { path: text("the file"), text: text("all of it") }, ["path", "text"]),
     tool("edit", "Replace some text in a file with other text.", { path: text("the file"), old: text("the text there now, just as it is, without line numbers"), new: text("what goes in its place"), all: { type: "boolean", description: "every place it is, not only one" } }, ["path", "old", "new"]),
-    RUN, tool("diff", "What you have changed so far.", { path: text("one file; left out, all of them") }),
+    RUN, tool("diff", "All your branch changes, whether you did it now or before.", { path: text("one file; left out, all of them") }),
     tool("finish", "The work is done. The tests are run for you; if you broke one, you are told and go on.", { title: text("what you changed, in one short line"), summary: text("what you did and why, and what you are not sure of, for those who review it") }, ["title", "summary"]),
     tool("ask", "It can't go on without the user: ask them one question. This ends your work for now.", { question: text("the question, one line, that can be understood by itself"), choices: { type: "array", items: { type: "string" }, description: "the answers they could pick, if it has any" } }, ["question"])];
   const choices = a.choices.length ? { choice: { type: "string", enum: a.choices, description: "your answer" } } : {};
@@ -79,10 +79,11 @@ export function byFile(diff: string): Map<string, string> {
   for (const part of diff.split(/^(?=diff --git )/m)) { const m = /^diff --git a\/.+? b\/(.+)$/m.exec(part); if (m) out.set(m[1], (out.get(m[1]) ?? "") + part); }
   return out;
 }
-export function diffWords(files: Map<string, string>, most: number): string {
+export function diffWords(files: Map<string, string>, most: number, head = "The change"): string {
+  if (!files.size) return "";
   const count = (d: string, c: string) => d.split("\n").filter((l) => l[0] === c && !l.startsWith(c.repeat(3))).length;
   const names = [...files].map(([f, d]) => `- ${f} (+${count(d, "+")} -${count(d, "-")})`).join("\n"), all = [...files.values()].join("");
-  return `\n\n## The change\n${names.slice(0, most)}` + (all.length + names.length <= most ? `\n\n${all}` : "\n\nIt is long: read it a file at a time with diff.");
+  return `\n\n## ${head}\n${names.slice(0, most)}` + (all.length + names.length <= most ? `\n\n${all}` : "\n\nIt is long: read it a file at a time with diff.");
 }
 
 // what would make its words more than words, where notes are read by programs (DAEMONS tools/tickets.py)
