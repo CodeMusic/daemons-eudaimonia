@@ -41,11 +41,12 @@ export const money = (n: number) => (Number.isFinite(n) ? `$${n > 0 && n < 0.01 
 /** may it be woken now, and if not why. `costs`: it takes money, or may; `left`: what is left of today's */
 export type Ready = { runs: boolean; why: string; costs: boolean; left: number };
 export function readiness(h: Harness, spent: number): Ready {
-  const known = h.price ?? (goesOut(h) ? null : { in: 0, out: 0 }), costs = !known || known.in > 0 || known.out > 0 || spent > 0;
+  // Ollama and LM Studio run here; any other address may pass a question on to one that costs, even one of this house
+  const known = h.price ?? (h.kind === "openai" || goesOut(h) ? null : { in: 0, out: 0 }), costs = !known || known.in > 0 || known.out > 0 || spent > 0;
   const left = Math.max(0, h.most - spent), no = (why: string): Ready => ({ runs: false, why, costs, left });
   if (!h.model) return no("it has no model yet");
   if (!h.tested) return no("its TEST has not passed yet");
-  if (!known) return no("its prices are not known: type them on its page");
+  if (!known) return no(`its prices are not known: ${h.kind === "openrouter" ? "TEST reads them" : "type them on its page, 0 if it is free"}`);
   if (!costs) return { runs: true, why: "", costs, left };
   if (!h.most) return no(spent > 0 ? `it cost ${money(spent)} today, and its MOST A DAY is $0` : "it costs money, and its MOST A DAY is $0");
   return left > 0 ? { runs: true, why: "", costs, left } : no(`its ${money(h.most)} for today is spent`);

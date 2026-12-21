@@ -126,8 +126,11 @@ MONITOR**, since every wake it takes is one of the company's for the day.
 
 **MOST A DAY** is in dollars and starts at **0**, where nothing that costs money runs. The amount you type is your yes to that
 much, each day. What each answer really cost is added up; its row shows what was spent today, and at the most it stops until
-tomorrow. OpenRouter says its own prices, and TEST reads them. For another address, type them in; leave them empty for one at
-home that is free.
+tomorrow. An answer that doesn't say what it cost is counted as the most it could be.
+
+OpenRouter says its own prices, and TEST reads them. Ollama and LM Studio at home are free: leave the prices empty. **An
+OpenAI-compatible address needs its prices typed, 0 in both if it is free**, even one in your own house, since it may pass
+questions on to one that costs. Until then it is not woken.
 
 ### When it works
 

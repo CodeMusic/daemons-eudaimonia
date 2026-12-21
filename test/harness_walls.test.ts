@@ -1,7 +1,7 @@
 // E-152: the walls another harness's commands are shut in, leaned on from inside, with the same thing done outside to show it
 // would have worked. Only on a Mac, and not inside another sandbox.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, connect, createServer } from "node:net";
@@ -105,4 +105,16 @@ test("a port somebody has is not one of the free ones, on whichever address they
   try { assert.ok((await freePorts([c.localPort!, c.localPort!])).includes(c.localPort!)); } finally { c.destroy(); srv.close(); }
   const all = await freePorts();
   assert.ok(all.length > 10_000 && all.includes(ports[0]), String(all.length));   // given back, it is free again
+});
+
+test("a program can't step out of sight of the sweep, by a second sandbox or by losing its parent", { skip }, async () => {
+  const other = await box.exec(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)", "/bin/sleep", "60"], join(root, "repo"), 10);
+  assert.notEqual(other.code, 0); assert.match(other.out, /EPERM|not permitted/);
+  // the call that puts one on, without the program
+  const call = ["import ctypes", "e = ctypes.c_char_p()", "print('sandboxed', ctypes.CDLL(None).sandbox_init(b'(version 1)(allow default)', ctypes.c_uint64(0), ctypes.byref(e)))"].join("\n");
+  assert.match((await box.exec(["python3", "-c", call], join(root, "repo"), 10)).out, /sandboxed -1|sandbox blocked open/);
+  const left = await box.exec(["python3", "-c", "import os,time\nif os.fork()==0:\n  os.setsid(); os.chdir('/')\n  if os.fork(): os._exit(0)\n  [os.close(n) for n in range(3)]; time.sleep(60)\ntime.sleep(0.5)"], join(root, "repo"), 10);
+  assert.equal(left.code, 0, left.out);
+  const free = spawn("/bin/sleep", ["60"]);   // one of ours, outside: it is not touched
+  try { assert.ok(await sweep(root) >= 1); assert.equal(await sweep(root), 0); assert.equal(free.exitCode, null); assert.equal(free.signalCode, null); } finally { free.kill(); }
 });

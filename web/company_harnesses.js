@@ -49,7 +49,7 @@ function form(c, p, kind) {
       el("div", {}, el("label", { class: "cs-tick" }, code, el("span", {}, el("b", {}, "CHANGES CODE"), ": it takes tickets and opens pull requests")),
         el("p", { class: "cs-dim" }, "Without this it answers questions and reviews, and the tickets of its channels wait. It never merges, and never signs a change as ready.")),
       el("div", {}, el("label", {}, "MOST A DAY, in dollars", most), el("p", { class: "cs-dim" }, "At 0, nothing that costs money runs. Its real cost is counted, and it stops there."),
-        says ? el("p", { class: "cs-dim" }, "TEST reads its prices.") : [el("div", { class: "cs-named cs-even" }, el("label", {}, "$ for a million tokens read", reads), el("label", {}, "$ for a million written", writes)), el("p", { class: "cs-dim" }, "Its prices. Leave them empty for one at home that is free.")])),
+        says ? el("p", { class: "cs-dim" }, "TEST reads its prices.") : [el("div", { class: "cs-named cs-even" }, el("label", {}, "$ for a million tokens read", reads), el("label", {}, "$ for a million written", writes)), el("p", { class: "cs-dim" }, start.id === "openai" ? "Its prices. Type 0 in both if it is free: until they are typed it is not woken." : "Its prices. Leave them empty for one at home that is free.")])),
     el("div", { class: "cs-line" }, trying, el("button", { type: "button", onclick: () => { editing = null; c.draw(); } }, "NOT NOW"),
       p?.keyed && el("button", { type: "button", class: "bad", onclick: async () => {
         if (await sure("FORGET ITS KEY?", `${p.name} will have none until you give it one.`, "FORGET IT")) await c.run(() => c.post({ do: "provider-edit", provider: p.id, name: p.name, url: p.url, model: p.model, key: null }), "Its key is gone.");

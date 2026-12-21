@@ -60,7 +60,10 @@ export function callsIn(text: string, names: string[]): { calls: Call[]; text: s
 /** what it thought to itself is not what it said */
 const aloud = (s: string) => s.replace(/<think(ing)?>[\s\S]*?<\/think(ing)?>/gi, "").replace(/^[\s\S]*?<\/think(ing)?>/i, "").trim();
 
-const LETTERS = 3.2;                 // to a token, near enough to fit a conversation in; money is reckoned on 2
+const LETTERS = 3.2;                 // to a token, near enough to fit a conversation in; money is reckoned on a byte to a token, since none is less
+// it was never reached, so it can't have been charged for
+const NOT_REACHED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "EHOSTDOWN", "ENETUNREACH", "ENETDOWN"]);
+const GATEWAY = new Set([502, 504, 522, 524]);   // something between gave up waiting: what it asked may have answered
 const size = (v: unknown) => JSON.stringify(v).length;
 const FORGOT = "(left out to make room: ask again if you need it)";
 
@@ -104,19 +107,22 @@ export class Mind {
       const now = readiness(h, ledger.today(h.id).spent);
       if (!now.runs) throw new Halt("money", now.why);
       this.room ||= await this.fits();
-      const said = this.fit(all, tools, this.room), letters = size(said) + size(tools);
+      const said = this.fit(all, tools, this.room), price = h.price ?? { in: 0, out: 0 };
       let most = Math.min(this.most, Math.floor(this.room / 3));
-      if (now.costs && h.price) {   // the dearest this turn could be, against what is left of the day
-        const spare = now.left - (letters / 2) * h.price.in / 1e6;
-        if (h.price.out > 0) most = Math.min(most, Math.floor(spare / (h.price.out / 1e6)));
+      const reads = Buffer.byteLength(JSON.stringify(this.body(said, tools, most)));
+      if (now.costs) {   // the dearest this turn could be, against what is left of the day
+        const spare = now.left - reads * price.in / 1e6;
+        if (price.out > 0) most = Math.min(most, Math.floor(spare / (price.out / 1e6)));
         if (spare <= 0 || most < 500) throw new Halt("money", `the next question could cost more than the ${money(now.left)} left of its ${money(h.most)} for today`);
       }
       let r: Answer;
+      const dearest = (reads * price.in + most * price.out) / 1e6;
+      // asked, and no answer that says what it cost: it is counted as the most it could be
+      const unsaid = () => { if (!now.costs) return; ledger.add({ ...row, in: 0, out: 0, cost: dearest }); this.used.cost += dearest; this.o.log?.(`it did not say what that cost: ${money(dearest)} is counted, the most it could be`); };
       const row = { run: this.o.run, harness: h.id, lane: this.o.lane, ticket: this.o.ticket };
       try { r = await post(at.chat, key, this.body(said, tools, most), { wait: this.o.wait ?? 25 * 60_000, signal }); }
       catch (e) {
-        // asked, and no answer: it may still be charged for
-        if (now.costs && h.price) { const c = (letters / LETTERS) * h.price.in / 1e6; ledger.add({ ...row, in: 0, out: 0, cost: c }); this.used.cost += c; }
+        if (!NOT_REACHED.has(String((e as { code?: unknown }).code))) unsaid();
         if (signal?.aborted) throw new Halt("stopped", String(signal.reason ?? "it was stopped"));
         if (++tries > 3) throw new Halt("model", `it does not answer (${(e as Error).message})`);
         await this.rest(tries); continue;
@@ -125,6 +131,7 @@ export class Mind {
       try { v = JSON.parse(r.body); } catch { /* said below */ }
       const wrong = r.status !== 200 ? r.status : v?.error && !v.choices && !v.message ? num(v.error.code) || 500 : !v ? 500 : 0;
       if (wrong) {
+        if (GATEWAY.has(r.status) || (r.status === 200 && !v)) unsaid();
         const words = String(v?.error?.message ?? v?.error ?? v?.message ?? "").slice(0, 600);
         if (wrong === 401 || wrong === 403) throw new Halt("model", "it refuses the key");
         if (wrong === 402) throw new Halt("money", "its account has no money left");
@@ -134,9 +141,13 @@ export class Mind {
         await this.rest(tries, Number(r.headers["retry-after"])); continue;
       }
       const u = v.usage ?? {}, i = num(u.prompt_tokens ?? v.prompt_eval_count), o = num(u.completion_tokens ?? v.eval_count);
-      const cost = Math.max(num(u.cost) + num(u.cost_details?.upstream_inference_cost && u.is_byok ? u.cost_details.upstream_inference_cost : 0), num(Number(r.headers["x-litellm-response-cost"])), typeof u.cost !== "number" && h.price ? (i * h.price.in + o * h.price.out) / 1e6 : 0);
+      // OpenRouter's own word is what it charged. Of any other: the dearest of what it says and what its tokens come to by the
+      // price, and tokens it does not say are the most they could be
+      const says = num(u.cost) + (u.is_byok ? num(u.cost_details?.upstream_inference_cost) : 0), word = h.kind === "openrouter" && typeof u.cost === "number";
+      const cost = word ? says : Math.max(says, num(Number(r.headers["x-litellm-response-cost"])), ((i || reads) * price.in + (o || most) * price.out) / 1e6);
       ledger.add({ ...row, in: i, out: o, cost });
       this.turns++; this.used.in += i; this.used.out += o; this.used.cost += cost;
+      if (cost > dearest * 1.02 + 1e-9) throw new Halt("money", `one question cost ${money(cost)}, and by its prices ${money(dearest)} was the most it could: put its prices right on its page`);
       const m = h.kind === "ollama" ? v.message : v.choices?.[0]?.message, end = h.kind === "ollama" ? v.done_reason : v.choices?.[0]?.finish_reason;
       let text = aloud(typeof m?.content === "string" ? m.content : Array.isArray(m?.content) ? m.content.map((p: any) => p?.text ?? "").join("") : "");
       let calls: Call[] = (Array.isArray(m?.tool_calls) ? m.tool_calls : []).slice(0, 12).map((c: any, n: number) => ({ id: String(c?.id || `c${this.turns}-${n}`), name: String(c?.function?.name ?? ""), ...argsOf(c?.function?.arguments) }));

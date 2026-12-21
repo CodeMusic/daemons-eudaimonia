@@ -36,14 +36,15 @@ export function whyIn(out: string, s: Pick<Step, "failed" | "about">, names: str
 export type Checked = { broke: string[]; out: string; said: string[] };
 export class Checks {
   private readonly before = new Map<string, Set<string>>();
-  private readonly o: { repo: string; ask: Ask; base: string; branch: string };
-  constructor(o: { repo: string; ask: Ask; base: string; branch: string }) { this.o = o; }
+  private readonly o: { repo: string; ask: Ask; was: () => Promise<Ask>; say?: (l: string) => void };
+  /** `was`: asks the same of the branch the work goes into, in a copy of its own that the work was never in */
+  constructor(o: Checks["o"]) { this.o = o; }
 
-  private async one(s: Step): Promise<{ names: Set<string>; out: string }> {
-    const r = await this.o.ask(s.argv, s.seconds), names = namesIn(r.out, s.failed);
+  private async one(s: Step, ask = this.o.ask): Promise<{ names: Set<string>; out: string }> {
+    const r = await ask(s.argv, s.seconds), names = namesIn(r.out, s.failed);
     return { names: new Set(r.code === 0 ? [] : names.length ? names : [`${s.name} did not end well`]), out: r.out };
   }
-  /** on the work as it is committed. Leaves the copy on its own branch again */
+  /** on the work as it is committed. Where it can't be told what failed before, all of it is the work's */
   async run(): Promise<Checked> {
     const broke: string[] = [], said: string[] = [], outs: string[] = [];
     for (const s of TESTS[this.o.repo] ?? []) {
@@ -51,12 +52,8 @@ export class Checks {
       if (now.names.size && s.seconds <= 900) { const again = await this.one(s); now = { names: new Set([...now.names].filter((n) => again.names.has(n))), out: again.out }; }
       if (!now.names.size) { said.push(`${s.name}: passed`); continue; }
       let was = this.before.get(s.name);
-      if (!was) {
-        await this.o.ask(["git", "checkout", "--quiet", "--detach", this.o.base], 120);
-        this.before.set(s.name, was = (await this.one(s)).names);
-        await this.o.ask(["git", "checkout", "--quiet", this.o.branch], 120);
-      }
-      const mine = [...now.names].filter((n) => !was.has(n));
+      if (!was) try { this.before.set(s.name, was = (await this.one(s, await this.o.was())).names); } catch (e) { this.o.say?.(`${s.name}: what failed before can't be told, so all of it counts: ${(e as Error).message}`); }
+      const mine = [...now.names].filter((n) => !was?.has(n));
       if (mine.length) { broke.push(...mine); outs.push(whyIn(now.out, s, mine)); said.push(`${s.name}: ${mine.length} broken`); }
       else said.push(`${s.name}: ${now.names.size} fail${now.names.size === 1 ? "s" : ""} in the box, and did before this`);
     }

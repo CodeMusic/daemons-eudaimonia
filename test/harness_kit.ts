@@ -45,10 +45,10 @@ before(async () => {
 after(() => { model.close(); process.env = was; rmSync(dir, { recursive: true, force: true }); });
 beforeEach(() => { mind.does = []; mind.heard = []; for (const f of ["told", "beat", "runs.jsonl"]) rmSync(at(f), { force: true }); });
 
-export const job = (o: Partial<Job> = {}, h: Partial<Job["harness"]> = {}): Job => ({ lane: "hub", daemon: "HESTIA", ticket: "E-9", title: "Adding takes away", status: "Ready for Development", kind: "ready", why: "it is Ready", engine: false,
+export const job = (o: Partial<Job> = {}, h: Partial<Job["harness"]> = {}): Job => ({ run: "r1", lane: "hub", daemon: "HESTIA", ticket: "E-9", title: "Adding takes away", status: "Ready for Development", kind: "ready", why: "it is Ready", engine: false,
   description: "add(1, 2) says -1. It should say 3.", fields: { Where: "add.ts" }, notes: [{ by: "Lane docs", at: "2026-12-20T10:00:00Z", text: "I saw it too." }], asked: null, recall: "", charter: "", daemons: at("daemons"), python: "python3",
   harness: { id: "provider-1", name: "Small", kind: "lmstudio", url: `http://127.0.0.1:${(model.address() as AddressInfo).port}/v1`, model: "small-1", code: true, most: 0, price: null, tested: "2026-12-21T00:00:00Z", ...h }, ...o });
-export const go = async (j: Job) => { const l: string[] = [], came = await new Run(j, { say: (x) => l.push(x), ports: [49152, 49180] }).go(); return { came, said: l.join("\n") }; };
+export const go = async (j: Job, o: { blind?: number } = {}) => { const l: string[] = [], came = await new Run(j, { say: (x) => l.push(x), ports: [49152, 49180], ...o }).go(); return { came, said: l.join("\n") }; };
 export const told = (): string[][] => (existsSync(at("told")) ? readFileSync(at("told"), "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
 export const did = (tool: string, cmd: string) => told().filter((t) => t[0] === tool && t.includes(cmd));
 export const branches = () => git(at("github", `${REPO}.git`), "branch", "--format=%(refname:short)").split("\n");

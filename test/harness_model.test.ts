@@ -8,7 +8,7 @@ import { Ledger } from "../src/harness_ledger.ts";
 import { callsIn, Halt, Mind, type Msg, type Tool } from "../src/harness_model.ts";
 import type { Harness, Kind } from "../src/harnesses.ts";
 
-type Said = { status?: number; body?: unknown; headers?: Record<string, string> };
+type Said = { status?: number; body?: unknown; raw?: string; drop?: boolean; headers?: Record<string, string> };
 let asked: { url: string; auth?: string; body: any }[] = [], says: Said[] = [], at = "";
 const site = createServer(async (q: IncomingMessage, r) => {
   let b = ""; for await (const d of q) b += d;
@@ -16,7 +16,8 @@ const site = createServer(async (q: IncomingMessage, r) => {
   if (q.method === "GET") return void r.end(JSON.stringify({ data: [{ id: "m", loaded_context_length: 8192, context_length: 64000 }] }));
   asked.push({ url: q.url!, auth: q.headers.authorization, body: JSON.parse(b) });
   const s = says.shift() ?? { status: 500 };
-  r.writeHead(s.status ?? 200, s.headers); r.end(JSON.stringify(s.body ?? {}));
+  if (s.drop) return void q.socket.destroy();
+  r.writeHead(s.status ?? 200, s.headers); r.end(s.raw ?? JSON.stringify(s.body ?? {}));
 });
 before(async () => { site.listen(0, "127.0.0.1"); await once(site, "listening"); at = `http://127.0.0.1:${(site.address() as AddressInfo).port}`; });
 after(() => site.close());
@@ -77,16 +78,16 @@ test("too much to keep in mind: it is told less, and asked again", async () => {
 const paid = (o: Partial<Harness> = {}) => harness("openrouter", { most: 1, price: { in: 1, out: 10 }, ...o });
 test("money: the real cost is counted, and nothing dearer than the tested price is taken", async () => {
   const l = new Ledger();
-  says = [chat({ content: "ok" }, { prompt_tokens: 100, completion_tokens: 10, cost: 0.4 })];
+  says = [chat({ content: "ok" }, { prompt_tokens: 100, completion_tokens: 10, cost: 0.04 })];
   await mind(paid(), l).say(TALK, TOOLS);
-  assert.equal(l.today("h").spent, 0.4);
+  assert.equal(l.today("h").spent, 0.04);
   assert.deepEqual(asked[0].body.provider, { require_parameters: true, max_price: { prompt: 1, completion: 10 } });
 });
 test("money: with no cost said, tokens by the price; with no price, it is not asked at all", async () => {
   const l = new Ledger();
-  says = [chat({ content: "ok" }, { prompt_tokens: 100_000, completion_tokens: 10_000 })];
+  says = [chat({ content: "ok" }, { prompt_tokens: 200, completion_tokens: 5000 })];
   await mind(paid(), l).say(TALK, TOOLS);
-  assert.ok(Math.abs(l.today("h").spent - 0.2) < 1e-9);
+  assert.ok(Math.abs(l.today("h").spent - 0.0502) < 1e-9);
   await assert.rejects(mind(paid({ price: null, url: "https://models.invalid/v1" })).say(TALK, TOOLS), (e) => e instanceof Halt && e.why === "money");
   await assert.rejects(mind(paid({ most: 0 })).say(TALK, TOOLS), (e) => e instanceof Halt && e.why === "money");
   assert.equal(asked.length, 1);
@@ -98,4 +99,28 @@ test("money: a question that could go past what is left is made shorter, and the
   assert.ok(asked[0].body.max_tokens < 2000 && asked[0].body.max_tokens >= 500, String(asked[0].body.max_tokens));
   await assert.rejects(mind(paid(), l).say(TALK, TOOLS), (e) => e instanceof Halt && e.why === "money");
   assert.equal(asked.length, 1);
+});
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.002, `${a} is not near ${b}`);
+test("money: an answer that does not say what it cost is counted as the most it could be, and so is one that never came whole", async () => {
+  const l = new Ledger(), other = paid({ kind: "openai" });   // 8,000 tokens written at $10 a million
+  says = [chat({ content: "ok" }, {}), chat({ content: "ok" }, null)];
+  await mind(other, l).say(TALK, TOOLS); near(l.today("h").spent, 0.08);
+  await mind(paid(), l).say(TALK, TOOLS); near(l.today("h").spent, 0.16);
+  for (const s of [{ drop: true }, { raw: "<html>" }, { status: 504 }]) { const one = new Ledger(); says = [s, chat({ content: "ok" }, { cost: 0.01 })]; await mind(paid(), one).say(TALK, TOOLS); near(one.today("h").spent, 0.09); }
+  const none = new Ledger(); says = [{ status: 429 }, { status: 503 }, chat({ content: "ok" }, { cost: 0.01 })];
+  await mind(paid(), none).say(TALK, TOOLS); near(none.today("h").spent, 0.01);
+  const away = new Ledger();   // never reached: it can't have cost anything
+  await assert.rejects(mind(paid({ url: "http://127.0.0.1:1/v1" }), away).say(TALK, TOOLS), (e) => e instanceof Halt && e.why === "model"); assert.equal(away.today("h").spent, 0);
+});
+test("money: an address of the house's own is not taken for free, and one said to be free that costs is stopped at once", async () => {
+  await assert.rejects(mind(harness("openai")).say(TALK, TOOLS), (e) => e instanceof Halt && /prices are not known: type them on its page, 0 if it is free/.test(e.message)); assert.equal(asked.length, 0);
+  for (const h of [harness("openai", { price: { in: 0, out: 0 }, most: 1 }), harness("lmstudio", { most: 1 })]) {
+    const l = new Ledger(); says = [{ ...chat({ content: "ok" }), headers: { "x-litellm-response-cost": "0.09" } }, chat({ content: "ok" })];
+    await assert.rejects(mind(h, l).say(TALK, TOOLS), (e) => e instanceof Halt && e.why === "money" && /one question cost \$0\.09/.test(e.message)); assert.equal(l.today("h").spent, 0.09);
+  }
+});
+test("money: a letter is reckoned as many tokens as it could be", async () => {
+  // 20,000 letters that take four bytes each: at $1 a million they could be $0.08 to read
+  const rare: Msg[] = [TALK[0], { role: "user", content: "\u{1F98A}".repeat(20_000) }];
+  await assert.rejects(mind(paid({ most: 0.07, price: { in: 1, out: 0.1 } })).say(rare, TOOLS), (e) => e instanceof Halt && e.why === "money"); assert.equal(asked.length, 0);
 });

@@ -13,7 +13,8 @@ DRAFT wording throughout. The user's four answers, 2026-12-21, by multiple choic
 nothing woke it. Now it works, and the same people still look at what it makes: two other channels, a Conductor, the user.
 
 **Anti-goals**, a failure even if it works: a model holds a key or a sign-in; money is spent that nobody said yes to; a weak
-model's work reaches `main` without the usual eyes; a run goes on while STOP is on. (It looks every half minute.)
+model's work reaches `main` without the usual eyes; a run goes on while STOP is on. (It looks every half minute, and once more before
+anything leaves this machine. Where it can't look, it stops: at once before something goes out, and after five minutes otherwise.)
 
 ## Ways considered
 
@@ -49,7 +50,12 @@ starts the run and goes on           the note, the pull request                 
 **What comes in** is the newest of the ticket's repositories from GitHub, with only the history its branches reach. The box gets a
 copy of that, never this machine's own checkout or its git objects, where private work that was never pushed could be found.
 **What goes out** is a bundle, which is only data. The program out here looks at every file that changed and writes the commit
-itself, so no hook, setting or name made in the box comes out.
+itself, so no hook, setting or name made in the box comes out. It opens the bundle first in a copy that has only what the run was
+given, so one that names something of this machine's own, never pushed, is refused.
+
+**When it ends**, whatever a run left going is stopped: the system is asked which programs are inside this run's walls, since a
+program can change its folder, its parent and its name but not those. Then its copies are taken away, before anything is written. A
+run cut off by a crash is cleared by the next one. None begins with under 5 GB of the disk free, and one stops at 3 GB.
 
 ## The walls
 
@@ -78,9 +84,9 @@ lasts. It could serve only the box's own copy, which is public code.
 | a Challenge whose Waysteps are finished | not woken; says so | checks the whole |
 | a sign-off (*Ready to merge*) | never: another Conductor, or the user | never |
 
-It never merges and never reads D-Mail. It may not change `.github/` or `.claude/`. Its pull request opens only when the
+It never merges and never reads D-Mail. It may not change `.github/`, or `.claude/` or `.mcp.json` in any folder. Its pull request opens only when the
 repository's tests pass, run by the program in the box and not on the model's word. A few can't pass in a box whatever is changed,
-so what fails is set against the branch the work goes into: **nothing that passed before may fail now.** What broke goes back to the
+so what fails is set against the branch the work goes into, in a copy the model never had: **nothing that passed before may fail now.** What broke goes back to the
 model with why, three tries at most. If it stops early, what it has goes to its
 branch with a note, and it is woken once more, as Claude is.
 
@@ -89,12 +95,16 @@ What it wrote says so: the note, the commit and the pull request name the harnes
 ## When it is woken
 
 - **Its TEST has passed** since its address, kind, model or key last changed.
-- **It is at home, or free, or has MOST A DAY left.** OpenRouter says its prices when tested; another outside address needs its
-  prices typed. A price nobody knows counts as one that can't be paid. With the site unreachable, nothing that costs is woken.
+- **It is Ollama or LM Studio at home, or free, or has MOST A DAY left.** OpenRouter says its prices when tested. Any other address needs
+  its prices typed, 0 if it is free, even one in this house, since it may pass questions on to one that costs. A price nobody knows
+  counts as one that can't be paid. With the site unreachable, nothing that costs is woken.
 - **It works for one channel at a time**, so a small machine is not asked twice at once.
 
-Before each question to the model the dearest it could cost is set against what is left of the day. If it would go over, the run
-stops there.
+Before each question to the model the dearest it could cost is set against what is left of the day: every byte a token, and the
+longest answer. If it would go over, the run stops there. An answer that doesn't say what it cost, or never came whole, is counted as
+that most. One that cost more than its prices allow ends the run, and says to put them right.
+
+Its lock carries the run's own name. A run that finds another's there, or its own an hour old, stops and lets go of nothing.
 
 An outside harness is sent the ticket, its notes and the files it reads. Its page says so.
 

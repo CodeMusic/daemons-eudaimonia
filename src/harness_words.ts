@@ -10,6 +10,7 @@ export type Note = { by: string; at: string; text: string };
 export type Asked = { kind: "consult" | "review" | "question"; from: string; words: string; choices: string[]; prs: string[] };
 /** the job THE METRONOME writes down (DAEMONS tools/harness.py) */
 export type Job = {
+  /** the lock's own name for this run: one that was taken since is not this one's */ run: string;
   lane: string; daemon: string; ticket: string; title: string; status: string; kind: string; why: string;
   /** it is the game's own code, which one channel has at a time */
   engine: boolean;
@@ -88,10 +89,12 @@ export function diffWords(files: Map<string, string>, most: number, head = "The 
 }
 
 // what would make its words more than words, where notes are read by programs (DAEMONS tools/tickets.py)
-const HEADS = /requesting feedback from|a question for the user|its waysteps are all finished|needs the user's approval before it is merged|\b(consulted|settled)\b(?=\W*\()/gi;
+const HEADS = /requesting\s+feedback\s+from|a\s+question\s+for\s+the\s+user|its\s+waysteps\s+are\s+all\s+finished|needs\s+the\s+user's\s+approval\s+before\s+it\s+is\s+merged|\b(consulted|settled)\b(?=\W*\()/gi;
+// what nobody sees: taken out first, or it would hide a heading or a name from the two that look for them
+const UNSEEN = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 /** its words, made safe to put in a note, a commit or a pull request */
 export function plain(s: unknown, most = 6000): string {
-  const t = tame(String(s ?? "")).replace(/\r/g, "").replace(HEADS, (w) => w[0] + "\u200b" + w.slice(1)).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  const t = tame(String(s ?? "").replace(UNSEEN, "")).replace(HEADS, (w) => w[0] + "\u200b" + w.slice(1)).replace(/\n{3,}/g, "\n\n").trim();
   return t.length > most ? `${t.slice(0, most).trimEnd()} (cut here: it was longer)` : t;
 }
 export const oneLine = (s: unknown, most = 200) => { const t = plain(s).replace(/\s+/g, " ").trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + "…" : t; };

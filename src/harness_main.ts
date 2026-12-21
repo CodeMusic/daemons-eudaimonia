@@ -8,13 +8,14 @@
 // ticket and the pull request. What the model asks to be read, written or run is done in the box (harness_box.ts), inside the
 // walls (harness_walls.ts). It never merges, never signs READY TO MERGE, and never reads D-Mail.
 import { execFile } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statfsSync, statSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { type AddressInfo, createServer } from "node:net";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { Box, boxProgram, copyIn, laneBranch, OWNER, push, reposOf, sweep, takeOut, type Copy, type Out } from "./harness_copy.ts";
+import { Box, boxProgram, copyIn, gone, laneBranch, OWNER, push, reposOf, sweep, takeOut, type Copy, type Out } from "./harness_copy.ts";
 import { Ledger } from "./harness_ledger.ts";
 import { type Call, Halt, Mind, type Msg } from "./harness_model.ts";
 import { Checks } from "./harness_tests.ts";
@@ -24,11 +25,14 @@ import { goesOut, HarnessKeys, money, readiness, tryHarness } from "./harnesses.
 
 const run = promisify(execFile), ROOT = resolve(import.meta.dirname, "..");
 const TURNS = 80, TURNS_ANSWER = 30, HOURS = 2, BEAT = 30_000, TRIES = 3, KEEP_DAYS = 14;
+/** how long it goes on when it can't be asked whether STOP is on; and the room the disk must have, to begin and to go on */
+const BLIND = 5 * 60_000, GB = 1 << 30, ROOM = { begin: 5 * GB, on: 3 * GB };
 /** a repository by the name tickets call it */
 const SHORT: Record<string, string> = { "pokefirered-daemons": "engineGba", "gpt-play-pokemon-firered-daemons": "engineAi", "daemons-companion": "companion", "daemons-eudaimonia": "eudaimonia", "daemons-embodied": "embodied", "daemons-praxis": "praxis" };
 
 type End = { how: "answer"; choice: string; text: string; sources: string[] } | { how: "done"; title: string; summary: string } | { how: "ask"; question: string; choices: string[] } | { how: "early"; why: string };
 type Made = { copy: Copy; out: Out | null; said: string[] };
+const rest = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), room = (at: string) => { const s = statfsSync(at); return s.bavail * s.bsize; };
 const outOf = (e: unknown) => { const x = e as { stderr?: string; stdout?: string; message?: string }; return String(x.stderr || x.stdout || x.message || e).trim().split("\n").slice(-3).join(" ").slice(0, 300); };
 
 export class Run {
@@ -37,19 +41,19 @@ export class Run {
   /** `stop`: nothing more of it goes anywhere; `late`: it asks the model nothing more, and what it has is handed over */
   private readonly stop = new AbortController(); private readonly late = new AbortController(); private readonly branch: string;
   private box: Box | null = null; private copies: Copy[] = []; private checks = new Map<string, Checks>();
-  private lost = false; private tries = 0; private made: Made[] = []; private diffs = new Map<string, string>();
+  private lost = false; private heard = Date.now(); private readonly blind: number; private readonly data: string; private tries = 0; private made: Made[] = []; private diffs = new Map<string, string>();
   private readonly write: (l: string) => void; private readonly ports?: [number, number];
 
-  constructor(j: Job, o: { dry?: boolean; say?: (l: string) => void; ports?: [number, number] } = {}) {
-    this.j = j; this.ports = o.ports; this.dry = o.dry ?? false; this.write = o.say ?? ((l) => console.log(`harness: ${l}`));
+  constructor(j: Job, o: { dry?: boolean; say?: (l: string) => void; ports?: [number, number]; blind?: number } = {}) {
+    this.j = j; this.ports = o.ports; this.blind = o.blind ?? BLIND; this.dry = o.dry ?? false; this.write = o.say ?? ((l) => console.log(`harness: ${l}`));
     this.branch = laneBranch(j.lane, j.ticket);
     this.key = new HarnessKeys(process.env.EUDAIMONIA_HARNESS_KEYS || join(homedir(), ".eudaimonia-harnesses.json")).get(j.harness.id, j.harness.url);
     this.ledger = new Ledger(process.env.EUDAIMONIA_HARNESS_RUNS || join(homedir(), ".eudaimonia-harness-runs.jsonl"));
     const data = process.env.EUDAIMONIA_HARNESS_DATA || join(ROOT, "data", "harness");
     mkdirSync(data, { recursive: true, mode: 0o700 });
-    for (const d of readdirSync(data)) if (/^\d{8}-\d{6}-/.test(d) && Date.now() - statSync(join(data, d)).mtimeMs > KEEP_DAYS * 86_400_000) rmSync(join(data, d), { recursive: true, force: true });
     const at = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-    this.dir = realpathSync(mkdtempSync(join(data, `${at}-${j.lane}-${j.ticket}-`)));
+    this.data = data; this.dir = realpathSync(mkdtempSync(join(data, `${at}-${j.lane}-${j.ticket}-`)));
+    writeFileSync(join(this.dir, "pid"), String(process.pid));
     this.id = this.dir.slice(this.dir.lastIndexOf("/") + 1); this.root = join(this.dir, "box"); this.kit = join(this.dir, "kit");
   }
 
@@ -64,21 +68,51 @@ export class Run {
     this.say((await this.python("tickets.py", args)).trim().split("\n").at(-1) ?? "");
   }
 
-  /** still its to do? It is alive, STOP is off, and its harness is as it was, with money left. Ends the run where not */
-  private async beat(): Promise<boolean> {
-    if (this.stop.signal.aborted) return false;
-    if (this.dry) return true;
-    try {
-      const now = JSON.parse(await this.python("harness.py", ["beat", this.j.lane, this.j.harness.id])) as Job["harness"] | null, h = this.j.harness;
-      if (now && (now.url !== h.url || now.kind !== h.kind || now.model !== h.model || !now.tested || (!this.j.asked && !now.code))) this.stop.abort("its harness was changed or taken away while it worked");
-      else if (now) Object.assign(h, { most: now.most, price: now.price });
-    } catch (e) {
-      const code = (e as { code?: unknown }).code;
-      if (code === 5) this.lost = true;
-      // a tool that could not be run at all is not STOP; THE METRONOME clears a lock with no beat in an hour
-      if (code === 4 || code === 5) this.stop.abort(code === 4 ? "STOP is on" : "its lock is gone"); else this.say(`no beat: ${outOf(e)}`);
+  /** still its to do? It is alive, STOP is off, and its harness is as it was, with money left. Ends the run where not. `sure`:
+   *  before anything leaves here, it has to have been asked just now; while it works, only within the last few minutes */
+  private async beat(sure = false): Promise<boolean> {
+    if (this.dry) return !this.stop.signal.aborted;
+    for (let n = 1; !this.stop.signal.aborted; n++) {
+      try {
+        const now = JSON.parse(await this.python("harness.py", ["beat", this.j.lane, this.j.harness.id, this.j.run])) as Job["harness"] | null, h = this.j.harness;
+        this.heard = Date.now();
+        if (now && (now.url !== h.url || now.kind !== h.kind || now.model !== h.model || !now.tested || (!this.j.asked && !now.code))) this.stop.abort("its harness was changed or taken away while it worked");
+        else if (now) Object.assign(h, { most: now.most, price: now.price });
+        break;
+      } catch (e) {
+        const code = (e as { code?: unknown }).code;
+        if (code === 5) this.lost = true;
+        if (code === 4 || code === 5) { this.stop.abort(code === 4 ? "STOP is on" : "its lock is gone"); break; }
+        this.say(`no beat: ${outOf(e)}`);
+        if (sure ? n >= 3 : Date.now() - this.heard > this.blind) this.stop.abort("it could not be asked whether STOP is on");
+        else if (sure) await rest(1000);
+        else break;
+      }
     }
     return !this.stop.signal.aborted;
+  }
+
+  /** what earlier runs left: one that was cut off, by a crash or the Mac going down, is stopped and its copies taken away */
+  private async leftovers() {
+    for (const d of readdirSync(this.data)) if (/^\d{8}-\d{6}-/.test(d) && d !== this.id) {
+      const its = join(this.data, d);
+      try {
+        if (existsSync(join(its, "box"))) {
+          const pid = Number(readFileSync(join(its, "pid"), "utf8")); let alive = true;
+          try { process.kill(pid, 0); } catch (e) { alive = (e as { code?: unknown }).code !== "ESRCH"; }
+          if (alive) continue;
+          await this.clear(its);
+        }
+        if (Date.now() - statSync(its).mtimeMs > KEEP_DAYS * 86_400_000) await gone(its);
+      } catch (e) { this.say(`${d} was not cleared: ${outOf(e)}`); }
+    }
+  }
+  /** whatever a run started stopped, then its copies gone. What was said is kept two weeks */
+  private async clear(its: string) {
+    let wrong: unknown;
+    try { const n = await sweep(join(its, "box"), this.j.python); if (n) this.say(`stopped ${n} that it had left going`); } catch (e) { wrong = e; }
+    for (const d of ["box", "kit", "clean", "held", "was"]) try { await gone(join(its, d)); } catch (e) { wrong ??= e; }
+    if (wrong) throw wrong;
   }
 
   // ---- before it begins ----------------------------------------------------------------------------------------------------
@@ -89,23 +123,24 @@ export class Run {
     if (!j.asked && !h.code) throw new Error("it may not change code");
     if (j.asked?.choices.includes("Ready to merge")) throw new Error("a harness signs nothing");
     if (goesOut(h)) j.charter = "";
+    if (room(this.dir) < ROOM.begin) throw new Error("the disk is nearly full");
     const t = await tryHarness({ kind: h.kind, url: h.url, model: h.model, key: this.key });
     if (!t.ok) throw new Error(`its TEST fails now: ${t.words}`);
     for (const d of ["home", "tmp", "out"]) mkdirSync(join(this.root, d), { recursive: true });
     const home = homedir(), projects = process.env.EUDAIMONIA_PROJECTS || join(home, "Projects");
     const places = { projects, run: this.dir, root: this.root, kit: this.kit, remote: process.env.EUDAIMONIA_HARNESS_REMOTE || undefined };
-    const prs = (j.asked?.prs ?? []).map((u) => /^https:\/\/github\.com\/[\w-]+\/([\w.-]+)\/pull\/(\d+)$/.exec(u)).filter((m) => m !== null);
+    const prs = (j.asked?.prs ?? []).map((u) => new RegExp(`^https://github\\.com/${OWNER}/([\\w.-]+)/pull/(\\d+)$`).exec(u)).filter((m) => m !== null);
     if (prs.length) for (const [url, repo, n] of prs.slice(0, 3)) {
       this.copies.push(await copyIn(repo, { ...places, branch: this.branch, pr: Number(n) }));
       const diff = (await run("gh", ["pr", "diff", url], { maxBuffer: 1 << 26, timeout: 60_000 })).stdout;
       for (const [f, d] of byFile(diff)) this.diffs.set(prs.length > 1 ? `${repo}/${f}` : f, d);
-    } else for (const repo of reposOf(j.ticket, [j.title, j.description, ...Object.values(j.fields)].join("\n"), j.engine)) this.copies.push(await copyIn(repo, { ...places, branch: this.branch, ...(j.kind === "conflict" ? { deep: 500 } : {}) }));
+    } else for (const repo of reposOf(j.ticket, [j.title, j.description, ...Object.values(j.fields)].join("\n"), j.engine)) this.copies.push(await copyIn(repo, { ...places, branch: this.branch, was: !j.asked, ...(j.kind === "conflict" ? { deep: 500 } : {}) }));
     if (j.kind === "conflict") this.copies.sort((a, b) => Number(b.had) - Number(a.had));
     const { reads, bins } = await toolsOf(home), sb = join(this.dir, "walls.sb"), program = boxProgram(this.kit, join(import.meta.dirname, "harness_box.ts"));
     // a server of ours, there when the walls are built, for them to be tried on
     const door = createServer((s) => s.on("error", () => {}).destroy()).listen(0, "127.0.0.1"); await once(door, "listening");
     // a run that starts no command has no use for a port
-    writeFileSync(sb, walls({ root: this.root, home, reads: [...reads, this.kit], ports: h.code ? await freePorts(this.ports) : [] }));
+    writeFileSync(sb, walls({ root: this.root, home, reads: [...reads, this.kit, ...(j.asked ? [] : [join(this.dir, "was")])], ports: h.code ? await freePorts(this.ports) : [] }));
     this.box = new Box({ sb, root: this.root, program, env: envIn({ root: this.root, path: pathIn(process.env.PATH ?? "", home, bins) }) });
     const keys = process.env.EUDAIMONIA_HARNESS_KEYS || join(home, ".eudaimonia-harnesses.json");
     const leant = await this.box.ask("try", { paths: [home, keys, join(home, ".redmine.env"), join(home, ".ssh"), projects, join(projects, "DAEMONS", "docs", "private"), this.dir], port: (door.address() as AddressInfo).port }, 120);
@@ -116,8 +151,17 @@ export class Run {
       const m = await this.box.exec(["git", "merge", "--no-commit", "--no-ff", `origin/${c.into}`], c.dir);
       if (m.code !== 0 && !/conflict/i.test(m.out)) throw new Error(`${c.repo} could not be merged to begin with: ${m.out.trim().slice(-200)}`);
     }
-    for (const c of this.copies) this.checks.set(c.repo, new Checks({ repo: c.repo, ask: (argv, s) => this.box!.exec(argv, c.dir, s), base: c.base, branch: c.branch }));
-    if (!(await this.beat())) throw new Error(String(this.stop.signal.reason));
+    for (const c of this.copies) this.checks.set(c.repo, new Checks({ repo: c.repo, ask: (argv, s) => this.box!.exec(argv, c.dir, s), was: () => this.before(c), say: (l) => this.say(`${c.repo}: ${l}`) }));
+    if (!(await this.beat(true))) throw new Error(String(this.stop.signal.reason));
+  }
+
+  /** the branch the work goes into, as it was, in a new place in the box: what fails there failed before. Copied from in there,
+   *  since a program of its own could turn a folder we were writing in into a link out */
+  private async before(c: Copy): Promise<(argv: string[], s: number) => Promise<{ out: string; code?: number }>> {
+    const to = join(this.root, `was-${randomBytes(6).toString("hex")}`, c.repo);
+    for (const argv of [["mkdir", "-p", dirname(to)], ["cp", "-R", c.was, to]]) { const r = await this.box!.exec(argv, this.root, 300); if (r.code !== 0) throw new Error(`${argv[0]}: ${r.out.slice(-200)}`); }
+    if ((await this.box!.exec(["git", "rev-parse", "HEAD"], to)).out.trim() !== c.base) throw new Error("it is not what it was");
+    return (argv, s) => this.box!.exec(argv, to, s);
   }
 
   // ---- while it works ------------------------------------------------------------------------------------------------------
@@ -238,14 +282,14 @@ export class Run {
   private async deliver(end: End): Promise<string> {
     const { j } = this, h = j.harness, me = ["--lane", j.lane], sign = by(h, j.lane);
     if (end.how === "answer") {
-      if (!(await this.beat())) return `stopped before its answer: ${String(this.stop.signal.reason)}`;
+      if (!(await this.beat(true))) return `stopped before its answer: ${String(this.stop.signal.reason)}`;
       await this.ticket(["answer", j.ticket, ...me, ...(end.choice ? ["--choice", end.choice] : []), "--text", `${end.text}\n\n${sign}`.trim(), ...(end.sources.length ? ["--from", ...end.sources] : [])]);
       return end.choice ? `answered ${end.choice}` : "answered";
     }
     // a word on a ticket whose question it did not answer would be taken for its answer: it says nothing
     if (j.asked) return `no answer: ${end.how === "early" ? end.why : "it ended"}`;
     const why = end.how === "early" ? end.why : "";
-    if (this.lost || this.stop.signal.aborted) return `stopped: ${why || String(this.stop.signal.reason)}`;
+    if (!(await this.beat(true))) return `stopped: ${String(this.stop.signal.reason)}`;
     if (end.how !== "done") {
       this.made = [];
       const part = this.message("as far as it got", end.how === "ask" ? "It waits on an answer." : `It stopped early: ${why}.`), refused: string[] = [];
@@ -264,7 +308,7 @@ export class Run {
     for (const m of this.made) if (m.out || (m.copy.had && m.copy.from !== m.copy.base)) {
       urls.push(await this.pull(m, end)); commits.push(`${SHORT[m.copy.repo] ?? m.copy.repo}@${(m.out?.commit ?? m.copy.from).slice(0, 9)}`);
     }
-    if (!(await this.beat())) return `its pull request is open, and it was stopped before a review was asked: ${String(this.stop.signal.reason)}`;
+    if (!(await this.beat(true))) return `its pull request is open, and it was stopped before a review was asked: ${String(this.stop.signal.reason)}`;
     await this.ticket(["review", j.ticket, ...me, ...commits.flatMap((c) => ["--commit", c]), ...urls.filter(Boolean).flatMap((u) => ["--pr", u])]);
     return "its pull request is open, and in review";
   }
@@ -272,7 +316,7 @@ export class Run {
   private async pushed(): Promise<string[]> {
     const at: string[] = [];
     for (const m of [...this.made].sort((a, b) => Number(b.copy.repo === "pokefirered-daemons") - Number(a.copy.repo === "pokefirered-daemons"))) if (m.out) {
-      if (!(await this.beat())) throw new Halt("stopped", String(this.stop.signal.reason));
+      if (!(await this.beat(true))) throw new Halt("stopped", String(this.stop.signal.reason));
       if (this.dry) this.say(`would push ${m.out.commit.slice(0, 9)} to ${m.copy.repo} ${m.copy.branch}`); else await push(m.copy, m.out.commit);
       at.push(`${SHORT[m.copy.repo] ?? m.copy.repo}@${m.out.commit.slice(0, 9)}`);
     }
@@ -281,8 +325,9 @@ export class Run {
   private async pull(m: Made, end: End & { how: "done" }): Promise<string> {
     const { j } = this, repo = `${OWNER}/${m.copy.repo}`, gh = async (...a: string[]) => (await run("gh", a, { cwd: this.dir, timeout: 60_000 })).stdout.trim();
     if (this.dry) { this.say(`would open a pull request in ${repo}: ${j.ticket}: ${end.title}`); return ""; }
-    const open = JSON.parse(await gh("pr", "list", "--repo", repo, "--head", m.copy.branch, "--state", "open", "--json", "url") || "[]") as { url: string }[];
-    if (open[0]) return open[0].url;
+    const open = JSON.parse(await gh("pr", "list", "--repo", repo, "--head", m.copy.branch, "--state", "open", "--json", "url,isCrossRepository") || "[]") as { url: string; isCrossRepository?: boolean }[], ours = open.find((p) => p.isCrossRepository === false);
+    if (ours) return ours.url;   // one from somebody's own copy of the repository can have a branch of the same name
+    if (!(await this.beat(true))) throw new Halt("stopped", `${String(this.stop.signal.reason)}; its branch is at GitHub, without a pull request`);
     const words = `${end.summary}\n\n## Its tests, run in the box\n${m.said.map((s) => `- ${plain(s, 300)}`).join("\n")}\n\n${by(j.harness, j.lane)} Read it as you would a stranger's.`;
     return (await gh("pr", "create", "--repo", repo, "--head", m.copy.branch, "--base", m.copy.into, "--title", `${j.ticket}: ${end.title}`, "--body", words)).split("\n").at(-1) ?? "";
   }
@@ -294,20 +339,24 @@ export class Run {
     process.on("SIGTERM", term); process.on("SIGINT", term);
     this.stop.signal.addEventListener("abort", () => this.box?.close());   // a command it is in the middle of ends too
     const late = setTimeout(() => this.late.abort(`it had its ${HOURS} hours`), HOURS * 3_600_000), beats = setInterval(() => void this.beat(), BEAT);
+    const disk = setInterval(() => { if (room(this.dir) < ROOM.on) this.stop.abort("the disk is nearly full"); }, 5000);
     try {
       this.say(`${h.name} (${h.model}), for ${j.kind}: ${this.dir}`);
+      await this.leftovers();
       await this.ready();
       if (!j.asked && j.kind !== "conflict") await this.ticket(["claim", j.ticket, "--lane", j.lane, "--branch", this.branch, "--note", `Claimed on ${this.branch}. ${by(h, j.lane)}`]);
       began = true;
       came = await this.deliver(await this.work());
     } catch (e) { came = `${began ? "stopped" : "could not begin"}: ${e instanceof Halt || !began ? (e as Error).message : outOf(e)}`; }
     finally {
-      clearTimeout(late); clearInterval(beats); process.off("SIGTERM", term); process.off("SIGINT", term);
-      this.box?.close(); await sweep(this.root);
-      this.record({ came }); this.ledger.add({ ...row, came: oneLine(came, 200) });
-      if (!this.dry && !this.lost) try { await this.python("metronome.py", ["release", j.lane, ...(began ? [] : ["--not-started"])]); } catch (e) { this.say(`its lock was not let go: ${outOf(e)}`); }
-      // what was said is kept two weeks; the copies are not
-      for (const d of ["box", "kit", "clean"]) rmSync(join(this.dir, d), { recursive: true, force: true });
+      clearTimeout(late); clearInterval(beats); clearInterval(disk); process.off("SIGTERM", term); process.off("SIGINT", term);
+      this.box?.close();
+      // one that goes wrong keeps none of the others from being done, and the room comes back before anything is written
+      const each = async (what: string, does: () => unknown) => { try { await does(); } catch (e) { this.say(`${what}: ${outOf(e)}`); } };
+      await each("not all of it could be cleared away", () => this.clear(this.dir));
+      await each("what came of it was not written down", () => this.record({ came }));
+      await each("what came of it is not on its page", () => this.ledger.add({ ...row, came: oneLine(came, 200) }));
+      if (!this.dry && !this.lost) await each("its lock was not let go", () => this.python("metronome.py", ["release", j.lane, "--run", j.run, ...(began ? [] : ["--not-started"])]));
       this.say(came);
     }
     return came;
@@ -315,6 +364,7 @@ export class Run {
 }
 
 if (process.argv[1] && import.meta.filename === realpathSync(process.argv[1])) {
+  process.stdout.on("error", () => {});   // a log that can't be written to does not end a run
   const a = process.argv.slice(2), file = a[a.indexOf("--job") + 1];
   if (!a.includes("--job") || !file) { console.error("harness: --job FILE [--dry-run], as DAEMONS tools/harness.py writes it"); process.exit(64); }
   const came = await new Run(JSON.parse(readFileSync(file, "utf8")) as Job, { dry: a.includes("--dry-run") }).go();

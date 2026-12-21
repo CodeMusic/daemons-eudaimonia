@@ -28,7 +28,7 @@ test("a ticket, end to end: a change that breaks a test comes back, and one that
   assert.match(pr, /--head lane\/hub\/E-9 --base main --title E-9: add adds/); assert.match(pr, /its tests: 1 fails in the box, and did before this/);
   assert.deepEqual(did("tickets", "claim")[0].slice(2, 7), ["E-9", "--lane", "hub", "--branch", b]);
   assert.deepEqual(did("tickets", "review")[0].slice(1), ["review", "E-9", "--lane", "hub", "--commit", `eudaimonia@${git(bare, "rev-parse", b).slice(0, 9)}`, "--pr", `https://github.com/CodeMusic/${REPO}/pull/7`]);
-  assert.deepEqual(told().at(-1), ["metronome", "release", "hub"]);
+  assert.deepEqual(told().at(-1), ["metronome", "release", "hub", "--run", "r1"]);
   const run = readdirSync(at("data")).at(-1)!, kept = readdirSync(at("data", run));
   assert.ok(kept.includes("said.jsonl") && !kept.includes("box") && !kept.includes("clean"), kept.join());
   const rows = readFileSync(at("runs.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));

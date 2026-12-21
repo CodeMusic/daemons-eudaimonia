@@ -65,6 +65,8 @@ test("E-152: one is ready when its TEST has passed and it is free, or has some o
   assert.match(why({ ...PAID, most: 2 }, Infinity), /is spent/, "a file that can't be read is everything spent");
   assert.equal(readiness({ ...PAID, price: { in: 0, out: 0 } }, 0).runs, true, "a free model outside");
   assert.match(why({ ...PAID, price: null, most: 5 }), /prices are not known/);
+  assert.match(why({ ...LOCAL, kind: "openai" }), /prices are not known: type them on its page, 0 if it is free/, "an address at home may pass it on to one that costs");
+  assert.equal(readiness({ ...LOCAL, kind: "openai", price: { in: 0, out: 0 } }, 0).runs, true);
   assert.match(why(LOCAL, 0.02), /it cost \$0\.02 today/, "one at home that turned out to cost money stops");
   assert.deepEqual(["http://localhost:1", "http://studio:1234/v1", "http://100.80.1.2/v1", "https://x.ts.net", "https://example.com", "https://10.example.com", "nope"].map(atHome), [true, true, true, true, false, false, false]);
   assert.deepEqual([LOCAL, PAID, { ...LOCAL, model: "gpt-oss:120b-cloud" }].map(goesOut), [false, true, true]);
@@ -160,7 +162,7 @@ test("over HTTP: a key is taken and never given back, moves with nothing, and go
     const signin = await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) });
     const cookie = signin.headers.get("set-cookie")!.split(";")[0], all: string[] = [];
     const post = async (path: string, b: object, h: Record<string, string> = { cookie }) => { const r = await fetch(base + path, { method: "POST", headers: { "content-type": "application/json", origin: base, ...h }, body: JSON.stringify(b) }), t = await r.text(); all.push(t); return { status: r.status, ...JSON.parse(t) as any }; };
-    const add = { do: "provider-add", name: "House", url: `${there.url}/v1`, model: "a", kind: "openai", key: KEY }, one = (r: any) => r.org.providers[0];
+    const add = { do: "provider-add", name: "House", url: `${there.url}/v1`, model: "a", kind: "openai", key: KEY, price: { in: 0, out: 0 } }, one = (r: any) => r.org.providers[0];
     assert.equal((await post("/api/company", { ...add, key: "two words" })).status, 400);
     assert.equal(fields.providers().length, 0, "a key that can't be one stops it all");
     assert.equal(one(await post("/api/company", add)).keyed, true);

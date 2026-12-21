@@ -4,9 +4,10 @@
 //   IN   the newest from GitHub, into a clean bare copy that borrows this Mac's objects; from that, into the walls, only what
 //        the branches worked on can reach. So what was thrown away here, or never pushed, is not in there to be found.
 //   OUT  a bundle, which is only data. Of what it holds the run takes the files and nothing else: it looks at every one that
-//        changed, and writes the commit itself, so no hook, setting, name or date made in there comes out.
+//        changed, and writes the commit itself, so no hook, setting, name or date made in there comes out. It is opened first in
+//        a copy that has only what the run was given, so it can't name a thing of this Mac's that GitHub never had.
 import { execFile, spawn } from "node:child_process";
-import { closeSync, constants, copyFileSync, cpSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, copyFileSync, cpSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
@@ -47,12 +48,14 @@ const git = async (args: string[], cwd: string, env: NodeJS.ProcessEnv = QUIET) 
 const net = (args: string[], cwd: string) => git(["-c", "core.hooksPath=/dev/null", ...args], cwd, { ...process.env, GIT_TERMINAL_PROMPT: "0" });
 
 export type Copy = { repo: string; url: string; clean: string; dir: string; branch: string;
+  /** out here: git's own of what it was given, and no more; and the branch it goes into as it was, for its tests to be set against */
+  held: string; was: string;
   /** the branch it goes into, and its newest commit; where the work begins; and whether the branch was on GitHub already */
   into: string; base: string; from: string; had: boolean };
 export type Places = { projects: string; run: string; root: string; kit: string; remote?: string };
 
 /** one repository, copied in: on its own branch, on a pull request's head, or on the newest of its main one */
-export async function copyIn(repo: string, o: Places & { branch: string; pr?: number; deep?: number }): Promise<Copy> {
+export async function copyIn(repo: string, o: Places & { branch: string; pr?: number; deep?: number; was?: boolean }): Promise<Copy> {
   if (!KNOWN.includes(repo)) throw new Error(`${repo} is not one of the house's`);
   const src = join(o.projects, repo), clean = join(o.run, "clean", `${repo}.git`), dir = join(o.root, repo), url = `${(o.remote ?? `https://github.com/${OWNER}`).replace(/\/+$/, "")}/${repo}.git`;
   mkdirSync(clean, { recursive: true });
@@ -66,8 +69,20 @@ export async function copyIn(repo: string, o: Places & { branch: string; pr?: nu
   if (!had && !o.pr) await git(["update-ref", "refs/heads/start", base], clean);
   const from = await git(["rev-parse", "refs/heads/start"], clean);
 
-  // into the walls: only what those two branches reach
-  const light = LIGHT[repo], spec = light && ["/*", ...light.leave.map((l) => `!${l}`)].join("\n") + "\n";
+  const lay = (to: string, start: string, branch: string) => layOut(repo, { to, start, branch, into, clean, src, run: o.run, kit: o.kit, deep: o.deep });
+  await lay(dir, "refs/heads/start", o.branch);
+  // both of these are taken now, before anything in there runs
+  const held = join(o.run, "held", repo), was = join(o.run, "was", repo);
+  await alike(join(dir, ".git"), join(held, ".git"));
+  if (o.was) await (from === base ? alike(dir, was) : lay(was, `refs/heads/${into}`, "was"));
+  return { repo, url, clean, dir, branch: o.branch, held, was: o.was ? was : "", into, base, from, had };
+}
+/** the same again, sharing what the disk holds of it until one is changed */
+async function alike(from: string, to: string) { mkdirSync(dirname(to), { recursive: true }); await run("/bin/cp", ["-Rc", from, to], { timeout: 300_000 }); }
+
+/** a copy for the walls: only what the main branch and where it starts can reach */
+async function layOut(repo: string, o: { to: string; start: string; branch: string; into: string; clean: string; src: string; run: string; kit: string; deep?: number }) {
+  const { to: dir, clean, src, into } = o, light = LIGHT[repo], spec = light && ["/*", ...light.leave.map((l) => `!${l}`)].join("\n") + "\n";
   mkdirSync(dir, { recursive: true });
   await git(["init", "--quiet", "."], dir);
   await git(["remote", "add", "origin", `file://${clean}`], dir);
@@ -82,7 +97,7 @@ export async function copyIn(repo: string, o: Places & { branch: string; pr?: nu
       await git(["config", "core.sparseCheckout", "true"], dir);
     }
   }
-  await git(["fetch", "--quiet", "--no-tags", ...some, "origin", `refs/heads/${into}:refs/remotes/origin/${into}`, "refs/heads/start:refs/heads/start"], dir);
+  await git(["fetch", "--quiet", "--no-tags", ...some, "origin", `refs/heads/${into}:refs/remotes/origin/${into}`, `${o.start}:refs/heads/start`], dir);
   await git(["checkout", "--quiet", "-B", o.branch, "refs/heads/start"], dir);
   await git(["branch", "--quiet", "-D", "start"], dir);
   await git(["config", "remote.origin.url", "/nowhere"], dir);   // it can ask for nothing more
@@ -90,16 +105,19 @@ export async function copyIn(repo: string, o: Places & { branch: string; pr?: nu
   for (const b of BORROWS[repo] ?? []) {
     const its = join(o.kit, repo, b);
     if (!existsSync(join(src, b)) || !existsSync(join(dir, dirname(b)))) continue;
-    mkdirSync(dirname(its), { recursive: true });
-    cpSync(join(src, b), its, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+    if (!existsSync(its)) { mkdirSync(dirname(its), { recursive: true }); cpSync(join(src, b), its, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE }); }
     symlinkSync(its, join(dir, b));
     writeFileSync(join(dir, ".git", "info", "exclude"), `/${b}\n`, { flag: "a" });
   }
-  return { repo, url, clean, dir, branch: o.branch, into, base, from, had };
 }
 
 /** what may not be changed by a run at all: what runs by itself at GitHub or in a session, and what is private */
-const NEVER = /^(\.github|\.claude|\.git)(\/|$)|(^|\/)\.gitmodules$|(^|\/)docs\/private(\/|$)/i;
+const NEVER = /^\.github(\/|$)|(^|\/)(\.claude|\.git|docs\/private)(\/|$)|(^|\/)(\.gitmodules|\.mcp\.json)$/i;
+/** a link that stays in: up only from where it is, since past a name it may go up from wherever that one leads */
+function staysIn(path: string, to: string): boolean {
+  const parts = to.split("/").filter((p) => p && p !== "."), named = parts.findIndex((p) => p !== "..");
+  return !to.startsWith("/") && (named < 0 || !parts.includes("..", named)) && join(dirname(path), to).split("/")[0] !== "..";
+}
 export const KEYLIKE = /\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16})\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 const FILES_MOST = 200, FILE_MOST = 2 << 20;
 export type Out = { commit: string; files: { path: string; how: string }[] };
@@ -111,7 +129,12 @@ export async function takeOut(c: Copy, o: { file: string; run: string; message: 
   // the bundle is copied by its own handle, so a link put there in the meantime is refused, not followed
   const fd = openSync(o.file, constants.O_RDONLY | constants.O_NOFOLLOW), mine = join(o.run, `${c.repo}.bundle`);
   try { const s = fstatSync(fd); if (!s.isFile() || s.size > 200 << 20) throw new Error("what came out is not what was asked for"); writeFileSync(mine, readFileSync(fd)); } finally { closeSync(fd); }
-  await git(["-c", "transfer.fsckObjects=true", "fetch", "--quiet", "--no-tags", mine, `+refs/heads/${c.branch}:refs/heads/made`], c.clean);
+  const open = (cwd: string) => git(["-c", "transfer.fsckObjects=true", "fetch", "--quiet", "--no-tags", mine, `+refs/heads/${c.branch}:refs/heads/made`], cwd, { ...QUIET, GIT_NO_LAZY_FETCH: "1" });
+  // the clean copy borrows all this Mac has, and would find there what a bundle only names. This one has nothing to lend
+  let whole = false;
+  try { await open(c.held); whole = !/^\?/m.test(await git(["rev-list", "--objects", "--missing=print", "refs/heads/made", "--not", c.from, c.base], c.held, { ...QUIET, GIT_NO_LAZY_FETCH: "1" })); } catch { /* said below */ }
+  if (!whole) throw new Error("what came out is not whole: it names something it was not given");
+  await open(c.clean);
   const tree = await git(["rev-parse", "refs/heads/made^{tree}"], c.clean);
   if (tree === await git(["rev-parse", `${c.from}^{tree}`], c.clean) && !o.also) return null;
   // against what it is to go into when it merged that, else against where it began
@@ -124,7 +147,7 @@ export async function takeOut(c: Copy, o: { file: string; run: string; message: 
       const size = Number(await git(["cat-file", "-s", sha], c.clean));
       if (size > FILE_MOST) throw new Error(`${path} is ${Math.round(size / 1e6)} MB`);
       const words = await git(["cat-file", "blob", sha], c.clean);
-      if (mode === "120000" && (words.startsWith("/") || join(dirname(path), words).startsWith(".."))) throw new Error(`${path} is a link that leads out of the repository`);
+      if (mode === "120000" && !staysIn(path, words)) throw new Error(`${path} is a link that leads out of the repository`);
       if (KEYLIKE.test(words) || (o.never ?? []).some((k) => k.length > 7 && words.includes(k))) throw new Error(`${path} has something in it that looks like a key`);
     }
     files.push({ path, how: { A: "added", D: "removed" }[how] ?? "changed" });
@@ -168,16 +191,34 @@ export class Box {
   exec(argv: string[], cwd: string, seconds = 300, most = 200_000) { return this.ask("exec", { argv, cwd, most }, seconds); }
   close() { this.child.stdin.end(); this.child.kill("SIGKILL"); }
 }
-/** whatever of its own is still going when the run ends: found by the folder it is in, stopped one by one */
-export async function sweep(root: string): Promise<number> {
-  let out = "";
-  try { out = (await run("/usr/sbin/lsof", ["-a", "-u", String(process.getuid!()), "-d", "cwd", "-Fpn"], { maxBuffer: 1 << 26, timeout: 30_000 })).stdout; } catch (e) { out = String((e as { stdout?: string }).stdout ?? ""); }
-  let pid = 0, n = 0;
-  for (const l of out.split("\n")) {
-    if (l[0] === "p") pid = Number(l.slice(1));
-    else if (l[0] === "n" && pid > 1 && pid !== process.pid && (l.slice(1) + "/").startsWith(root + "/")) { try { process.kill(pid, "SIGKILL"); n++; } catch { /* it ended */ } pid = 0; }
-  }
-  return n;
+// The system itself is asked, of each of this account's processes: is it inside walls that let it write in `root` and not beside
+// it? Only this run's are. No name, folder or parent is asked for, since a process can change all three.
+const MINE = `import ctypes, os, signal, sys, time
+root, beside = (p.encode() for p in sys.argv[1:3])
+lib = ctypes.CDLL(None)
+can = lib.sandbox_check
+can.restype, can.argtypes = ctypes.c_int, [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+may = lambda pid, path: can(pid, b"file-write-data", 1, ctypes.c_char_p(path)) == 0
+buf, n = (ctypes.c_int * 99999)(), 0
+for turn in range(200):
+    got = lib.proc_listpids(4, os.getuid(), buf, ctypes.sizeof(buf)) // 4
+    ours = [p for p in buf[:got] if p > 1 and p != os.getpid() and can(p, None, 0) == 1 and may(p, root) and not may(p, beside)]
+    if not ours: break
+    for p in ours:
+        try: os.kill(p, signal.SIGKILL); n += 1
+        except ProcessLookupError: pass
+    time.sleep(0.02)
+print(n)
+sys.exit(1 if ours else 0)`;
+/** whatever of its own is still going when the run ends, stopped one by one until there is none. Says how many; throws when it
+ *  can't be sure. `root` has to be there still */
+export async function sweep(root: string, python = "python3"): Promise<number> {
+  return existsSync(root) ? Number((await run(python, ["-I", "-c", MINE, realpathSync(root), realpathSync(dirname(root))], { timeout: 60_000 })).stdout) : 0;
+}
+/** a run's own folder, gone, whatever was done to it in there */
+export async function gone(path: string) {
+  const off = () => rmSync(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  try { off(); } catch { await run("/usr/bin/chflags", ["-R", "nouchg", path]).catch(() => {}); await run("/bin/chmod", ["-R", "u+rwX", path]).catch(() => {}); off(); }
 }
 /** the program that runs in there, where it can be read and never changed */
 export function boxProgram(kit: string, from: string): string { mkdirSync(kit, { recursive: true }); const to = join(kit, "harness_box.ts"); copyFileSync(from, to); return to; }

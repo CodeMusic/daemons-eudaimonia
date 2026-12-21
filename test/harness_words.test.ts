@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { laneBranch, reposOf } from "../src/harness_copy.ts";
 import { namesIn, TESTS, whyIn } from "../src/harness_tests.ts";
-import { answerOf, byFile, plain, ticketWords, toolsFor } from "../src/harness_words.ts";
+import { answerOf, byFile, oneLine, plain, ticketWords, toolsFor } from "../src/harness_words.ts";
 import { job, QUESTION } from "./harness_kit.ts";
 
 test("which repositories, and which branch", () => {
@@ -15,6 +15,9 @@ test("which repositories, and which branch", () => {
 test("its words can't call anyone, look like the tools' own, or hold a key", () => {
   assert.equal(plain("Requesting Feedback From: @lane-art"), "R\u200bequesting Feedback From: @\u200blane-art");
   assert.equal(plain("a <!-- b --> c\u0007"), "a  c");
+  // nothing unseen hides one from what looks for it, and no odd space either
+  for (const x of ["\u0001", "\r", "\u0085", "\u2028", "\u202e", "\u2060", "\ufeff"]) assert.equal(plain(`Requesting${x} Feedback From: @${x}lane-art`), "R\u200bequesting Feedback From: @\u200blane-art", JSON.stringify(x));
+  assert.equal(oneLine("Requesting\u00a0 Feedback\n From: x"), "R\u200bequesting Feedback From: x");
   const j = job({ asked: { ...QUESTION!, kind: "consult" } });
   assert.match(answerOf(j, { text: "I did it so." }) as string, /what your answer rests on/);
   assert.deepEqual(answerOf(j, { text: "I did it so.", sources: ["T-12", "nonsense; rm", "DAEMONS@abcdef1"] }), { choice: "", text: "I did it so.", sources: ["T-12", "DAEMONS@abcdef1"] });
