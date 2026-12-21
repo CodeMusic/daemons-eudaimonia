@@ -12,7 +12,7 @@ From the left:
 - beside that, for an admin, **the farmhouse**: THE COMPANY. It opens a short menu, and each line of it opens THE COMPANY
   at that part: BANDS AND FIELDS, WORKING HOURS, REPORTING.
 
-In the middle, a page may say its name or its facts. At the right: NOTICES (the bell), [THE DIALS](Words), SETTINGS, your own
+In the middle, a page may say its name or its facts. At the right: NOTICES (the bell), [THE DIALS](THE-DIALS), SETTINGS, your own
 menu, and the hexagon of [THE d-SUITE](THE-d-SUITE). On a phone THE DIALS and SETTINGS move into your menu.
 
 **The ? and the egg** are at the bottom right of every page. The **?** opens [HELP](HELP); the egg is [an egg](The-easter-egg).

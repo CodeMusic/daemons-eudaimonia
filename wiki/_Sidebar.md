@@ -1,12 +1,13 @@
 **[daemons-eudaimonia](Home)**
 
-- [HELP](HELP) -- search everything
+- [HELP](HELP) -- each page's own help, THE GLOSSARY, and a search of everything
 - [Words](Words)
 
 - [THE TOP BAR](THE-TOP-BAR)
 - [THE ALMANAC](THE-ALMANAC)
 - [THE DASHBOARD](The-dashboard)
 - [THE d-SUITE](THE-d-SUITE)
+- [THE DIALS](THE-DIALS)
 - [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE)
 - [DOCS](DOCS)
 - [SHEETS](SHEETS)

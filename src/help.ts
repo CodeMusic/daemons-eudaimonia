@@ -16,6 +16,7 @@ export type Entry = {
   title: string;
   /** the page it is a section of (the word's own source, for a word) */ page: string;
   /** Markdown, as md.js draws it; links to other wiki pages already turned into /help#<id> */ text: string;
+  /** a word's kind, for THE GLOSSARY (E-141): the heading it stands under */ kind?: string;
   /** where on the site it is, when it is somewhere */ open?: string;
   /** where it is kept */ source: string;
 };
@@ -27,7 +28,7 @@ const FRM_URL = "https://github.com/CodeMusic/DAEMONS/blob/main/FRM/";
 export const OPEN: Record<string, string> = {
   "Home": "/home", "The-dashboard": "/dashboard", "PLAY": "/play", "SHOWCASES": "/frm/", "CEREMONIES": "/ceremonies",
   "HR-and-the-Fields": "/dashboard#hr", "SOCIAL": "/dashboard#social", "Initiatives-and-ENHANCE": "/dashboard#praxis",
-  "THE-TOP-BAR": "/home", "ON-DUTY": "/dashboard", "READY-TO-MERGE": "/ready", "Accounts-and-sign-in": "/", "The-easter-egg": "/dashboard#egg", "HELP": "/help",
+  "THE-TOP-BAR": "/home", "THE-DIALS": "/dials", "THE-ALMANAC": "/almanac", "RESONANCE": "/dashboard#resonance", "ON-DUTY": "/dashboard", "READY-TO-MERGE": "/ready", "Accounts-and-sign-in": "/", "The-easter-egg": "/dashboard#egg", "HELP": "/help",
   "THE-d-SUITE": "/home", "MANIFOLD-WORKSPACE": "/workspace/", "DOCS": "/workspace/#docs", "SHEETS": "/workspace/#sheets", "DECKS": "/workspace/#decks", "DRIVE": "/workspace/#drive", "CALENDAR": "/workspace/#calendar", "THE-COMMONS": "/workspace/#commons",
 };
 
@@ -79,27 +80,30 @@ export function sections(md: string): { title: string; intro: string; parts: { h
   return { title, intro: intro.text.join("\n").trim(), parts: rest.map((p) => ({ heading: p.heading, text: p.text.join("\n").trim() })) };
 }
 
+/** what stands in a word's brackets, without the notes to ourselves there: "DRAFT; ticket" is "ticket", and a file's link is nothing */
+const plainWord = (s: string) => s.split(/;\s*/).filter((x) => x && !/^DRAFT\b/.test(x) && !/^\[?`/.test(x)).join("; ").replace(/\*/g, "").trim() || undefined;
+
 /** the words a list or a table gives, each with what it means: "- **Lane** (seat): one daemon's ..." and "| **Lane** | A seat |" */
 export function words(md: string): { word: string; plain?: string; means: string }[] {
   const out: { word: string; plain?: string; means: string }[] = [];
   const lines = plain(md).split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const b = /^\s*-\s+\*\*([^*]+)\*\*\s*(?:\(([^)]*)\))?\s*:?\s*(.*)$/.exec(lines[i]);
+    const b = /^\s*-\s+\*\*([^*]+)\*\*\s*(?:\(((?:[^()]|\([^()]*\))*)\))?\s*:?\s*(.*)$/.exec(lines[i]);
     if (b) {
       let means = b[3];
       while (i + 1 < lines.length && /^\s{2,}\S/.test(lines[i + 1])) means += " " + lines[++i].trim();
-      out.push({ word: b[1].trim(), plain: b[2]?.trim(), means: means.trim() });
+      out.push({ word: b[1].trim(), plain: b[2] === undefined ? undefined : plainWord(b[2]), means: means.trim() });
       continue;
     }
     const t = /^\s*\|\s*(\*\*[^|]+)\|\s*(.+?)\s*\|\s*$/.exec(lines[i]);
-    if (t) for (const w of t[1].matchAll(/\*\*([^*]+)\*\*/g)) out.push({ word: w[1].trim(), means: t[2].trim() });
+    if (t) for (const w of t[1].matchAll(/\*\*([^*]+)\*\*/g)) out.push({ word: w[1].trim(), means: t[2].split(/\s*\|\s*/).join(": ").trim() });
   }
   return out.filter((w) => w.means && !(w.word === "Word" && w.means === "Means"));
 }
 
-/** wiki links [WORDS](Page) and [WORDS](Page#part) become /help#<the page's id>; anything else stays as it is */
+/** wiki links [WORDS](Page) and [WORDS](Page#part) become /help#<the page's id> (Words, THE GLOSSARY); anything else stays as it is */
 function relink(text: string, pages: Set<string>) {
-  return text.replace(/\]\(([A-Za-z0-9_-]+)(?:#[^)]*)?\)/g, (all, p) => (pages.has(p) ? `](/help#${slug(p)})` : all));
+  return text.replace(/\]\(([A-Za-z0-9_-]+)(?:#[^)]*)?\)/g, (all, p) => (p === "Words" ? "](/glossary)" : pages.has(p) ? `](/help#${slug(p)})` : all));
 }
 
 export class Help {
@@ -130,18 +134,21 @@ export class Help {
       while (ids.has(id)) id = `${want}-${n++}`;
       ids.add(id); out.push({ id, ...e });
     };
-    const word = (w: { word: string; plain?: string; means: string }, page: string, source: string) => {
+    const word = (w: { word: string; plain?: string; means: string }, page: string, source: string, kind: string) => {
       const k = w.word.toLowerCase();
       if (seen.has(k)) return;
       seen.add(k);
-      add({ group: "WORDS", title: w.word, page, source, text: w.plain ? `*${w.plain}.* ${w.means}` : w.means }, `word-${slug(w.word)}`);
+      add({ group: "WORDS", title: w.word, page, source, kind, text: relink(w.plain ? `*${w.plain}.* ${w.means}` : w.means, pages) }, `word-${slug(w.word)}`);
     };
     const wiki = files.filter((f) => f.startsWith(this.o.wiki + "/") || f.startsWith(this.o.wiki + "\\"));
     const pages = new Set(wiki.map((f) => basename(f, ".md")));
     // the site, page by page (Words.md is the house words, read as words below)
     for (const f of wiki) {
       const name = basename(f, ".md"), s = sections(readFileSync(f, "utf8")), source = WIKI_URL + name, open = OPEN[name];
-      if (name === "Words") { for (const w of words(readFileSync(f, "utf8"))) word(w, "WORDS", source); continue; }
+      if (name === "Words") {
+        for (const p of [{ heading: "The site", text: s.intro }, ...s.parts]) for (const w of words(p.text)) word(w, "WORDS", source, heading(p.heading));
+        continue;
+      }
       const title = s.title || name.replace(/-/g, " ");
       add({ group: "SITE", title, page: title, text: relink(plain(s.intro), pages), source, ...(open ? { open } : {}) }, slug(name));
       for (const p of s.parts) {
@@ -153,7 +160,7 @@ export class Help {
     const frm = files.filter((f) => !wiki.includes(f));
     for (const f of frm) {
       const s = sections(readFileSync(f, "utf8")), file = basename(f);
-      for (const p of s.parts) if (/^(The company's )?Words\b/i.test(p.heading)) for (const w of words(p.text)) word(w, file === "COMPANY.md" ? "THE COMPANY" : "THE FRM", FRM_URL + file);
+      for (const p of s.parts) if (/^(The company's )?Words\b/i.test(p.heading)) for (const w of words(p.text)) word(w, file === "COMPANY.md" ? "THE COMPANY" : "THE FRM", FRM_URL + file, "The company");
     }
     for (const f of frm) {
       const s = sections(readFileSync(f, "utf8")), file = basename(f), page = file === "COMPANY.md" ? "THE COMPANY" : "THE FRM";

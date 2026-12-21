@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- HELP (the user, 2026-12-13): one search over every page of the wiki, the house words and how the company works.
-     help.js fills it from /api/help (src/help.ts), which reads them where they are kept. For anyone. Every word DRAFT. -->
+<!-- HELP. E-140: the help of the page the ? was pressed on (/help?page=dashboard), drawn by help_page.js. And (the user,
+     2026-12-13) one search over every page of the wiki, the house words and how the company works (/help?all, ?q=, or
+     #an-entry), by help.js. Both from /api/help (src/help.ts), read where it is kept. For anyone. Every word DRAFT. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,15 +9,19 @@
 <title>HELP · EUDAIMONIA</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/bar.css">
+<link rel="stylesheet" href="/help.css">
 <script type="module" src="/help.js"></script>
 <script type="module" src="/spot.js"></script>
 </head>
 <body class="help">
 <header class="top" id="topbar" data-here="HELP"></header>
-<main class="help-main">
+<main id="help-page" class="hp" hidden></main>
+<main id="help-all" class="help-main" hidden>
+  <p class="hp-top"><a id="help-home" class="hp-back" href="/help">← HELP</a><a class="chip" href="/glossary">THE GLOSSARY</a></p>
+  <h1>EVERYTHING IN HELP</h1>
   <form id="help-form" role="search" class="help-search" autocomplete="off">
     <label class="visually-hidden" for="help-q">Search HELP</label>
-    <input id="help-q" name="q" type="search" placeholder="Search: a word, a page, a question" autofocus spellcheck="false">
+    <input id="help-q" name="q" type="search" placeholder="Search: a word, a page, a question" spellcheck="false">
     <div id="help-groups" class="chip-row" role="group" aria-label="Look in"></div>
   </form>
   <p id="help-count" class="dim small" aria-live="polite"></p>
