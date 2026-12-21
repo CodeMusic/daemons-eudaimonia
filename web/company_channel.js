@@ -4,6 +4,7 @@ import { el, plural } from "./ui.js";
 import { sure, tell } from "./ask.js";
 import { pickDaemon } from "./company_pick.js";
 import { dayBoxes, numberBox } from "./company_hours.js";
+import { allHarnesses } from "./company_harnesses.js";
 
 export const who = (l) => l.nickname || l.title || l.daemonName || l.lane;
 export const face = (l, size) => (l.daemon != null ? el("img", { class: "cs-face", src: `/sprite/${l.daemon}.png`, width: size, height: size, alt: "" }) : el("span", { class: "cs-mark", "aria-hidden": "true" }, "\u25CB"));
@@ -61,8 +62,9 @@ export function lanePage(c, { band, field, lane: l, open, moved }) {
   const nickname = text(l.nickname, 24, "None"), duty = text(l.duty, 60, "e.g. Sprite artist"), about = el("textarea", { rows: 2, maxlength: 400 }, l.about ?? "");
   const link = el("input", { type: "url", maxlength: 200, placeholder: "https://claude.ai/code/...", value: l.link ?? "" });
   const home = el("select", {}, org.bands.flatMap((b) => b.fields.map((f) => el("option", { value: f.id, selected: f.id === field.id }, `${b.name} > ${f.name}`))));
-  const works = el("select", { onchange: () => say() }, org.workers.map((w) => el("option", { value: w.id, selected: w.id === worker(c, l).id }, w.runs ? w.name : `${w.name} (not woken yet)`)));
-  const note = el("p", { class: "cs-dim" }), say = () => { note.textContent = org.workers.find((w) => w.id === works.value)?.runs ? "" : "Nothing wakes this channel while that works it."; };
+  const works = el("select", { onchange: () => say() }), offer = (id) => works.replaceChildren(...c.v.org.workers.map((w) => el("option", { value: w.id, selected: w.id === id }, `${w.icon} ${w.name}${w.runs ? "" : " (not woken yet)"}`)));
+  offer(worker(c, l).id);
+  const note = el("p", { class: "cs-dim" }), say = () => { note.textContent = c.v.org.workers.find((w) => w.id === works.value)?.runs ? "" : "Nothing wakes this channel while that works it."; };
   say();
   const reports = reportsTo(band, field, l), limit = monitor(c, l);
   // its own days and hours, or the company's; FERMATA lifts either
@@ -82,9 +84,10 @@ export function lanePage(c, { band, field, lane: l, open, moved }) {
       l.account && el("button", { onclick: () => assign(c, l) }, l.daemon != null ? "CHANGE THE DAEMON" : "CHOOSE A DAEMON")),
     l.role === "resolution-conductor" && el("p", { class: "cs-dim" }, `${who(l)} conducts ${field.name}. The role is the daemon's: put another here and ${field.name} has no Conductor until one is chosen.`),
     c.form(keep, el("div", { class: "cs-two" },
-      el("div", {}, el("label", {}, "Its nickname", nickname), l.temp && el("p", { class: "cs-dim" }, "It is only standing in, so it has no nickname."), el("label", {}, "Its role", duty), el("label", {}, "Where it likes to focus", about), el("label", {}, "Its Field", home), reports.node,
+      el("div", {}, el("label", {}, "Its nickname", nickname), l.temp && el("p", { class: "cs-dim" }, l.nickname ? "It is only standing in, so its nickname stays as it is." : "It is only standing in, so it has no nickname."), el("label", {}, "Its role", duty), el("label", {}, "Where it likes to focus", about), el("label", {}, "Its Field", home), reports.node,
         el("label", {}, "A Claude session it should use", link), el("p", { class: "cs-dim" }, link.value ? "While it is open, no second session is woken beside it. Empty this to take the link away." : "Paste the link of a session already going, and no second one is woken beside it.")),
-      el("div", {}, el("label", {}, "Worked by", works), note,
+      el("div", {}, el("div", { class: "cs-with" }, el("label", {}, "Worked by", works),
+          el("button", { type: "button", class: "cs-sign", title: "All harnesses", "aria-label": "All harnesses", onclick: async () => { const had = works.value; await allHarnesses(c); offer(c.v.org.workers.some((w) => w.id === had) ? had : worker(c, l).id); say(); } }, "\u2699\uFE0F")), note,
         el("label", { class: "cs-tick" }, theirs, "The company's days and hours"), day.node,
         el("label", { class: "cs-tick" }, fermata, el("span", {}, el("b", {}, "FERMATA"), ": this channel works until its tickets are done")), limit.node)),
       el("button", { type: "button", class: "bad", onclick: async () => { if (await remove(c, field, l, open)) { moved(); void c.go({ tab: "bands", band: band.id, field: field.id }); } } }, "REMOVE THIS CHANNEL"))];

@@ -178,7 +178,8 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, type Fields, fieldsNow, type LaneNote, lines, type Reporting, retiredNow } from "./company.ts";   // E-59, E-95
+import { company, type Fields, fieldsNow, type LaneNote, lines, type Reporting, providerUrl, retiredNow } from "./company.ts";   // E-59, E-95
+import { endpoints, type HarnessKeys, keyOf, kindOf, KINDS, tryHarness } from "./harnesses.ts";   // E-150
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import type { Notices } from "./notices.ts";   // E-63
@@ -270,6 +271,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-26: the machines' latest samples, and the key another machine reports with (machines.ts) */
                         machines?: Machines | null; machinesKey?: string | null;
                         fields?: Fields;   // E-59
+                        harnessKeys?: HarnessKeys | null; harnessFetch?: typeof fetch;   // E-150: the keys, apart from all else
                         addresses?: MemberAddresses | null;   // d-Suite stage 5: the members' addresses (addresses.ts)
                         /** E-88: the company's working hours, and FERMATA */
                         hours?: WorkingHours | null; farm?: Farm | null; characters?: Characters | null; draws?: Draws | null;
@@ -465,7 +467,8 @@ export function makeServer(o: Options): Server {
     return { company: "MANIFOLD", nicknames: o.fields!.nicknames(), bands: o.fields!.bands().map((b) => ({ ...b, navigators: seats(b.navigators, { band: b.id }), fields: fields.filter((f) => f.band === b.id).map((f) => ({
       id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, conductors: seats(f.conductors, { field: f.id }), lanes: [...f.lanes.map(lane),
         ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, nickname: null, temp: false, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, ...own(n), session: n.session || null, presence: null }; })] })) })),
-      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), providers: o.fields!.providers() };
+      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS,
+      providers: o.fields!.providers().map((p) => ({ ...p, keyed: o.harnessKeys?.has(p.id, p.url) ?? false, asks: endpoints(p.kind, p.url) })) };   // E-150: that a key is kept, and never the key
   };
   // E-123: each lane's daemon by name, for whatever says who leads or reports
   /** T-880: the goals, each with its progress and the daemons of the channels at work on it */
@@ -1933,6 +1936,13 @@ export function makeServer(o: Options): Server {
       log(`${addr} ${me.name} set the working hours: ${hours.fermata ? "FERMATA" : `${hours.start} to ${hours.end}, ${hours.days.filter(Boolean).length} days`}; caps ${hours.usageCap}% and ${hours.creditCap}% of credits; ${hours.wakes} wakes a day`);
       return json(res, { hours });
     }
+    if (path === "/api/company/harness" && method === "POST" && o.fields) {   // E-150: TEST, of what is typed or of what is kept
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const had = o.fields.providers().find((p) => p.id === body.provider), url = providerUrl(body.url ?? had?.url);
+      if (!url) throw new Refused("Its address begins https:// (http:// only at home), with no key in it.");
+      const key = keyOf(body.key) || (had ? o.harnessKeys?.get(had.id, url) ?? "" : "");
+      return json(res, await tryHarness({ kind: kindOf(body.kind ?? had?.kind), url, model: String(body.model ?? had?.model ?? "").trim().slice(0, 100), key }, o.harnessFetch));
+    }
     if (path === "/api/company" && method === "POST" && o.fields && typeof body.do === "string") {   // THE ORG: bands, Fields and lanes
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       // a Field's Resolution Conductor keeps its Field: its role is given away before it moves
@@ -1957,7 +1967,14 @@ export function makeServer(o: Options): Server {
         const at = body.do === "band-edit" || body.do === "band-remove" ? { band: String(body.band) } : { field: String(body.field) }, many = Number("band" in at ? body.navigators : body.conductors);
         const held = o.companyLog?.holders(at).length ?? 0;
         if (/^(band|field)-edit$/.test(body.do) && many < held) throw new Refused(`${held} of its places are filled. Empty one first.`, 409);
+        const typed = /^provider-(add|edit)$/.test(body.do) ? keyOf(body.key) : "";   // E-150: a key that can't be one is said before anything changes
+        if (typed && !o.harnessKeys) throw new Refused("This site keeps no keys.", 503);
         org.act(body);
+        if (/^provider-/.test(body.do) && o.harnessKeys) {
+          const p = org.providers().find((x) => (body.do === "provider-add" ? x.name.toLowerCase() === String(body.name).trim().toLowerCase() : x.id === body.provider));
+          if (typed && p) o.harnessKeys.set(p.id, p.url, typed);
+          else if (body.do === "provider-remove" || body.key === null || (p && !o.harnessKeys.has(p.id, p.url))) o.harnessKeys.set(p?.id ?? String(body.provider), p?.url ?? "", "");
+        }
         if (/^(band|field)-remove$/.test(body.do)) o.companyLog?.emptyPlaces(actorOf(me), at);
       }
       const fields = org.view();
