@@ -10,11 +10,13 @@
 // user, a signed-in admin, rules. Pay is an amount on a PAY item, never PRAXIS's awards: those are ARETE, the user's own.
 // Every word DRAFT.
 import { Refused } from "./accounts.ts";
-import { fieldsNow } from "./company.ts";
+import { bandsNow, fieldsNow } from "./company.ts";
 import { DEFAULT_EMPLOYER, EMPLOYERS, employerOf, isEmployer, POSTS, TEACHING_LADDER, WEEKDAYS, type Employer } from "./employers.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
 import { LANES } from "./redmine.ts";
+/** E-147: who holds a place: the daemon, and the channel it works in, if it has one there */
+export type Holder = { daemon: number | null; lane: string | null; temp: boolean };
 
 const text = (title: string) => ({ type: "text" as const, title }), long = (title: string) => ({ type: "long" as const, title });
 // the daemon apps, stage 2: who a row is for. None means MANIFOLD, so every row written before it still reads (src/employers.ts)
@@ -24,11 +26,12 @@ const DAEMON = { type: "number" as const, title: "the daemon whose it is" };
 const open = { name: "written", phase: "done" as const };
 
 export const FORM: Form = {
-  name: "company-log", version: 10,   // 10: a CHILD's parents, as daemons (E-125)   // 9: whose a record is, a daemon's (E-124)   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
+  name: "company-log", version: 11,   // 11: a ROLE's band, and TEMP (E-147)   // 10: a CHILD's parents, as daemons (E-125)   // 9: whose a record is, a daemon's (E-124)   // 8: ROLE's daemon and Field (E-123)   // 7: CHILD, and AWAY's leave (FAMILIES stage 4)   // 6: PARKED (E-94)   // 5: employer, and a second job's school days (the daemon apps, stage 2)
   // 4: IDEA (E-100)   // 3: SICK (HR's time off design, card C)   // 2: AWAY's where, withdrawn and recalled; SPEND (HR's time off design, PR 30)
   kinds: {
     ROLE: { title: "Role", states: [{ name: "held", phase: "doing" }], fields: { lane: text("the seat it was given in"), role: text("which"), employer: EMPLOYER,
-            daemon: { type: "number", title: "the daemon who holds it" }, field: text("the Field a Conductor conducts") } },
+            daemon: { type: "number", title: "the daemon who holds it" }, field: text("the Field a Conductor conducts"),
+            band: text("the band a Navigator navigates"), temp: text("yes: it is only standing in") } },
     RUNG: { title: "Rung", states: [
       { name: "requested", phase: "open" }, { name: "granted", phase: "doing" }, { name: "used", phase: "doing" }, { name: "kept", phase: "done" },
       { name: "suspended", phase: "aside" }, { name: "taken-back", phase: "aside", title: "taken back" }, { name: "declined", phase: "aside" }],
@@ -132,10 +135,15 @@ export class CompanyLog {
   private readonly forked: ((by: string, c: ChildAsk) => void) | null;
   /** E-123: the daemon employed in a lane now, or null. Without it a role is the lane's own. */
   private readonly daemonOf: ((lane: string) => number | null) | null;
-  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy; fork?: (by: string, c: ChildAsk) => void; daemonOf?: (lane: string) => number | null } = {}) {
+  /** E-148: whether the daemon in a channel is only standing in: it works and is recorded, with no pay, days off or reviews */
+  private readonly standing: ((lane: string) => boolean) | null;
+  constructor(p: Praxis, o: { now?: () => number; locked?: boolean; policy?: () => Policy; fork?: (by: string, c: ChildAsk) => void; daemonOf?: (lane: string) => number | null; temp?: (lane: string) => boolean } = {}) {
+    this.standing = o.temp ?? null;
     this.daemonOf = o.daemonOf ?? null;
     this.p = p; this.now = o.now ?? Date.now; this.locked = o.locked ?? false; this.policy = o.policy ?? null; this.forked = o.fork ?? null;
   }
+
+  temp(l: string) { return this.standing?.(l) ?? false; }
 
   private space(): Space {
     const s = this.p.spaces().find((x) => x.form?.name === FORM.name);
@@ -225,28 +233,75 @@ export class CompanyLog {
   setRole(by: string, l0: unknown, r0: unknown) {
     const l = lane(l0), r = ROLES.find((x) => x === r0);
     if (!r) throw new Refused(`A role is ${ROLES.join(" or ")}.`);
-    const daemon = this.daemonOf?.(l) ?? null, field = this.field(l).id;
+    const daemon = this.daemonOf?.(l) ?? null, field = this.field(l).id, places = this.field(l).conductors, others = this.inPlace({ field }).filter((i) => i.fields.lane !== l && i.fields.daemon !== daemon);
+    if (r === "resolution-conductor" && places > 1 && others.length >= places) throw new Refused("Every Conductor's place in that Field is filled. Change who holds one, or add a place.", 409);
     if (r === "resolution-conductor" && this.daemonOf && daemon === null) throw new Refused("A Conductor is a daemon: employ one in that channel first.", 409);
     this.p.transaction(() => {
       // the Field's other appointments end, one whose daemon has left its seat too: it does not come back as Conductor
       for (const i of this.conducting()) {
         const its = str(i.fields.field) || fieldsNow().find((f) => f.lanes.includes(str(i.fields.lane)))?.id;
-        if (i.fields.lane !== l && (r === "resolution-conductor" ? its === field : this.seatOf(i) === l)) this.p.set(i.id, "role", "engineer", { actor: by });
+        if (i.fields.lane !== l && (r === "resolution-conductor" ? its === field && (places === 1 || !others.includes(i)) : this.seatOf(i) === l)) this.leave(by, i);
       }
-      const had = this.items("ROLE", l)[0], now = { role: r, ...(daemon === null ? {} : { daemon, field }) };
+      const had = this.items("ROLE", l)[0], now = { role: r, ...(daemon === null ? {} : { daemon, field }), ...(had?.fields.temp ? { temp: "" } : {}) };
       if (!had) this.make(by, "ROLE", `${l}'s role`, { lane: l, ...now });
       else for (const [k, v] of Object.entries(now)) if (had.fields[k] !== v) this.p.set(had.id, k, v, { actor: by });
     });
   }
 
+  // E-147: PLACES. A Field has places for its Conductors and a band for its Navigators, one at least (company.ts says how
+  // many). A daemon in one is a ROLE; one with no channel there may hold it too, and what needs a channel's key is then the user's.
+  private inPlace(at: { field: string } | { band: string }): Item[] {
+    return "band" in at ? this.items("ROLE").filter((i) => i.fields.role === "navigator" && i.fields.band === at.band)
+      : this.conducting().filter((i) => (str(i.fields.field) || fieldsNow().find((f) => f.lanes.includes(str(i.fields.lane)))?.id) === at.field);
+  }
+  /** who holds a Field's or a band's places, the longest there first */
+  holders(at: { field: string } | { band: string }): Holder[] {
+    return this.inPlace(at).map((i) => { const daemon = typeof i.fields.daemon === "number" ? i.fields.daemon : null;
+      return { daemon, lane: "field" in at ? this.seatOf(i) : LANES.find((l) => daemon !== null && this.daemonOf?.(l) === daemon) ?? null, temp: i.fields.temp === "yes" }; });
+  }
+  /** the channels a band's Navigators work in; one with no channel has no key to write with, so its band answers to the user */
+  navigators(band: string): string[] { return this.holders({ band }).flatMap((h) => (h.lane ? [h.lane] : [])); }
+  private leave(by: string, i: Item) { if (isLane(str(i.fields.lane))) this.p.set(i.id, "role", "engineer", { actor: by }); else this.p.archive(i.id, true, { actor: by }); }
+  /** the user puts a daemon in a place, changes whose it is (`was`), or empties it (`daemon` null) */
+  setPlace(by: string, b: Record<string, unknown>) {
+    const nav = b.role === "navigator", f = nav ? null : fieldsNow().find((x) => x.id === b.field), band = nav ? bandsNow().find((x) => x.id === b.band) : null;
+    if (!nav && b.role !== "resolution-conductor") throw new Refused("A place is a Navigator's or a Conductor's.");
+    if (!f && !band) throw new Refused(nav ? "No such band." : "No such Field.", 404);
+    const at = band ? { band: band.id } : { field: f!.id }, most = band ? band.navigators : f!.conductors, now = this.inPlace(at), was = b.was ?? null, d = b.daemon ?? null;
+    if (d !== null && !(Number.isInteger(d) && (d as number) > 0)) throw new Refused("No such daemon.");
+    const old = was === null ? null : now.find((i) => i.fields.daemon === was);
+    if (old === undefined) throw new Refused("That place has changed hands. Look again.", 409);
+    if (d === null && !old) throw new Refused("Say whose place it is.");
+    if (d !== null && d !== was && now.some((i) => i.fields.daemon === d)) throw new Refused("It holds a place there already.", 409);
+    if (d !== null && !old && now.length >= most) throw new Refused("Every place is filled. Change who holds one, or add a place.", 409);
+    this.p.transaction(() => {
+      if (old && d !== was) this.leave(by, old);
+      if (d === null) return;
+      const seat = f?.lanes.find((l) => this.daemonOf?.(l) === d), whose = seat ?? `daemon:${d}`, had = old && d === was ? old : seat ? this.items("ROLE", seat)[0] : undefined;
+      const said = { role: nav ? "navigator" : "resolution-conductor", daemon: d as number, temp: b.temp === true ? "yes" : "", ...(band ? { band: band.id } : { field: f!.id }) };
+      if (!had) this.make(by, "ROLE", nav ? "a Navigator" : `${f!.name}'s Conductor`, { lane: whose, ...said });
+      else for (const [k, v] of Object.entries(said)) if ((had.fields[k] ?? "") !== v) this.p.set(had.id, k, v, { actor: by });
+    });
+  }
+  /** a band or a Field is gone: nobody holds a place in it */
+  emptyPlaces(by: string, at: { field: string } | { band: string }) { for (const i of this.inPlace(at)) this.leave(by, i); }
+  /** the role a channel's daemon is paid for: standing in is not paid as the role (TEMP) */
+  paidAs(l: string): Role | "navigator" {
+    const d = this.daemonOf?.(l) ?? null;
+    if (d !== null && this.items("ROLE").some((i) => i.fields.role === "navigator" && i.fields.daemon === d && i.fields.temp !== "yes")) return "navigator";
+    return this.conducting().some((i) => this.seatOf(i) === l && i.fields.temp !== "yes") ? "resolution-conductor" : "engineer";
+  }
+
   /** T-777: the Cadence Conductor, a daemon with no lane, or no one. One ROLE entry: whose it is, "daemon:<its id>" ("" for no one). */
   private cadenceItem() { return this.items("ROLE").find((i) => i.fields.role === CADENCE) ?? null; }
   cadence(): number | null { const m = /^daemon:(\d+)$/.exec(str(this.cadenceItem()?.fields.lane)); return m ? Number(m[1]) : null; }
-  setCadence(by: string, d: unknown) {
+  cadenceTemp() { return this.cadence() !== null && this.cadenceItem()?.fields.temp === "yes"; }
+  setCadence(by: string, d: unknown, temp = false) {
     if (d !== null && !(Number.isInteger(d) && (d as number) > 0)) throw new Refused("No such daemon.");
     const whose = d === null ? "" : `daemon:${d}`, had = this.cadenceItem();
-    if (!had) { if (whose) this.make(by, "ROLE", "the Cadence Conductor", { lane: whose, role: CADENCE }); }
-    else if (had.fields.lane !== whose) this.p.set(had.id, "lane", whose, { actor: by });
+    if (!had) { if (whose) this.make(by, "ROLE", "the Cadence Conductor", { lane: whose, role: CADENCE, ...(temp ? { temp: "yes" } : {}) }); return; }
+    if (had.fields.lane !== whose) this.p.set(had.id, "lane", whose, { actor: by });
+    if ((had.fields.temp === "yes") !== temp) this.p.set(had.id, "temp", temp ? "yes" : "", { actor: by });
   }
 
   // ---- rungs -----------------------------------------------------------------------------------------------------------
@@ -354,6 +409,7 @@ export class CompanyLog {
   }
   /** a lane asks for time off; `by` the user asks for it on a lane's behalf, and needs give neither notice nor leave its Field enough on */
   askTimeOff(l: string, from0: unknown, to0: unknown, why: unknown, where0?: unknown, by?: string) {
+    if (this.temp(l)) throw new Refused("A daemon standing in has no days off.", 409);
     const from = day(from0), to = day(to0 ?? from0), where = str(where0).replace(/\s+/g, " ").trim();
     if (to < from) throw new Refused("It ends before it starts.");
     if (where.length > 120) throw new Refused("Where it goes is a line.");
@@ -427,14 +483,13 @@ export class CompanyLog {
     const r = this.policy?.(), today = this.today(l), since = plus(today, -(r?.yearDays ?? 168));
     const next = this.items("AWAY", l).filter((i) => i.state === "approved" && str(i.fields.to) >= today).sort((a, b) => str(a.fields.from).localeCompare(str(b.fields.from)))[0];
     const sick = this.items("SICK", l).filter((i) => str(i.fields.day) >= since).map((i) => str(i.fields.day)).sort();
-    return { taken: r ? this.used(l, r).taken : 0, allowance: r?.pto ?? null, next: next ? { from: str(next.fields.from), to: str(next.fields.to) } : null,
+    return { taken: r ? this.used(l, r).taken : 0, allowance: this.temp(l) ? 0 : r?.pto ?? null, next: next ? { from: str(next.fields.from), to: str(next.fields.to) } : null,
              sick: sick.length, lastSick: sick.at(-1) ?? null };
   }
   /** who rules on a lane's time off now: its Field's Conductor, once it holds the rung; else the user alone */
   ruler(l: string): string | null {
     if (!isLane(l)) return null;
-    const c = (this.field(l).lanes as readonly string[]).find((x) => x !== l && this.role(x) === "resolution-conductor");
-    return c && this.holds(c, "approve-time-off") ? c : null;
+    return (this.field(l).lanes as readonly string[]).find((x) => x !== l && this.role(x) === "resolution-conductor" && this.holds(x, "approve-time-off")) ?? null;
   }
 
   /** which lanes are on now, for whatever wakes them (T-780). A lane with no shift set is on. */
@@ -459,7 +514,7 @@ export class CompanyLog {
     return this.make(`lane:${l}`, "FEAT", words(title, "A feat", 200), { lane: l, words: words(w, "A feat"), ...(employer !== DEFAULT_EMPLOYER ? { employer } : {}) });
   }
   ruleFeat(by: string, id: unknown, to: unknown) { this.ruled(by, id, "FEAT", to, ["confirmed", "declined"], "proposed"); }
-  selfReview(l: string, w: unknown) { return this.make(`lane:${l}`, "SELFREVIEW", `${l}'s self-review`, { lane: l, words: words(w, "A self-review") }); }
+  selfReview(l: string, w: unknown) { if (this.temp(l)) throw new Refused("A daemon standing in has no review.", 409); return this.make(`lane:${l}`, "SELFREVIEW", `${l}'s self-review`, { lane: l, words: words(w, "A self-review") }); }
   oneOnOne(l: string, w0: unknown, w: unknown) {
     const other = w0 === "user" ? "user" : lane(w0);
     if (other === l) throw new Refused("A 1:1 is with someone else.");
@@ -679,8 +734,8 @@ export class CompanyLog {
       // a rung's words are between the daemon and the user
       notes: reader === "user" || i.fields.lane === reader.lane ? this.p.notes(i.id).map((n) => ({ by: n.actor, text: n.text })) : [],
     }));
-    const on = this.available();
-    return { cadence: this.cadence(), daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, rungs: this.rungs(l), shift: this.shift(l),
+    const on = this.available(), navigators = Object.fromEntries(bandsNow().map((b) => [b.id, this.navigators(b.id)]));
+    return { cadence: this.cadence(), daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, navigators: navigators[this.field(l).band], rungs: this.rungs(l), shift: this.shift(l),
                                           // why a daemon is away is its own
                                           on: on[l].on,
                                           // the daemon apps, stage 2: MANIFOLD first, then any second job
@@ -711,7 +766,7 @@ export class CompanyLog {
     switch (b.do) {
       case "rule-rung": return this.ruleRung(by, b.lane, b.rung, b.to, b.why);
       case "role": return this.setRole(by, b.lane, b.role);
-      case "cadence": return this.setCadence(by, b.daemon);
+      case "cadence": return this.setCadence(by, b.daemon, b.temp === true);
       case "shift": return this.setShift(by, b.lane, b);
       case "rule-time-off": return this.ruleTimeOff(by, b.id, b.to);
       case "time-off": return this.askTimeOff(lane(b.lane), b.from, b.to, b.why, b.where, by);

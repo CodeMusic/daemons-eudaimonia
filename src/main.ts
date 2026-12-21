@@ -74,7 +74,7 @@ import { Changes, reposBeside } from "./changes.ts";
 import { Notices } from "./notices.ts";   // E-63
 import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
-import { Fields, fieldsNow, useFields, Reporting, lines } from "./company.ts";
+import { Fields, fieldsNow, useFields, Reporting, lines, standsIn } from "./company.ts";
 import { Sends } from "./routing.ts";
 import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
@@ -223,7 +223,8 @@ const companyLog = new CompanyLog(new px.Praxis(codb as unknown as Db, { actor: 
 },
   // FAMILIES stage 4: the user's APPROVE of a child forks it in SOCIAL (which holds the cap, and may refuse)
   fork: (by, c) => void social.fork(by, true, { relation: c.relation, name: c.name, species: c.species, nature: c.nature }),
-  daemonOf: (l) => accounts.agents().get(l) ?? null });   // E-123
+  daemonOf: (l) => accounts.agents().get(l) ?? null,   // E-123
+  temp: (l) => standsIn(l, accounts.agents().get(l) ?? null) });   // E-148
 const notices = new Notices({ log: companyLog, file: join(data, "notices.json") });   // E-63
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));
@@ -324,7 +325,7 @@ const workLife = new WorkLife({
   entries: () => companyLog.view("user").entries,
   roleOf: (l) => companyLog.role(l),
   fieldOf: (l) => { const f = companyLog.field(l); return f ? { id: f.id, name: fields.view().find((x) => x.id === f.id)?.name ?? f.name } : null; },
-  lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence()),
+  lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence(), { navigators: (b) => companyLog.navigators(b) }),
   releases: () => new Releases(egg).list(),
   solos: () => resonance.solos(),
   joined: (l) => accounts.list().find((a) => a.kind === "agent" && a.name === l)?.made ?? null,

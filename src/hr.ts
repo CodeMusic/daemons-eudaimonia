@@ -84,13 +84,13 @@ export class Hr {
           .map((e) => ({ at: e.at, with: e.fields.lane === d.lane ? str(e.fields.with) : str(e.fields.lane), words: str(e.fields.words) })),
         // what it has: paid in, less what it spent (PR 30)
         // WORK AND PAY (HR's time off design, card A: signed-in only): its wage, its bank, its days off and sick calls
-        work: { wage: (s.salaries as Record<string, number>)[d.role] ?? null, bank: log.bank(d.lane), ...log.daysOff(d.lane),
+        work: { wage: log.temp(d.lane) ? null : (s.salaries as Record<string, number>)[log.paidAs(d.lane)] ?? null, bank: log.bank(d.lane), ...log.daysOff(d.lane),
                 // the daemon apps, stage 2: a line per employer, one bank
                 jobs: d.jobs.map((j) => ({ ...j, name: EMPLOYERS[j.employer].name, paid: log.paidBy(d.lane)[j.employer] })) },
         staters: of(d.lane, "PAY").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0) - of(d.lane, "SPEND").reduce((n, e) => n + (Number(e.fields.staters) || 0), 0),
       },
     }));
-    const fields = (this.o.fields ?? new Fields()).view().map((f) => ({ ...f, conductor: people.find((p) => p.field === f.id && p.role === "resolution-conductor")?.lane ?? null }));
+    const fields = (this.o.fields ?? new Fields()).view().map((f) => { const lead = log.holders({ field: f.id }); return { ...f, places: f.conductors, conductors: lead, conductor: lead.find((h) => h.lane)?.lane ?? null }; });
     const released = this.o.releases().filter((r) => r.date && !r.sealed).map((r): Feed => ({ at: r.date!, lane: null, what: `${r.name} was released` }));
     const feed = [...v.entries.flatMap(told), ...released].sort((a, b) => b.at.localeCompare(a.at)).slice(0, FEED_MOST);
     // TIME OFF, for an admin: every request and sick day, newest first; who rules on each now

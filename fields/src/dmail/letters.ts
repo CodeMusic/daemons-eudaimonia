@@ -13,7 +13,8 @@
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-export type Daemon = { lane: string; role: string; field: string };
+/** `navigators`: the channels of its band's daemon Navigators (E-147); with none, the user is its Navigator */
+export type Daemon = { lane: string; role: string; field: string; navigators?: string[] };
 export const KINDS = ["request", "feedback", "complaint", "compliment", "rung-request", "reply"] as const;
 export type Kind = (typeof KINDS)[number];
 /** held: someone is to deal with it; queued: waiting for the cap; inbox: it reached the user */
@@ -21,7 +22,7 @@ export type Status = "held" | "queued" | "inbox" | "answered" | "folded" | "mail
 /** an email to go, or that went. unknown: it may have gone, so it is never sent again by itself */
 export type Outgoing = { letter: number; to: string[]; subject: string; body: string; msgid: string; refs: string[]; auto: boolean };
 export type Incoming = { msgid: string; refs: string[]; from: string; subject: string; text: string };
-export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; kind: Kind; subject: string;
+export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; navigator: boolean; kind: Kind; subject: string;
                        body: string; tickets: string[]; at: string; status: Status; reached: string | null; read: boolean;
                        steps: { by: string; what: string; note: string; at: string }[];
                        email: { to: string[]; status: string; why: string } | null };
@@ -45,7 +46,7 @@ const ticketsOf = (v: unknown) => {
   return t;
 };
 
-type New = { thread?: number; from: string | null; role: string | null; to: string | null; up?: boolean; kind: Kind; subject: string; body: string; tickets?: string[]; status: Status };
+type New = { thread?: number; from: string | null; role: string | null; to: string | null; up?: 0 | 1 | 2; kind: Kind; subject: string; body: string; tickets?: string[]; status: Status };
 
 export class Letters {
   private readonly db: DatabaseSync;
@@ -73,7 +74,7 @@ export class Letters {
     try { const v = f(); this.db.exec("COMMIT"); return v; } catch (e) { this.db.exec("ROLLBACK"); throw e; }
   }
   private letter(r: Record<string, any>): Letter {
-    return { id: r.id, thread: r.thread, from: r.sender, role: r.role, to: r.addressee, up: !!r.up, kind: r.kind, subject: r.subject, body: r.body,
+    return { id: r.id, thread: r.thread, from: r.sender, role: r.role, to: r.addressee, up: !!r.up, navigator: r.up === 2, kind: r.kind, subject: r.subject, body: r.body,
              tickets: JSON.parse(r.tickets), at: r.at, status: r.status, reached: r.reached, read: !!r.seen,
              steps: this.db.prepare("SELECT who AS \"by\", what, note, at FROM dmail_steps WHERE letter = ? ORDER BY rowid").all(r.id).map((s) => ({ ...s })) as Letter["steps"],
              email: this.out(r.id) };
@@ -92,7 +93,7 @@ export class Letters {
   }
   private write(l: New): number {
     const { id } = this.db.prepare(`INSERT INTO dmail_letters (sender, role, addressee, up, kind, subject, body, tickets, at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-      .get(l.from, l.role, l.to, l.up ? 1 : 0, l.kind, l.subject, l.body, JSON.stringify(l.tickets ?? []), this.iso(), l.status) as { id: number };
+      .get(l.from, l.role, l.to, l.up ?? 0, l.kind, l.subject, l.body, JSON.stringify(l.tickets ?? []), this.iso(), l.status) as { id: number };
     this.db.prepare("UPDATE dmail_letters SET thread = ? WHERE id = ?").run(l.thread ?? id, id);
     return id;
   }
@@ -125,16 +126,25 @@ export class Letters {
   private toUser(id: number) { this.db.prepare("UPDATE dmail_letters SET status = 'queued', queued = ? WHERE id = ?").run(this.iso(), id); this.settle(); }
 
   // ---- a lane ------------------------------------------------------------------------------------------------------------
-  private conductor(org: Daemon[], field: string) { return org.find((d) => d.field === field && d.role === CONDUCTOR)?.lane ?? null; }
+  private conductors(org: Daemon[], field: string) { return org.filter((d) => d.field === field && d.role === CONDUCTOR).map((d) => d.lane); }
+  /** where a letter from `d`'s Field goes when `lane` sends it up: 1, its Conductors; 2, its band's Navigators (E-147); 0, the user */
+  private above(org: Daemon[], d: Daemon | undefined, lane: string, passed = false): 0 | 1 | 2 {
+    const c = d ? this.conductors(org, d.field) : [], n = d?.navigators ?? [];
+    return n.includes(lane) ? 0 : !passed && c.length && !c.includes(lane) ? 1 : n.length ? 2 : 0;
+  }
   private me(org: Daemon[], lane: string): Daemon {
     const d = org.find((x) => x.lane === lane);
     if (!d) throw new Refused("No such channel.", 403);
     return d;
   }
-  /** may this lane deal with a letter: it is written to it, or it came up to it as its Field's Conductor */
+  /** may this lane deal with a letter: it is written to it, or it came up to it as its Field's Conductor, or
+   *  its band's Navigator; a band that has none any more leaves it with the Conductors */
   private mine(org: Daemon[], lane: string, l: Letter) {
     if (l.status !== "held") return false;
-    if (l.up) { const f = org.find((d) => d.lane === l.from)?.field; return f !== undefined && this.conductor(org, f) === lane; }
+    if (l.up) {
+      const d = org.find((x) => x.lane === l.from), n = d?.navigators ?? [];
+      return !!d && (l.navigator && n.length ? n : this.conductors(org, d.field)).includes(lane);
+    }
     return l.to === lane;
   }
   private held(org: Daemon[], lane: string, id: unknown): Letter {
@@ -157,10 +167,10 @@ export class Letters {
       const to = String(b.to);
       return this.tx(() => this.write({ ...l, to, status: "held" }));
     }
-    const past = kind === "complaint" && b.chain === true, c = this.conductor(org, d.field);
+    const past = kind === "complaint" && b.chain === true, up = past ? 0 : this.above(org, d, lane);
     return this.tx(() => {
-      const id = this.write({ ...l, to: null, up: !past && c !== null && c !== lane, status: "held" });
-      if (past || c === null || c === lane) this.toUser(id);
+      const id = this.write({ ...l, to: null, up, status: "held" });
+      if (!up) this.toUser(id);
       return id;
     });
   }
@@ -179,21 +189,24 @@ export class Letters {
     if (!l.up) throw new Refused("Only a letter sent up is sent on.", 409);
     return l;
   }
-  /** a Conductor sends an engineer's letter on to the user, with a word of its own if it likes */
+  /** a Conductor sends an engineer's letter on, to its Navigator or the user, with a word of its own if it likes */
   forward(org: Daemon[], lane: string, id: unknown, note: unknown) {
     const l = this.upTo(org, lane, id), n = typeof note === "string" ? note.trim().slice(0, BODY_MOST) : "";
-    this.tx(() => { this.step(l.id, lane, "forwarded", n); this.toUser(l.id); });
+    this.tx(() => { this.step(l.id, lane, "forwarded", n); this.rise(l.id, l.navigator ? 0 : this.above(org, org.find((d) => d.lane === l.from), lane, true)); });
+  }
+  private rise(id: number, up: 0 | 1 | 2) {
+    if (up) this.db.prepare("UPDATE dmail_letters SET up = ? WHERE id = ?").run(up, id); else this.toUser(id);
   }
   /** a Conductor writes several letters up as one of its own */
   fold(org: Daemon[], lane: string, ids: unknown, subject: unknown, body: unknown): number {
     const ls = (Array.isArray(ids) ? [...new Set(ids)] : []).map((i) => this.upTo(org, lane, i));
     if (ls.length < 2) throw new Refused("Fold two letters or more.");
-    const s = words(subject, "A subject", SUBJECT_MOST), t = words(body, "A letter", BODY_MOST), role = this.me(org, lane).role;
+    const s = words(subject, "A subject", SUBJECT_MOST), t = words(body, "A letter", BODY_MOST), me = this.me(org, lane), role = me.role, up = ls.some((l) => l.navigator) ? 0 : this.above(org, me, lane, true);
     return this.tx(() => {
-      const id = this.write({ from: lane, role, to: null, kind: "request", subject: s, body: t, status: "held",
+      const id = this.write({ from: lane, role, to: null, kind: "request", subject: s, body: t, status: "held", up,
                               tickets: [...new Set(ls.flatMap((l) => l.tickets))].slice(0, TICKETS_MOST) });
       for (const l of ls) { this.status(l.id, "folded"); this.step(l.id, lane, "folded", `into letter ${id}`); }
-      this.toUser(id);
+      if (!up) this.toUser(id);
       return id;
     });
   }

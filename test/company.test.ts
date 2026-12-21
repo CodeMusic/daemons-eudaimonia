@@ -97,7 +97,7 @@ test("the org: bands and Fields added, renamed, removed; a lane moved, described
   f.act({ do: "lane-add", field: "field-4", lane: "Motion", about: "animation" });
   const again = new Fields(file), studio = again.view().find((x) => x.id === "field-4")!;
   assert.deepEqual([studio.band, studio.lanes, studio.planned], ["band-2", ["art"], [{ lane: "motion", about: "animation" }]]);
-  assert.deepEqual(again.note("art"), { title: "", role: "", about: "every sprite", session: "https://claude.ai/code/session_01abc", worker: "claude" });
+  assert.deepEqual(again.note("art"), { title: "", role: "", about: "every sprite", session: "https://claude.ai/code/session_01abc", worker: "claude", temp: 0 });
   assert.equal(again.bands().find((b) => b.id === "band-4")!.name, "Reach");
   assert.deepEqual(again.view().flatMap((x) => x.lanes).sort(), [...LANES].sort());   // still: every lane in exactly one Field
   for (const b of [{ do: "band-remove", band: "band-2" },                          // it has a Field
@@ -159,7 +159,7 @@ test("E-120, E-121: icons, and a seat's name, role and worker; a provider in use
   f.act({ do: "lane-edit", lane: "art", title: "The Painter", role: "Sprite artist", about: "every sprite", worker: "provider-1" });
   f.act({ do: "lane-edit", lane: "art", about: "maps too" });
   const again = new Fields(file);
-  assert.deepEqual(again.note("art"), { title: "The Painter", role: "Sprite artist", about: "maps too", session: "", worker: "provider-1" });
+  assert.deepEqual(again.note("art"), { title: "The Painter", role: "Sprite artist", about: "maps too", session: "", worker: "provider-1", temp: 0 });
   assert.deepEqual(again.workers().map((w) => [w.id, w.runs]), [["claude", true], ["tiiny", false], ["provider-1", false]]);
   for (const b of [{ do: "field-edit", field: "field-1", name: "Worlds", icon: "two" }, { do: "lane-edit", lane: "art", worker: "provider-9" }, { do: "provider-remove", provider: "provider-1" },
                    { do: "provider-add", name: "x", url: "http://example.com/v1" }, { do: "provider-add", name: "x", url: "https://u:p@example.com" }, { do: "provider-add", name: "x", url: "https://example.com/?key=1" },

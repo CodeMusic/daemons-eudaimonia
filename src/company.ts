@@ -18,23 +18,30 @@ export const FIELDS: readonly { id: string; name: string; about: string; lanes: 
 // is moved between Fields, described, and linked to its session. A lane with a harness (LANES: a Redmine user and key)
 // is never removed here and is always in exactly one Field; a lane PLANNED has a name and no harness yet. Every word DRAFT.
 export const BANDS: readonly Band[] = [
-  { id: "band-1", name: "Engineering", about: "What is built and kept running", icon: "🛠" },
-  { id: "band-2", name: "Design", about: "How it looks, sounds and reads", icon: "🎨" },
-  { id: "band-3", name: "Product", about: "Specs taken from the user and turned into tickets", icon: "🧭" },
+  { id: "band-1", name: "Engineering", about: "What is built and kept running", icon: "🛠", navigators: 1 },
+  { id: "band-2", name: "Design", about: "How it looks, sounds and reads", icon: "🎨", navigators: 1 },
+  { id: "band-3", name: "Product", about: "Specs taken from the user and turned into tickets", icon: "🧭", navigators: 1 },
 ];
 const FIELD_ICONS: Record<string, string> = { "field-1": "🌍", "field-2": "🐾", "field-3": "🏗" };
-export type Band = { id: string; name: string; about: string; icon: string };
+/** `navigators`, `conductors`: how many places there are for one (E-147); who holds them is the company log's */
+export type Band = { id: string; name: string; about: string; icon: string; navigators: number };
 export type Planned = { lane: string; about: string };
-export type FieldRow = { id: string; name: string; about: string; icon: string; band: string; lanes: string[]; planned: Planned[] };
+export type FieldRow = { id: string; name: string; about: string; icon: string; band: string; conductors: number; lanes: string[]; planned: Planned[] };
 /** E-120: a SEAT (DRAFT) is a lane and the daemon employed in it: a title of its own, the role it plays, what it works on,
  *  its session's page, and (E-121) what works it */
-export type LaneNote = { title: string; role: string; about: string; session: string; worker: string };
+export type LaneNote = { title: string; role: string; about: string; session: string; worker: string;
+  /** E-148: the daemon that is only standing in here, or 0. It is TEMP while it sits here, and no other daemon after it is */
+  temp: number };
 /** E-121: what works a seat. THE METRONOME wakes only Claude's seats; the others have no runner yet, and say so. */
 export type Provider = { id: string; name: string; url: string; model: string };
 const CLAUDE = "claude", WORKERS = [{ id: CLAUDE, name: "Claude, woken by THE METRONOME", runs: true }, { id: "tiiny", name: "The Tiiny", runs: false }];
-type State = { bands: Band[]; fields: FieldRow[]; notes: Record<string, LaneNote>; providers: Provider[] };
+type State = { bands: Band[]; fields: FieldRow[]; notes: Record<string, LaneNote>; providers: Provider[]; nicknames: Record<string, string> };
 
-const NAME_MOST = 40, ABOUT_MOST = 400, BANDS_MOST = 12, FIELDS_MOST = 40, PLANNED_MOST = 40, ROLE_MOST = 60, PROVIDERS_MOST = 20;
+const NAME_MOST = 40, ABOUT_MOST = 400, BANDS_MOST = 12, FIELDS_MOST = 40, PLANNED_MOST = 40, ROLE_MOST = 60, PROVIDERS_MOST = 20, NICKNAME_MOST = 24;
+/** places for one role in one band or Field: one at least */
+export const PLACES_MOST = 8;
+const places = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 ? Math.min(v, PLACES_MOST) : 1);
+const daemonId = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v < 10_000 ? v : 0);
 /** a session's page on claude.ai, and nothing else: the link a lane's card opens */
 export const SESSION_LINK = /^https:\/\/claude\.ai\/code\/[A-Za-z0-9_\-/]{1,160}$/;
 const line = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
@@ -47,7 +54,7 @@ const providerUrl = (v: unknown) => {
   const home = !u.hostname.includes(".") || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(u.hostname) || /\.(local|ts\.net)$/.test(u.hostname);
   return (u.protocol === "https:" || (u.protocol === "http:" && home)) && !u.username && !u.password && !u.search && !u.hash && u.href.length <= 200 ? u.href : "";
 };
-const seed = (): State => ({ bands: BANDS.map((b) => ({ ...b })), fields: FIELDS.map((f) => ({ id: f.id, name: f.name, about: f.about, icon: FIELD_ICONS[f.id] ?? "", band: "band-1", lanes: [...f.lanes], planned: [] })), notes: {}, providers: [] });
+const seed = (): State => ({ bands: BANDS.map((b) => ({ ...b })), fields: FIELDS.map((f) => ({ id: f.id, name: f.name, about: f.about, icon: FIELD_ICONS[f.id] ?? "", band: "band-1", conductors: 1, lanes: [...f.lanes], planned: [] })), notes: {}, providers: [], nicknames: {} });
 const nextId = (kind: "band" | "field", ids: string[]) => `${kind}-${Math.max(0, ...ids.map((x) => Number(/-(\d+)$/.exec(x)?.[1] ?? 0))) + 1}`;
 
 /** what was kept, made whole: every harnessed lane in exactly one Field, every Field in a band that is there */
@@ -58,19 +65,19 @@ function whole(v: unknown): State {
     return s;
   }
   const bands: Band[] = [], fields: FieldRow[] = [], seen = new Set<string>(), known = new Set<string>(LANES);
-  for (const b of Array.isArray(o.bands) ? o.bands as Band[] : []) if (/^band-\d{1,4}$/.test(b?.id) && line(b.name) && !bands.some((x) => x.id === b.id)) bands.push({ id: b.id, name: line(b.name).slice(0, NAME_MOST), about: line(b.about).slice(0, ABOUT_MOST), icon: b.icon === undefined ? BANDS.find((x) => x.id === b.id)?.icon ?? "" : icon(b.icon) });
+  for (const b of Array.isArray(o.bands) ? o.bands as Band[] : []) if (/^band-\d{1,4}$/.test(b?.id) && line(b.name) && !bands.some((x) => x.id === b.id)) bands.push({ id: b.id, name: line(b.name).slice(0, NAME_MOST), about: line(b.about).slice(0, ABOUT_MOST), icon: b.icon === undefined ? BANDS.find((x) => x.id === b.id)?.icon ?? "" : icon(b.icon), navigators: places(b.navigators) });
   if (!bands.length) bands.push({ ...BANDS[0] });
   for (const f of Array.isArray(o.fields) ? o.fields as FieldRow[] : []) {
     if (!/^field-\d{1,4}$/.test(f?.id) || !line(f.name) || fields.some((x) => x.id === f.id)) continue;
     const lanes = (Array.isArray(f.lanes) ? f.lanes : []).filter((l) => known.has(l) && !seen.has(l) && (seen.add(l), true));
     const planned = (Array.isArray(f.planned) ? f.planned : []).filter((p) => /^[a-z][a-z0-9-]{0,19}$/.test(p?.lane) && !known.has(p.lane)).map((p) => ({ lane: p.lane, about: line(p.about).slice(0, ABOUT_MOST) }));
-    fields.push({ id: f.id, name: line(f.name).slice(0, NAME_MOST), about: line(f.about).slice(0, ABOUT_MOST), icon: f.icon === undefined ? FIELD_ICONS[f.id] ?? "" : icon(f.icon), band: bands.some((b) => b.id === f.band) ? f.band : bands[0].id, lanes, planned });
+    fields.push({ id: f.id, name: line(f.name).slice(0, NAME_MOST), about: line(f.about).slice(0, ABOUT_MOST), icon: f.icon === undefined ? FIELD_ICONS[f.id] ?? "" : icon(f.icon), band: bands.some((b) => b.id === f.band) ? f.band : bands[0].id, conductors: places(f.conductors), lanes, planned });
   }
   // a harnessed lane the file lost goes back where it was first, or to the first Field: it is never in none
   for (const l of LANES) if (!seen.has(l)) {
     const home = FIELDS.find((f) => (f.lanes as readonly string[]).includes(l))!;
     let f = fields.find((x) => x.id === home.id) ?? fields[0];
-    if (!f) { f = { id: home.id, name: home.name, about: home.about, icon: FIELD_ICONS[home.id] ?? "", band: bands[0].id, lanes: [], planned: [] }; fields.push(f); }
+    if (!f) { f = { id: home.id, name: home.name, about: home.about, icon: FIELD_ICONS[home.id] ?? "", band: bands[0].id, conductors: 1, lanes: [], planned: [] }; fields.push(f); }
     f.lanes.push(l);
   }
   const providers: Provider[] = [];
@@ -78,8 +85,9 @@ function whole(v: unknown): State {
     providers.push({ id: p.id, name: line(p.name).slice(0, NAME_MOST), url: providerUrl(p.url), model: line(p.model).slice(0, 100) });
   const notes: Record<string, LaneNote> = {};
   for (const [l, n] of Object.entries((o.notes ?? {}) as Record<string, LaneNote>)) if (/^[a-z][a-z0-9-]{0,19}$/.test(l) && n) notes[l] = { title: line(n.title).slice(0, NAME_MOST), role: line(n.role).slice(0, ROLE_MOST), about: line(n.about).slice(0, ABOUT_MOST),
-    session: SESSION_LINK.test(String(n.session)) ? String(n.session) : "", worker: WORKERS.some((w) => w.id === n.worker) || providers.some((p) => p.id === n.worker) ? n.worker : CLAUDE };
-  return { bands, fields, notes, providers };
+    session: SESSION_LINK.test(String(n.session)) ? String(n.session) : "", worker: WORKERS.some((w) => w.id === n.worker) || providers.some((p) => p.id === n.worker) ? n.worker : CLAUDE, temp: daemonId(n.temp) };
+  const nicknames = Object.fromEntries(Object.entries((o.nicknames ?? {}) as Record<string, unknown>).filter(([d, n]) => daemonId(Number(d)) && line(n)).map(([d, n]) => [d, line(n).slice(0, NICKNAME_MOST)]));
+  return { bands, fields, notes, providers, nicknames };
 }
 
 /** THE ORG, kept in a file beside the accounts; with none, as first named. (Named Fields since E-59: every reader of its
@@ -101,7 +109,10 @@ export class Fields {
   /** the Fields, as every reader since E-59 takes them (id, name, about, lanes), each with its band and its planned lanes */
   view(): FieldRow[] { return this.s.fields.map((f) => ({ ...f, lanes: [...f.lanes], planned: f.planned.map((p) => ({ ...p })) })); }
   bands(): (Band & { fields: number })[] { return this.s.bands.map((b) => ({ ...b, fields: this.s.fields.filter((f) => f.band === b.id).length })); }
-  note(lane: string): LaneNote { const n = this.s.notes[lane]; return { title: n?.title ?? "", role: n?.role ?? "", about: n?.about ?? "", session: n?.session ?? "", worker: n?.worker ?? CLAUDE }; }
+  note(lane: string): LaneNote { const n = this.s.notes[lane]; return { title: n?.title ?? "", role: n?.role ?? "", about: n?.about ?? "", session: n?.session ?? "", worker: n?.worker ?? CLAUDE, temp: n?.temp ?? 0 }; }
+  /** E-148: what the user calls a daemon, or "". It goes with the daemon wherever it sits */
+  nickname(daemon: number | null): string { return daemon === null ? "" : this.s.nicknames[daemon] ?? ""; }
+  nicknames(): Record<string, string> { return { ...this.s.nicknames }; }
   /** E-121: the providers kept, and every worker a seat may have; `runs`: something wakes it today */
   providers(): Provider[] { return this.s.providers.map((p) => ({ ...p })); }
   workers() { return [...WORKERS, ...this.s.providers.map((p) => ({ id: p.id, name: p.name, runs: false }))]; }
@@ -114,21 +125,23 @@ export class Fields {
     if (about.length > ABOUT_MOST) throw new Refused(`What it works on is ${ABOUT_MOST} letters at most.`);
     if (what === "Field" && (/[/\\,]/.test(name) || name.startsWith("."))) throw new Refused("A Field's name has no slash or comma in it, and does not begin with a dot: its SyncUps are kept in a folder of that name.");
     if (others.some((x) => x.name.toLowerCase() === name.toLowerCase())) throw new Refused(`Another ${what} has that name.`, 409);
+    const seats = what === "Field" ? "conductors" : "navigators", many = b[seats];
+    if (many !== undefined && !(Number.isInteger(many) && (many as number) >= 1 && (many as number) <= PLACES_MOST)) throw new Refused(`A ${what} has 1 to ${PLACES_MOST} places for a ${what === "Field" ? "Conductor" : "Navigator"}.`);
     const sign = icon(b.icon);
     if (line(b.icon) && !sign) throw new Refused("An icon is one emoji or sign.");
-    return { name, about, ...(b.icon === undefined ? {} : { icon: sign }) };
+    return { name, about, ...(b.icon === undefined ? {} : { icon: sign }), ...(many === undefined ? {} : { [seats]: many as number }) };
   }
   /** one change to the org: {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
    *  lane-edit | lane-add | lane-remove | provider-add | provider-edit | provider-remove, ...}. Returns the Fields, as set() always did. */
   act(b: Record<string, unknown>): FieldRow[] {
-    const s: State = { bands: this.s.bands.map((x) => ({ ...x })), fields: this.view(), notes: { ...this.s.notes }, providers: this.providers() };
+    const s: State = { bands: this.s.bands.map((x) => ({ ...x })), fields: this.view(), notes: { ...this.s.notes }, providers: this.providers(), nicknames: { ...this.s.nicknames } };
     const band = (id: unknown) => { const x = s.bands.find((k) => k.id === id); if (!x) throw new Refused("No such band.", 404); return x; };
     const field = (id: unknown) => { const x = s.fields.find((k) => k.id === id); if (!x) throw new Refused("No such Field.", 404); return x; };
     const everyLane = () => s.fields.flatMap((f) => [...f.lanes, ...f.planned.map((p) => p.lane)]);
     switch (b.do) {
       case "band-add": {
         if (s.bands.length >= BANDS_MOST) throw new Refused(`A company has ${BANDS_MOST} bands at most.`, 409);
-        s.bands.push({ id: nextId("band", s.bands.map((x) => x.id)), icon: "", ...this.named("band", b, s.bands) }); break;
+        s.bands.push({ id: nextId("band", s.bands.map((x) => x.id)), icon: "", navigators: 1, ...this.named("band", b, s.bands) }); break;
       }
       case "band-edit": { const x = band(b.band); Object.assign(x, this.named("band", b, s.bands.filter((k) => k !== x))); break; }
       case "band-remove": {
@@ -139,7 +152,7 @@ export class Fields {
       }
       case "field-add": {
         if (s.fields.length >= FIELDS_MOST) throw new Refused(`A company has ${FIELDS_MOST} Fields at most.`, 409);
-        s.fields.push({ id: nextId("field", s.fields.map((x) => x.id)), icon: "", ...this.named("Field", b, s.fields), band: band(b.band).id, lanes: [], planned: [] }); break;
+        s.fields.push({ id: nextId("field", s.fields.map((x) => x.id)), icon: "", conductors: 1, ...this.named("Field", b, s.fields), band: band(b.band).id, lanes: [], planned: [] }); break;
       }
       case "field-edit": {
         const x = field(b.field);
@@ -171,7 +184,18 @@ export class Fields {
         if (!this.workers().some((w) => w.id === worker)) throw new Refused("No such worker.", 404);
         const p = s.fields.flatMap((f) => f.planned).find((k) => k.lane === l);
         if (p) p.about = about;
-        s.notes[l] = { title, role, about, session, worker }; break;
+        s.notes[l] = { ...had, title, role, about, session, worker }; break;
+      }
+      case "lane-temp": {   // E-148: the daemon in it is standing in, or no longer
+        const l = String(b.lane); if (!everyLane().includes(l)) throw new Refused("No such channel.", 404);
+        s.notes[l] = { ...this.note(l), temp: daemonId(b.temp) }; break;
+      }
+      case "nickname": {
+        const d = daemonId(b.daemon), name = line(b.name);
+        if (!d) throw new Refused("No such daemon.", 404);
+        if (name.length > NICKNAME_MOST || /[<>]/.test(name)) throw new Refused(`A nickname is ${NICKNAME_MOST} letters at most.`);
+        if (name) s.nicknames[d] = name; else delete s.nicknames[d];
+        break;
       }
       case "lane-add": {
         const to = field(b.field), l = line(b.lane).toLowerCase(), about = line(b.about);
@@ -179,7 +203,7 @@ export class Fields {
         if (about.length > ABOUT_MOST) throw new Refused(`What it works on is ${ABOUT_MOST} letters at most.`);
         if (everyLane().includes(l) || (LANES as readonly string[]).includes(l)) throw new Refused("Another channel has that name.", 409);
         if (s.fields.reduce((n, f) => n + f.planned.length, 0) >= PLANNED_MOST) throw new Refused(`${PLANNED_MOST} planned channels at most.`, 409);
-        to.planned.push({ lane: l, about }); s.notes[l] = { title: "", role: "", about, session: "", worker: CLAUDE }; break;
+        to.planned.push({ lane: l, about }); s.notes[l] = { title: "", role: "", about, session: "", worker: CLAUDE, temp: 0 }; break;
       }
       case "lane-remove": {
         const l = String(b.lane), from = s.fields.find((f) => f.planned.some((p) => p.lane === l));
@@ -217,6 +241,9 @@ export class Fields {
 let live: Fields | null = null;
 export function useFields(f: Fields | null) { live = f; }
 export function fieldsNow(): FieldRow[] { return live ? live.view() : seed().fields; }
+/** E-148: whether this daemon is only standing in in this channel */
+export function standsIn(lane: string, daemon: number | null): boolean { return daemon !== null && live?.note(lane).temp === daemon; }
+export function bandsNow(): Band[] { return live ? live.bands() : seed().bands; }
 
 /** how many Navigators: one for the whole company now; the others may come as more is automated and Bands are added */
 export const NAVIGATOR_SCOPES = [
@@ -259,14 +286,18 @@ export class Reporting {
 /** a reporting line: its report and manager (a lane, "navigator", "cadence" or "ceo"), and the 1:1s list's group for it */
 export type Line = { report: string; manager: string; group: "CONDUCTORS" | "NAVIGATORS" | "CEO" };
 /** every reporting line, as the roles stand and the setting says */
-export function lines(roleOf: (lane: string) => string, engineers: ReportTo, cadence: number | null): Line[] {
-  const out: Line[] = [];
+export function lines(roleOf: (lane: string) => string, engineers: ReportTo, cadence: number | null, o: { navigators?: (band: string) => string[]; prefers?: (lane: string) => string } = {}): Line[] {
+  const out: Line[] = [], has = new Map<string, number>(), leads = new Set(bandsNow().flatMap((b) => o.navigators?.(b.id) ?? []));
+  // E-147: of several, whichever has the fewest reports so far; a daemon Navigator with a channel stands between its band and the user
+  const fewest = (ls: string[]) => ls.reduce((a, b) => ((has.get(b) ?? 0) < (has.get(a) ?? 0) ? b : a));
+  const to = (report: string, manager: string, group: Line["group"]) => { has.set(manager, (has.get(manager) ?? 0) + 1); out.push({ report, manager, group }); };
   for (const f of fieldsNow()) {
-    const conductor = f.lanes.find((l) => roleOf(l) === "resolution-conductor") ?? null;
+    const conductors = f.lanes.filter((l) => roleOf(l) === "resolution-conductor"), navigators = o.navigators?.(f.band) ?? [];
     for (const l of f.lanes) {
-      if (l === conductor) out.push({ report: l, manager: "navigator", group: "NAVIGATORS" });
-      else if (engineers === "conductor" && conductor) out.push({ report: l, manager: conductor, group: "CONDUCTORS" });
-      else out.push({ report: l, manager: "navigator", group: "NAVIGATORS" });
+      const prefers = o.prefers?.(l) ?? "";
+      if (leads.has(l)) to(l, "navigator", "NAVIGATORS");
+      else if (!conductors.includes(l) && engineers === "conductor" && conductors.length) to(l, conductors.includes(prefers) ? prefers : fewest(conductors), "CONDUCTORS");
+      else to(l, navigators.length ? fewest(navigators) : "navigator", "NAVIGATORS");
     }
   }
   if (cadence != null) out.push({ report: "cadence", manager: "navigator", group: "NAVIGATORS" });

@@ -16,7 +16,7 @@ export function laneOf(url: string, f: typeof fetch = fetch): LaneOf {
     if (r.status === 403) return null;
     const j = r.ok ? ((await r.json()) as Partial<Org>) : {};
     if (typeof j.you !== "string" || !Array.isArray(j.daemons)) throw new Unreachable("EUDAIMONIA keeps no company log yet (E-61).");
-    return { you: j.you, daemons: j.daemons.map((d) => ({ lane: d.lane, role: d.role, field: d.field })) };
+    return { you: j.you, daemons: j.daemons.map((d) => ({ lane: d.lane, role: d.role, field: d.field, navigators: Array.isArray(d.navigators) ? d.navigators : [] })) };
   };
 }
 

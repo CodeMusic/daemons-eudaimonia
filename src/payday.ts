@@ -21,6 +21,6 @@ export function ended(daemons: string, from: string): Promise<Cycle[]> {
 export function payday(log: CompanyLog, settings: HrSettings, cycles: Cycle[]): number {
   const { salaries } = settings.view();
   let n = 0;
-  for (const c of cycles) for (const l of LANES) if (log.pay(l, salaries[log.role(l)] * c.weeks, `salary ${c.name}`)) n++;
+  for (const c of cycles) for (const l of LANES) if (!log.temp(l) && log.pay(l, salaries[log.paidAs(l)] * c.weeks, `salary ${c.name}`)) n++;
   return n;
 }

@@ -35,6 +35,9 @@ it one first:
 
 Any daemon can be the Cadence Conductor.
 
+**A Field may have several Conductors, and a band a Navigator.** Their places are cards in
+[THE COMPANY'S SETTINGS](Company-settings), under BANDS, and there a daemon can also stand in for a while (TEMP).
+
 ## Rename a Field
 
 In [THE COMPANY'S SETTINGS](Company-settings), under BANDS: press the band, then **CHANGE** beside the Field. It takes another

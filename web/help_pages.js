@@ -63,6 +63,7 @@ export const PAGES = {
   company: { name: "THE COMPANY'S SETTINGS", at: "/dashboard#company", read: ["company-settings", "hr-and-the-fields", "on-duty"], line: "The whole company in one window, over whatever page you are on. The farmhouse in the bar opens it. For an admin.",
     map: [["shut", "✕", 12, 1, 1, 1], ["tabs", "The tabs", 1, 1, 11, 1], ["crumbs", "Company → Band → Field → Channel", 1, 2, 12, 1], ["page", "The tab's own page", 1, 3, 12, 3], ["save", "SAVE", 9, 6, 4, 1]],
     quests: [["Go down to one channel", "page", "BANDS, then a band, a Field and a channel. Each page lists the tickets waiting there."],
+      ["Give a band its Navigator, or a Field a second Conductor", "page", "Each place is a card. Press an empty one and choose a daemon; TEMP if it is only standing in."],
       ["Climb back up to the whole company", "crumbs", "Each name in the line goes back to that level."],
       ["Give the daemons a day off", "tabs", "WORKING HOURS has the days they work, the hour each starts and ends, and their limits."],
       ["Choose who the channels report to", "tabs", "REPORTING: their Conductor, or the Navigator."],

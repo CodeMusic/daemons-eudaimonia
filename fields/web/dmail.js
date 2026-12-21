@@ -9,7 +9,7 @@ const face = (lane) => { const d = daemon(lane); return d ? el("img", { src: `/s
 // as it was when it was sent, which may not be now
 const roleOf = (l) => (l.from === null ? (l.to ? `to ${nameOf(l.to)}, ${l.to}` : "by email") : l.from.includes("@") ? "a person" : `${ROLES[l.role] ?? l.role}, ${l.from}`);
 const kindOf = (l) => l.kind.replace("-", " ");
-const where = (l) => ({ held: l.from === null ? "waiting for an answer" : l.up ? "with its Conductor" : `with ${nameOf(l.to)}`, answered: "answered", folded: "folded into another", queued: "", inbox: "", mailed: "" })[l.status];
+const where = (l) => ({ held: l.from === null ? "waiting for an answer" : l.up ? (l.navigator ? "with its Navigator" : "with its Conductor") : `with ${nameOf(l.to)}`, answered: "answered", folded: "folded into another", queued: "", inbox: "", mailed: "" })[l.status];
 const SENT = { queued: "to be emailed", sending: "being emailed", sent: "emailed", failed: "NOT emailed", unknown: "may not have been emailed" };
 
 function nav() {

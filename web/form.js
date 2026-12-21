@@ -64,6 +64,8 @@ export function openForm(id, { ticket, closed = () => {} }) {
     return g;
   };
 
+  /** who navigates a band: the daemons in its places (E-147), else the company's own Navigator */
+  const navigates = (b) => (b.navigators?.length ? b.navigators.map((n) => n.name).join(" and ") : v.navigator ? (v.navigator.you ? "you" : v.navigator.name) : "nobody yet");
   function draw(risen = []) {
     const focus = chart.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     const homeless = v.pieces.filter((p) => !p.band), done = v.pieces.filter((p) => p.state === "done").length;
@@ -71,8 +73,8 @@ export function openForm(id, { ticket, closed = () => {} }) {
     chart.replaceChildren(
       node("all", v.title, "mf-top", form(), el("span", { class: "mf-count" }, v.pieces.length ? `${done} of ${plural(v.pieces.length, "Challenge")} done` : "No Challenges yet"), lights(homeless)),
       el("div", { class: "mf-bands" }, v.bands.map((b) => el("section", { class: "mf-band" },
-        node(`band:${b.id}`, `${b.name}, its Navigator ${v.navigator?.name ?? "nobody yet"}`, "mf-seat mf-navigator", el("span", { class: "mf-role" }, `${b.icon} ${b.name}`), el("span", { class: "mf-role dim" }, "NAVIGATOR"),
-          picture(v.navigator?.sprite, !!v.navigator, v.navigator?.picture), el("span", { class: "mf-name" }, v.navigator ? (v.navigator.you ? "you" : v.navigator.name) : "nobody yet"), lights(under(`band:${b.id}`).filter((p) => !p.field))),
+        node(`band:${b.id}`, `${b.name}, its Navigator ${navigates(b)}`, "mf-seat mf-navigator", el("span", { class: "mf-role" }, `${b.icon} ${b.name}`), el("span", { class: "mf-role dim" }, "NAVIGATOR"),
+          b.navigators?.length ? picture(b.navigators[0].sprite, true) : picture(v.navigator?.sprite, !!v.navigator, v.navigator?.picture), el("span", { class: "mf-name" }, navigates(b)), lights(under(`band:${b.id}`).filter((p) => !p.field))),
         el("div", { class: "mf-fields" }, b.fields.length ? b.fields.map((f) => {
           const head = f.seats.find((s) => s.lane === f.conductor), rest = f.seats.filter((s) => s !== head);
           return el("div", { class: "mf-field" },
@@ -119,7 +121,7 @@ export function openForm(id, { ticket, closed = () => {} }) {
   function side() {
     const [kind, at] = chosen.split(":"), its = under(chosen), head = [];
     if (kind === "all") head.push(el("h3", {}, "THE WHOLE OF IT"), v.why && el("p", {}, v.why));
-    if (kind === "band") { const b = v.bands.find((x) => x.id === at); head.push(el("h3", {}, `${b.icon} ${b.name}`), el("p", { class: "dim small" }, `A band. Its Navigator: ${v.navigator ? (v.navigator.you ? "you" : v.navigator.name) : "nobody yet"}`)); }
+    if (kind === "band") { const b = v.bands.find((x) => x.id === at); head.push(el("h3", {}, `${b.icon} ${b.name}`), el("p", { class: "dim small" }, `A band. Its Navigator: ${navigates(b)}`)); }
     if (kind === "field") { const f = fieldOf(at), c = f.seats.find((s) => s.lane === f.conductor); head.push(el("h3", {}, `${f.icon} ${f.name}`), el("p", { class: "dim small" }, `A Field: ${f.about}. Its Conductor: ${c?.name ?? "nobody yet"}`)); }
     if (kind === "lane") {
       const f = fields().find((x) => x.seats.some((s) => s.lane === at)), s = f.seats.find((x) => x.lane === at);

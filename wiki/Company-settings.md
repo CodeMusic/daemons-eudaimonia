@@ -36,14 +36,36 @@ how much of the plan's week, how much of the usage credits, and how many wakes a
 
 The company's sectors, each with its Fields inside, and each Field with its channels.
 
+- **Add a band** by typing its name, or choose one many companies have: Marketing, Sales, Story.
 - **Press a name** to go in.
 - **CHANGE** gives a band or a Field another symbol or name, or says what it is for. A Field can move to another band.
-- **REMOVE** takes away an empty one, after asking. One with something in it says what to move first.
+- **REMOVE** takes away an empty one, after asking. One at work says what it holds, and what to move first.
 - **WAITING HERE** lists the tickets waiting at that level, with where each may go next.
 - A **channel's** page has the daemon who works it, its name, its role, where it likes to focus, its Field, what works it, and
   a Claude session it should use. **ITS CHANNEL** opens its page in a new window.
 
-**Choosing a daemon** opens the picker: find one by name, by type, or by the edition it comes from.
+### Who navigates a band, and who conducts a Field
+
+A band has a place for a **Navigator** and a Field has one for a **Conductor**: one each to begin with, and you can say more,
+up to eight. Each place is a card. Press an empty one to choose a daemon, or **CHANGE** to give the place to another or leave
+it empty.
+
+- **A Navigator** meets its band's Conductors for their 1:1s, and their letters reach it before they reach you. Merging
+  stays yours. While a band has none, you are its Navigator.
+- **A Conductor** gives out its Field's tickets and signs its work. With several, any of them does, and the channels are
+  shared out between them for 1:1s.
+- A daemon with **no channel** can hold a place too, but it has nothing to write from, so what it would write stays yours.
+
+### Choosing a daemon
+
+The same picker opens wherever a daemon has a place: press its picture on a Field's page, or **CHANGE THE DAEMON** on a channel's.
+Find one by name, by type, or by the edition it comes from.
+
+- **TEMP** means it is only standing in and someone will be promoted, so it is not a hire. It works and its work is recorded,
+  but it has no pay for the role, no days off, no reviews and no nickname. It ends when another daemon takes the place, or
+  when you choose the same one again without TEMP.
+- **Its nickname** goes with the daemon wherever it works. People who are signed in see it on THE DASHBOARD and in HR. Empty
+  it to take it away.
 
 ## HARNESSES
 
