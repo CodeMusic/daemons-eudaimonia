@@ -57,7 +57,8 @@
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, merge?, ticket?, on?}   E-57, T-896
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
-//   GET  /help, /api/help       HELP: every page of the wiki and the house words, searched, for anyone (help.ts)
+//   GET  /help, /api/help       HELP: each page's own, and every page of the wiki and the house words searched, for anyone (help.ts)
+//   GET  /glossary              E-141: THE GLOSSARY, every house word A to Z, for anyone
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
 //   POST /api/frm/ask {cycle, feature, question, history?, voice?}   E-28: a daemon answers about its feature, for anyone; E-81: its code read first (code.ts)
@@ -796,6 +797,7 @@ export function makeServer(o: Options): Server {
         return;
       }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
+      if (path === "/glossary") return o.help ? file(res, join(o.web, "glossary.html"), "no-cache") : notFound(res);   // E-141: THE GLOSSARY, for anyone
       if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
       if (path === "/ceremonies") return file(res, join(o.web, "ceremonies.html"), "no-cache");   // E-84

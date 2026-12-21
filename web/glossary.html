@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- E-141 (the user, 2026-12-21): THE GLOSSARY, every word the site uses, A to Z, with the plain word beside it. glossary.js
+     fills it from /api/help (src/help.ts): the wiki's Words page, then the company's words in DAEMONS' FRM. For anyone.
+     Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE GLOSSARY · EUDAIMONIA</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/bar.css">
+<link rel="stylesheet" href="/help.css">
+<script type="module" src="/glossary.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="help glossary">
+<header class="top" id="topbar" data-here="THE GLOSSARY"></header>
+<main class="help-main">
+  <p class="hp-top"><a class="hp-back" id="gl-back" href="/help">← HELP</a><a class="chip" href="/help?all">EVERYTHING, WITH A SEARCH</a></p>
+  <h1>THE GLOSSARY</h1>
+  <p class="hp-line">Every word the site uses, with the plain word beside it.</p>
+  <form id="gl-form" role="search" class="help-search" autocomplete="off">
+    <label class="visually-hidden" for="gl-q">Find a word</label>
+    <input id="gl-q" type="search" placeholder="Find a word, or the plain word for it" spellcheck="false">
+    <div id="gl-kinds" class="chip-row" role="group" aria-label="What kind of word"></div>
+  </form>
+  <nav id="gl-letters" class="gl-letters" aria-label="A to Z"></nav>
+  <p id="gl-count" class="dim small" aria-live="polite"></p>
+  <dl id="gl-words"></dl>
+</main>
+</body>
+</html>

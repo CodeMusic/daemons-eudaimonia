@@ -98,6 +98,9 @@ test("/help and /api/help answer anyone", async () => {
     const page = await fetch(`${base}/help`);
     assert.equal(page.status, 200);
     assert.match(await page.text(), /help\.js/);
+    const words = await fetch(`${base}/glossary`);   // E-141
+    assert.equal(words.status, 200);
+    assert.match(await words.text(), /glossary\.js/);
     const v = await (await fetch(`${base}/api/help`)).json();
     assert.ok(v.entries.some((x: { id: string }) => x.id === "word-navigator"));
   } finally { server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r())); }
