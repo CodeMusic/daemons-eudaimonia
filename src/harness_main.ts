@@ -41,11 +41,11 @@ export class Run {
   /** `stop`: nothing more of it goes anywhere; `late`: it asks the model nothing more, and what it has is handed over */
   private readonly stop = new AbortController(); private readonly late = new AbortController(); private readonly branch: string;
   private box: Box | null = null; private copies: Copy[] = []; private checks = new Map<string, Checks>();
-  private lost = false; private heard = Date.now(); private readonly blind: number; private readonly data: string; private tries = 0; private made: Made[] = []; private diffs = new Map<string, string>();
+  private lost = false; private heard = Date.now(); private readonly blind: number; private readonly room: () => number; private readonly data: string; private tries = 0; private made: Made[] = []; private diffs = new Map<string, string>();
   private readonly write: (l: string) => void; private readonly ports?: [number, number];
 
-  constructor(j: Job, o: { dry?: boolean; say?: (l: string) => void; ports?: [number, number]; blind?: number } = {}) {
-    this.j = j; this.ports = o.ports; this.blind = o.blind ?? BLIND; this.dry = o.dry ?? false; this.write = o.say ?? ((l) => console.log(`harness: ${l}`));
+  constructor(j: Job, o: { dry?: boolean; say?: (l: string) => void; ports?: [number, number]; blind?: number; room?: () => number } = {}) {
+    this.j = j; this.ports = o.ports; this.blind = o.blind ?? BLIND; this.room = o.room ?? (() => room(this.dir)); this.dry = o.dry ?? false; this.write = o.say ?? ((l) => console.log(`harness: ${l}`));
     this.branch = laneBranch(j.lane, j.ticket);
     this.key = new HarnessKeys(process.env.EUDAIMONIA_HARNESS_KEYS || join(homedir(), ".eudaimonia-harnesses.json")).get(j.harness.id, j.harness.url);
     this.ledger = new Ledger(process.env.EUDAIMONIA_HARNESS_RUNS || join(homedir(), ".eudaimonia-harness-runs.jsonl"));
@@ -123,7 +123,7 @@ export class Run {
     if (!j.asked && !h.code) throw new Error("it may not change code");
     if (j.asked?.choices.includes("Ready to merge")) throw new Error("a harness signs nothing");
     if (goesOut(h)) j.charter = "";
-    if (room(this.dir) < ROOM.begin) throw new Error("the disk is nearly full");
+    if (this.room() < ROOM.begin) throw new Error("the disk is nearly full");
     const t = await tryHarness({ kind: h.kind, url: h.url, model: h.model, key: this.key });
     if (!t.ok) throw new Error(`its TEST fails now: ${t.words}`);
     for (const d of ["home", "tmp", "out"]) mkdirSync(join(this.root, d), { recursive: true });
@@ -339,7 +339,7 @@ export class Run {
     process.on("SIGTERM", term); process.on("SIGINT", term);
     this.stop.signal.addEventListener("abort", () => this.box?.close());   // a command it is in the middle of ends too
     const late = setTimeout(() => this.late.abort(`it had its ${HOURS} hours`), HOURS * 3_600_000), beats = setInterval(() => void this.beat(), BEAT);
-    const disk = setInterval(() => { if (room(this.dir) < ROOM.on) this.stop.abort("the disk is nearly full"); }, 5000);
+    const disk = setInterval(() => { if (this.room() < ROOM.on) this.stop.abort("the disk is nearly full"); }, 5000);
     try {
       this.say(`${h.name} (${h.model}), for ${j.kind}: ${this.dir}`);
       await this.leftovers();

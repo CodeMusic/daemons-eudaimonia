@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { at, branches, call, did, go, job, mind, QUESTION, skip } from "./harness_kit.ts";
+import { at, branches, call, did, git, go, job, mind, QUESTION, REPO, skip } from "./harness_kit.ts";
 
 test("STOP: nothing it made goes anywhere, and its lock is let go; a lock that is gone is left alone", { skip }, async () => {
   for (const [code, came] of [[4, "stopped: STOP is on"], [5, "stopped: its lock is gone"]] as const) {
@@ -49,4 +49,23 @@ time.sleep(1)'`;
   assert.ok(!existsSync(`${old}/box`), said);
   for (const d of readdirSync(at("data"))) for (const its of ["box", "kit", "clean", "held", "was"]) assert.ok(!existsSync(at("data", d, its)), `${d}/${its}`);
   assert.deepEqual(did("metronome", "release"), [["metronome", "release", "hub", "--run", "r1"]]);
+});
+
+test("it does not begin with the disk nearly full, and stops when it fills", { skip }, async () => {
+  const GB = 2 ** 30;
+  assert.equal((await go(job(), { room: () => 4 * GB })).came, "could not begin: the disk is nearly full"); assert.equal(mind.heard.length, 0);
+  let left = 9 * GB; mind.does = [() => { left = GB; return { calls: [["run", { command: "sleep 30" }]] }; }, add.done];
+  const { came, said } = await go(job(), { room: () => left });
+  assert.equal(came, "stopped: the disk is nearly full", said); assert.deepEqual(branches(), ["main"]);
+});
+
+test("a pull request from somebody's own copy, on a branch of the same name, is not taken for ours", { skip }, async () => {
+  const url = (n: number) => `https://github.com/CodeMusic/${REPO}/pull/${n}`, theirs = { url: url(66), isCrossRepository: true };
+  for (const [open, made, asked] of [[[theirs], 1, 7], [[theirs, { url: url(5), isCrossRepository: false }], 0, 5]] as const) {
+    rmSync(at("told"), { force: true }); writeFileSync(at("prs"), JSON.stringify(open)); mind.does = [() => ({ calls: [add.edit] }), add.done];
+    const { came, said } = await go(job());
+    assert.equal(came, "its pull request is open, and in review", said);
+    assert.equal(did("gh", "create").length, made); assert.equal(did("tickets", "review")[0].at(-1), url(asked));
+    git(at("github", `${REPO}.git`), "branch", "-D", "lane/hub/E-9");
+  }
 });

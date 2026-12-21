@@ -131,6 +131,8 @@ LM Studio). THE METRONOME woke it each time.
   the ticket got a note and no pull request. In the second it asked the user, and then went in circles until STOP ended it. What
   they showed is mended: `diff` shows the whole branch, a failed test is told with why, a line is added by its number, and going in
   circles ends a run.
+- **After a fresh review and its fixes, two more.** One line was added right and taken to a pull request, and when a ticket named a line that
+  was not in the file, it asked the user.
 - **Its reviews were poor.** It asked for changes to a change that was right, and the author, the same model, then added its line twice.
 
 So a model this small can answer, and do the smallest tickets. Its reviews are not to be leaned on. Nothing larger was tried: none was free.
