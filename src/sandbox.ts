@@ -3,17 +3,21 @@
 // never docs/private/; it reaches only the tailnet, GitHub, npm and the model's API; and what it makes goes out as a
 // branch and a pull request, pushed by the runner (sandbox_main.ts) outside the sandbox, so it never holds a credential.
 //
-// Three walls, each one the kernel's or this machine's, none the agent's good manners:
+// Four walls, each one the kernel's or this machine's, none the agent's good manners:
 //   FILES    macOS's sandbox (sandbox-exec, a profile written here): it reads nothing under the home folder but its own
 //            root and the repositories' object stores, and writes nothing outside its root. Each repository is a
 //            `git clone --shared` in that root -- its own .git, borrowing the objects read-only -- so a commit there can
 //            never move a branch of the real repository. docs/private/ is refused by name wherever it appears.
 //   NETWORK  it may open no connection but one, to the runner's proxy on this machine (proxy()), which forwards only to
-//            the hosts allowed() names; HTTPS_PROXY tells its tools so, and a tool that ignores it reaches nothing.
+//            the hosts allowed() names; HTTPS_PROXY tells its tools so, and a tool that ignores it reaches nothing. Nor may
+//            it speak to another program's socket (Docker's would give it the whole machine), only to one in its root.
+//   OTHERS   it learns nothing of another program but that it is there: not its environment, where keys are kept, nor its
+//            memory (E-153).
 //   OUT      a branch, agent/<lane>/<ticket>, and a pull request, both made by the runner after the agent stops.
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { connect, isIP } from "node:net";
 import { lookup } from "node:dns/promises";
+import { NOT_OTHERS } from "./harness_walls.ts";
 
 /** the repositories a ticket's project lives in: T- is DAEMONS and its engines, C- the companion and PRAXIS's engine
  *  (C-435), E- EUDAIMONIA. The Game Boy engine (pokered-daemons) is a reference, no longer worked in. */
@@ -138,9 +142,9 @@ export function proxy(o: { log?: (line: string) => void; extra?: string[]; looku
 const q = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /** The sandbox's profile (macOS's Seatbelt language): everything as usual outside the home folder, nothing under it
- *  but the root and what `reads` names; writes only in the root; one connection, to the proxy; and no way to start a
- *  program outside the sandbox (launchctl, open, osascript). `home` is the user's home folder; `reads` the real
- *  repositories' object stores (a shared clone borrows them) and the tools' own folders (pyenv). */
+ *  but the root and what `reads` names; writes only in the root; one connection, to the proxy; nothing of another
+ *  program's; and no way to start a program outside the sandbox (launchctl, open, osascript). `home` is the user's home
+ *  folder; `reads` the real repositories' object stores (a shared clone borrows them) and the tools' own folders (pyenv). */
 export function profile(o: { root: string; home: string; proxyPort: number; reads: string[] }): string {
   if (!o.root.startsWith("/") || !o.home.startsWith("/")) throw new Error("the sandbox's paths must be absolute");
   return [
@@ -161,7 +165,11 @@ export function profile(o: { root: string; home: string; proxyPort: number; read
     ";; NETWORK -- one way out, the runner's proxy",
     "(deny network-outbound)",
     `(allow network-outbound (remote ip ${q(`localhost:${o.proxyPort}`)}))`,
-    "(allow network-outbound (remote unix-socket))",
+    // its own sockets, in its root, and no other: neither Docker's (E-153) nor the system's that looks names up, which only
+    // the proxy needs
+    `(allow network-outbound (remote unix-socket (subpath ${q(o.root)})))`,
+    ";; OTHERS -- nothing of another program's; its own it may debug",
+    ...NOT_OTHERS, "(allow mach-priv-task-port (target same-sandbox))",
     ";; no program started outside the sandbox",
     '(deny process-exec (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/osascript") (literal "/usr/bin/ssh"))',
     "",

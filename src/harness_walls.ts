@@ -3,10 +3,11 @@
 // its own copy of the repository and the tools' folders, writes only in its own folder, reaches no network but a server it
 // started itself, and can ask nothing else on this Mac to do anything for it. Written for one run; each wall is the kernel's.
 //
-// One thing no rule of macOS's refuses: a program may ask the kernel for the environment of any other of this account, and
-// keys are kept in some. So nothing in here can put that question. What it writes can't be run as a program or loaded into
-// one, only named tools start, and the few pieces of Python that call the kernel by hand are out of reach. The run tries its
-// own walls before it begins (harness_box.ts, TRY), and does not begin if one has moved.
+// One thing macOS refuses only when two rules say so together (NOT_OTHERS, E-153): a program may ask the kernel for the
+// environment of any other of this account, and keys are kept in some. So, besides those rules, nothing in here can put that
+// question. What it writes can't be run as a program or loaded into one, only named tools start, and the few pieces of Python
+// that call the kernel by hand are out of reach. The run tries its own walls before it begins (harness_box.ts, TRY), and does
+// not begin if one has moved.
 import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { type AddressInfo, connect, createServer } from "node:net";
@@ -63,6 +64,15 @@ const EXEC = [
 const NO_PYTHON = ['(deny file-read-data (regex #"/(_ctypes|_ctypes_test|_testcapi|_testinternalcapi|_testlimitedcapi)[^/]*[.]so$"))',
   '(deny file-read-data (regex #"/(site|dist)-packages/.*[.](so|dylib)$"))', '(allow file-read-data (regex #"/(site|dist)-packages/(numpy|scipy|PIL|yaml|_yaml|markupsafe|lxml|pydantic_core)([.]libs)?/.*[.](so|dylib)$"))'];
 
+/** NOTHING ABOUT ANOTHER PROGRAM, for both sandboxes (this one's, and sandbox.ts's, E-153): its environment can hold keys. The
+ *  kernel tells it under kern.procargs2, and is only stopped by the second and the last of these together: either alone lets it
+ *  answer (tried on macOS 26 and 27). A debugger would read it from the program's memory: the first stops that. */
+export const NOT_OTHERS = [
+  "(deny mach-priv-task-port)",
+  "(deny process-info*)", "(allow process-info* (target same-sandbox))",
+  '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
+];
+
 export type Walls = {
   /** the run's own folder, the only one it writes, where nothing it makes can be run as a program */
   root: string; home: string;
@@ -107,11 +117,10 @@ export function walls(o: Walls): string {
     `(allow network-outbound (remote unix-socket (subpath ${q(o.root)})))`,
     ...(o.ports ?? []).map((p) => `(allow network-outbound (remote ip "localhost:${p}"))`),
     ";; NOTHING ELSE HERE DOES ANYTHING FOR IT: no service, clipboard, script, device, job or other program",
-    "(deny appleevent-send)", "(deny job-creation)", "(deny iokit-open)", "(deny mach-lookup)", "(deny mach-register)", "(deny mach-priv-task-port)",
+    "(deny appleevent-send)", "(deny job-creation)", "(deny iokit-open)", "(deny mach-lookup)", "(deny mach-register)",
     '(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo") (global-name "com.apple.system.logger") (global-name "com.apple.system.notification_center"))',
     "(deny signal)", "(allow signal (target same-sandbox))",
-    "(deny process-info*)", "(allow process-info* (target same-sandbox))",
-    '(deny sysctl-read (sysctl-name-prefix "kern.proc"))',
+    ...NOT_OTHERS, '(deny sysctl-read (sysctl-name-prefix "kern.proc"))',   // nor which others there are
     "",
   ].join("\n");
 }
