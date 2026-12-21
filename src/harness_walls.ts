@@ -21,9 +21,18 @@ export const HIGH: [number, number] = [49152, 65535];
 /** the high ports nobody was listening on when the run began: a test's own server gets one of these, and nothing of the
  *  house is on them. A rule for each, because a profile can't allow this machine and then refuse one port of it. */
 export async function freePorts([from, to]: [number, number] = HIGH): Promise<number[]> {
-  const { stdout } = await run("/usr/sbin/netstat", ["-an", "-p", "tcp"], { maxBuffer: 1 << 26 });
-  const used = new Set(stdout.split("\n").filter((l) => /\bLISTEN\b/.test(l)).map((l) => Number(/\.(\d+)$/.exec(l.trim().split(/\s+/)[3] ?? "")?.[1])));
-  return Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((p) => !used.has(p));
+  // each one is taken for a moment, on every address, by a socket that will not share: the system says no where anybody has it.
+  // (A list of who listens is not enough: on macOS 27 netstat gives Node an empty one.)
+  const ask = `import socket as s, sys
+def free(p):
+    for kind, host in ((s.AF_INET, "0.0.0.0"), (s.AF_INET6, "::")):
+        with s.socket(kind) as c:
+            if kind == s.AF_INET6: c.setsockopt(s.IPPROTO_IPV6, s.IPV6_V6ONLY, 1)
+            try: c.bind((host, p))
+            except OSError: return False
+    return True
+print(*filter(free, range(int(sys.argv[1]), int(sys.argv[2]) + 1)))`;
+  return (await run("python3", ["-c", ask, String(from), String(to)], { maxBuffer: 1 << 26, timeout: 60_000 })).stdout.trim().split(" ").filter(Boolean).map(Number);
 }
 
 // what may start, by name. No Perl, Ruby, Tcl, Swift or debugger: each can call the kernel by hand

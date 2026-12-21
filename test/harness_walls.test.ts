@@ -88,3 +88,11 @@ test("the files' tools: an edit has to match, git's own files are left alone, an
   const t = Date.now(), r = await box.ask("run", { text: "sleep 30 & sleep 30" }, 1);
   assert.ok(Date.now() - t < 8000 && /stopped after 1 seconds/.test(r.out), r.out);
 });
+
+test("a port somebody has is not one of the free ones, on whichever address they have it", { skip }, async () => {
+  const has = await Promise.all(["127.0.0.1", "0.0.0.0", "::1", "::"].map(async (host) => { const s = createServer().listen(0, host); await once(s, "listening"); return s; }));
+  const ports = has.map((s) => (s.address() as AddressInfo).port);
+  try { for (const p of ports) assert.ok(!(await freePorts([p - 1, p + 1])).includes(p), String(p)); } finally { for (const s of has) s.close(); }
+  const all = await freePorts();
+  assert.ok(all.length > 10_000 && all.includes(ports[0]), String(all.length));   // given back, it is free again
+});
