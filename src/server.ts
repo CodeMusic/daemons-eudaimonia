@@ -118,6 +118,8 @@
 //   GET  /release/<group>/notes.pdf  a sealed group's notes          GET /art/player[/reason|/instinct].png   the player
 //   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
 //   POST /api/machines               E-26: a machine's sample, with the machines' key (X-Machines-Key)
+//   POST /api/names {first?, last?}   E-144: (a person) their own two names, told to them and the admins alone
+//   GET  /farm.css                     E-144: the site's colours, where the farm has changed them (farm.ts)
 //   POST /api/alias {alias}         E-128: (a person) a second name of their own, or null for none: it signs in too, and is the one shown
 //   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
 //   GET  /api/changes                what was pushed lately in each repository, and the open pull requests, each with
@@ -168,7 +170,7 @@ import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
 import { inward, outward, type Aliases } from "./alias.ts";
-import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, shown, shownToSelf } from "./accounts.ts";
+import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, namesOf, shown, shownToSelf } from "./accounts.ts";
 import { appList, appMay } from "./apps.ts";
 import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
@@ -228,6 +230,7 @@ import type { Play } from "./play_server.ts";   // E-66
 import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm, type Run } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
+import type { Farm } from "./farm.ts";   // E-144
 import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
@@ -266,7 +269,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         fields?: Fields;   // E-59
                         addresses?: MemberAddresses | null;   // d-Suite stage 5: the members' addresses (addresses.ts)
                         /** E-88: the company's working hours, and FERMATA */
-                        hours?: WorkingHours | null;
+                        hours?: WorkingHours | null; farm?: Farm | null;
                         /** E-24: the private files in conflict (null: none kept here) */ merges?: PrivateMerges | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
@@ -813,6 +816,7 @@ export function makeServer(o: Options): Server {
         const p = o.avatars.sprite(Number(m[1]));
         return p ? file(res, p, "public, max-age=86400") : notFound(res);
       }
+      if (path === "/farm.css") { res.writeHead(200, { "Content-Type": TYPES[".css"], "Cache-Control": "no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : o.farm?.css() ?? ""); return; }   // E-144: the site's colours, as the farm has them
       if (/^\/[a-z0-9_-]+\.(js|css|svg|png|json|wav)$/.test(path)) return file(res, join(o.web, path.slice(1)), "no-cache");   // E-29: silence.wav
       // the player as the game draws them, from the companion's art: ours, never Nintendo's. INSTINCT, the striding one
       // (E-8, the user 2026-11-22: "INSTINCT for E-8")
@@ -1703,6 +1707,7 @@ export function makeServer(o: Options): Server {
       log(`${addr} ${me.name} ${a.alias ? `is shown as ${a.alias}` : "has no alias now"}`);
       return json(res, { account: shownToSelf(a) });
     }
+    if (path === "/api/names" && method === "POST") return json(res, { account: shownToSelf(o.accounts.setNames(me, body)) });   // E-144: a person's own first and last
     if (path === "/api/player" && method === "POST") {   // E-8: a person's own player, or none
       if (body.player !== null && !isPlayer(body.player)) throw new Refused("A player is REASON or INSTINCT, or none.");
       return json(res, { account: (o.accounts.setPlayer(me, body.player === null ? null : body.player), shownToSelf(me)) });
@@ -1854,7 +1859,8 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "GET") {
       if (!me.admin) throw new Refused("Only an admin can do that.", 403);
-      return json(res, { ...company(o.accounts, o.fields), ...(o.fields ? { org: orgNow() } : {}), ...(o.hours ? { hours: o.hours.view() } : {}), ...(o.companyLog ? { reporting: linesNow(o.companyLog) } : {}) });
+      const holder = company(o.accounts, o.fields).navigator.holder;
+      return json(res, { ...company(o.accounts, o.fields), ...(o.farm ? { farm: o.farm.view() } : {}), you: { name: calledOf(me), login: me.name, ...namesOf(me), role: holder?.id === me.id ? "Stakeholder, the CEO" : "Stakeholder" }, ...(o.fields ? { org: orgNow() } : {}), ...(o.hours ? { hours: o.hours.view() } : {}), ...(o.companyLog ? { reporting: linesNow(o.companyLog) } : {}) });
     }
     if (path === "/api/company" && method === "POST" && body.reporting !== undefined) {   // E-95: who the engineers report to
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
@@ -1862,6 +1868,14 @@ export function makeServer(o: Options): Server {
       const to = o.reporting.set(body.reporting);
       log(`${addr} ${me.name} has the engineers report to the ${to}`);
       return json(res, { reporting: o.companyLog ? linesNow(o.companyLog) : { engineers: to, lines: [] } });
+    }
+    if (path === "/api/company" && method === "POST" && body.farm !== undefined) {   // E-144: the farm's name, what is said of it, and its colours
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.farm) throw new Refused("This site keeps no farm.", 503);
+      if (typeof body.farm !== "object" || body.farm === null) throw new Refused("Send {farm: {name?, about?, place?, since?, colours?}}.");
+      const farm = o.farm.set(body.farm as Record<string, unknown>);
+      log(`${addr} ${me.name} changed the farm: ${farm.name || "no name"}, ${Object.values(farm.colours).join(" ")}`);
+      return json(res, { farm });
     }
     if (path === "/api/company" && method === "POST" && body.hours !== undefined) {   // E-88: the working hours, and FERMATA
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

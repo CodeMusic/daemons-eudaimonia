@@ -36,6 +36,7 @@ export type Account = {
   observer?: boolean;         // E-78: an OBSERVER, who looks and changes nothing (server.ts)
   guest?: boolean;            // E-127: GUEST ACCESS's one shared sign-in (guest.ts)
   alias?: string;             // E-128: a person's second name: it signs in too, and is the one shown (alias.ts)
+  first?: string; last?: string;   // E-144: a person's own names, said to them and to the admins alone
   player?: Player;            // E-8: a person's player in WAITING ON YOU, where no game of theirs is known
   password?: Hashed;          // a person's
   firstPassword?: boolean;    // admin / admin, not yet changed: taken from home only
@@ -91,7 +92,9 @@ export function shown(a: Account) {
 }
 
 /** E-128: an account as its own person, and their apps, see it: called by its alias, `login` its own name */
-export const shownToSelf = (a: Account) => ({ ...shown(a), name: calledOf(a), login: a.name });
+export const shownToSelf = (a: Account) => ({ ...shown(a), name: calledOf(a), login: a.name, names: namesOf(a) });
+/** E-144: first and last, for the person themself and for ACCOUNTS */
+export const namesOf = (a: Account) => ({ first: a.first ?? "", last: a.last ?? "" });
 export const calledOf = (a: Account) => a.alias ?? a.name;
 
 export class Accounts {
@@ -119,7 +122,7 @@ export class Accounts {
     return true;
   }
 
-  list() { return this.data.accounts.map(shown); }
+  list() { return this.data.accounts.map((a) => ({ ...shown(a), names: namesOf(a) })); }
   /** THE DASHBOARD's lanes (E-1): each agent account that is open, by its name, with its daemon. Nothing else of it. */
   agents(): Map<string, number | null> {
     return new Map(this.data.accounts.filter((a) => a.kind === "agent" && !a.disabled).map((a) => [a.name, a.avatar]));
@@ -301,6 +304,22 @@ export class Accounts {
       if (kept(n) || (has && has.id !== a.id) || this.waitingBy(n)) throw new Refused("That name is taken.", 409);
       a.alias = n;
     }
+    this.save();
+    return a;
+  }
+
+  /** E-144: a person's first and last name; an empty one is none */
+  setNames(a: Account, b: { first?: unknown; last?: unknown }) {
+    if (a.kind !== "person" || a.guest) throw new Refused("Only a person has a first and a last name.");
+    const said = (v: unknown, now?: string) => {
+      if (v === undefined) return now ?? "";
+      const s = String(v ?? "").replace(/\s+/g, " ").trim();
+      if (s.length > 40 || /[<>\p{Cc}]/u.test(s)) throw new Refused("A name is plain letters, 40 at most.");
+      return s;
+    };
+    const first = said(b.first, a.first), last = said(b.last, a.last);
+    if (first) a.first = first; else delete a.first;
+    if (last) a.last = last; else delete a.last;
     this.save();
     return a;
   }

@@ -88,7 +88,7 @@ code#secret-value, code#register-key-is { display: block; padding: 12px; backgro
 .lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .lane { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 8px; text-align: center;
         background: var(--bg); border: 1px solid var(--line); border-radius: 12px; letter-spacing: 0; min-width: 0; }
-.lane.working { border-color: rgb(233 196 106 / .45); }
+.lane.working { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .lane .who { display: flex; flex-direction: column; line-height: 1.2; }
 .lane .who b { font-size: 13px; letter-spacing: .08em; }
 .lane .who small, .lane .what { font-size: 11px; color: var(--dim); }
@@ -97,7 +97,7 @@ code#secret-value, code#register-key-is { display: block; padding: 12px; backgro
 /* E-12: what a lane has in mind */
 .lane .mind { max-width: 100%; font-size: 10px; letter-spacing: .04em; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mind-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.mind-list li { display: flex; flex-direction: column; gap: 1px; padding-left: 10px; border-left: 2px solid rgb(233 196 106 / .45); }
+.mind-list li { display: flex; flex-direction: column; gap: 1px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 .mind-list .garbled { color: var(--dim); font-family: ui-monospace, Menlo, monospace; letter-spacing: .06em; overflow-wrap: anywhere; cursor: help; user-select: none; }
 /* a phone has no hover: touched, or reached by the keyboard, it says why */
 .mind-list .garbled:focus::after { content: attr(title); display: block; margin-top: 4px; font: 13px/1.4 system-ui, sans-serif; letter-spacing: normal; color: var(--text); }
@@ -348,7 +348,7 @@ dialog.space.full { width: 100vw; padding: 20px max(16px, calc(50vw - 600px)); }
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
 .column { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; min-width: 0; }
 .column h4 { margin: 2px 2px 8px; font-size: 12px; letter-spacing: .1em; }
-.column.ph-doing { border-color: rgb(233 196 106 / .45); }
+.column.ph-doing { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .card { display: grid; gap: 2px; width: 100%; text-align: left; letter-spacing: 0; padding: 8px; background: var(--panel); }
 .card .tid { font: 600 11px/1.4 ui-monospace, Menlo, monospace; color: var(--accent); }
@@ -517,8 +517,8 @@ label.play-way input { width: auto; flex: none; margin: 3px 0 0; }
 .speak[data-phase=thinking] { background: var(--raised); color: var(--text); border: 1px solid var(--accent); }
 .speak[data-phase=speaking] { background: var(--text); color: #111; }
 @media (hover: none) { .speak { opacity: .9; } }
-.lane-cell.answering > .lane { border-color: var(--accent); box-shadow: 0 0 0 2px rgb(233 196 106 / .25); }
-dialog.answering .lane-head .sprite { filter: drop-shadow(0 0 6px rgb(233 196 106 / .6)); }
+.lane-cell.answering > .lane { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+dialog.answering .lane-head .sprite { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 6%, transparent)); }
 .said { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 10px 0; border: 1px solid var(--accent);
         border-radius: 12px; background: var(--raised); }
 .said[hidden] { display: none; }
@@ -727,7 +727,7 @@ dialog.enhance textarea { border-color: #6b5a2c; }
 .ceremony-list a { color: inherit; }
 .new-bubble { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--bg); font-size: 10px; letter-spacing: .08em; }
 .heading { font-size: 11px; letter-spacing: .1em; font-weight: 600; }
-.heading-forward { color: #e9c46a; }
+.heading-forward { color: var(--accent); }
 .heading-horizon { color: #7fb7d8; }
 .heading-latent { color: #b48ee0; }
 

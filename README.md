@@ -60,7 +60,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   question before a changed page is left); each tab is a `web/company_<tab>.js` with a `draw(c)`, and `web/bar_model.js`'s
   `COMPANY` lists them for the tabs and the farmhouse's menu alike. `?company=<place>` on any page opens it there. **Every
   question is the site's own** (`web/ask.js`: `ask`, `sure`, `tell`), never the browser's; `web/company_pick.js` is the one
-  daemon picker ([its wiki page](https://github.com/CodeMusic/daemons-eudaimonia/wiki/Company-settings)).
+  daemon picker. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
+  `/farm.css`, each refused if words in it would be hard to read ([its wiki page](https://github.com/CodeMusic/daemons-eudaimonia/wiki/Company-settings)).
 - **HELP BY PAGE** (E-140, for anyone): the dim **?** beside the egg on every page, or the **?** key, opens the help of the
   page it is pressed on, and its arrow goes back to the very place (`web/help_where.js`). Your daemon asks where things are
   and you show it on a small map of the page; the maps and questions are `web/help_pages.js`'s, drawn by `web/help_page.js`.
