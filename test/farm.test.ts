@@ -27,7 +27,7 @@ test("the site's first colours pass its own check, and only what differs is said
   const f = new Farm(); f.set({ colours: COLOURS }); assert.equal(f.css(), "");
   assert.equal(f.set({ colours: { bad: "#ff9b80" } }).colours.accent, COLOURS.accent); assert.equal(f.css(), ":root:root { --bad: #ff9b80; }\n");
   assert.ok(Math.abs(contrast("#000000", "#ffffff") - 21) < .01);
-  assert.match(readFileSync(join(WEB, "bar.css"), "utf8"), /^\/\*[\s\S]*?\*\/\s*@import url\("\/farm\.css"\);/, "an import below a rule is dropped");
+  assert.match(readFileSync(join(WEB, "bar.css"), "utf8"), /^\/\*[\s\S]*?\*\/\s*(@import url\("\/[a-z]+\.css"\);\s*)*@import url\("\/farm\.css"\);/, "an import below a rule is dropped");
 });
 
 test("over HTTP: an admin sets the farm; anyone's page takes its colours; first and last names go no further than the admins", async () => {

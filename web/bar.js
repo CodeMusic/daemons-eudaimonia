@@ -66,8 +66,9 @@ function draw() {
   name.href = s.inside ? "/home" : "/";
   line.hidden = s.inside; farmBox.hidden = !s.ceo;
   meBox.hidden = !s.account; signin.hidden = !!s.account;
-  face.hidden = s.account?.avatar == null;
-  if (s.account?.avatar != null) face.src = `/sprite/${s.account.avatar}.png`;
+  const mine = s.account?.picture ?? (s.account?.avatar != null ? `/sprite/${s.account.avatar}.png` : null);   // E-145: their character, else their daemon
+  face.hidden = !mine;
+  if (mine) face.src = mine;
   who.textContent = s.account?.name.toUpperCase() ?? "";
   meOpen.setAttribute("aria-label", `${s.account?.name ?? ""}: your menu`);
   document.getElementById("account-item").hidden = s.guest;

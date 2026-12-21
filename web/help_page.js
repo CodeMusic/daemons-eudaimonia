@@ -24,7 +24,7 @@ async function faces() {
   if (reader) return;
   const [me, all] = await Promise.all([api("GET", "/api/me").catch(() => null), api("GET", "/api/avatars").catch(() => null)]);
   const mine = me?.account?.avatar;
-  reader = mine ? `/sprite/${mine}.png` : "/art/player.png";
+  reader = me?.account?.picture ?? (mine ? `/sprite/${mine}.png` : "/art/player.png");
   const ids = (all?.groups ?? []).flatMap((g) => g.daemons.map((d) => d.id)).filter((id) => id !== mine);
   carriers = Array.from({ length: Math.min(8, ids.length) }, () => ids[Math.floor(Math.random() * ids.length)]);
 }

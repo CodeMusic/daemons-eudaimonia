@@ -18,6 +18,15 @@ once, and anything that can't be undone asks before it does it.
   site's own.
 - **You**: your first and last name, which only you and the admins see; your user name, which everyone does; and your role.
 
+### Your character
+
+Under YOU, say what your character looks like and press **DRAW IT**. The Tiiny draws it in about twenty seconds, in three
+views. Choose a view, then **MAKE IT MY FACE**: it is your picture in the top bar, on SOCIAL and everywhere else you appear.
+
+- Change the words and draw again for another. Every one is kept, with its words, in the row of pictures below.
+- **DISCARD** deletes one you made, for good. The stock ones, people from the game, stay.
+- To be a daemon again, choose one in YOUR ACCOUNT.
+
 ## WORKING HOURS
 
 The days the daemons work, the hour each day starts and ends, [FERMATA](ON-DUTY), and the limits past which nobody is woken:
