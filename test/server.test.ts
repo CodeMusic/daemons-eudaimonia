@@ -72,7 +72,7 @@ test("E-67: the front door is a sign-in with REGISTER; THE DASHBOARD is past it,
   const dash = await at("/dashboard");
   assert.equal(dash.status, 200);
   assert.match(dash.body, /THE DASHBOARD/);
-  assert.match(dash.body, /id="signin-open"/);
+  assert.match(dash.body, /id="topbar"/);   // the bar brings SIGN IN (bar.js, E-139)
   assert.doesNotMatch(dash.body, /register/i);
   for (const path of ["/index.html", "/dashboard/"]) assert.equal((await at(path)).to, "/dashboard");
   assert.equal((await at("/", { Cookie: "nothing=1" })).status, 200);

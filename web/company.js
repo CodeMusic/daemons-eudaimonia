@@ -220,13 +220,14 @@ function workingHours(h) {
     said];
 }
 
-async function openCompany() {
+/** opened at a part of it when one is named: the company's icon in the bar (E-139) */
+async function openCompany(part) {
   const box = $("company-body");
   box.replaceChildren();
-  $("company").showModal();
+  if (!$("company").open) $("company").showModal();
   try {
     const { navigator: nav, org, hours, reporting } = await api("GET", "/api/company");
-    const orgAt = el("div", {}), linesAt = el("div", {}, reporting ? reportingLines(reporting) : []);
+    const orgAt = el("div", { id: "company-org" }), linesAt = el("div", { id: "company-reporting" }, reporting ? reportingLines(reporting) : []);
     let drawn = org;
     const drawOrg = (o) => {
       orgAt.replaceChildren(...orgBox(o, drawOrg));
@@ -245,10 +246,20 @@ async function openCompany() {
         el("span", {}, el("b", {}, s.name), !s.ready && el("small", { class: "dim" }, "Later"))))),
       orgAt,
       linesAt,
-      ...(hours ? workingHours(hours) : []));
+      el("div", { id: "company-hours" }, hours ? workingHours(hours) : []));
+    if (part) $(`company-${part}`)?.scrollIntoView({ block: "start" });
   } catch (e) { box.replaceChildren(el("p", { class: "error", role: "alert" }, e.message)); }
 }
-$("company-open").addEventListener("click", openCompany);
+$("company-open").addEventListener("click", () => openCompany());
+/** #company, or #company=org, =hours, =reporting: once it is known an admin is here */
+function fromHash() {
+  const m = /^#company(?:=(org|hours|reporting))?$/.exec(location.hash);
+  if (!m || !whoami()?.admin) return;
+  history.replaceState(null, "", location.pathname);
+  void openCompany(m[1]);
+}
+addEventListener("hashchange", fromHash);
+document.addEventListener("me", fromHash);
 
 // E-95: who the engineers report to, for the 1:1s: their Field's Resolution Conductor, or the Navigator. DRAFT
 const WHO = (m, names = {}) => (m === "navigator" ? "the Navigator" : m === "ceo" ? "the CEO" : m === "cadence" ? "the Cadence Conductor" : names[m] ? `${names[m]} (${m})` : `the daemon in channel ${m}`);

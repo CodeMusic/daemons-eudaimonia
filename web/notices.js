@@ -73,7 +73,7 @@ async function load() {
   draw();
   document.dispatchEvent(new CustomEvent("notices"));
 }
-$("bell").addEventListener("click", open);
+$("bell").addEventListener("click", (ev) => { ev.preventDefault(); open(); });   // the bar's, a link elsewhere (E-139)
 $("notices").addEventListener("close", async () => {
   const ids = shown;
   shown = [];

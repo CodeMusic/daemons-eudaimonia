@@ -48,8 +48,8 @@ async function draw() {
   else head.append(make("span", "suite-who", me.account.name));
   const grid = make("div", "suite-grid");
   grid.append(...tiles(data, me, "eudaimonia").map(tile));
-  const foot = make("nav", "suite-foot");
-  foot.setAttribute("aria-label", "More");
+  const foot = make("div", "suite-foot");
+  foot.setAttribute("role", "navigation"); foot.setAttribute("aria-label", "More");   // no <nav>: FIELDS styles every one
   for (const m of more(data, "eudaimonia")) { const a = make("a", null, m.name); a.href = m.href; foot.append(a); }
   panel.replaceChildren(head, grid, foot, make("p", "suite-note", "Every word here is a draft."));
   drawn = true;
@@ -74,7 +74,7 @@ addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !panel.hidden) 
 addEventListener("click", (ev) => { if (!panel.hidden && !panel.contains(ev.target) && !button.contains(ev.target)) open(false); });
 
 // in the page's own header where it has one, at its end; else in the corner
-const header = document.querySelector("body > header, .frame > header, header.top");
+const header = document.getElementById("topbar");
 if (header) header.append(button);
 else { button.classList.add("corner"); document.body.append(button); }
 document.body.append(panel);

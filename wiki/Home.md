@@ -28,6 +28,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 |---|---|
 | [HELP](HELP) | one search over every page here and the house words, at `/help`; press ? anywhere on the site |
 | [Words](Words) | the site's own words, for a reader |
+| [THE TOP BAR](THE-TOP-BAR) | the bar over every page: home, ON DUTY, the company, your menu |
 | [THE DASHBOARD](The-dashboard) | the work under way: the channels at work as their daemons, what waits on you, the releases |
 | [THE d-SUITE](THE-d-SUITE) | every app and site, from the hexagon on any page |
 | [MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE) | the company's work in one place: today, what is new, mail, meetings, PRAXIS |

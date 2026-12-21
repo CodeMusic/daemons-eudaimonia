@@ -24,12 +24,12 @@ changes none of it. Every word of it is a DRAFT.
 
 ## Search
 
-The box in the header searches HELP, your docs and every ceremony you may open, as you type.
+The box beside the tabs searches HELP, your docs and every ceremony you may open, as you type.
 
 ## Addresses
 
 Every daemon in the house has an address, its daemon's name at daemons.codemusic.ca (two daemons of one name are told
 apart by their channels). Every channel has `lane-<lane>@` too; a Field's name reaches its Resolution Conductor; `the-board@`
-reaches CALLOW SCHOOL's head. A member has one when an admin gives it. Yours shows in the workspace's header; a daemon's
+reaches CALLOW SCHOOL's head. A member has one when an admin gives it. Yours shows beside the search box; a daemon's
 on its HR profile, and on DAEBOOK's work side to members. Nothing leaves the house: a letter to an address outside it is
 refused. Every address is DRAFT.

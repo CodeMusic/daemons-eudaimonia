@@ -5,8 +5,7 @@ Every word of it is a DRAFT.
 
 ## Open it
 
-- the **?** in THE DASHBOARD's header, beside THE DIALS;
-- the dim **?** beside the egg in the corner of every other page;
+- the **?** beside the egg, at the bottom right of every page;
 - or press **?** anywhere on the site, unless you are typing into something.
 
 ## Search

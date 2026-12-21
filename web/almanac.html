@@ -7,30 +7,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>THE ALMANAC</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/bar.css">
 <script type="module" src="/almanac.js"></script>
-<script type="module" src="/banner.js"></script>
-<script type="module" src="/duty.js"></script>
+<script type="module" src="/bar.js"></script>
 <script type="module" src="/spot.js"></script>
 </head>
 <body class="almanac">
-<header class="top">
-  <div class="brand-row"><span id="grid-spot"></span>
-    <div class="brand"><h1><a href="/almanac">EUDAIMONIA</a></h1><p class="sub">THE ALMANAC</p></div></div>
-  <div id="who">
-    <button id="duty" class="duty" role="switch" aria-checked="false" hidden></button>
-    <a id="bell-link" class="icon bell" href="/dashboard#notices" aria-label="NOTICES" title="NOTICES" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2.2 16a2.3 2.3 0 0 0 4.4 0Z"/></svg><span id="bell-count"></span></a>
-    <a class="icon gauge" href="/dials" aria-label="THE DIALS and COMMANDS" title="THE DIALS and COMMANDS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a10 10 0 0 0-10 10c0 1.7.4 3.3 1.2 4.7l.3.3h17l.3-.3A10 10 0 0 0 12 4Zm0 2a8 8 0 0 1 7.9 9.3H4.1A8 8 0 0 1 12 6Zm4.6 2.7-5.2 4.6a1.6 1.6 0 1 0 1.6 1.8Z"/></svg></a>
-    <a id="help-link" class="icon help-q" href="/help" aria-label="HELP" title="HELP (press ?)">?</a>
-    <a class="icon" href="/dashboard#settings" aria-label="SETTINGS" title="SETTINGS">⚙</a>
-    <div id="me" hidden>
-      <button id="me-open" class="me" aria-haspopup="menu"><img id="me-avatar" alt="" hidden><span id="me-name"></span></button>
-      <div id="menu" role="menu" hidden>
-        <button role="menuitem" id="to-dashboard">THE DASHBOARD</button>
-        <button role="menuitem" id="signout">SIGN OUT</button>
-      </div>
-    </div>
-  </div>
-</header>
+<header class="top" id="topbar" data-here="THE ALMANAC"></header>
 <main>
   <nav class="go-nav"><a href="/dashboard">THE DASHBOARD</a><a href="/refinement" id="al-refine" hidden>REFINEMENT</a></nav>
   <header class="al-head">

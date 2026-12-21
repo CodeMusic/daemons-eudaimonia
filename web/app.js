@@ -28,23 +28,9 @@ async function refresh() {
   const r = await api("GET", "/api/me");
   me = r.account; limited = r.limited; areas = r.guest ?? null;
   const guest = me?.level === "guest";
-  document.body.classList.toggle("guest", guest);
-  $("account-item").hidden = guest;
-  $("signin-open").hidden = !!me;
   const inside = me && !limited && me.level !== "host" && !guest;   // E-78
   $("tab-fields").hidden = !(inside && r.fields && me.kind === "person"); $("tab-dmail").hidden = !(inside && r.fields && me.admin);
-  $("admin-item").textContent = r.waiting ? `ACCOUNTS (${r.waiting} WAITING)` : "ACCOUNTS";
-  $("me-open").classList.toggle("asked", !!r.waiting);
-  $("me").hidden = !me;
-  if (me) {
-    const img = $("me-avatar");
-    img.hidden = me.avatar == null;
-    if (me.avatar != null) img.src = `/sprite/${me.avatar}.png`;
-    $("me-name").textContent = me.name.toUpperCase();
-    $("admin-item").hidden = !me.admin;
-    $("company-open").hidden = !me.admin;
-  }
-  document.dispatchEvent(new CustomEvent("me"));
+  document.dispatchEvent(new CustomEvent("me", { detail: r }));   // the bar draws who is here (bar.js, E-139)
   if (me && limited) openChange(me.first);
 }
 
@@ -61,8 +47,6 @@ $("signin-form").addEventListener("submit", (ev) => {
   });
 });
 
-$("me-open").addEventListener("click", (ev) => { ev.stopPropagation(); $("menu").hidden = !$("menu").hidden; });
-document.addEventListener("click", () => ($("menu").hidden = true));
 $("signout").addEventListener("click", async () => { await api("POST", "/api/signout"); await refresh(); });
 for (const b of document.querySelectorAll("[data-open]")) b.addEventListener("click", () => (b.dataset.open === "admin" ? openAdmin() : openAccount()));
 for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => b.closest("dialog").close());
@@ -315,6 +299,16 @@ $("secret-copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("secret-value").textContent); $("secret-copy").textContent = "COPIED"; }
   catch { getSelection().selectAllChildren($("secret-value")); $("secret-copy").textContent = "SELECTED: COPY IT"; }
 });
+
+/** #account and #accounts: the bar's menu on another page (E-139) */
+function fromHash() {
+  const to = { "#account": openAccount, "#accounts": openAdmin }[location.hash];
+  if (!to || !me || limited || me.level === "guest" || (to === openAdmin && !me.admin)) return;
+  history.replaceState(null, "", location.pathname);
+  void to();
+}
+addEventListener("hashchange", fromHash);
+document.addEventListener("me", fromHash);
 
 // once every page script is listening: they load after this one, and a quick answer would say "me" to nobody
 addEventListener("DOMContentLoaded", () => refresh().catch((e) => console.error(e)), { once: true });
