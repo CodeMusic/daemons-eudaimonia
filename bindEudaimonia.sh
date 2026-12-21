@@ -20,6 +20,7 @@
 #   ./bindEudaimonia.sh sandbox scope|run --lane L --ticket T-n [...] -- command   an agent in its sandbox (E-15)
 #   ./bindEudaimonia.sh review --all | --repo R --pr N [--dry-run]   the lanes' daemons review pull requests (E-16)
 #   ./bindEudaimonia.sh review always|never   do that every quarter of an hour, as a login agent
+#   ./bindEudaimonia.sh harness --job FILE [--dry-run]   a harness other than Claude does one wake's work (E-152; DAEMONS' harness.py)
 #   ./bindEudaimonia.sh machine [always|never]   tell THE MACHINES this one's load, once or every minute (E-26)
 #
 # It reads the releases' patches from DAEMONS beside this repository (../DAEMONS, or $DAEMONS_ROOT) and answers only this machine,
@@ -31,7 +32,7 @@
 # first is admin, its password admin, taken only from home and changed at once. Ctrl-C stops them all.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")"
-case "${1:-}" in -h|--help|help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in -h|--help|help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 
 # -- always / never: the playground's server as a login agent (2026-10-28: it had stopped, and a tester's link went nowhere).
 # launchd starts it at login and again if it stops; its output goes to data/playground.log, where a tester's device
@@ -159,6 +160,8 @@ PLIST
     exec "$NODE" src/review_main.ts "$@" ;;
   sandbox) shift; NODE="$(site_node)" || { echo "bindEudaimonia: the sandbox needs Node 22.18 or newer" >&2; exit 69; }
     exec "$NODE" src/sandbox_main.ts "$@" ;;
+  harness) shift; NODE="$(site_node)" || { echo "bindEudaimonia: a harness needs Node 22.18 or newer" >&2; exit 69; }
+    exec "$NODE" src/harness_main.ts "$@" ;;
   site) shift; NODE="$(site_node)" || { echo "bindEudaimonia: EUDAIMONIA needs Node 22.18 or newer" >&2; exit 69; }
         need_engine; exec "$NODE" src/main.ts "$@" ;;
   fields) shift; NODE="$(site_node)" || { echo "bindEudaimonia: FIELDS needs Node 22.18 or newer" >&2; exit 69; }

@@ -16,11 +16,40 @@ export const KINDS: { id: Kind; name: string; icon: string; address: string; key
   { id: "lmstudio", name: "LM Studio", icon: "\u{1F9EA}", address: "http://localhost:1234/v1", keyed: false }];
 export const kindOf = (v: unknown): Kind => KINDS.find((k) => k.id === v)?.id ?? "openai";
 
-/** where its models are listed, where it is spoken to, and (OpenRouter's list is open to all) where its key is checked */
+/** where its models are listed, where it is spoken to, and (OpenRouter's list is open to all) where its key is checked. Ollama is
+ *  spoken to in its own way: its copy of OpenAI's can't be told how much to keep in mind (harness_model.ts) */
 export function endpoints(kind: Kind, url: string): { models: string; chat: string; key?: string } {
   const at = url.replace(/\/+$/, "");
-  if (kind === "ollama") { const root = at.replace(/\/v1$/, ""); return { models: `${root}/api/tags`, chat: `${root}/v1/chat/completions` }; }
+  if (kind === "ollama") { const root = at.replace(/\/v1$/, ""); return { models: `${root}/api/tags`, chat: `${root}/api/chat` }; }
   return { models: `${at}/models`, chat: `${at}/chat/completions`, ...(kind === "openrouter" ? { key: `${at}/key` } : {}) };
+}
+
+/** an address of this house: this machine, its network, the tailnet, or a bare name */
+export function atHome(url: string): boolean {
+  let host = "";
+  try { host = new URL(url).hostname; } catch { return false; }
+  return !host.includes(".") || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(host) || /\.(local|ts\.net)$/.test(host);
+}
+
+// E-152: what one may do and spend. A PRICE is dollars for a million tokens, read and written.
+export type Price = { in: number; out: number };
+/** `code`: it may change code, not only answer; `most`: dollars a day; `tested`: when its TEST last passed, or "" */
+export type Harness = { id: string; name: string; kind: Kind; url: string; model: string; code: boolean; most: number; price: Price | null; tested: string };
+/** what it reads leaves the house: an address outside it, or one of Ollama's models that runs in Ollama's cloud */
+export const goesOut = (h: Pick<Harness, "kind" | "url" | "model">) => !atHome(h.url) || (h.kind === "ollama" && /[:-]cloud$/.test(h.model));
+export const money = (n: number) => (Number.isFinite(n) ? `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}` : "an amount that can't be read");
+/** may it be woken now, and if not why. `costs`: it takes money, or may; `left`: what is left of today's */
+export type Ready = { runs: boolean; why: string; costs: boolean; left: number };
+export function readiness(h: Harness, spent: number): Ready {
+  // Ollama and LM Studio run here; any other address may pass a question on to one that costs, even one of this house
+  const known = h.price ?? (h.kind === "openai" || goesOut(h) ? null : { in: 0, out: 0 }), costs = !known || known.in > 0 || known.out > 0 || spent > 0;
+  const left = Math.max(0, h.most - spent), no = (why: string): Ready => ({ runs: false, why, costs, left });
+  if (!h.model) return no("it has no model yet");
+  if (!h.tested) return no("its TEST has not passed yet");
+  if (!known) return no(`its prices are not known: ${h.kind === "openrouter" ? "TEST reads them" : "type them on its page, 0 if it is free"}`);
+  if (!costs) return { runs: true, why: "", costs, left };
+  if (!h.most) return no(spent > 0 ? `it cost ${money(spent)} today, and its MOST A DAY is $0` : "it costs money, and its MOST A DAY is $0");
+  return left > 0 ? { runs: true, why: "", costs, left } : no(`its ${money(h.most)} for today is spent`);
 }
 
 const origin = (url: string) => { try { return new URL(url).origin; } catch { return ""; } };
@@ -68,7 +97,13 @@ async function jsonOf(r: Response): Promise<any> {
   if (r.body) for await (const p of r.body as unknown as AsyncIterable<Uint8Array>) { n += p.length; if (n > BYTES_MOST) throw new Error("too long"); parts.push(p); }
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
-export type Tested = { ok: boolean; words: string; models: string[] };
+/** `price`: said only where the kind says one (OpenRouter), for the model that was asked about */
+export type Tested = { ok: boolean; words: string; models: string[]; price?: Price };
+/** OpenRouter's own prices, for one token, as words; one that changes with what answers (-1) is no price */
+function priceOf(row: any): Price | undefined {
+  const of = (v: unknown) => (typeof v === "string" || typeof v === "number" ? Math.round(Number(v) * 1e12) / 1e6 : NaN), p = { in: of(row?.pricing?.prompt), out: of(row?.pricing?.completion) };
+  return p.in >= 0 && p.out >= 0 ? p : undefined;
+}
 /** does it answer, does it take the key, and has it that model? Never says what it answered beyond the models' names. */
 export async function tryHarness(h: { kind: Kind; url: string; model: string; key: string }, f: typeof fetch = fetch, wait = 8_000): Promise<Tested> {
   const at = endpoints(h.kind, h.url), no = (words: string): Tested => ({ ok: false, words, models: [] });
@@ -94,6 +129,8 @@ export async function tryHarness(h: { kind: Kind; url: string; model: string; ke
     if (!rows) return no("Something answers there, but not with a list of models.");
     const models = [...new Set(rows.map((m: any) => (typeof m?.id === "string" ? m.id : typeof m?.name === "string" ? m.name : "")).filter((x) => x && x.length <= 200))].sort((a, b) => a.localeCompare(b));
     const has = !h.model || models.includes(h.model) || (h.kind === "ollama" && models.includes(`${h.model}:latest`)), n = `${models.length} model${models.length === 1 ? "" : "s"}`;
-    return { ok: has, words: has ? `It answers, with ${h.model ? h.model : n}.` : `It answers, with ${n}, and none is called ${h.model}.`, models: models.slice(0, MODELS_MOST) };
+    const row: any = h.kind === "openrouter" && h.model ? rows.find((m: any) => m?.id === h.model) : null, price = priceOf(row);
+    if (Array.isArray(row?.supported_parameters) && !row.supported_parameters.includes("tools")) return { ok: false, words: `It answers, and ${h.model} can't use tools, which working a channel needs.`, models: models.slice(0, MODELS_MOST) };
+    return { ...(price ? { price } : {}), ok: has, words: has ? `It answers, with ${h.model ? h.model : n}.` : `It answers, with ${n}, and none is called ${h.model}.`, models: models.slice(0, MODELS_MOST) };
   } catch (e) { return no((e as Error).name === "TimeoutError" ? "Nothing answered there in time." : "Nothing answers there."); }
 }

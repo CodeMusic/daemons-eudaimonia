@@ -62,7 +62,7 @@ THE FARMERY MANIFOLD (you) → Band: Engineering → Field: Worlds → Channel: 
 - **A channel's own limit** is a percent of the plan's week, a percent of the credits, or wakes a day. The company's still
   hold above it. Claude does not say how much one channel used, so a percent reads the whole plan.
 - **A linked session** keeps THE METRONOME from waking a second one beside it.
-- **Only a harness that runs is woken.** The others can be chosen, and the page says they are not woken yet.
+- **Only a harness that runs is woken.** The others can be chosen, and the page says why they are not. (E-152 brought the runner: `2026-12-21-harness-runner-design.md`.)
 
 ## Built in this order
 

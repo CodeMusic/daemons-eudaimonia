@@ -387,12 +387,29 @@ a PRAXIS user and key is in one Field, or **retired** (E-149): in none, woken no
 waiting at the Field it left and nothing written on them, until `lane-restore` puts it back. **Plan a channel** keeps a place
 for one that has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
 
-**What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. The Tiiny, and any harness
-added under HARNESSES, can be chosen, but nothing runs them yet: such a seat is not woken, and says so. **A harness**
+**What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. Any harness added under HARNESSES
+can be chosen; the Tiiny is one by its address, not by its name. **A harness**
 (E-150, `src/harnesses.ts`) is an OpenRouter, OpenAI-compatible, Ollama or LM Studio address with a symbol and a model.
 **Its key is never in `fields.json`, an answer or a log**: it is in `~/.eudaimonia-harnesses.json` (0600, outside the site's
 data and its backups; `EUDAIMONIA_HARNESS_KEYS` moves it), bound to the address it was given for, and the site says only that
 one is kept. TEST (`POST /api/company/harness`) lists its models, follows no redirect, and says nothing of what it answered.
+
+**A harness's run** (E-152; `docs/superpowers/specs/2026-12-21-harness-runner-design.md`). Once its TEST has passed, THE METRONOME wakes
+the seats it works (DAEMONS `tools/harness.py`), one at a time, and starts `./bindEudaimonia.sh harness --job FILE`. The program is
+`src/harness_main.ts`; the model only asks for things, and the program does them:
+
+- **Its commands run in a box** (`src/harness_walls.ts`, `src/harness_box.ts`): macOS's `sandbox-exec`, with no internet, nothing of
+  the account's to read, and only its own copies to write in. The walls are tried before every run, and one that gives way ends it.
+- **It works in copies** (`src/harness_copy.ts`) made from GitHub's newest. Its work comes out as a bundle; the program looks at each
+  file, refuses `.github`, `.claude`, `.mcp.json`, `docs/private` and anything like a key, and writes the commit itself. When a run ends,
+  every program still inside its walls is stopped and its copies are taken away.
+- **CHANGES CODE** lets it take tickets, on `lane/<lane>/<ticket>`: tests that passed before must still pass (`src/harness_tests.ts`),
+  then it is a pull request, and two other channels are asked to review it. Without it, it answers consults, questions and reviews
+  only. It never signs a change and never merges one.
+- **MOST A DAY** is in dollars and starts at 0, so nothing that costs money runs until an amount is typed. Every answer's cost is
+  added to `~/.eudaimonia-harness-runs.jsonl` (`EUDAIMONIA_HARNESS_RUNS`), and it stops there. An OpenAI-compatible address needs its
+  prices typed, 0 if it is free.
+- What was said is kept two weeks in `data/harness/` (`EUDAIMONIA_HARNESS_DATA`). `--dry-run` hands nothing over.
 
 `POST /api/company {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
 lane-edit | lane-add | lane-remove | lane-restore | provider-add | provider-edit | provider-remove}`; `GET /api/company` returns it whole

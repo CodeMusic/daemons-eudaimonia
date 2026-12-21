@@ -62,9 +62,12 @@ export function lanePage(c, { band, field, lane: l, open, moved }) {
   const nickname = text(l.nickname, 24, "None"), duty = text(l.duty, 60, "e.g. Sprite artist"), about = el("textarea", { rows: 2, maxlength: 400 }, l.about ?? "");
   const link = el("input", { type: "url", maxlength: 200, placeholder: "https://claude.ai/code/...", value: l.link ?? "" });
   const home = el("select", {}, org.bands.flatMap((b) => b.fields.map((f) => el("option", { value: f.id, selected: f.id === field.id }, `${b.name} > ${f.name}`))));
-  const works = el("select", { onchange: () => say() }), offer = (id) => works.replaceChildren(...c.v.org.workers.map((w) => el("option", { value: w.id, selected: w.id === id }, `${w.icon} ${w.name}${w.runs ? "" : " (not woken yet)"}`)));
+  const works = el("select", { onchange: () => say() }), offer = (id) => works.replaceChildren(...c.v.org.workers.map((w) => el("option", { value: w.id, selected: w.id === id }, `${w.icon} ${w.name}${w.runs ? "" : " (not ready)"}`)));
   offer(worker(c, l).id);
-  const note = el("p", { class: "cs-dim" }), say = () => { note.textContent = c.v.org.workers.find((w) => w.id === works.value)?.runs ? "" : "Nothing wakes this channel while that works it."; };
+  const note = el("p", { class: "cs-dim" }), say = () => {   // E-152: why nothing would wake it, or what that harness leaves undone
+    const w = c.v.org.workers.find((x) => x.id === works.value), its = c.v.org.providers.find((x) => x.id === works.value);
+    note.textContent = !w?.runs ? `Nothing wakes this channel while that works it: ${w?.why ?? "it is gone"}.` : !its ? "" : `${its.code ? "It never signs a change as ready to merge." : "It answers questions and reviews. This channel's tickets wait, since CHANGES CODE is off for it."} Claude's plan and credits are no limit on it; the wakes a day are.`;
+  };
   say();
   const reports = reportsTo(band, field, l), limit = monitor(c, l);
   // its own days and hours, or the company's; FERMATA lifts either

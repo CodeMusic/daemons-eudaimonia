@@ -98,6 +98,10 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 ## The work and its rhythm
 
 - **THE METRONOME**: what wakes the channels to work when nobody is watching.
+- **Harness**: what works a channel: Claude, or another model you set up in [THE COMPANY'S SETTINGS](Company-settings).
+- **TEST**: asks a harness whether it answers. Only one whose TEST passed is woken.
+- **CHANGES CODE**: lets a harness take tickets and open pull requests. Without it, it only answers.
+- **MOST A DAY**: how many dollars a harness may spend in a day. At 0, nothing that costs money runs.
 - **ON DUTY / OFF DUTY**: whether the daemons are working now; an admin can call them in or send them home ([ON DUTY](ON-DUTY)).
 - **FERMATA** (the hold): keeps the daemons at work until their tickets are done, whatever the hour.
 - **Working hours**: the days and hours the daemons work, in [THE COMPANY'S SETTINGS](Company-settings).
@@ -109,7 +113,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **NEEDS YOU**: a change that waits for you, and says why.
 - **READY TO MERGE**: what two daemons approved and a Conductor signed, waiting to be merged ([READY TO MERGE](READY-TO-MERGE)).
 - **AUTO MERGE**: the switch that lets a script merge it instead of you.
-- **Usage cap**: how much of the plan's week the channels may use before THE METRONOME wakes nobody.
+- **Usage cap**: how much of the plan's week the channels may use before THE METRONOME wakes no more of Claude's.
 
 ## Where a ticket stands
 
