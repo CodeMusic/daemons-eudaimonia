@@ -184,6 +184,7 @@ export async function openSettings(section) {
   await guest;
   if (section) $(`settings-${section}`)?.closest("section")?.scrollIntoView({ block: "start" });
 }
-$("settings-open").addEventListener("click", () => openSettings());
-if (location.hash === "#settings") { history.replaceState(null, "", location.pathname); openSettings(); }   // E-134: from another page's banner
+$("settings-open").addEventListener("click", (ev) => { ev.preventDefault(); openSettings(); });   // the bar's, a link elsewhere (E-139)
+const fromHash = () => { if (location.hash === "#settings") { history.replaceState(null, "", location.pathname); openSettings(); } };   // E-134: from another page's bar
+addEventListener("hashchange", fromHash); fromHash();
 document.addEventListener("open-settings", (e) => openSettings(e.detail));

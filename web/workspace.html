@@ -7,18 +7,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MANIFOLD WORKSPACE</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/bar.css">
 <link rel="stylesheet" href="/workspace.css">
 <script type="module" src="/workspace.js"></script>
 <script type="module" src="/spot.js"></script>
-<script type="module" src="/duty.js"></script>
 </head>
 <body class="workspace">
-<header class="top">
-  <div><h1>MANIFOLD WORKSPACE</h1><p class="sub">The company's work, in one place</p></div>
+<header class="top" id="topbar" data-here="MANIFOLD WORKSPACE"></header>
+<div class="ws-strip">
+  <nav id="ws-tabs" class="ws-tabs" aria-label="The workspace's apps"></nav>
   <form id="ws-find" class="ws-find" role="search"><input id="ws-q" type="search" placeholder="Search everything you can open" aria-label="Search" autocomplete="off"></form>
-  <p class="ws-who"><button id="duty" class="duty" role="switch" aria-checked="false" hidden></button><span id="ws-name"></span> <span id="ws-addr" class="dim ws-addr"></span> <a href="/home">HOME</a></p>
-</header>
-<nav id="ws-tabs" class="ws-tabs" aria-label="The workspace's apps"></nav>
+  <p class="ws-who dim" id="ws-addr"></p>
+</div>
 <main class="ws-main">
   <section id="ws-hits" class="ws-hits" hidden aria-live="polite"></section>
   <section id="ws-home" class="ws-home">

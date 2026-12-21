@@ -43,9 +43,12 @@ const KINDS = [["gameplan", "⛳️ GamePlan", "How big is it? Vote with cards."
                ["finetuning", "🪉 Fine-Tuning", "The same, and the dials to turn."], ["both", "🕹️🪉 Both", "LevelUp++ and Fine-Tuning at once."]];
 const DECKS = ["Extended Fibonacci", "Fibonacci", "Powers of two", "1 to 10", "Shirt sizes"];
 
+/** who is here changed, or a session was entered or left: the bar looks again (bar.js, E-139) */
+const tellBar = () => document.dispatchEvent(new CustomEvent("me"));
+
 // ---- the door -----------------------------------------------------------------------------------------------------------
 async function door(note = "") {
-  history.replaceState(null, "", "/play");
+  history.replaceState(null, "", "/play"); tellBar();
   document.title = "PLAY";
   const code = el("input", { id: "code", maxlength: 6, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", placeholder: "K7MQX2", "aria-label": "Code", required: true });
   const error = el("p", { class: "error", role: "alert" }, note);
@@ -69,17 +72,17 @@ async function drawCreate(at) {
     at.replaceChildren(el("h2", {}, "CREATE"), el("p", { class: "dim" }, "Only someone with an account starts one."), el("details", {}, el("summary", {}, "SIGN IN"),
       el("form", { onsubmit: async (e) => {
         e.preventDefault();
-        try { await api("POST", "/api/signin", { name: name.value, password: pass.value }); drawCreate(at); } catch (x) { error.textContent = x.message; }
+        try { await api("POST", "/api/signin", { name: name.value, password: pass.value }); tellBar(); drawCreate(at); } catch (x) { error.textContent = x.message; }
       } }, el("label", {}, "Name", name), el("label", {}, "Password", pass), error, el("div", { class: "actions" }, el("button", { class: "primary" }, "SIGN IN")))));
     return;
   }
-  const out = el("button", { class: "quiet", onclick: async () => { await api("POST", "/api/signout", {}); drawCreate(at); } }, "SIGN OUT");
+  const out = el("button", { class: "quiet", onclick: async () => { await api("POST", "/api/signout", {}); tellBar(); drawCreate(at); } }, "SIGN OUT");
   if (limited) {
     const old = el("input", { type: "password", autocomplete: "current-password", required: true }), next = el("input", { type: "password", autocomplete: "new-password", required: true });
     const error = el("p", { class: "error", role: "alert" });
     at.replaceChildren(el("h2", {}, "CHOOSE A PASSWORD"), el("form", { onsubmit: async (e) => {
       e.preventDefault();
-      try { await api("POST", "/api/password", { old: old.value, new: next.value }); drawCreate(at); } catch (x) { error.textContent = x.message; }
+      try { await api("POST", "/api/password", { old: old.value, new: next.value }); tellBar(); drawCreate(at); } catch (x) { error.textContent = x.message; }
     } }, el("label", {}, "The one you were given", old), el("label", {}, "Your new one", next), error, el("div", { class: "actions" }, out, el("button", { class: "primary" }, "SAVE"))));
     return;
   }
@@ -207,7 +210,7 @@ const ticketLink = (t) => t.url ? el("a", { href: t.url, target: "_blank", rel: 
 async function enter(code) {
   let room;
   try { room = await api("GET", `/api/play/${encodeURIComponent(code)}`); } catch (e) { return door(e.status === 429 || e.status === 404 ? e.message : "That could not be reached. Try again."); }
-  history.replaceState(null, "", `/play/${code}`);
+  history.replaceState(null, "", `/play/${code}`); tellBar();
   document.title = room.name;
   if (room.in) return open(room);
   if (room.owns) { await api("POST", `/api/play/${code}/join`, {}); return open(room); }

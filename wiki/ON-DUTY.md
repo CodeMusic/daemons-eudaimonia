@@ -1,11 +1,11 @@
 # ON DUTY and OFF DUTY
 
-**Whether the daemons are working now**, shown in THE DASHBOARD's header beside the bell, for someone signed in. Every
-word of it is a DRAFT.
+**Whether the daemons are working now**, shown under EUDAIMONIA's name in [the bar](THE-TOP-BAR) on every page, for
+someone signed in. Every word of it is a DRAFT.
 
 ## The working hours
 
-THE COMPANY's working hours (in its SETTINGS, for an admin) say which days the daemons work and the hour each day starts
+THE COMPANY's working hours (WORKING HOURS under the farmhouse beside the switch, for an admin) say which days the daemons work and the hour each day starts
 and ends. Inside them the switch reads **ON DUTY**; outside them, **OFF DUTY**. Hover over it to see the hours.
 
 ## Flip it

@@ -1,0 +1,104 @@
+/* ONE TOP BAR (bar.js, E-139) and the corner's ? and egg (spot.js, E-138). A file of its own, every rule under #topbar or
+   #corner: some pages load no style.css, and FIELDS' and the FRM's have rules of their own for header, nav and button. */
+#topbar { --b-bg: var(--bar-bg, #171a21); --b-raised: #1e222b; --b-line: #2a2f3a; --b-text: #e8e6e3; --b-dim: #9aa0aa; --b-accent: var(--accent, #e9c46a); --b-ok: #81b29a;
+  display: flex; align-items: center; justify-content: flex-start; flex-wrap: nowrap; gap: 8px 14px; box-sizing: border-box; width: 100%; max-width: none; min-height: 72px; margin: 0; padding: 9px 16px;
+  position: sticky; top: 0; z-index: 20; background: var(--b-bg); color: var(--b-text); border: 0; border-bottom: 1px solid var(--b-line);
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: left; }
+#topbar[hidden], #topbar [hidden] { display: none !important; }   /* some pages have no such rule of their own */
+#topbar * { box-sizing: border-box; }
+#topbar a { color: inherit; text-decoration: none; }
+#topbar button { font: inherit; color: inherit; cursor: pointer; }
+#topbar :focus-visible { outline: 2px solid var(--b-accent); outline-offset: 2px; }
+html:has(#topbar) { scroll-padding-top: 84px; }
+
+/* the one symbol, always in the same place and of the same size */
+#topbar .bar-slot { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--b-line); border-radius: 12px; background: var(--b-raised); transition: border-color .2s; }
+#topbar .bar-slot svg { width: 18px; height: 18px; }
+#topbar .bar-slot:hover { border-color: var(--b-accent); }
+
+/* the name, and what stands under it */
+#topbar .bar-brand { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#topbar .bar-title { margin: 0; font: 700 21px/1.15 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .12em; }
+#topbar .bar-name { display: inline-flex; border-radius: 4px; }
+#topbar .bar-name span { display: inline-block; text-align: center; transition: color .35s, opacity .35s, text-shadow .35s, transform .35s; }
+/* pointed at: the word inside it lights, a letter after another, and the rest stands back */
+#topbar .bar-name:hover .out, #topbar .bar-name:focus-visible .out { opacity: .55; }
+#topbar .bar-name:hover .in, #topbar .bar-name:focus-visible .in { color: var(--b-accent); text-shadow: 0 0 12px color-mix(in srgb, var(--b-accent) 55%, transparent); transform: translateY(-1px); }
+#topbar .bar-name span:nth-child(4) { transition-delay: .05s; } #topbar .bar-name span:nth-child(5) { transition-delay: .1s; } #topbar .bar-name span:nth-child(6) { transition-delay: .15s; }
+#topbar .bar-name span:nth-child(7) { transition-delay: .2s; } #topbar .bar-name span:nth-child(8) { transition-delay: .25s; }
+/* pressed: it is PRAXIS's sky for a moment */
+#topbar .bar-name.struck span { transition: none; opacity: 1; transform: none; }
+#topbar .bar-name .bit { color: #2be66e; text-shadow: 0 0 10px #2be66e; font-family: ui-monospace, Menlo, monospace; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { #topbar .bar-name span { transition: none; transform: none !important; } }
+#topbar .bar-under { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+#topbar .bar-line { margin: 0; font-size: 13px; color: var(--b-dim); white-space: nowrap; }
+
+/* DUTY (duty.js): ON DUTY / OFF DUTY, a dashed edge while an admin's override holds */
+#topbar .duty { display: flex; align-items: center; gap: 7px; height: 24px; margin: 0; padding: 0 9px 0 5px; border: 1px solid var(--b-line); border-radius: 999px; background: var(--b-raised); font-size: 10.5px; line-height: 1; letter-spacing: .1em; font-weight: 700; white-space: nowrap; color: var(--b-dim); }
+#topbar .duty:disabled { opacity: 1; cursor: default; }
+#topbar .duty:not(:disabled):hover { border-color: var(--b-dim); }
+#topbar .duty .track { flex: none; width: 27px; height: 14px; border-radius: 999px; background: var(--b-line); position: relative; transition: background .2s; }
+#topbar .duty .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--b-dim); transition: left .2s; }
+#topbar .duty.on { color: var(--b-ok); border-color: var(--b-ok); } #topbar .duty.on .track { background: rgb(129 178 154 / .35); }
+#topbar .duty.on .track::after { left: 15px; background: var(--b-ok); }
+#topbar .duty .note { font-weight: 400; color: var(--b-dim); letter-spacing: .04em; padding-left: 7px; border-left: 1px solid var(--b-line); }
+#topbar .duty.over { border-style: dashed; }
+
+/* the company's icon, and the menus */
+#topbar .bar-fly { position: relative; flex: none; }
+#topbar .bar-farm { display: grid; place-items: center; width: 32px; height: 26px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--b-text); opacity: .8; }
+#topbar .bar-farm svg { width: 23px; height: 23px; }
+#topbar .bar-farm:hover, #topbar .bar-farm[aria-expanded=true] { opacity: 1; color: var(--b-accent); border-color: var(--b-line); background: var(--b-raised); }
+#topbar .bar-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: flex; flex-direction: column; min-width: 200px; max-width: calc(100vw - 32px); padding: 6px; background: var(--b-raised); border: 1px solid var(--b-line); border-radius: 12px; box-shadow: 0 14px 40px rgb(0 0 0 / .5); }
+#topbar #company-menu { left: 0; right: auto; min-width: 270px; }
+#topbar .bar-menu > * { display: block; width: 100%; margin: 0; padding: 9px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; letter-spacing: .06em; }
+#topbar .bar-menu > *:hover, #topbar .bar-menu > *:focus-visible { background: var(--b-bg); color: var(--b-accent); }
+#topbar .bar-menu small { display: block; margin-top: 1px; font-size: 12px; letter-spacing: 0; color: var(--b-dim); }
+#topbar .bar-menu .narrow { display: none; }
+
+/* the middle is the page's; then the ways out of it */
+#topbar .bar-mid { flex: 1; min-width: 0; text-align: center; color: var(--b-dim); font-size: 14px; }
+#topbar .bar-mid p { margin: 0; }
+#topbar .bar-here { font-size: 13px; letter-spacing: .14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#topbar .bar-who { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; max-width: none; }
+#topbar .bar-icon { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 38px; height: 38px; margin: 0; padding: 0 9px; border: 1px solid var(--b-line); border-radius: 9px; font-size: 18px; line-height: 1; }
+#topbar .bar-icon svg { width: 18px; height: 18px; }
+#topbar .bar-icon:hover { border-color: var(--b-accent); color: var(--b-accent); }
+#topbar .bell #bell-count { font-size: 12px; font-weight: 700; } #topbar .bell #bell-count:empty { display: none; }
+#topbar .bell.standing { border-color: var(--b-accent); color: var(--b-accent); }
+#topbar .me { display: flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 2px 12px 2px 3px; border: 1px solid var(--b-line); border-radius: 9px; background: var(--b-raised); font-size: 14px; letter-spacing: .06em; }
+#topbar .me:hover, #topbar .me[aria-expanded=true] { border-color: var(--b-dim); } #topbar .me.asked { border-color: var(--b-accent); }
+#topbar .me img { width: 38px; height: 38px; border-radius: 7px; background: #0f1115; image-rendering: pixelated; }
+#topbar .me img[hidden] + span { padding-left: 9px; }
+#topbar .me span { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#topbar .bar-signin { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--b-accent); color: #111; font-size: 14px; font-weight: 700; letter-spacing: .06em; }
+#topbar .suite-open { flex: none; margin: 0; }
+
+@media (max-width: 860px) { #topbar .bar-here { display: none; } #topbar .duty .note { display: none; } }
+@media (max-width: 640px) {
+  #topbar { flex-wrap: wrap; gap: 6px 9px; padding: 8px 10px; min-height: 64px; }
+  #topbar .bar-slot { width: 40px; height: 40px; }
+  #topbar .bar-title { font-size: 15px; letter-spacing: .08em; }
+  #topbar .bar-who { margin-left: auto; gap: 6px; }
+  #topbar .bar-icon.wide, #topbar #merges-open { display: none; } #topbar .bar-menu .narrow { display: block; }
+  #topbar .bar-icon { min-width: 34px; height: 36px; padding: 0 7px; }
+  #topbar .me { height: 40px; padding: 2px; } #topbar .me img { width: 34px; height: 34px; } #topbar .me img:not([hidden]) + span { display: none; } #topbar .me span { max-width: 7ch; padding-right: 8px; }
+  #topbar .bar-line { display: none; }
+  #topbar .bar-mid { order: 9; flex: 1 0 100%; display: none; font-size: 12.5px; } #topbar .bar-mid.facts-here { display: block; }
+  #topbar .suite-open { width: 36px; height: 36px; }
+  html:has(#topbar) { scroll-padding-top: 76px; }
+}
+@media (max-width: 400px) { #topbar .duty { font-size: 9.5px; letter-spacing: .06em; gap: 5px; padding-right: 7px; } #topbar .bar-under { gap: 2px; } }
+
+/* the corner: the ? and THE EASTER EGG, one row, clear of the window's edge and of a phone's rounded corner */
+#corner { position: fixed; z-index: 10; right: max(18px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px; margin: 0; }
+#corner a { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; border-radius: 50%; color: inherit; text-decoration: none; opacity: .5; transition: opacity .3s, background .3s; }
+#corner a:hover, #corner a:focus-visible { opacity: 1; background: rgb(127 127 127 / .18); outline: none; }
+#corner #help-spot { font: 700 17px/1 -apple-system, "Segoe UI", sans-serif; }
+#corner #egg-spot { font-size: 17px; line-height: 1.3; filter: grayscale(1); opacity: .35; }
+#corner #egg-spot:hover, #corner #egg-spot:focus-visible { opacity: .9; }
+/* on HOME it sits inside the frame, on its bottom line, clear of the rounded corner */
+body.home #corner { right: calc(38px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+/* at /play it waits at the page's end, never over a control */
+body.play #corner { position: static; justify-content: flex-end; padding: 0 16px 16px; }
+@media print { #corner, #topbar { display: none; } }

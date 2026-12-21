@@ -20,17 +20,9 @@ h1 { font-size: 26px; margin: 0; }
 h2 { font-size: 18px; margin: 0 0 8px; }
 h3 { font-size: 13px; color: var(--dim); margin: 22px 0 8px; }
 
-.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border-bottom: 1px solid var(--line);
-       background: var(--panel); position: sticky; top: 0; z-index: 20; }
+/* the bar over every page is bar.css's (E-139) */
 .sub { margin: 2px 0 0; color: var(--dim); font-size: 14px; }
-#who { position: relative; }
-.me { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; }
-.me img, .row img, .sprite { image-rendering: pixelated; }
-.me img { width: 40px; height: 40px; background: var(--bg); border-radius: 6px; }
-#menu { position: absolute; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; min-width: 180px;
-        background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
-#menu button { border: 0; background: none; text-align: left; }
-#menu button:hover { background: var(--panel); }
+.row img, .sprite { image-rendering: pixelated; }
 
 main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
@@ -568,11 +560,7 @@ button.danger { border-color: #d9534f; color: #f0817d; }
 /* E-54: THE TESTS */
 .tag.t-pass { color: var(--ok); } .tag.t-fail { color: var(--bad); font-weight: 700; }
 /* E-63: NOTICES */
-.bell { position: relative; } .bell[hidden] { display: none; }
-.bell svg { width: 18px; height: 18px; display: block; fill: currentColor; } .bell.standing { color: var(--accent); border-color: var(--accent); }
-#bell-count { position: absolute; top: -6px; right: -6px; min-width: 17px; padding: 1px 4px; border-radius: 999px; font-size: 11px; line-height: 15px;
-  background: var(--accent); color: var(--bg); font-weight: 700; } #bell-count:empty { display: none; }
-#notice-toasts { position: fixed; z-index: 30; right: 16px; top: 72px; width: min(360px, calc(100vw - 32px)); }
+#notice-toasts { position: fixed; z-index: 30; right: 16px; top: 82px; width: min(360px, calc(100vw - 32px)); }
 .notice-toast { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; }
 .pull-body.grow { flex: 1; } .notice-said { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto; }
 .pull-body .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; margin: 8px 0 2px; } .pull-body .actions textarea { width: 100%; }
@@ -590,25 +578,20 @@ a.chip { background: var(--raised); border: 1px solid var(--line); color: inheri
 a.chip:hover { border-color: var(--dim); }
 .site-tabs { flex-wrap: wrap; }
 .row select, #make-level select { font: inherit; font-size: 13px; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
-.me.asked { border-color: var(--accent); }
-#signin-open, #register-open { white-space: nowrap; }
-@media (max-width: 480px) { #signin-open, #register-open { font-size: 13px; padding: 6px 9px; letter-spacing: .02em; } .top { gap: 8px; } .top h1 { font-size: 20px; letter-spacing: .06em; } }
+#register-open { white-space: nowrap; }
 
 /* E-67: the front door */
 .front main { max-width: 420px; padding-top: 12vh; text-align: center; }
 .front main > form { text-align: left; margin: 24px 0; }
 .front a { color: var(--accent); }
-.top h1 a { color: inherit; text-decoration: none; }
 
 /* E-82: HOME, a frame: a header and a banner joined by its sides, and the panels inside */
 .home { min-height: 100vh; display: flex; }
-.frame { flex: 1; display: flex; flex-direction: column; margin: 12px; border: 2px solid var(--accent); border-radius: 18px; overflow: hidden; background: var(--bg); }
+.frame { flex: 1; display: flex; flex-direction: column; margin: 12px; border: 2px solid var(--accent); border-radius: 18px; overflow: clip; background: var(--bg); }   /* clip, not hidden: the bar still sticks */
 .frame[hidden] { display: none; }
-.frame > header, .frame > footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; max-width: none; margin: 0; padding: 12px 20px;
-                   background: var(--panel); font-size: 14px; }
-.frame > header { border-bottom: 1px solid var(--accent); }
-.frame > footer { border-top: 1px solid var(--accent); justify-content: center; padding: 8px 40px; font-size: 13px; }
-.frame h1 { font-size: 20px; margin: 0; }
+.frame > #topbar { border-bottom-color: var(--accent); }
+/* its bottom line: tall enough, and clear enough at the right, for the ? and the egg to stand in it, inside the rounded corner */
+.frame > footer { display: flex; align-items: center; justify-content: center; max-width: none; min-height: 58px; margin: 0; padding: 8px 104px; background: var(--panel); border-top: 1px solid var(--accent); font-size: 13px; text-align: center; }
 .facts { margin: 0; color: var(--dim); }
 .facts span + span::before { content: "·"; margin: 0 8px; }
 .frame > main { flex: 1; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; grid-auto-rows: 1fr; }
@@ -676,19 +659,7 @@ dialog#merges.full .full-link { display: inline-block; }
 /* E-88: THE COMPANY's working hours, greyed out while FERMATA holds */
 .working-hours { border: 0; padding: 0; margin: 0 0 .5em; }
 .working-hours:disabled { opacity: .45; }
-.working-hours input[type=text], #company-body input[inputmode=numeric] { width: 3ch; text-align: center; }
-
-/* the DUTY toggle beside the bell (hours.ts): ON DUTY / OFF DUTY, and a dashed edge while an admin's override holds */
-.duty { display: flex; align-items: center; gap: 8px; margin-right: 8px; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: 11px;
-        letter-spacing: .1em; font-weight: 700; white-space: nowrap; } .duty[hidden] { display: none; }
-.duty:disabled { opacity: 1; cursor: default; }
-.duty .track { width: 30px; height: 16px; border-radius: 999px; background: var(--line); position: relative; transition: background .2s; }
-.duty .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); transition: left .2s; }
-.duty.on { color: var(--ok); border-color: var(--ok); } .duty.on .track { background: rgba(129, 178, 154, .35); }
-.duty.on .track::after { left: 16px; background: var(--ok); }
-.duty .note { font-weight: 400; color: var(--dim); letter-spacing: .04em; padding-left: 8px; border-left: 1px solid var(--line); }
-.duty.over { border-style: dashed; }
-@media (max-width: 640px) { .duty .note { display: none; } }
+.working-hours input[type=text], #company-body input[inputmode=numeric] { width: calc(3ch + 26px); text-align: center; }   /* its padding too, or the number has no room */
 
 /* INITIATIVES (the user, 2026-12-13): the form with its sparkles, the ENHANCE dialog, the list and the page */
 .initiative-form { display: flex; flex-direction: column; gap: 12px; background: var(--raised); border: 1px solid var(--line);
@@ -1006,13 +977,7 @@ body.dragging-small .al-third, body.dragging-medium .al-rev, body.dragging-large
 .go-goal .go-edit h3 { margin: 0; font-size: 12px; letter-spacing: .12em; }
 
 /* E-134: THE ALMANAC's banner, its tabs, and the Quests and Challenges on the year */
-.brand-row { display: flex; align-items: center; gap: 14px; }
-.brand-row + #who { margin-left: auto; }
-.brand-row #to-grid, .home-brand a { flex: none; }
 .al-name { margin: 0; font-size: 22px; }
-.top a.icon { text-decoration: none; }
-#bell-link:not([hidden]), .top a.icon[href$="#settings"] { display: inline-flex; align-items: center; padding: 6px 9px; margin-right: 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 18px; line-height: 1; }
-.top a.icon:not(.standing) { color: inherit; }
 .al-side .tabs { margin: 4px 0 8px; }
 .al-side .tab { flex: 1; padding: 6px 4px; letter-spacing: .04em; }
 .al-find { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 6px; }
@@ -1033,8 +998,6 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 .al-picks input[type=checkbox] { flex: none; width: auto; }
 .al-picks label { display: flex; gap: 8px; align-items: baseline; margin: 0; padding: 4px 2px; color: var(--text); }
 .go-goal details { margin-top: 14px; } .go-goal summary { cursor: pointer; }
-.home-brand { display: flex; align-items: center; gap: 14px; }
-.home-brand #home-almanac { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; color: inherit; background: var(--raised); border: 1px solid var(--line); }
 
 /* E-135: REFINEMENT's backlogs */
 #re-backlogs:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
@@ -1140,8 +1103,6 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 }
 @media (max-width: 480px) { .mf-field { width: 148px; } .mf-seats .mf-seat { width: 66px; } .mf-seats .mf-name { font-size: 10px; } }
 @media (prefers-reduced-motion: reduce) { .mf-node.at-work .sprite, .mf-lights i.on { animation: none; } }
-/* a phone: the header wraps, so a page is as wide as its screen */
-@media (max-width: 640px) { .top, #who { flex-wrap: wrap; } #who { justify-content: flex-end; row-gap: 6px; } }
 
 /* E-133: the DAEMONS tab and a daemon's card */
 .al-side .tabs { flex-wrap: wrap; gap: 3px; } .al-side .tab { font-size: 11px; padding-inline: 2px; letter-spacing: 0; }

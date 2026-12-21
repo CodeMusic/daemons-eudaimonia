@@ -5,7 +5,7 @@
 **THE ALMANAC is the game's main screen** (`/almanac`): the year, and what the MANIFOLD is building in it. When you sign in as
 an admin, the site opens here. Anyone signed in can read it. Only you change it. (`/goals` still leads here.)
 
-Its banner is THE DASHBOARD's. The four squares at the top left open the landing page (`/home`), and the calendar at the
+Its bar is [every page's](THE-TOP-BAR). The four squares at the top left open the landing page (`/home`), and the calendar at the
 top left of that page brings you back. Only an admin sees the calendar.
 
 ## The ladder

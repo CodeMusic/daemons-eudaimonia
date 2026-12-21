@@ -1,7 +1,7 @@
 # PRIVATE MERGES
 
 **For whoever keeps private files the same on two machines.** When one file is changed on both before they meet, a gold
-button beside the bell says so: **1 PRIVATE MERGE**. Anyone can see how many there are. Only a signed-in admin can open
+button beside the bell, in THE DASHBOARD's bar, says so: **1 PRIVATE MERGE**. Anyone can see how many there are. Only a signed-in admin can open
 them.
 
 ## Settle one
