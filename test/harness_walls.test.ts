@@ -80,10 +80,16 @@ test("it reaches its own server and no other, and no other program's environment
 
 test("the files' tools: an edit has to match, git's own files are left alone, and a long command ends", { skip }, async () => {
   assert.ok((await box.ask("write", { path: "a/b.txt", text: "one\ntwo\ntwo\n" })).ok);
-  assert.match((await box.ask("edit", { path: "a/b.txt", old: "two", new: "2" })).out, /2 times/);
+  assert.match((await box.ask("edit", { path: "a/b.txt", old: "two", new: "2" })).out, /2 times, so nothing was changed.*\n2\ttwo\n3\ttwo\n/);
+  assert.equal((await box.ask("list", { path: "a/b.txt" })).out, "That is a file, not a folder: read it.");
   assert.match((await box.ask("edit", { path: "a/b.txt", old: "  one", new: "1" })).out, /not in the file/);
-  assert.ok((await box.ask("edit", { path: "a/b.txt", old: "two", new: "2", all: true })).ok);
+  assert.equal((await box.ask("edit", { path: "a/b.txt", old: "two", new: "2", all: true })).out, "Changed in 2 places. The first reads now:\n2\t2");
   assert.equal((await box.ask("read", { path: "a/b.txt", from: 2, lines: 1 })).out, "2\t2\n(4 lines in all; read on from 3)");
+  assert.equal((await box.ask("insert", { path: "a/b.txt", from: 1, text: "and\n" })).out, "Added. It reads there now:\n1\tone\n2\tand\n3\t2");
+  await box.ask("insert", { path: "a/b.txt", from: 4, text: "end" }); await box.ask("insert", { path: "a/b.txt", from: 0, text: "top" });
+  assert.equal(readFileSync(join(root, "repo", "a", "b.txt"), "utf8"), "top\none\nand\n2\n2\nend\n");
+  assert.equal((await box.ask("insert", { path: "a/b.txt", from: 9, text: "x" })).out, "It has 6 lines: under has to be 0 to 6.");
+  for (const d of ["write", "edit", "insert"]) assert.equal((await box.ask(d, { path: ".git/config", text: "x", old: "core", new: "x", from: 0 })).ok, false, d);
   assert.equal((await box.ask("write", { path: ".git/hooks/pre-commit", text: "x" })).ok, false);
   const t = Date.now(), r = await box.ask("run", { text: "sleep 30 & sleep 30" }, 1);
   assert.ok(Date.now() - t < 8000 && /stopped after 1 seconds/.test(r.out), r.out);

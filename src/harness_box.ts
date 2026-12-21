@@ -65,6 +65,7 @@ async function lean(a: Ask): Promise<Said> {
 }
 
 function list(a: Ask): Said {
+  if (!statSync(at(a.path)).isDirectory()) return { ok: false, out: "That is a file, not a folder: read it." };
   const out: string[] = [], walk = (dir: string, name: string, deep: number) => {
     const all = readdirSync(dir, { withFileTypes: true }).filter((e) => !SKIP.has(e.name)).sort((x, y) => x.name.localeCompare(y.name));
     for (const e of all) { if (out.length >= 400) return; out.push(`${name}${e.name}${e.isDirectory() ? "/" : ""}`); if (e.isDirectory() && deep > 1) walk(join(dir, e.name), `${name}${e.name}/`, deep - 1); }
@@ -109,18 +110,31 @@ function edit(a: Ask): Said {
   const n = s.split(old).length - 1;
   if (!n) {
     const first = old.split("\n").map((l) => l.trim()).find(Boolean) ?? "", near = s.split("\n").flatMap((l, i) => (first && l.includes(first.slice(0, 60)) ? [`${i + 1}\t${l}`] : [])).slice(0, 5);
-    return { ok: false, out: `That text is not in the file just as you wrote it. Spaces and line ends count, and line numbers are not part of it.${near.length ? `\nLines like its first:\n${near.join("\n")}` : ""}` };
+    return { ok: false, out: `That text is not in the file just as you wrote it. Spaces and line ends count, and line numbers are not part of it.${near.length ? `\nLines like its first:\n${near.join("\n")}\nTo add a line under one, call insert with its number.` : ""}` };
   }
-  if (n > 1 && !a.all) return { ok: false, out: `That text is in the file ${n} times. Give more of what is around it, or say all: true.` };
+  if (n > 1 && !a.all) {
+    const lines = s.split("\n"), where = new Set<number>();
+    for (let k = s.indexOf(old); k >= 0 && where.size < 8; k = s.indexOf(old, k + old.length)) where.add(s.slice(0, k).split("\n").length);
+    return { ok: false, out: `That text is in the file ${n} times, so nothing was changed. Give the whole line you mean, as it is here:\n${[...where].map((l) => `${l}\t${lines[l - 1].slice(0, 400)}`).join("\n")}\nTo add a line under one, call insert with its number. To change them all, say all: true.` };
+  }
   const now = s.split(old).join(a.new ?? "");
   writeFileSync(p, now);
-  // the lines as they are now, so one who changed the wrong words sees it here
-  const first = s.slice(0, s.indexOf(old)).split("\n").length, rows = now.split("\n").slice(first - 1, first + Math.min((a.new ?? "").split("\n").length, 20) - 1);
-  return { ok: true, out: `Changed in ${n} place${n === 1 ? "" : "s"}. ${n === 1 ? "It" : "The first"} reads now:\n${rows.map((l, i) => `${first + i}\t${l.length > 600 ? l.slice(0, 600) + "..." : l}`).join("\n")}` };
+  return { ok: true, out: `Changed in ${n} place${n === 1 ? "" : "s"}. ${n === 1 ? "It" : "The first"} reads now:\n${shown(now, s.slice(0, s.indexOf(old)).split("\n").length, (a.new ?? "").split("\n").length)}` };
+}
+/** lines as they are now, so one who changed the wrong words sees it here */
+const shown = (s: string, from: number, many: number) => s.split("\n").slice(from - 1, from - 1 + Math.min(many, 20)).map((l, i) => `${from + i}\t${l.length > 600 ? l.slice(0, 600) + "..." : l}`).join("\n");
+function insert(a: Ask): Said {
+  const p = at(a.path); kept(p);
+  const s = readFileSync(p, "utf8"), lines = s.split("\n"), many = s.endsWith("\n") ? lines.length - 1 : lines.length, under = a.from ?? -1, text = (a.text ?? "").replace(/\n$/, "");
+  if (!text) return { ok: false, out: "Say the lines to add." };
+  if (under < 0 || under > many) return { ok: false, out: `It has ${many} lines: under has to be 0 to ${many}.` };
+  const now = [...lines.slice(0, under), ...text.split("\n"), ...lines.slice(under)].join("\n") + (under === lines.length ? "\n" : "");
+  writeFileSync(p, now);
+  return { ok: true, out: `Added. It reads there now:\n${shown(now, Math.max(1, under), text.split("\n").length + 2)}` };
 }
 
 const DOES: Record<string, (a: Ask) => Said | Promise<Said>> = {
-  try: lean, list, read, search, write, edit,
+  try: lean, list, read, search, write, edit, insert,
   in: (a) => { base = at(a.path); return { ok: true, out: base }; },
   // a shell for the model's words, its files kept under 2 GB; the run's own commands come as a list
   run: (a) => start(["/bin/bash", "-c", `ulimit -f 4194304; ${a.text ?? ""}`], a),

@@ -132,6 +132,7 @@ export class Run {
       case "search": return { out: (await box.ask("search", { text: s(a.text), path: s(a.path) || "." })).out };
       case "write": return { out: (await box.ask("write", { path: s(a.path), text: s(a.text) })).out };
       case "edit": return { out: (await box.ask("edit", { path: s(a.path), old: s(a.old), new: s(a.new), all: a.all === true })).out };
+      case "insert": return { out: (await box.ask("insert", { path: s(a.path), from: n(a.under), text: s(a.text) })).out };
       case "run": { const r = await box.ask("run", { text: s(a.command) }, Math.min(n(a.seconds) || 120, 600)); return { out: `${r.out || "(it said nothing)"}\n(${r.code === 0 ? "it went well" : `it ended with ${r.code}`})` }; }
       case "diff": return { out: this.j.asked ? this.diffOf(s(a.path)) : await this.changed(s(a.path)) || "Nothing is changed." };
       case "answer": { const r = answerOf(this.j, a); return typeof r === "string" ? { out: r } : { out: "", end: { how: "answer", ...r } }; }

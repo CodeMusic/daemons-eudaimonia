@@ -9,7 +9,7 @@ test("a question: one that may not change code looks and answers, and what it on
   mind.does = [call("run", { command: "echo hi" }), call("write", { path: "x", text: "x" }), call("search", { text: "add" }), () => ({ text: "It says -1, because it takes b away." }), () => ({ text: "It says -1, because it takes b away. @lane-art" })];
   const { came, said } = await go(job({ kind: "question", asked: QUESTION }, { code: false }));
   assert.equal(came, "answered", said);
-  assert.ok(!mind.heard[0].tools.some((t: any) => ["run", "write", "edit", "finish", "ask"].includes(t.function.name)));
+  assert.ok(!mind.heard[0].tools.some((t: any) => ["run", "write", "edit", "insert", "finish", "ask"].includes(t.function.name)));
   assert.match(last(mind.heard[1].messages), /no tool called run/); assert.match(last(mind.heard[3].messages), /add\.ts:1:/);
   assert.deepEqual(did("tickets", "answer").map((t) => t.slice(1)), [["answer", "E-9", "--lane", "hub", "--text", "It says -1, because it takes b away. @\u200blane-art\n\nBy Small (small-1), another harness, for channel hub."]]);
   assert.equal(did("tickets", "claim").length, 0); assert.deepEqual(branches(), ["main"]);

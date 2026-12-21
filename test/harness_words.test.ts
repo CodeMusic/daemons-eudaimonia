@@ -25,7 +25,7 @@ test("a long ticket is told short: what is asked is whole, and the newest notes 
   const j = job({ asked: QUESTION, description: "d".repeat(5000), notes: Array.from({ length: 30 }, (_, i) => ({ by: "Lane art", at: "2026-12-20", text: `note ${i} ${"n".repeat(200)}` })) }), w = ticketWords(j, 4000);
   assert.ok(w.length < 4400, String(w.length)); assert.ok(w.endsWith("What does add() say for 1 and 2?")); assert.match(w, /older left out/); assert.match(w, /note 29 /); assert.doesNotMatch(w, /note 0 /);
   assert.deepEqual([...byFile("diff --git a/x b/x\n+1\ndiff --git a/y z b/y z\n+2\n").keys()], ["x", "y z"]);
-  assert.deepEqual(toolsFor({ asked: null }, true).map((t) => t.name), ["list", "read", "search", "write", "edit", "run", "diff", "finish", "ask"]);
+  assert.deepEqual(toolsFor({ asked: null }, true).map((t) => t.name), ["list", "read", "search", "write", "edit", "insert", "run", "diff", "finish", "ask"]);
 });
 test("what failed, by name, for each kind of test", () => {
   const f = (r: string, n: number) => TESTS[r][n].failed;
