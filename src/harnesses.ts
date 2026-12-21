@@ -16,10 +16,11 @@ export const KINDS: { id: Kind; name: string; icon: string; address: string; key
   { id: "lmstudio", name: "LM Studio", icon: "\u{1F9EA}", address: "http://localhost:1234/v1", keyed: false }];
 export const kindOf = (v: unknown): Kind => KINDS.find((k) => k.id === v)?.id ?? "openai";
 
-/** where its models are listed, where it is spoken to, and (OpenRouter's list is open to all) where its key is checked */
+/** where its models are listed, where it is spoken to, and (OpenRouter's list is open to all) where its key is checked. Ollama is
+ *  spoken to in its own way: its copy of OpenAI's can't be told how much to keep in mind (harness_model.ts) */
 export function endpoints(kind: Kind, url: string): { models: string; chat: string; key?: string } {
   const at = url.replace(/\/+$/, "");
-  if (kind === "ollama") { const root = at.replace(/\/v1$/, ""); return { models: `${root}/api/tags`, chat: `${root}/v1/chat/completions` }; }
+  if (kind === "ollama") { const root = at.replace(/\/v1$/, ""); return { models: `${root}/api/tags`, chat: `${root}/api/chat` }; }
   return { models: `${at}/models`, chat: `${at}/chat/completions`, ...(kind === "openrouter" ? { key: `${at}/key` } : {}) };
 }
 

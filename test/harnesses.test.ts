@@ -18,7 +18,7 @@ afterEach(() => useFields(new Fields()));
 
 test("each kind says where its models and its chat are", () => {
   assert.deepEqual(endpoints("openrouter", "https://openrouter.ai/api/v1/"), { models: "https://openrouter.ai/api/v1/models", chat: "https://openrouter.ai/api/v1/chat/completions", key: "https://openrouter.ai/api/v1/key" });
-  assert.deepEqual(endpoints("ollama", "http://localhost:11434"), { models: "http://localhost:11434/api/tags", chat: "http://localhost:11434/v1/chat/completions" });
+  assert.deepEqual(endpoints("ollama", "http://localhost:11434"), { models: "http://localhost:11434/api/tags", chat: "http://localhost:11434/api/chat" });
   assert.deepEqual(endpoints("ollama", "http://localhost:11434/v1"), endpoints("ollama", "http://localhost:11434/"));
   assert.equal(endpoints("lmstudio", "http://localhost:1234/v1").models, "http://localhost:1234/v1/models");
 });
