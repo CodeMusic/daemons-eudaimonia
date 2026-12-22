@@ -3,16 +3,20 @@
 import { el, plural } from "./ui.js";
 import { sure, tell } from "./ask.js";
 import { pickDaemon } from "./company_pick.js";
+import { forChannel } from "./company_held.js";
 import { dayBoxes, numberBox } from "./company_hours.js";
 import { allHarnesses } from "./company_harnesses.js";
 
 export const who = (l) => l.nickname || l.title || l.daemonName || l.lane;
 export const face = (l, size) => (l.daemon != null ? el("img", { class: "cs-face", src: `/sprite/${l.daemon}.png`, width: size, height: size, alt: "" }) : el("span", { class: "cs-mark", "aria-hidden": "true" }, "\u25CB"));
+/** E-155: whether a channel is at work, with its PRAXIS user and key, and not only planned */
+export const atWork = (org, lane) => !!lane && org.bands.some((b) => b.fields.some((f) => f.lanes.some((l) => l.lane === lane && l.harness)));
 export const channel = (lane) => el("a", { class: "cs-button", href: `/dashboard#lane=${lane}`, target: "_blank", rel: "noopener" }, "ITS CHANNEL \u2197");
 export const worker = (c, l) => c.v.org.workers.find((w) => w.id === l.worker) ?? c.v.org.workers[0];
-/** another daemon for a channel, TEMP or not, and its nickname */
+/** another daemon for a channel, TEMP or not, and its nickname; one held in another channel or place is greyed (E-155). A
+ *  planned channel takes one too, kept until it has its PRAXIS user (E-154) */
 export async function assign(c, l) {
-  const p = await pickDaemon({ title: `A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, chosen: l.daemon, temp: l.temp, nicknames: c.v.org.nicknames, none: "NO DAEMON" });
+  const p = await pickDaemon({ title: `A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, chosen: l.daemon, temp: l.temp, nicknames: c.v.org.nicknames, none: "NO DAEMON", blocked: forChannel(c.v.org, l.lane) });
   if (p) await c.run(() => c.post({ do: "assign", lane: l.lane, daemon: p.daemon, temp: p.temp, ...(p.nickname === null ? {} : { nickname: p.nickname }) }), "Saved.");
 }
 
@@ -46,10 +50,10 @@ function monitor(c, l) {
 }
 
 /** who it may report to: a Conductor of its Field with a channel, or no preference */
-function reportsTo(band, field, l) {
-  const names = (hs) => hs.filter((h) => h.lane).map(who).join(" and "), above = names(band.navigators.holders) || "you";
+function reportsTo(org, band, field, l) {
+  const names = (hs) => hs.filter((h) => atWork(org, h.lane)).map(who).join(" and "), above = names(band.navigators.holders) || "you";
   if (l.role === "resolution-conductor") return { node: el("label", {}, "Reports to", el("select", { disabled: true }, el("option", {}, `The Navigator of ${band.name}: ${above}`))), value: "" };
-  const leads = field.conductors.holders.filter((h) => h.lane && h.lane !== l.lane);
+  const leads = field.conductors.holders.filter((h) => atWork(org, h.lane) && h.lane !== l.lane);   // E-155: one only planned has no key to lead with
   if (!leads.length) return { node: el("label", {}, "Reports to", el("select", { disabled: true }, el("option", {}, `The Navigator, ${above}, until ${field.name} has a Conductor`))), value: "" };
   const to = el("select", {}, leads.map((h) => el("option", { value: h.lane, selected: l.reports === h.lane || (leads.length === 1) }, `${who(h)}, Conductor of ${field.name}`)),
     leads.length > 1 && el("option", { value: "", selected: !leads.some((h) => h.lane === l.reports) }, "No preference"));
@@ -69,7 +73,7 @@ export function lanePage(c, { band, field, lane: l, open, moved }) {
     note.textContent = !w?.runs ? `Nothing wakes this channel while that works it: ${w?.why ?? "it is gone"}.` : !its ? "" : `${its.code ? "It never signs a change as ready to merge." : "It answers questions and reviews. This channel's tickets wait, since CHANGES CODE is off for it."} Claude's plan and credits are no limit on it; the wakes a day are.`;
   };
   say();
-  const reports = reportsTo(band, field, l), limit = monitor(c, l);
+  const reports = reportsTo(org, band, field, l), limit = monitor(c, l);
   // its own days and hours, or the company's; FERMATA lifts either
   const day = dayBoxes(l.hours ?? c.v.hours ?? { days: Array(7).fill(true), start: 0, end: 0 }), theirs = el("input", { type: "checkbox", checked: !l.hours, onchange: () => { day.node.hidden = theirs.checked; } }), fermata = el("input", { type: "checkbox", checked: l.fermata });
   day.node.hidden = !l.hours;
@@ -84,7 +88,7 @@ export function lanePage(c, { band, field, lane: l, open, moved }) {
   return [el("div", { class: "cs-row" }, face(l, 64), el("div", { class: "cs-grow" }, el("b", {}, who(l)), el("small", {}, l.duty || "No role said yet"),
       el("small", {}, [l.nickname && l.daemonName, l.temp && "TEMP", l.lane, l.harness ? l.role?.replace(/-/g, " ") : "planned: it has no PRAXIS user and key yet", l.presence ? l.presence.state : l.harness && "no session seen", l.harness && plural(open, "open ticket")].filter(Boolean).join(" \u00B7 "))),
       l.harness && channel(l.lane), l.session && el("a", { class: "cs-button", href: l.session, target: "_blank", rel: "noopener" }, "ITS SESSION \u2197"),
-      l.account && el("button", { onclick: () => assign(c, l) }, l.daemon != null ? "CHANGE THE DAEMON" : "CHOOSE A DAEMON")),
+      el("button", { onclick: () => assign(c, l) }, l.daemon != null ? "CHANGE THE DAEMON" : "CHOOSE A DAEMON")),
     l.role === "resolution-conductor" && el("p", { class: "cs-dim" }, `${who(l)} conducts ${field.name}. The role is the daemon's: put another here and ${field.name} has no Conductor until one is chosen.`),
     c.form(keep, el("div", { class: "cs-two" },
       el("div", {}, el("label", {}, "Its nickname", nickname), l.temp && el("p", { class: "cs-dim" }, l.nickname ? "It is only standing in, so its nickname stays as it is." : "It is only standing in, so it has no nickname."), el("label", {}, "Its role", duty), el("label", {}, "Where it likes to focus", about), el("label", {}, "Its Field", home), reports.node,

@@ -2,6 +2,7 @@
 // avatar) and the admin's ACCOUNTS -- all in modals over THE DASHBOARD's frame (C-439, C-436). No library. THE EASTER
 // EGG is egg.js's, THE DASHBOARD dashboard.js's (it asks this file who is here, and borrows the daemon picker).
 import { $, api, el } from "./ui.js";
+import { forChannel, said } from "./company_held.js";
 const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"];
 let me = null, limited = false, groups = null, areas = null;
 /** Who is signed in (dashboard.js): their account as the page sees it, or null. */
@@ -80,7 +81,8 @@ $("change-form").addEventListener("submit", (ev) => {
 
 async function loadGroups() { if (!groups) groups = (await api("GET", "/api/avatars")).groups; return groups; }
 
-function picker(box, chosen, onPick) {
+/** `blocked` (E-155): each daemon held in another channel or place, and where; greyed, and said on hover */
+function picker(box, chosen, onPick, blocked = new Map()) {
   box.replaceChildren();
   const search = el("input", { type: "search", placeholder: "Find a daemon by name", "aria-label": "Find a daemon by name" });
   // a pick moves the mark and nothing else: the search and the scroll stay where they are
@@ -92,10 +94,10 @@ function picker(box, chosen, onPick) {
   const none = el("button", { class: "none", "aria-pressed": String(chosen == null), onclick: () => pick(null) }, "NO DAEMON");
   box.append(search, none);
   const sections = groups.map((g) => {
-    const grid = el("div", { class: "grid" }, g.daemons.map((d) =>
-      el("button", { class: "daemon", title: `${d.name} · ${d.types.join(" / ")} · ${d.category}`, "aria-pressed": String(d.id === chosen),
-                     "data-name": d.name.toLowerCase(), "data-id": d.id, onclick: () => pick(d.id) },
-         el("img", { src: `/sprite/${d.id}.png`, width: 64, height: 64, alt: "", loading: "lazy" }), el("span", {}, d.name))));
+    const grid = el("div", { class: "grid" }, g.daemons.map((d) => { const held = d.id === chosen ? null : blocked.get(d.id);
+      return el("button", { class: held ? "daemon held" : "daemon", title: held ? `${d.name}: ${said(held)}` : `${d.name} · ${d.types.join(" / ")} · ${d.category}`, "aria-pressed": String(d.id === chosen),
+                     ...(held ? { "aria-disabled": "true" } : {}), "data-name": d.name.toLowerCase(), "data-id": d.id, onclick: () => { if (!held) pick(d.id); } },
+         el("img", { src: `/sprite/${d.id}.png`, width: 64, height: 64, alt: "", loading: "lazy" }), el("span", {}, d.name)); }));
     const s = el("section", { class: "group" }, el("h4", {}, `${g.type} · ${g.daemons.length}`), grid);
     s.style.setProperty("--type", g.colour);
     return s;
@@ -226,14 +228,17 @@ async function drawAccounts() {
   $("agents").replaceChildren(...(agents.length ? agents.map(row) : [el("li", { class: "dim" }, "None yet.")]));
 }
 
-function openPick(a) {
+async function openPick(a) {
   $("pick-title").textContent = `A DAEMON FOR ${a.name.toUpperCase()}`;
+  // E-155: an agent is a channel, so a daemon held in another channel or place is greyed; a person's own face is anyone's
+  let blocked = new Map();
+  if (a.kind === "agent") try { blocked = forChannel((await api("GET", "/api/company")).org, a.name); } catch { /* no company here */ }
   picker($("pick-picker"), a.avatar, async (id) => {
     await api("POST", `/api/accounts/${a.id}`, { action: "avatar", avatar: id });
     $("pick").close();
     await drawAccounts();
     if (a.id === me.id) await refresh();
-  });
+  }, blocked);
   $("pick").showModal();
 }
 

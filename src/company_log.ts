@@ -10,7 +10,7 @@
 // user, a signed-in admin, rules. Pay is an amount on a PAY item, never PRAXIS's awards: those are ARETE, the user's own.
 // Every word DRAFT.
 import { Refused } from "./accounts.ts";
-import { bandsNow, fieldsNow, homeOf, retiredNow } from "./company.ts";
+import { bandsNow, fieldsNow, homeOf, lanesNow, retiredNow } from "./company.ts";
 import { DEFAULT_EMPLOYER, EMPLOYERS, employerOf, isEmployer, POSTS, TEACHING_LADDER, WEEKDAYS, type Employer } from "./employers.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
@@ -216,7 +216,7 @@ export class CompanyLog {
   private seatOf(i: Item): string | null {
     const l = str(i.fields.lane), d = i.fields.daemon;
     if (!this.daemonOf || typeof d !== "number") return l;   // given before E-123, or to a lane with no daemon known
-    const seats = (fieldsNow().find((f) => f.id === i.fields.field)?.lanes ?? []).filter((x) => this.daemonOf!(x) === d);
+    const f = fieldsNow().find((x) => x.id === i.fields.field), seats = (f ? [...f.lanes, ...f.planned.map((p) => p.lane)] : []).filter((x) => this.daemonOf!(x) === d);   // E-155: planned too
     return seats.includes(l) ? l : seats[0] ?? null;
   }
   /** E-123: a Conductor appointed as a lane is now the daemon employed in it. Run once as the site starts. */
@@ -257,10 +257,10 @@ export class CompanyLog {
   /** who holds a Field's or a band's places, the longest there first */
   holders(at: { field: string } | { band: string }): Holder[] {
     return this.inPlace(at).map((i) => { const daemon = typeof i.fields.daemon === "number" ? i.fields.daemon : null;
-      return { daemon, lane: "field" in at ? this.seatOf(i) : LANES.find((l) => daemon !== null && !retiredNow(l) && this.daemonOf?.(l) === daemon) ?? null, temp: i.fields.temp === "yes" }; });
+      return { daemon, lane: "field" in at ? this.seatOf(i) : lanesNow().find((l) => daemon !== null && this.daemonOf?.(l) === daemon) ?? null, temp: i.fields.temp === "yes" }; });
   }
   /** the channels a band's Navigators work in; one with no channel has no key to write with, so its band answers to the user */
-  navigators(band: string): string[] { return this.holders({ band }).flatMap((h) => (h.lane ? [h.lane] : [])); }
+  navigators(band: string): string[] { return this.holders({ band }).flatMap((h) => (h.lane && isLane(h.lane) ? [h.lane] : [])); }   // E-155: a planned channel has no key yet
   private leave(by: string, i: Item) { if (isLane(str(i.fields.lane))) this.p.set(i.id, "role", "engineer", { actor: by }); else this.p.archive(i.id, true, { actor: by }); }
   /** the user puts a daemon in a place, changes whose it is (`was`), or empties it (`daemon` null) */
   setPlace(by: string, b: Record<string, unknown>) {
@@ -277,7 +277,7 @@ export class CompanyLog {
     this.p.transaction(() => {
       if (old && d !== was) this.leave(by, old);
       if (d === null) return;
-      const seat = f?.lanes.find((l) => this.daemonOf?.(l) === d), whose = seat ?? `daemon:${d}`, had = old && d === was ? old : seat ? this.items("ROLE", seat)[0] : undefined;
+      const seat = f && [...f.lanes, ...f.planned.map((p) => p.lane)].find((l) => this.daemonOf?.(l) === d), whose = seat ?? `daemon:${d}`, had = old && d === was ? old : seat ? this.items("ROLE", seat)[0] : undefined;
       const said = { role: nav ? "navigator" : "resolution-conductor", daemon: d as number, temp: b.temp === true ? "yes" : "", ...(band ? { band: band.id } : { field: f!.id }) };
       if (!had) this.make(by, "ROLE", nav ? "a Navigator" : `${f!.name}'s Conductor`, { lane: whose, ...said });
       else for (const [k, v] of Object.entries(said)) if ((had.fields[k] ?? "") !== v) this.p.set(had.id, k, v, { actor: by });

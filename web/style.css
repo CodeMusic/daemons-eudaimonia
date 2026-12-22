@@ -61,6 +61,8 @@ code#secret-value, code#register-key-is { display: block; padding: 12px; backgro
 .daemon span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .daemon[aria-pressed=true] { border-color: var(--accent); }
 .daemon:hover { border-color: var(--type, var(--dim)); }
+/* E-155: a daemon held in another channel or place: greyed, and where it is said on hover */
+.daemon.held { opacity: .4; cursor: not-allowed; } .daemon.held img { filter: grayscale(1); } .daemon.held:hover { border-color: transparent; }
 .none { margin-bottom: 6px; }
 
 /* the admin's lists */

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
-import { Fields, lines, standsIn, useFields } from "../src/company.ts";
+import { Fields, lines, noteDaemonNow, standsIn, useFields } from "../src/company.ts";
 import { CompanyLog } from "../src/company_log.ts";
 import { HrSettings } from "../src/hr.ts";
 import { payday } from "../src/payday.ts";
@@ -129,10 +129,11 @@ test("the common bands offered are the ones the company does not have", () => {
 
 test("over HTTP: an admin fills places and channels, TEMP or not; too few places and other people are refused", async () => {
   const at = dir();
-  writeFileSync(join(at, "cards.json"), JSON.stringify({ type_colours: { GROWTH: "#1" }, cards: Object.fromEntries([1, 2, 3].map((n) => [n, { number: `00${n}`, name: `D${n}`, types: ["GROWTH"], category: "T", art: { front: "x.png" }, native: null }])) }));
+  writeFileSync(join(at, "cards.json"), JSON.stringify({ type_colours: { GROWTH: "#1" }, cards: Object.fromEntries([1, 2, 3, 4].map((n) => [n, { number: `00${n}`, name: `D${n}`, types: ["GROWTH"], category: "T", art: { front: "x.png" }, native: null }])) }));
   const accounts = new Accounts(null, 1 << 10), fields = new Fields();
   await accounts.open(); useFields(fields);
-  const log = new CompanyLog(praxis(), { daemonOf: (l) => accounts.agents().get(l) ?? null, temp: (l) => standsIn(l, accounts.agents().get(l) ?? null) });
+  const daemonOf = (l: string) => accounts.agents().get(l) ?? noteDaemonNow(l);   // as main.ts has it
+  const log = new CompanyLog(praxis(), { daemonOf, temp: (l) => standsIn(l, daemonOf(l)) });
   const server = makeServer({ accounts, avatars: new Avatars(join(at, "cards.json"), at), web: at, fields, companyLog: log, log: () => {} });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, admin = accounts.byName("admin")!;
@@ -148,15 +149,22 @@ test("over HTTP: an admin fills places and channels, TEMP or not; too few places
     const r = await post({ ...place, daemon: 1, temp: false, nickname: "Pip" }), seats = (x: any) => x.org.bands[0].fields[0].conductors;
     assert.deepEqual(seats(r), { places: 1, holders: [{ daemon: 1, lane: "game", temp: false, daemonName: "D1", nickname: "Pip" }] });
     assert.equal((await post({ do: "field-edit", field: field.id, name: field.name, about: "", conductors: 2 })).status, 200);
-    assert.equal((await post({ ...place, daemon: 2, temp: true, nickname: "No" })).org.nicknames[2], undefined, "TEMP has no nickname");
+    assert.match((await post({ ...place, daemon: 2, temp: true })).error, /works from a channel of its own/, "E-155: a Conductor is an engineer too");
+    const pip = await post({ ...place, daemon: 2, temp: true, nickname: "No", channel: { lane: "pip" } });
+    assert.equal(pip.org.nicknames[2], undefined, "TEMP has no nickname");
+    assert.deepEqual(seats(pip).holders[1], { daemon: 2, lane: "pip", temp: true, daemonName: "D2", nickname: null }, "it conducts from the channel planned for it");
     assert.match((await post({ do: "field-edit", field: field.id, name: field.name, about: "", conductors: 1 })).error, /2 of its places are filled/);
     const swapped = await post({ do: "assign", lane: "game", daemon: 3, temp: true }), lane = swapped.org.bands[0].fields[0].lanes.find((l: { lane: string }) => l.lane === "game");
     assert.deepEqual([lane.daemon, lane.temp, lane.nickname, accounts.agents().get("game")], [3, true, null, 3]);
-    assert.equal((await post({ do: "assign", lane: "story", daemon: 3 })).status, 409, "a channel with no account has no daemon to change");
+    assert.match((await post({ do: "assign", lane: "story", daemon: 3 })).error, /D3 is standing in, in the game channel \(Engineering > Worlds\)/, "E-155: a daemon is in one channel");
     assert.equal((await post({ do: "band-add", name: "Sales", about: "", icon: "🤝" })).status, 200);
     const sales = fields.bands().find((b) => b.name === "Sales")!.id;
-    assert.equal((await post({ do: "place", role: "navigator", band: sales, was: null, daemon: 2 })).status, 200);
-    assert.equal((await post({ do: "band-remove", band: sales })).status, 200);
+    assert.match((await post({ do: "place", role: "navigator", band: sales, was: null, daemon: 2 })).error, /D2 is standing in, in the pip channel \(Engineering > Worlds\), and Conductor of Worlds/);
+    assert.match((await post({ do: "place", role: "navigator", band: sales, was: null, daemon: 4, channel: { lane: "deals", field: field.id } })).error, /a Field of that band/);
+    assert.equal((await post({ do: "field-add", band: sales, name: "Deals", about: "" })).status, 200);
+    const deals = fields.view().find((f) => f.name === "Deals")!.id, nav = await post({ do: "place", role: "navigator", band: sales, was: null, daemon: 4, channel: { lane: "deals", field: deals } });
+    assert.deepEqual(nav.org.bands.find((b: { id: string }) => b.id === sales).navigators.holders.map((h: { lane: string }) => h.lane), ["deals"]);
+    for (const b of [{ do: "lane-remove", lane: "deals" }, { do: "field-remove", field: deals }, { do: "band-remove", band: sales }]) assert.equal((await post(b)).status, 200);
     assert.deepEqual(log.holders({ band: sales }), [], "nobody holds a place in a band that is gone");
   } finally { server.close(); server.closeAllConnections(); }
 });

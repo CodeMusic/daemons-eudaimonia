@@ -1,12 +1,13 @@
 // E-65: HR, the tab beside THE DASHBOARD (src/hr.ts): PEOPLE, FIELDS, FEED and, for an admin, SETTINGS. At /#hr. Every word DRAFT.
 import { $, ago, api, day, el } from "./ui.js";
+import { forCadence } from "./company_held.js";
 
 const TABS = [["people", "PEOPLE"], ["timeoff", "TIME OFF"], ["fields", "FIELDS"], ["school", "CALLOW SCHOOL"], ["feed", "FEED"], ["settings", "SETTINGS"]];
 // the daemon apps, stage 2: a second employer (MANIFOLD and CALLOW SCHOOL, DRAFT names) and its posts and ladder
 const POSTS = { teacher: "Teacher", marker: "Marker" };
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const ROLES = { engineer: "Engineer", "resolution-conductor": "Resolution Conductor", "cadence-conductor": "Cadence Conductor", navigator: "Navigator" };
-let v = null, why = "", tab = "people", open = null, daemons = null, solos = {};   // E-108: each lane's SOLOS
+let v = null, why = "", tab = "people", open = null, daemons = null, held = new Map(), solos = {};   // E-108: each lane's SOLOS; E-155: who is placed elsewhere
 
 const face = (d, size = 48) => (d?.daemon != null ? el("img", { class: "sprite", src: `/sprite/${d.daemon}.png`, width: size, height: size, alt: "" })
   : el("span", { class: "sprite nobody", "aria-hidden": "true" }, "?"));
@@ -66,13 +67,14 @@ function appoint(what, now, options, send) {
 function cadence() {
   if (!v.cadence) return [];
   const now = v.cadence.daemon == null ? "" : String(v.cadence.daemon);
-  if (v.settings && !daemons) api("GET", "/api/avatars").then((r) => {
+  if (v.settings && !daemons) Promise.all([api("GET", "/api/avatars"), api("GET", "/api/company").catch(() => null)]).then(([r, c]) => {
     daemons = r.groups.flatMap((g) => g.daemons).sort((a, b) => a.name.localeCompare(b.name));
+    held = c?.org ? forCadence(c.org) : new Map();   // E-155: one in a channel or another place can't be it
     if (tab === "fields") draw();
   }, () => {});
   return [el("article", { class: "panel" }, el("h3", {}, "EVERY FIELD"), el("p", { class: "dim" }, "Keeps them all on time, and has no channel of its own."),
     el("p", { class: "small" }, el("span", { class: "dim" }, "CADENCE CONDUCTOR "), v.cadence.daemonName ?? "nobody yet"),
-    daemons && appoint("The Cadence Conductor", now, daemons.map((d) => el("option", { value: d.id }, d.name)), (x) => [{ do: "cadence", daemon: x ? Number(x) : null }]))];
+    daemons && appoint("The Cadence Conductor", now, daemons.map((d) => el("option", { value: d.id, disabled: held.has(d.id), title: held.get(d.id) ?? "" }, held.has(d.id) ? `${d.name}: ${held.get(d.id)}` : d.name)), (x) => [{ do: "cadence", daemon: x ? Number(x) : null }]))];
 }
 
 // TIME OFF: waiting, away now, coming up and past; the user approves or declines any, recalls one approved, or sends a daemon off
@@ -223,6 +225,7 @@ function draw() {
 async function load() {
   try { v = (await api("GET", "/api/hr")).hr; why = v ? "" : "This site keeps no company."; } catch (e) { why = e.message; }
   try { solos = (await api("GET", "/api/resonance/solos")).solos ?? {}; } catch { solos = {}; }   // E-108: evidence for a review
+  daemons = null;   // E-155: who is placed where may have moved, so the Cadence Conductor's list is read again
   draw();
 }
 

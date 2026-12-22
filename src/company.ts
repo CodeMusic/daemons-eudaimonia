@@ -35,6 +35,8 @@ export type FieldRow = { id: string; name: string; about: string; icon: string; 
 export type LaneNote = { title: string; role: string; about: string; session: string; worker: string;
   /** E-148: the daemon that is only standing in here, or 0. It is TEMP while it sits here, and no other daemon after it is */
   temp: number;
+  /** E-154: the daemon of a channel with no PRAXIS user yet, or 0. One with a user keeps its daemon on its account */
+  daemon: number;
   /** E-149: its own days and hours (null: the company's), its own FERMATA, its own limit, and which of its Field's
    *  Conductors it reports to ("": no preference) */
   hours: Day | null; fermata: boolean; limit: Limit | null; reports: string };
@@ -56,7 +58,7 @@ const NAME_MOST = 40, ABOUT_MOST = 400, BANDS_MOST = 12, FIELDS_MOST = 40, PLANN
 /** places for one role in one band or Field: one at least */
 export const PLACES_MOST = 8;
 const places = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 ? Math.min(v, PLACES_MOST) : 1);
-const NOTE: LaneNote = { title: "", role: "", about: "", session: "", worker: CLAUDE, temp: 0, hours: null, fermata: false, limit: null, reports: "" };
+const NOTE: LaneNote = { title: "", role: "", about: "", session: "", worker: CLAUDE, temp: 0, daemon: 0, hours: null, fermata: false, limit: null, reports: "" };
 const CHANNEL = /^[a-z][a-z0-9-]{0,19}$/;
 const limitOf = (v: unknown): Limit | null => {
   const o = (v ?? {}) as Record<string, unknown>;
@@ -113,7 +115,7 @@ function whole(v: unknown): State {
       code: p.code === true, most: dollars(p.most, MOST_A_DAY) ?? 0, price: priceIn(p.price), tested: typeof p.tested === "string" && !Number.isNaN(Date.parse(p.tested)) ? p.tested : "" });
   const notes: Record<string, LaneNote> = {};
   for (const [l, n] of Object.entries((o.notes ?? {}) as Record<string, LaneNote>)) if (/^[a-z][a-z0-9-]{0,19}$/.test(l) && n) notes[l] = { title: line(n.title).slice(0, NAME_MOST), role: line(n.role).slice(0, ROLE_MOST), about: line(n.about).slice(0, ABOUT_MOST),
-    session: SESSION_LINK.test(String(n.session)) ? String(n.session) : "", worker: WORKERS.some((w) => w.id === n.worker) || providers.some((p) => p.id === n.worker) ? n.worker : CLAUDE, temp: daemonId(n.temp),
+    session: SESSION_LINK.test(String(n.session)) ? String(n.session) : "", worker: WORKERS.some((w) => w.id === n.worker) || providers.some((p) => p.id === n.worker) ? n.worker : CLAUDE, temp: daemonId(n.temp), daemon: daemonId(n.daemon),
     hours: dayOf(n.hours), fermata: n.fermata === true, limit: limitOf(n.limit), reports: CHANNEL.test(String(n.reports ?? "")) ? n.reports : "" };
   const nicknames = Object.fromEntries(Object.entries((o.nicknames ?? {}) as Record<string, unknown>).filter(([d, n]) => daemonId(Number(d)) && line(n)).map(([d, n]) => [d, line(n).slice(0, NICKNAME_MOST)]));
   return { bands, fields, notes, providers, nicknames, retired };
@@ -170,7 +172,7 @@ export class Fields {
     return { name, about, ...(b.icon === undefined ? {} : { icon: sign }), ...(many === undefined ? {} : { [seats]: many as number }) };
   }
   /** one change to the org: {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move |
-   *  lane-edit | lane-add | lane-remove | lane-restore | provider-add | provider-edit | provider-remove, ...}. Returns the Fields, as set() always did. */
+   *  lane-edit | lane-add | lane-daemon | lane-remove | lane-restore | provider-add | provider-edit | provider-remove, ...}. Returns the Fields, as set() always did. */
   act(b: Record<string, unknown>): FieldRow[] {
     const s: State = { bands: this.s.bands.map((x) => ({ ...x })), fields: this.view(), notes: { ...this.s.notes }, providers: this.providers(), nicknames: { ...this.s.nicknames }, retired: this.retired() };
     const band = (id: unknown) => { const x = s.bands.find((k) => k.id === id); if (!x) throw new Refused("No such band.", 404); return x; };
@@ -232,6 +234,12 @@ export class Fields {
         if (reports && reports !== had.reports && !s.fields.some((f) => f.lanes.includes(l) && f.lanes.includes(reports) && l !== reports)) throw new Refused("A channel reports to a Conductor of its own Field.", 409);
         s.notes[l] = { ...had, title, role, about, session, worker, hours, fermata, limit, reports }; break;
       }
+      case "lane-daemon": {   // E-154: the daemon of a channel with no PRAXIS user yet, TEMP or not, or none
+        const l = String(b.lane), d = b.daemon === null ? 0 : daemonId(b.daemon);
+        if (!everyLane().includes(l)) throw new Refused("No such channel.", 404);
+        if (b.daemon !== null && !d) throw new Refused("No such daemon.", 404);
+        s.notes[l] = { ...this.note(l), daemon: d, temp: b.temp === true && d ? d : 0 }; break;
+      }
       case "lane-temp": {   // E-148: the daemon in it is standing in, or no longer
         const l = String(b.lane); if (!everyLane().includes(l)) throw new Refused("No such channel.", 404);
         s.notes[l] = { ...this.note(l), temp: daemonId(b.temp) }; break;
@@ -249,7 +257,9 @@ export class Fields {
         if (about.length > ABOUT_MOST) throw new Refused(`What it works on is ${ABOUT_MOST} letters at most.`);
         if (everyLane().includes(l) || (LANES as readonly string[]).includes(l)) throw new Refused("Another channel has that name.", 409);
         if (s.fields.reduce((n, f) => n + f.planned.length, 0) >= PLANNED_MOST) throw new Refused(`${PLANNED_MOST} planned channels at most.`, 409);
-        to.planned.push({ lane: l, about }); s.notes[l] = { ...NOTE, about }; break;
+        // E-155: planned with its daemon, for one given a Conductor's or a Navigator's place that had no channel
+        const d = daemonId(b.daemon);
+        to.planned.push({ lane: l, about }); s.notes[l] = { ...NOTE, about, daemon: d, temp: b.temp === true && d ? d : 0 }; break;
       }
       case "lane-remove": {
         const l = String(b.lane), from = s.fields.find((f) => f.planned.some((p) => p.lane === l)), home = s.fields.find((f) => f.lanes.includes(l));
@@ -292,7 +302,7 @@ export class Fields {
         if (on.length) throw new Refused(`It still works ${on.join(", ")}: choose another worker there first.`, 409);
         s.providers = s.providers.filter((p) => p.id !== b.provider); break;
       }
-      default: throw new Refused("Send {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move | lane-edit | lane-add | lane-remove | lane-restore | provider-add | provider-edit | provider-remove}.");
+      default: throw new Refused("Send {do: band-add | band-edit | band-remove | field-add | field-edit | field-remove | lane-move | lane-edit | lane-add | lane-daemon | lane-remove | lane-restore | provider-add | provider-edit | provider-remove}.");
     }
     this.keep(s);
     return this.view();
@@ -304,6 +314,10 @@ export class Fields {
 let live: Fields | null = null;
 export function useFields(f: Fields | null) { live = f; }
 export function fieldsNow(): FieldRow[] { return live ? live.view() : seed().fields; }
+/** E-154: the daemon a channel's note keeps, for one with no PRAXIS user yet; a user's account says it for one with */
+export function noteDaemonNow(lane: string): number | null { return live?.note(lane).daemon || null; }
+/** E-155: every channel in a Field now, at work or planned */
+export function lanesNow(): string[] { return fieldsNow().flatMap((f) => [...f.lanes, ...f.planned.map((p) => p.lane)]); }
 /** E-148: whether this daemon is only standing in in this channel */
 export function standsIn(lane: string, daemon: number | null): boolean { return daemon !== null && live?.note(lane).temp === daemon; }
 /** E-149: whether a channel has been removed: in no Field, and woken no more */

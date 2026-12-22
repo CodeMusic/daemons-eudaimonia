@@ -62,7 +62,10 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   question is the site's own** (`web/ask.js`: `ask`, `sure`, `tell`), never the browser's; `web/company_pick.js` is the one
   daemon picker. **Places** (E-147): a band has places for its Navigators and a Field for its Conductors, one or more; how many
   is `fields.json`'s, who holds each is a ROLE in the company log, and a daemon Navigator with a channel has its band's 1:1s
-  (`lines()`) and its letters before the user (`fields/src/dmail/letters.ts`). **TEMP and nicknames** (E-148): a stand-in
+  (`lines()`) and its letters before the user (`fields/src/dmail/letters.ts`). **One daemon, one channel** (E-154, E-155): a
+  planned channel keeps its daemon in its note until it has a PRAXIS user; a daemon is in one channel and holds one place at
+  most, a Conductor's or a Navigator's working from that channel (one chosen with none has one planned for it), and every
+  picker greys the rest and says where (`web/company_held.js`, which the server reads too). **TEMP and nicknames** (E-148): a stand-in
   works and has no pay, days off or reviews; a nickname is the daemon's, wherever it sits. **A channel's own settings** (E-149,
   `web/company_channel.js`): its hours, FERMATA, limit and Conductor are in `fields.json`, and `GET /api/company/available`
   tells THE METRONOME; a removed channel is retired, not deleted, and comes back whole. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
