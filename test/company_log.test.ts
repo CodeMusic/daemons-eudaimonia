@@ -164,14 +164,14 @@ test("a Field has one Resolution Conductor, and losing the role loses its rungs"
   assert.equal(c.role("game"), "engineer");
   c.setRole(U, "game", "resolution-conductor");
   c.setRole(U, "app", "resolution-conductor");
-  c.ruleRung(U, "game", "groom-field", "granted");
-  assert.equal(c.holds("game", "groom-field"), true);
+  c.ruleRung(U, "game", "refine-field", "granted");
+  assert.equal(c.holds("game", "refine-field"), true);
   c.setRole(U, "art", "resolution-conductor");
   assert.equal(c.role("game"), "engineer");
   assert.equal(c.role("app"), "resolution-conductor", "another Field's stays");
-  assert.equal(c.holds("game", "groom-field"), false);
-  c.ruleRung(U, "game", "groom-field", "taken-back");
-  assert.throws(() => c.ruleRung(U, "game", "groom-field", "granted"), /ladder/);
+  assert.equal(c.holds("game", "refine-field"), false);
+  c.ruleRung(U, "game", "refine-field", "taken-back");
+  assert.throws(() => c.ruleRung(U, "game", "refine-field", "granted"), /ladder/);
   assert.throws(() => c.setRole(U, "nobody", "engineer"), /No such channel/);
   assert.throws(() => c.setRole(U, "game", "king"), /role/);
 });
@@ -342,7 +342,7 @@ test("a Conductor rules on its own Field's engineers once it holds the rung, nev
   const ask = c.askTimeOff("game", "2026-12-14", "2026-12-14", "x"), own = c.askTimeOff("story", "2026-12-15", "2026-12-15", "x");
   assert.throws(() => c.asLane("story", { do: "rule-time-off", id: ask, to: "approved" }), /does not hold/);
   assert.equal(c.ruler("game"), null);
-  for (const r of ["groom-field", "reprioritise", "approve-time-off"]) c.ruleRung(U, "story", r, "granted");
+  for (const r of ["refine-field", "reprioritise", "approve-time-off"]) c.ruleRung(U, "story", r, "granted");
   assert.equal(c.ruler("game"), "story");
   assert.throws(() => c.asLane("story", { do: "rule-time-off", id: own, to: "approved" }), /never itself/);
   assert.throws(() => c.asLane("story", { do: "rule-time-off", id: c.askTimeOff("app", "2026-12-14", "2026-12-14", "x"), to: "approved" }), /own Field/);

@@ -19,7 +19,7 @@ function daemons() {
     writeFileSync(join(root, "FRM", dir, file), JSON.stringify({ cycle, long: cycle, dates: "then", start, deadline: `${start}T08:00`, lanes: [{ lane: "game", cycle: 1, carry: [] }],
       tickets: [ticket("T-1", "game", "cycle"), ticket("T-2", "game", "later"), ticket("C-3", "app", "revolution"), ticket("C-4", null, "later")] }));
   };
-  put("R1C3H Horizon", "grooming.json", "R1C3H", "2026-12-14");   // its name until T-879
+  put("R1C3H Horizon", "refinement.json", "R1C3H", "2026-12-14");
   put("R2C1F Forward", "refinement.json", "R2C1F", "2026-12-21");
   return root;
 }

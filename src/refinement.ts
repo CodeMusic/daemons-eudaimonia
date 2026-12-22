@@ -20,8 +20,8 @@ export type Proposal = { bands?: ProposedBand[]; cycle: string; long: string; da
 type Kept = { picks: Record<string, Pick>; done: boolean; /** E-130: the bands finished, by id */ bands?: string[]; at: string | null; applied: string | null };
 
 const FOLDER = /^(R\d+(?:C\d+[FH]|L)) /, CYCLE = /^R\d{1,3}(?:C\d{1,2}[FH]|L)$/;
-/** a cycle's proposal, by its name now or the one it had until T-879 */
-export const proposalIn = (dir: string) => ["refinement.json", "grooming.json"].map((f) => join(dir, f)).find((f) => existsSync(f)) ?? null;
+/** a cycle's proposal (T-906: no cycle keeps one under its name from before T-879) */
+export const proposalIn = (dir: string) => { const f = join(dir, "refinement.json"); return existsSync(f) ? f : null; };
 
 export class Refinement {
   private readonly root: string;

@@ -53,6 +53,9 @@ export function actorName(a: string): string {
   if (a === "keeper") return "the keeper";
   return a.startsWith("redmine:") ? "a person" : a;
 }
+/** an item's notes in the order they were written: a note brought in or reworded (T-906) keeps its own time, so its place */
+const noted = (p: Praxis, item: string) => p.notes(item).map((n) => ({ at: n.at ?? px.hlcIso(n.hlc), by: actorName(n.actor), text: n.text }))
+  .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 /** who an account writes as */
 export const actorOf = (account: { kind: string; name: string }) => `${account.kind === "person" ? "person" : "agent"}:${account.name}`;
 
@@ -181,7 +184,7 @@ export class Spaces {
       redmine: typeof it.fields.redmine === "number" ? it.fields.redmine : null,
       opened: text(it.fields.opened) || it.made,
       fields, states: kind?.states.map((x) => ({ name: x.name, title: x.title ?? x.name })) ?? [],
-      notes: this.px.notes(it.id).map((n) => ({ at: n.at ?? px.hlcIso(n.hlc), by: actorName(n.actor), text: n.text })),
+      notes: noted(this.px, it.id),
       links: [...this.px.links(it.id).filter((l) => l.type !== "check" && l.type !== "tag")
                 .map((l) => ({ type: l.type, to: handleOf(l.to), toward: true })),
               ...this.px.linksTo(it.id).map((l) => ({ type: l.type, to: handleOf(l.item), toward: false }))]
@@ -207,7 +210,7 @@ export class Spaces {
       outcome: text(it.fields.outcome), why: text(it.fields.why), description: text(it.fields.description), measures: text(it.fields.measures),
       opened: it.made, states: s.form?.kinds[INITIATIVE]?.states.map((x) => ({ name: x.name, title: x.title ?? x.name })) ?? [],
       ticketRows: tickets,
-      notes: this.px.notes(it.id).map((n) => ({ at: n.at ?? px.hlcIso(n.hlc), by: actorName(n.actor), text: n.text })),
+      notes: noted(this.px, it.id),
       history: this.px.log(it.id).filter((e) => e.op !== "note").map((e) => ({ at: px.hlcIso(e.hlc), by: actorName(e.actor), what: this.said(s, e) }))
         .filter((h) => h.what),
     };

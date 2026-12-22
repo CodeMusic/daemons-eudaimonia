@@ -25,7 +25,7 @@ function source(o: Partial<WorkSource> = {}): WorkSource {
     lanes: ["game", "app", "hub"],
     entries: () => [
       { id: "e1", kind: "FEAT", title: "the save-file fix", state: "confirmed", at: "2026-12-10T10:00:00Z", fields: { lane: "app" }, history: [{ to: "confirmed", at: "2026-12-11T10:00:00Z" }] },
-      { id: "e2", kind: "RUNG", title: "rung", state: "granted", at: "2026-12-12T10:00:00Z", fields: { lane: "game", rung: "groom-field" }, history: [{ to: "granted", at: "2026-12-12T10:00:00Z" }] },
+      { id: "e2", kind: "RUNG", title: "rung", state: "granted", at: "2026-12-12T10:00:00Z", fields: { lane: "game", rung: "refine-field" }, history: [{ to: "granted", at: "2026-12-12T10:00:00Z" }] },
       { id: "e3", kind: "REVIEW", title: "review", state: "signed", at: "2026-12-12T11:00:00Z", fields: { lane: "app", words: "private words" }, history: [] },
       { id: "e4", kind: "FEAT", title: "not yet", state: "proposed", at: "2026-12-12T12:00:00Z", fields: { lane: "hub" }, history: [] },
     ],

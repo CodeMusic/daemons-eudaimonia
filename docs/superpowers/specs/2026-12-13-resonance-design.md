@@ -47,10 +47,10 @@ The FRM is music and fields: cycles, the METRONOME, Conductors, Cadence, THE SCO
 | **ACCELERANDO / RITARDANDO** | acceleration | the change in TEMPO, week on week, or PHRASE, cycle on cycle |
 | **SUSTAIN** | cycle time | claimed to closed (how long the note is held) |
 | **RING** | lead time | asked (opened) to closed |
-| **PITCH** | predictability, say/do ratio | of what grooming put in the cycle, the share that landed |
+| **PITCH** | predictability, say/do ratio | of what refinement put in the cycle, the share that landed |
 | **CHORD** | work in progress | tickets a lane holds at once, read against the dial |
 | **TIE** | carry-over, spillover | a ticket carried into the next cycle (a note tied over the barline) |
-| **OVERTONES** | scope creep | tickets added to a cycle after grooming |
+| **OVERTONES** | scope creep | tickets added to a cycle after refinement |
 | **ECHO** | rework, reopen | closed, then opened again |
 | **REST** | blocked | a ticket waiting on someone (Awaiting Feedback, a question to a lane) |
 | **RESPONSE** | review turnaround | Code Review asked to answered (call and response) |

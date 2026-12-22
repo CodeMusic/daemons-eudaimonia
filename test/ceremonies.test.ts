@@ -25,8 +25,8 @@ function daemons() {
   put("FRM/R1C1F Forward/C-510.json", JSON.stringify({ name: "a room", lane: "app", lead: "ROVERCUB", tickets: ["C-510"] }));
   put("FRM/R1C1F Forward/retro.html", "<html></html>");
   put("FRM/R1C3H Horizon/demo.html", "<html></html>");
-  put("FRM/R1C3H Horizon/grooming.json", JSON.stringify({ long: "Revolution 1, Cycle 3 (Horizon)", dates: "14-20 December 2026" }));
-  put("FRM/R1C2F Forward/grooming.json", "{}");   // groomed, not yet shown: no row
+  put("FRM/R1C3H Horizon/refinement.json", JSON.stringify({ long: "Revolution 1, Cycle 3 (Horizon)", dates: "14-20 December 2026" }));
+  put("FRM/R1C2F Forward/refinement.json", "{}");   // refined, not yet shown: no row
   put("FRM/R1C10F Forward/demo.html", "<html></html>");
   put("FRM/notes/demo.html", "not a cycle");
   put("FRM/R4L Latent/demo.html", "<html></html>");          // E-102: a LATENT cycle, and its OFFERINGS
