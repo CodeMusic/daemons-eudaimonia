@@ -85,7 +85,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **THE TESTS** (E-54, for anyone). Each suite's latest result: GitHub Actions' on each repository's main branch, and what
   this machine's own suites leave in `~/.daemons/tests/` (DAEMONS' ROM smoke test) (`src/tests.ts`).
 - **NOTICES** (E-63), the bell, for a signed-in admin: read off the company log. One that wants a ruling is in WAITING ON
-  YOU too (`src/notices.ts`). **TRUSTED TO** (E-64), on a lane's page: its daemon's rungs and the user's switches
+  YOU too (`src/notices.ts`). The bell opens them over whatever page it is pressed on, and one notice pressed goes where it
+  applies (E-159). **TRUSTED TO** (E-64), on a lane's page: its daemon's rungs and the user's switches
   (`src/company_log.ts`, `web/ladders.js`).
 - **HR** (E-65, at `/#hr`): the company of daemons -- PEOPLE, FIELDS and FEED for anyone, and an admin's SETTINGS
   (`src/hr.ts`, `web/hr.js`).

@@ -1,4 +1,4 @@
-// FARMERY (E-144): the farm and its colours, and you. The colours are tried on the page as they are chosen, and put back
+// THE FARM (E-144; FARMERY until E-156): the farm and its colours, and you. The colours are tried on the page as they are chosen, and put back
 // when the page is left without SAVE. DRAFT
 import { character } from "./company_character.js";
 import { api, el } from "./ui.js";

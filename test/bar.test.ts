@@ -54,7 +54,7 @@ test("a place in SETTINGS goes in an address and comes back; THE COMPANY's old o
 });
 
 test("the company in words", () => {
-  assert.equal(companyName("Farmery"), "THE FARMERY MANIFOLD"); assert.equal(companyName("The Farmery"), "THE FARMERY MANIFOLD"); assert.equal(companyName(""), "YOUR COMPANY");
+  assert.equal(companyName("Orchard"), "THE ORCHARD MANIFOLD"); assert.equal(companyName("The Orchard"), "THE ORCHARD MANIFOLD"); assert.equal(companyName(""), "YOUR COMPANY");
 });
 
 test("SETTINGS asks in the site's own dialogs, never the browser's", () => {

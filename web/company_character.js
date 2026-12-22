@@ -1,4 +1,4 @@
-// YOUR CHARACTER (E-145), on FARMERY: describe one and the Tiiny draws it; a view of any of them may be your face. What
+// YOUR CHARACTER (E-145), on THE FARM: describe one and the Tiiny draws it; a view of any of them may be your face. What
 // is here happens at once, so it is no part of the page's SAVE. DRAFT
 import { sure } from "./ask.js";
 import { api, el } from "./ui.js";

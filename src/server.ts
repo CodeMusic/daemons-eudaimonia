@@ -474,7 +474,7 @@ export function makeServer(o: Options): Server {
       id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, conductors: seats(f.conductors, { field: f.id }), lanes: [...f.lanes.map(lane),
         ...f.planned.map((p) => { const n = o.fields!.note(p.lane), id = n.daemon || null;   // E-154: a planned channel's daemon, kept in its note
           return { lane: p.lane, harness: false, account: null, daemon: id, daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, nickname: calls(id), temp: id != null && n.temp === id, role: o.companyLog?.role(p.lane) ?? "engineer", title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, ...own(n), session: n.session || null, presence: null }; })] })) })),
-      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS, cadence: o.companyLog?.cadence() ?? null,
+      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS, cadence: o.companyLog?.cadence() ?? null, cadenceName: ((d) => (d == null ? null : o.avatars.daemon(d)?.name ?? null))(o.companyLog?.cadence() ?? null),   // E-157: REPORTING names it
       providers: o.fields!.providers().map((p) => { const today = o.fields!.ledger.today(p.id);   // E-150: that a key is kept, and never the key; E-152: whether it is ready, and its day
         return { ...p, keyed: o.harnessKeys?.has(p.id, p.url) ?? false, asks: endpoints(p.kind, p.url), out: goesOut(p), today: { ...today, spent: money(today.spent) }, ...readiness(p, today.spent) }; }) };
   };
