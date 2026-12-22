@@ -82,7 +82,7 @@ import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: t
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
 import { Courses, type Teacher } from "./courses.ts";
-import { leaned, teacherCard, type TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design: FACULTY and the hire card   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
+import { leaned, readNatureWords, teacherCard, useNatureWords, type TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design: FACULTY and the hire card   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
 import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
 import { SALARIED } from "./hr.ts";
 import { WorkingHours } from "./hours.ts";   // E-88
@@ -123,6 +123,11 @@ const avatars = new Avatars(join(COMPANION, "server", "data", "index_cards.json"
 const places = Places.read(join(COMPANION, "server", "data", "regions.json"));
 if (await accounts.open()) say("the first account is admin, its password admin: sign in from this Mac or the tailnet and change it");
 if (!avatars.count) say(`no daemons to pick from: the companion's INDEX cards are not at ${COMPANION}/server/data/index_cards.json`);
+{ // T-831: a daemon's personality in words, the one table every platform reads
+  const file = join(COMPANION, "server", "data", "nature_words.json"), words = readNatureWords(file);
+  useNatureWords(words);
+  if (!words) say(`no words for a daemon's nature: the companion's are not at ${file}, so a teacher's card says "not known"`);
+}
 
 const egg = new Egg(RELEASES);
 {

@@ -169,7 +169,7 @@ function hireCard(c) {
   const mood = !c.mood?.known ? "not known yet" : [c.mood.face ? MOOD_WORD[c.mood.face] ?? c.mood.face : null, c.mood.blend].filter(Boolean).join(", ") || "settled";
   return [el("div", { class: "pull" }, el("img", { class: "sprite", src: `/sprite/${c.id}.png`, width: 48, height: 48, alt: "" }),
     el("span", { class: "pull-body" }, el("b", {}, `${c.name} `), el("span", { class: "dim" }, c.types.join(" / ")),
-      el("small", {}, el("b", {}, "NATURE "), c.nature.length ? c.nature.map((x) => `${x.word} ${pips(x.pips, 5)}`).join(" · ") : "even, without a strong lean"),
+      el("small", {}, el("b", {}, "NATURE "), !c.natureKnown ? "not known" : c.nature.length ? c.nature.map((x) => `${x.word} ${pips(x.pips, 5)}`).join(" · ") : "even, without a strong lean"),
       el("small", { class: "dim" }, c.teaches),
       el("small", {}, el("b", {}, "MOOD "), mood),
       el("small", {}, el("b", {}, "FACULTY "), c.faculty.length ? c.faculty.map((f) => `${f.discipline} ${pips(f.strength, 3)}`).join(" · ") : "none yet")))];
