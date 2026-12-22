@@ -76,7 +76,7 @@ import { machinesOf, PrivateMerges } from "./private_merges.ts";   // E-24
 import { ended, PAID_FROM, payday } from "./payday.ts";   // T-782
 import { HarnessKeys } from "./harnesses.ts";   // E-150
 import { Ledger } from "./harness_ledger.ts";   // E-152
-import { Fields, fieldsNow, useFields, Reporting, lines, standsIn } from "./company.ts";
+import { Fields, fieldsNow, noteDaemonNow, useFields, Reporting, lines, standsIn } from "./company.ts";
 import { Sends } from "./routing.ts";
 import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: the filter and the door the app talks to
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
@@ -225,8 +225,8 @@ const companyLog = new CompanyLog(new px.Praxis(codb as unknown as Db, { actor: 
 },
   // FAMILIES stage 4: the user's APPROVE of a child forks it in SOCIAL (which holds the cap, and may refuse)
   fork: (by, c) => void social.fork(by, true, { relation: c.relation, name: c.name, species: c.species, nature: c.nature }),
-  daemonOf: (l) => accounts.agents().get(l) ?? null,   // E-123
-  temp: (l) => standsIn(l, accounts.agents().get(l) ?? null) });   // E-148
+  daemonOf: (l) => accounts.agents().get(l) ?? noteDaemonNow(l),   // E-123; E-154: a channel with no PRAXIS user yet keeps its daemon in its note
+  temp: (l) => standsIn(l, accounts.agents().get(l) ?? noteDaemonNow(l)) });   // E-148
 const notices = new Notices({ log: companyLog, file: join(data, "notices.json") });   // E-63
 // SOCIAL, in a database of its own too: signed in only, and given to no replica (social.ts)
 const sodb = new DatabaseSync(join(data, "social.sqlite"));

@@ -41,8 +41,8 @@ The company's sectors, each with its Fields inside, and each Field with its chan
 - **CHANGE** gives a band or a Field another symbol or name, or says what it is for. A Field can move to another band.
 - **REMOVE** takes away an empty one, after asking. One at work says what it holds, and what to move first.
 - **WAITING HERE** lists the tickets waiting at that level, with where each may go next.
-- **PLAN IT** keeps a place for a new channel, then opens its page so you can say the rest. It works once it has a PRAXIS
-  user and key.
+- **PLAN IT** keeps a place for a new channel, then opens its page so you can say the rest, its daemon too. It works once
+  it has a PRAXIS user and key.
 
 ### A channel's page
 
@@ -79,12 +79,18 @@ it empty.
   stays yours. While a band has none, you are its Navigator.
 - **A Conductor** gives out its Field's tickets and signs its work. With several, any of them does, and the channels are
   shared out between them for 1:1s.
-- A daemon with **no channel** can hold a place too, but it has nothing to write from, so what it would write stays yours.
+- **A Conductor or a Navigator is an engineer too**, so it always works from a channel of its own. The daemons of the Field's
+  own channels (or the band's) come first in the picker. Choose a daemon with no channel and the picker asks you to name the
+  channel it will work in; it is planned there with it. While that channel is only planned it has no key, so what it would
+  write stays yours.
 
 ### Choosing a daemon
 
-The same picker opens wherever a daemon has a place: press its picture on a Field's page, or **CHANGE THE DAEMON** on a channel's.
-Find one by name, by type, or by the edition it comes from.
+The same picker opens wherever a daemon has a place: press its picture on a Field's page, or **CHOOSE A DAEMON** or **CHANGE
+THE DAEMON** on a channel's, planned or not. Find one by name, by type, or by the edition it comes from.
+
+- **A greyed daemon is already placed**: in another channel, or holding another place. Rest the pointer on it to see where.
+  A daemon works in one channel and holds one place at most; ACCOUNTS and HR's Cadence Conductor grey the same ones.
 
 - **TEMP** means it is only standing in and someone will be promoted, so it is not a hire. It works and its work is recorded,
   but it has no pay for the role, no days off, no reviews and no nickname. It ends when another daemon takes the place, or

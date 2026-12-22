@@ -182,6 +182,7 @@ import { company, type Fields, fieldsNow, type LaneNote, lines, type Reporting, 
 import { endpoints, goesOut, type HarnessKeys, keyOf, kindOf, KINDS, money, readiness, tryHarness } from "./harnesses.ts";   // E-150
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
+import { forCadence, forChannel, forPlace } from "../web/company_held.js";   // E-155: one rule for the pickers and for here
 import type { Notices } from "./notices.ts";   // E-63
 import type { Hr } from "./hr.ts";   // E-65
 import type { TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design
@@ -451,11 +452,16 @@ export function makeServer(o: Options): Server {
   // and its session's page (the one its hook said, else the one an admin wrote); a planned lane has a name and no harness
   /** E-148: what the user calls a daemon, if anything */
   const calls = (daemon: number | null) => o.fields?.nickname(daemon) || null;
+  /** E-155: refused, with where it is, when a daemon held elsewhere is given another channel or place (web/company_held.js) */
+  const free = (daemon: number | null, blocked: Map<number, string>) => {
+    const why = daemon === null ? undefined : blocked.get(daemon);
+    if (why) throw new Refused(`${o.avatars.daemon(daemon!)?.name ?? "That daemon"} is ${why}. A daemon works in one channel, and holds one place at most.`, 409);
+  };
   const orgNow = () => {
     const agents = o.accounts.agents(), accounts = o.accounts.list();
     const own = (n: LaneNote) => ({ hours: n.hours, fermata: n.fermata, limit: n.limit, reports: n.reports });   // E-149
     const lane = (l: string) => {
-      const id = agents.get(l) ?? null, n = o.fields!.note(l);
+      const n = o.fields!.note(l), id = agents.get(l) ?? (n.daemon || null);   // E-154: one with no PRAXIS user yet keeps it in its note
       return { lane: l, harness: true, account: accounts.find((a) => a.kind === "agent" && a.name === l)?.id ?? null, daemon: id,
                daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, nickname: calls(id), temp: id != null && n.temp === id, role: o.companyLog?.role(l) ?? "engineer",
                title: n.title, duty: n.role, worker: n.worker, link: n.session, about: n.about, ...own(n), session: o.presence?.link(l) ?? (n.session || null), presence: o.presence?.of(l) ?? null };
@@ -466,8 +472,9 @@ export function makeServer(o: Options): Server {
     const fields = o.fields!.view();
     return { company: "MANIFOLD", nicknames: o.fields!.nicknames(), bands: o.fields!.bands().map((b) => ({ ...b, navigators: seats(b.navigators, { band: b.id }), fields: fields.filter((f) => f.band === b.id).map((f) => ({
       id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, conductors: seats(f.conductors, { field: f.id }), lanes: [...f.lanes.map(lane),
-        ...f.planned.map((p) => { const n = o.fields!.note(p.lane); return { lane: p.lane, harness: false, account: null, daemon: null, daemonName: null, nickname: null, temp: false, role: null, title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, ...own(n), session: n.session || null, presence: null }; })] })) })),
-      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS,
+        ...f.planned.map((p) => { const n = o.fields!.note(p.lane), id = n.daemon || null;   // E-154: a planned channel's daemon, kept in its note
+          return { lane: p.lane, harness: false, account: null, daemon: id, daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, nickname: calls(id), temp: id != null && n.temp === id, role: o.companyLog?.role(p.lane) ?? "engineer", title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, ...own(n), session: n.session || null, presence: null }; })] })) })),
+      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS, cadence: o.companyLog?.cadence() ?? null,
       providers: o.fields!.providers().map((p) => { const today = o.fields!.ledger.today(p.id);   // E-150: that a key is kept, and never the key; E-152: whether it is ready, and its day
         return { ...p, keyed: o.harnessKeys?.has(p.id, p.url) ?? false, asks: endpoints(p.kind, p.url), out: goesOut(p), today: { ...today, spent: money(today.spent) }, ...readiness(p, today.spent) }; }) };
   };
@@ -1858,7 +1865,7 @@ export function makeServer(o: Options): Server {
       if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
       if (method === "GET") return json(res, path === "/api/company/available" ? onNow(o.companyLog) : o.companyLog.view("user"));
       if (method !== "POST" || path !== "/api/company/log") return notFound(res);
-      if (body.do === "cadence") avatar(body.daemon);   // T-777: a daemon there is
+      if (body.do === "cadence") { const d = avatar(body.daemon); if (o.fields) free(d, forCadence(orgNow())); }   // T-777: a daemon there is; E-155: and held nowhere else
       o.companyLog.asUser(actorOf(me), body);
       log(`${addr} ${me.name} ruled in the company log: ${String(body.do)}`);
       return json(res, o.companyLog.view("user"));
@@ -1961,15 +1968,33 @@ export function makeServer(o: Options): Server {
       const nickname = (daemon: number | null) => { if (daemon !== null && body.temp !== true && body.nickname !== undefined) org.act({ do: "nickname", daemon, name: body.nickname }); };
       if (body.do === "place") {   // E-147: who holds a Navigator's or a Conductor's place
         if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
-        const daemon = avatar(body.daemon ?? null);
+        const daemon = avatar(body.daemon ?? null), nav = body.role === "navigator";
+        // E-155: a Conductor or a Navigator works from a channel of its own: one with none has one planned for it, named here
+        let planned = "";
+        if (daemon !== null) {
+          const rule = forPlace(orgNow(), nav ? { band: String(body.band), was: body.was ?? null } : { field: String(body.field), was: body.was ?? null });
+          free(daemon, rule.blocked);
+          if (rule.needs(daemon)) {
+            const ch = (body.channel ?? {}) as Record<string, unknown>, field = nav ? String(ch.field ?? "") : String(body.field);
+            if (typeof ch.lane !== "string" || !ch.lane.trim()) throw new Refused(`${nav ? "A Navigator" : "A Conductor"} works from a channel of its own: name the one it will work in.`);
+            if (nav && !org.view().some((f) => f.id === field && f.band === body.band)) throw new Refused("Its channel goes in a Field of that band.", 409);
+            org.act({ do: "lane-add", field, lane: ch.lane, about: "", daemon, temp: body.temp === true });
+            planned = ch.lane.trim().toLowerCase();
+          }
+        }
         nickname(daemon);
-        o.companyLog.setPlace(actorOf(me), { ...body, daemon });
+        try { o.companyLog.setPlace(actorOf(me), { ...body, daemon }); }
+        catch (e) { if (planned) org.act({ do: "lane-remove", lane: planned }); throw e; }   // the channel planned for it goes too
       } else if (body.do === "assign") {   // E-148: the daemon in a channel, TEMP or not
         const lane = String(body.lane), daemon = avatar(body.daemon ?? null), a = o.accounts.list().find((x) => x.kind === "agent" && x.name === lane);
-        if (!a || !(LANES as readonly string[]).includes(lane)) throw new Refused("That channel has no PRAXIS user and key yet.", 409);
+        if (!org.view().some((f) => f.lanes.includes(lane) || f.planned.some((p) => p.lane === lane))) throw new Refused("No such channel.", 404);
+        free(daemon, forChannel(orgNow(), lane));   // E-155
         nickname(daemon);
-        if (a.avatar !== daemon) { o.accounts.adminAvatar(me, a.id, daemon); if (daemon !== null) await toRedmine(lane, daemon); }
-        org.act({ do: "lane-temp", lane, temp: body.temp === true && daemon !== null ? daemon : 0 });
+        if (a && (LANES as readonly string[]).includes(lane)) {
+          if (a.avatar !== daemon) { o.accounts.adminAvatar(me, a.id, daemon); if (daemon !== null) await toRedmine(lane, daemon); }
+          if (org.note(lane).daemon) org.act({ do: "lane-daemon", lane, daemon: null });   // its account says it now
+          org.act({ do: "lane-temp", lane, temp: body.temp === true && daemon !== null ? daemon : 0 });
+        } else org.act({ do: "lane-daemon", lane, daemon, temp: body.temp === true });   // E-154: no PRAXIS user yet, so its note keeps it
       } else {
         const at = body.do === "band-edit" || body.do === "band-remove" ? { band: String(body.band) } : { field: String(body.field) }, many = Number("band" in at ? body.navigators : body.conductors);
         const held = o.companyLog?.holders(at).length ?? 0;
@@ -2002,6 +2027,7 @@ export function makeServer(o: Options): Server {
       const level = body.kind === "person" ? body.level : undefined;   // E-78
       if (level !== undefined && !(LEVELS as readonly unknown[]).includes(level)) throw new Refused("A level is admin, contributor, observer or host.");
       const old = level === undefined;   // a level says it all; without one, the older admin and host do
+      if (body.kind === "agent" && body.avatar != null && o.fields) free(avatar(body.avatar), forChannel(orgNow(), String(body.name ?? "")));   // E-155
       const r = await o.accounts.make(me, String(body.name ?? ""), String(body.kind ?? "") as Kind, (old && !!body.admin) || level === "admin",
                                        body.avatar == null ? null : avatar(body.avatar), (old && body.host === true) || level === "host", level === "observer");
       log(`${addr} ${me.name} made ${r.account.kind} ${r.account.name}`);
@@ -2040,6 +2066,8 @@ export function makeServer(o: Options): Server {
       else if (action === "level") r = { account: o.accounts.setLevel(me, id, body.level) };   // E-78
       else if (action === "host" || action === "unhost") r = { account: o.accounts.setHost(me, id, action === "host") };
       else if (action === "avatar") {
+        const had = o.accounts.list().find((x) => x.id === id);   // E-155: a channel's daemon is held nowhere else
+        if (had?.kind === "agent" && body.avatar != null && o.fields) free(avatar(body.avatar), forChannel(orgNow(), had.name));
         const a = o.accounts.adminAvatar(me, id, avatar(body.avatar));
         if (a.kind === "agent" && a.avatar != null) await toRedmine(a.name, a.avatar);
         if (a.kind === "agent" && o.fields?.note(a.name).temp) o.fields.act({ do: "lane-temp", lane: a.name, temp: 0 });   // chosen here, it is no stand-in

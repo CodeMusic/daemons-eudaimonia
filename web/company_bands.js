@@ -4,8 +4,9 @@ import { api, el, plural } from "./ui.js";
 import { sure, tell } from "./ask.js";
 import { send } from "./route.js";
 import { pickDaemon } from "./company_pick.js";
+import { forPlace } from "./company_held.js";
 import { numberBox } from "./company_hours.js";
-import { assign, channel, face, lanePage, remove, who, worker } from "./company_channel.js";
+import { assign, atWork, channel, face, lanePage, remove, who, worker } from "./company_channel.js";
 
 // bands many companies have (E-147), offered while the company has none of that name. DRAFT
 const COMMON = [["\u{1F6E0}", "Engineering", "Builds it, and keeps it running."], ["\u{1F3A8}", "Design", "How it looks, sounds and feels."], ["\u{1F9ED}", "Product", "What to build next, and why."],
@@ -78,19 +79,22 @@ function work(band, f) {
 }
 
 /** the places for a role, a card each (E-147): how many there are, who holds each, and an empty one to fill */
-function places(c, { name, does, seats, set, at, note }) {
+function places(c, { name, does, seats, set, at, note, fields }) {
   const held = seats.holders, box = numberBox(`How many ${name}s`, seats.places, PLACES_MOST, "One at least, and never fewer than hold a place now");
   box.box.addEventListener("change", () => c.run(async () => {
     if (box.num < 1) throw new Error("There is always one place at least.");
     await c.post(set(box.num));
   }, "Saved."));
   const fill = async (h) => {
-    const p = await pickDaemon({ title: `A ${name.toUpperCase()} FOR ${at.toUpperCase()}`, chosen: h?.daemon ?? null, temp: h?.temp ?? false, nicknames: c.v.org.nicknames, none: h ? "LEAVE IT EMPTY" : "" });
-    if (p) await c.run(async () => { await c.post({ do: "place", ...does, was: h?.daemon ?? null, daemon: p.daemon, temp: p.temp, ...(p.nickname === null ? {} : { nickname: p.nickname }) }); await readRoute(c); }, "Saved.");
+    // E-155: a daemon held elsewhere is greyed; one with no channel is given one, named in the picker, in `fields`
+    const rule = forPlace(c.v.org, { ...("band" in does ? { band: does.band } : { field: does.field }), was: h?.daemon ?? null });
+    const p = await pickDaemon({ title: `A ${name.toUpperCase()} FOR ${at.toUpperCase()}`, chosen: h?.daemon ?? null, temp: h?.temp ?? false, nicknames: c.v.org.nicknames, none: h ? "LEAVE IT EMPTY" : "",
+      blocked: rule.blocked, channel: { fields, needs: rule.needs }, first: rule.mine });
+    if (p) await c.run(async () => { await c.post({ do: "place", ...does, was: h?.daemon ?? null, daemon: p.daemon, temp: p.temp, ...(p.nickname === null ? {} : { nickname: p.nickname }), ...(p.channel ? { channel: p.channel } : {}) }); await readRoute(c); }, p.channel ? `Saved, and the ${p.channel.lane} channel is planned for it.` : "Saved.");
   };
   return [el("div", { class: "cs-places" }, held.map((h) => el("div", { class: "cs-place" }, face(h, 56), el("b", {}, who(h)),
-      el("small", {}, [h.nickname && h.daemonName, h.temp && "TEMP", h.lane ? `the ${h.lane} channel` : "no channel of its own"].filter(Boolean).join(" \u00B7 ")),
-      el("button", { "aria-label": `Change ${who(h)}`, onclick: () => fill(h) }, "CHANGE"), h.lane && channel(h.lane))),
+      el("small", {}, [h.nickname && h.daemonName, h.temp && "TEMP", h.lane ? `the ${h.lane} channel${atWork(c.v.org, h.lane) ? "" : ", planned"}` : "no channel of its own"].filter(Boolean).join(" \u00B7 ")),
+      el("button", { "aria-label": `Change ${who(h)}`, onclick: () => fill(h) }, "CHANGE"), atWork(c.v.org, h.lane) && channel(h.lane))),
     Array.from({ length: Math.max(0, seats.places - held.length) }, () => el("button", { class: "cs-place cs-open", onclick: () => fill(null) }, el("span", { "aria-hidden": "true" }, "+"), `CHOOSE A ${name.toUpperCase()}`))),
     el("div", { class: "cs-line" }, box.node), el("p", { class: "cs-dim" }, note)];
 }
@@ -106,9 +110,9 @@ function company(c) {
 function bandPage(c) {
   const { band } = find(c), r = route?.bands.find((b) => b.id === band.id);
   return [el("p", {}, band.about), el("h3", {}, "WHO NAVIGATES IT"),
-    places(c, { name: "Navigator", at: band.name, does: { role: "navigator", band: band.id }, seats: band.navigators, set: (n) => ({ do: "band-edit", band: band.id, name: band.name, about: band.about, navigators: n }),
-      note: band.navigators.holders.some((h) => h.lane) ? "It meets the band's Conductors for their 1:1s and reads their letters. Merging stays yours."
-        : band.navigators.holders.length ? "It has no channel to write from, so the 1:1s and letters stay yours for now." : "Nobody yet, so you navigate this band yourself." }), el("h3", {}, "FIELDS"),
+    places(c, { name: "Navigator", at: band.name, does: { role: "navigator", band: band.id }, seats: band.navigators, fields: band.fields, set: (n) => ({ do: "band-edit", band: band.id, name: band.name, about: band.about, navigators: n }),
+      note: band.navigators.holders.some((h) => atWork(c.v.org, h.lane)) ? "It meets the band's Conductors for their 1:1s and reads their letters. Merging stays yours."
+        : band.navigators.holders.length ? "Its channel has no PRAXIS user and key yet, so the 1:1s and letters stay yours for now." : "Nobody yet, so you navigate this band yourself." }), el("h3", {}, "FIELDS"),
     band.fields.length ? band.fields.map((f) => (editing === f.id ? form(c, "Field", f, { do: "field-edit", field: f.id })
       : row(c, "Field", f, "\u2687", count(f.lanes.length, "channel"), { tab: "bands", band: band.id, field: f.id }, f.lanes.map((l) => `${who(l)}, the ${l.lane} channel${l.harness ? `: ${count(ticketsOf(band.id, f.id, l.lane), "open ticket")}${l.presence?.state === "working" ? ", working now" : ""}` : ", planned"}`), f.conductors.holders, { do: "field-remove", field: f.id })))
       : el("p", { class: "cs-dim" }, "No Fields yet."),
@@ -122,10 +126,10 @@ function fieldPage(c) {
   const gone = org.retired.filter((r) => r.field === field.id || !org.bands.some((b) => b.fields.some((f) => f.id === r.field)));
   const name = el("input", { maxlength: 20, placeholder: "small letters" }), about = el("input", { maxlength: 400 });
   return [el("p", {}, field.about), el("h3", {}, "WHO CONDUCTS IT"),
-    places(c, { name: "Conductor", at: field.name, does: { role: "resolution-conductor", field: field.id }, seats: field.conductors, set: (n) => ({ do: "field-edit", field: field.id, name: field.name, about: field.about, conductors: n }),
+    places(c, { name: "Conductor", at: field.name, does: { role: "resolution-conductor", field: field.id }, seats: field.conductors, fields: [field], set: (n) => ({ do: "field-edit", field: field.id, name: field.name, about: field.about, conductors: n }),
       note: field.conductors.holders.length > 1 ? "Any of them gives out its tickets and signs its work." : field.conductors.holders.length ? "It gives out the Field's tickets and signs its work." : "Nobody yet, so the Field's tickets wait for you to give them out." }),
     el("h3", {}, "CHANNELS"),
-    field.lanes.length ? field.lanes.map((l) => el("div", { class: "cs-row" }, l.account ? el("button", { class: "cs-swap", title: "Change its daemon", "aria-label": `Change the ${l.lane} channel's daemon`, onclick: () => assign(c, l) }, face(l, 40)) : face(l, 40), el("div", { class: "cs-grow" }, el("button", { class: "cs-link", onclick: () => c.go({ tab: "bands", band: band.id, field: field.id, lane: l.lane }) }, who(l)),
+    field.lanes.length ? field.lanes.map((l) => el("div", { class: "cs-row" }, el("button", { class: "cs-swap", title: l.daemon != null ? "Change its daemon" : "Choose its daemon", "aria-label": `${l.daemon != null ? "Change" : "Choose"} the ${l.lane} channel's daemon`, onclick: () => assign(c, l) }, face(l, 40)), el("div", { class: "cs-grow" }, el("button", { class: "cs-link", onclick: () => c.go({ tab: "bands", band: band.id, field: field.id, lane: l.lane }) }, who(l)),
         el("small", {}, [l.duty, l.about].filter(Boolean).join(": ") || "Nothing said about it yet"),
         el("small", {}, [l.lane, l.temp && "TEMP", l.harness ? l.role?.replace(/-/g, " ") : "planned", l.presence?.state, l.harness && count(has(c, l), "open ticket"), worker(c, l).name].filter(Boolean).join(" \u00B7 "))),
       l.harness && channel(l.lane), el("button", { class: "bad", "aria-label": `Remove the ${l.lane} channel`, onclick: async () => { if (await remove(c, field, l, has(c, l))) void readRoute(c); } }, "REMOVE")))
@@ -137,7 +141,7 @@ function fieldPage(c) {
       if (await c.run(() => c.post({ do: "lane-add", field: field.id, lane: name.value, about: about.value }))) { await c.go({ tab: "bands", band: band.id, field: field.id, lane: name.value.trim().toLowerCase() }); c.say("It is planned. Say the rest here."); }
     } },
       el("b", {}, "Plan a channel"), el("div", { class: "cs-two" }, el("label", {}, "Its name", name), el("label", {}, "What it will work on", about)),
-      el("p", { class: "cs-dim" }, "A planned channel has a name and a place. It works once it has a PRAXIS user and key."), el("div", { class: "cs-act" }, el("button", { class: "main" }, "PLAN IT"))),
+      el("p", { class: "cs-dim" }, "A planned channel has a name and a place, and its daemon may be chosen now. It works once it has a PRAXIS user and key."), el("div", { class: "cs-act" }, el("button", { class: "main" }, "PLAN IT"))),
     waiting(c, route?.bands.find((b) => b.id === band.id)?.fields.find((f) => f.id === field.id)?.waiting, "channel", "lane", leads.map((l) => ({ id: l.lane, name: l.daemonName ? `${l.daemonName} (${l.lane})` : l.lane })), true)];
 }
 

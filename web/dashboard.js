@@ -18,6 +18,7 @@ import { md, inline } from "./md.js";
 import { whoami as me, showSecret } from "./app.js";
 import { tell } from "./ask.js";
 import { pickDaemon } from "./company_pick.js";
+import { forChannel } from "./company_held.js";
 import { standingRows, writing } from "./notices.js";   // E-63
 import { ladder } from "./ladders.js";   // E-64
 import { drawInitiative } from "./initiatives.js";   // INITIATIVES
@@ -585,7 +586,7 @@ async function settingsOf(lane) {
 async function giveDaemon(l) {
   try {
     const { org } = await api("GET", "/api/company"), its = org.bands.flatMap((b) => b.fields.flatMap((f) => f.lanes)).find((x) => x.lane === l.lane);
-    const p = await pickDaemon({ title: `A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, chosen: l.daemon,
+    const p = await pickDaemon({ title: `A DAEMON FOR THE ${l.lane.toUpperCase()} CHANNEL`, chosen: l.daemon, blocked: forChannel(org, l.lane),   // E-155
       ...(l.account ? { temp: its?.temp ?? false, nicknames: org.nicknames, none: "NO DAEMON" } : {}) });
     if (!p) return;
     if (l.account) await api("POST", "/api/company", { do: "assign", lane: l.lane, daemon: p.daemon, temp: p.temp, ...(p.nickname === null ? {} : { nickname: p.nickname }) });
