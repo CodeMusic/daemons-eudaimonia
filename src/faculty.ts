@@ -55,10 +55,10 @@ export function leaned(base: Faculty, passed: Discipline[]): Faculty {
     .sort((a, b) => b.strength - a.strength || own(a.discipline) - own(b.discipline) || DISCIPLINES.indexOf(a.discipline) - DISCIPLINES.indexOf(b.discipline)).slice(0, 3);
 }
 
-/** NATURE in words: each trait's pair (DRAFT, card 2 still open: daemon words until the user names theirs); a trait
+/** NATURE in words: each trait's pair, the Tiiny's words (DRAFT; the user chose them 2026-12-22); a trait
  *  between -2 and 2 is left out; a pip is two points */
 export const NATURE_WORDS: Record<keyof Nature, [high: string, low: string]> = {
-  O: ["EXPLORE", "EXPLOIT"], C: ["STRICT", "LOOSE"], E: ["BROADCAST", "LISTEN"], A: ["COOPERATE", "COMPETE"], N: ["NOISY", "STABLE"],
+  O: ["CURIOUS", "CONVENTIONAL"], C: ["CAREFUL", "IMPULSIVE"], E: ["OUTGOING", "QUIET"], A: ["WARM", "BLUNT"], N: ["WORRIED", "STEADY"],
 };
 export function natureWords(n: Nature): { trait: keyof Nature; word: string; pips: number }[] {
   return (["O", "C", "E", "A", "N"] as const).filter((t) => Math.abs(n[t]) >= 3)

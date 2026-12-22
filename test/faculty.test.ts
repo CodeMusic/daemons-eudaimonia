@@ -25,7 +25,7 @@ test("the lean: every few passed courses in one discipline raise it, or bring it
 });
 
 test("NATURE in words: an even trait is left out, a pip is two points", () => {
-  assert.deepEqual(natureWords(PERIHELION).map((x) => `${x.word} ${x.pips}`), ["EXPLORE 3", "LOOSE 2", "BROADCAST 3", "NOISY 2"]);
+  assert.deepEqual(natureWords(PERIHELION).map((x) => `${x.word} ${x.pips}`), ["CURIOUS 3", "IMPULSIVE 2", "OUTGOING 3", "WORRIED 2"]);
   assert.deepEqual(natureWords({ O: 0, C: 2, E: -2, A: 0, N: 0 }), []);
 });
 
