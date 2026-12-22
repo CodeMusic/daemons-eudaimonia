@@ -9,10 +9,10 @@ to go back up to that level.
 **SAVE** keeps a page. If you changed something and leave without it, the window asks first. Adding and removing happen at
 once, and anything that can't be undone asks before it does it.
 
-## FARMERY
+## THE FARM
 
-- **The farm**: its name, what it is for, where it is, and since when. The name reads with MANIFOLD after it, so Farmery is
-  THE FARMERY MANIFOLD at the top of the window.
+- **The farm**: its name, what it is for, where it is, and since when. The name reads with MANIFOLD after it, so Orchard is
+  THE ORCHARD MANIFOLD at the top of the window. Until it has one, the window says YOUR COMPANY.
 - **Its colours**: the accent, the colour for good and the colour for trouble. The whole site takes them, for everyone. You see
   them as you choose, and only SAVE keeps them. One that would be hard to read is refused. **AS THEY WERE** brings back the
   site's own.
@@ -149,4 +149,7 @@ The gears beside **Worked by** on a channel's page open the same list over it, a
 ## REPORTING
 
 Who each daemon answers to and meets for its 1:1: channels to their Conductor and Conductors to the Navigator, or everyone to
-the Navigator. Under the choice, who reports to whom as it stands.
+the Navigator. Under the choice, **AS IT STANDS**: a section for each band, headed by its Navigator, and in it one for each
+Field, headed by its Conductor. Each line runs from one sprite to another: a daemon, or a role with its daemon in brackets,
+then who it reports to, written the same way. A band with no Navigator has you. Press a line to see every 1:1 those two have
+had, and open one on THE DASHBOARD.

@@ -15,6 +15,9 @@ From the left:
 In the middle, a page may say its name or its facts. At the right: NOTICES (the bell), [THE DIALS](THE-DIALS), SETTINGS, your own
 menu, and the hexagon of [THE d-SUITE](THE-d-SUITE). On a phone THE DIALS and SETTINGS move into your menu.
 
+**The bell** opens NOTICES over the page you are on, whichever page that is. Press one notice to go where it applies: its
+daemon's own page, or the moment a parked talk points to.
+
 **The ? and the egg** are at the bottom right of every page. The **?** opens [HELP](HELP); the egg is [an egg](The-easter-egg).
 
 ## Where it is not

@@ -6,7 +6,7 @@
 import { api, el } from "./ui.js";
 import { COMPANY, companyAsked, companyHref, companyPlace, live, seat, slotFor, stands } from "./bar_model.js";
 
-const path = location.pathname, dash = path === "/dashboard", EVERY_MS = 60_000;
+const path = location.pathname, dash = path === "/dashboard";
 if (!document.querySelector('link[href="/bar.css"]')) document.head.append(el("link", { rel: "stylesheet", href: "/bar.css" }));
 
 const svg = (box, inner) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", box); s.setAttribute("aria-hidden", "true"); s.innerHTML = inner; return s; };
@@ -78,13 +78,15 @@ function draw() {
   document.getElementById("company-open").hidden = !s.ceo;
   document.body.classList.toggle("guest", s.guest);
   askedFor();
+  void tellNotices();
 }
 async function read() { me = await api("GET", "/api/me").catch(() => null); draw(); }
-/** NOTICES' count on a page that does not draw them itself (notices.js does, on THE DASHBOARD) */
-async function count() {
-  const v = seat(me).ceo ? await api("GET", "/api/notices").catch(() => null) : null, n = v ? v.standing.length + v.fading.length : 0;
-  bell.hidden = !v; bell.classList.toggle("standing", !!v?.standing.length); bellCount.textContent = n || "";
-  bell.setAttribute("aria-label", n ? `NOTICES, ${n}` : "NOTICES");
+/** E-159: NOTICES, on every page: notices.js draws the bell and opens the list over the page, once someone who has them is here */
+let notices = null;
+async function tellNotices() {
+  if (!notices && !seat(me).ceo) { bell.hidden = true; return; }
+  notices ??= import("./notices.js");
+  try { await (await notices).tell(me); } catch { notices = null; }
 }
 // ---- THE COMPANY'S SETTINGS (E-143): it opens over the page you are on, at the tab pressed, or where the address says ----
 const openCompany = async (at) => { try { (await import("./company.js")).openCompany(at); } catch { location.href = companyHref(at.tab); } };
@@ -103,10 +105,9 @@ function askedFor() {
 addEventListener("hashchange", askedFor);
 
 // THE DASHBOARD reads who is here itself (app.js) and says so; a page that signs someone in or out says "me" too
-document.addEventListener("me", (ev) => { if (ev.detail) { me = ev.detail; draw(); } else void read().then(() => dash || count()); });
+document.addEventListener("me", (ev) => { if (ev.detail) { me = ev.detail; draw(); } else void read(); });
 if (!dash) {
-  void read().then(count);
-  setInterval(() => { if (document.visibilityState === "visible") void count(); }, EVERY_MS);
+  void read();
   document.getElementById("signout").addEventListener("click", async () => { await api("POST", "/api/signout").catch(() => {}); location.replace("/"); });
 }
 

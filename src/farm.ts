@@ -1,5 +1,5 @@
 // THE FARM (E-144; the user, 2026-12-21): the company's name and what is said of it, and the three colours the whole site
-// takes. The name reads with MANIFOLD after it, so Farmery is THE FARMERY MANIFOLD (bar_model.js companyName). Kept in a
+// takes. The name reads with MANIFOLD after it, so Orchard is THE ORCHARD MANIFOLD (bar_model.js companyName). Kept in a
 // small file beside the accounts. The colours reach every page as /farm.css, which bar.css asks for. Every word DRAFT.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -10,7 +10,7 @@ export const COLOURS = { accent: "#e9c46a", ok: "#81b29a", bad: "#e07a5f" } as c
 const SAID = { accent: "The accent", ok: "The colour for good", bad: "The colour for trouble" } as const;
 type Colour = keyof typeof COLOURS;
 export type FarmView = { name: string; about: string; place: string; since: string; colours: Record<Colour, string> };
-const FIRST: FarmView = { name: "Farmery", about: "", place: "", since: "", colours: { ...COLOURS } };
+const FIRST: FarmView = { name: "", about: "", place: "", since: "", colours: { ...COLOURS } };   // E-156: none made up; it reads YOUR COMPANY until named
 
 /** what words are written on, and the ink on a filled button: a colour is read against both */
 const PANEL = "#1e222b", INK = "#111111", LEAST = 4.5;

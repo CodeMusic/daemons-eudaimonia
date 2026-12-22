@@ -103,3 +103,29 @@ body.home #corner { right: calc(38px + env(safe-area-inset-right)); bottom: calc
 /* at /play it waits at the page's end, never over a control */
 body.play #corner { position: static; justify-content: flex-end; padding: 0 16px 16px; }
 @media print { #corner, #topbar { display: none; } }
+
+/* NOTICES over any page (notices.js, E-159): where a page loads no style.css (FIELDS', the FRM's), the list and toasts go
+   inside the bar and are styled here, so they look as they do on THE DASHBOARD */
+#topbar dialog#notices.bar-notices { --n-bg: var(--bar-bg, #171a21); --n-raised: #1e222b; --n-line: #2a2f3a; --n-text: #e8e6e3; --n-dim: #9aa0aa; --n-accent: var(--accent, #e9c46a);
+  box-sizing: border-box; width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; padding: 16px 20px; border: 1px solid var(--n-line); border-radius: 14px;
+  background: var(--n-bg); color: var(--n-text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: left; }
+#topbar dialog#notices.bar-notices::backdrop { background: rgba(0, 0, 0, .55); }
+#topbar #notices.bar-notices * { box-sizing: border-box; }
+#topbar #notices.bar-notices .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#topbar #notices.bar-notices h2 { margin: 0; font-size: 20px; letter-spacing: .06em; } #topbar #notices.bar-notices h3 { margin: 16px 0 8px; font-size: 14px; letter-spacing: .08em; color: var(--n-dim); }
+#topbar #notices.bar-notices button { font: inherit; color: inherit; cursor: pointer; padding: 6px 12px; border: 1px solid var(--n-line); border-radius: 8px; background: var(--n-raised); }
+#topbar #notices.bar-notices .dialog-head button { border: 0; background: none; font-size: 18px; padding: 4px 8px; } #topbar #notices.bar-notices button.primary { border-color: var(--n-accent); color: var(--n-accent); }
+#topbar #notices.bar-notices .pulls { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+#topbar #notices.bar-notices .pull { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--n-line); border-radius: 8px; padding: 6px 10px; background: var(--n-raised); }
+#topbar #notices.bar-notices .pull-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+#topbar #notices.bar-notices a { color: inherit; text-decoration: none; } #topbar #notices.bar-notices a:hover { text-decoration: underline; }
+#topbar #notices.bar-notices .dim { color: var(--n-dim); } #topbar #notices.bar-notices .small { font-size: 14px; } #topbar #notices.bar-notices .error { color: #e07a5f; }
+#topbar #notices.bar-notices .sprite.small { width: 32px; height: 32px; flex: none; image-rendering: pixelated; }
+#topbar #notices.bar-notices .nobody { display: inline-grid; place-items: center; border: 1px dashed var(--n-line); border-radius: 6px; color: var(--n-dim); }
+#topbar #notices.bar-notices .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#topbar #notices.bar-notices textarea { width: 100%; font: inherit; color: inherit; background: var(--n-bg); border: 1px solid var(--n-line); border-radius: 8px; padding: 6px; }
+#topbar #notices.bar-notices .notice-said { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14em; overflow: auto; }
+#topbar #notice-toasts.bar-notices { position: fixed; z-index: 30; right: 16px; top: 82px; width: min(360px, calc(100vw - 32px)); }
+#topbar #notice-toasts.bar-notices .notice-toast { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid #2a2f3a; border-radius: 10px;
+  background: #1e222b; color: #e8e6e3; font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; }
+#topbar #notice-toasts.bar-notices .sprite.small { width: 32px; height: 32px; flex: none; image-rendering: pixelated; }

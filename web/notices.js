@@ -1,11 +1,26 @@
 // E-63: NOTICES -- the bell beside SIGN IN, its list, and a toast when one arrives (src/notices.ts). A standing notice is
 // ruled on here or in WAITING ON YOU (dashboard.js draws it with standingRow); a fading one goes once the list is closed.
 // For a signed-in admin. Every word DRAFT.
+// E-159 (the user, 2026-12-21): the bell opens them over the page it is pressed on, whatever page that is: bar.js brings
+// this file to every page and tells it who is here (tell). Pressing one notice goes where it applies: its daemon's page,
+// or the moment a parked talk links to.
 import { $, ago, api, el } from "./ui.js";
-import { whoami } from "./app.js";
 
 const TOAST_MS = 8000, EVERY_MS = 60_000, SEEN = "eudaimonia-notices-seen";
-let v = null, shown = [];   // shown: the fading ones the open list has drawn
+let v = null, shown = [], me = null;   // shown: the fading ones the open list has drawn; me: who is here (/api/me's account)
+/** the list and its toasts, on a page that has none of its own (THE DASHBOARD's are in index.html). Where the page loads
+ *  no style.css they go inside the bar, whose own sheet styles them (bar.css keeps to #topbar) */
+function place() {
+  if ($("notices")) return;
+  const own = document.querySelector('link[href="/style.css"]') ? "" : "bar-notices";
+  const list = el("dialog", { id: "notices", class: `wide ${own}`.trim(), "aria-labelledby": "notices-title" },
+    el("div", { class: "dialog-head" }, el("h2", { id: "notices-title" }, "NOTICES"), el("button", { "aria-label": "Close", onclick: () => list.close() }, "\u2715")),
+    el("div", { id: "notices-body" }));
+  (own && document.getElementById("topbar") || document.body).append(el("div", { id: "notice-toasts", class: own || null, role: "status", "aria-live": "polite" }), list);
+}
+place();
+/** where a notice applies: the moment it links to, else its daemon's own page */
+const where = (n) => n.link || (/^[a-z0-9-]{1,24}$/.test(n.lane ?? "") ? `/dashboard#lane=${n.lane}` : null);
 const all = () => (v ? [...v.standing, ...v.fading] : []);
 const face = (n) => (n.daemon != null ? el("img", { class: "sprite small", src: `/sprite/${n.daemon}.png`, width: 32, height: 32, alt: "" })
   : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"));
@@ -40,9 +55,12 @@ function row(n) {
   };
   function buttons() { box.replaceChildren(...n.rulings.map((r) => el("button", { onclick: () => (r.words === "no" ? send(r) : ask(r)) }, r.label))); }
   buttons();
-  const li = el("li", { class: "pull" }, face(n), el("span", { class: "pull-body grow" },
-    el("span", {}, el("b", {}, who(n)), ` ${n.title}`), el("small", { class: "dim" }, ago(n.at)),
-    n.said && el("p", { class: "small notice-said" }, n.said), n.link ? el("a", { class: "small", href: n.link }, "the moment ↗") : null,
+  const to = where(n), shut = (ev) => { if (!(ev.metaKey || ev.ctrlKey || ev.shiftKey)) $("notices").close(); };   // the list closes as you go
+  const words = el("span", {}, el("b", {}, who(n)), ` ${n.title}`);
+  const li = el("li", { class: "pull" }, to ? el("a", { href: to, tabindex: "-1", "aria-hidden": "true", onclick: shut }, face(n)) : face(n), el("span", { class: "pull-body grow" },
+    to ? el("a", { class: "notice-go", href: to, title: n.link ? "Go to the moment" : "Go to its page", onclick: shut }, words, " \u2192") : words,
+    el("small", { class: "dim" }, ago(n.at)),
+    n.said && el("p", { class: "small notice-said" }, n.said),
     n.rulings.length ? box : null, error));
   return li;
 }
@@ -66,14 +84,15 @@ function draw() {
 
 function open() { $("notices").showModal(); draw(); }
 async function load() {
-  const me = whoami();
   if (!(me?.admin && me.kind === "person" && !me.mustChange)) v = null;
   else try { v = await api("GET", "/api/notices"); } catch { /* not answered: what was read last stands */ }
   if (v) toast();
   draw();
   document.dispatchEvent(new CustomEvent("notices"));
 }
-$("bell").addEventListener("click", (ev) => { ev.preventDefault(); open(); });   // the bar's, a link elsewhere (E-139)
+/** E-159: bar.js says who is here, on every page, as /api/me answers */
+export function tell(r) { me = r?.account ?? null; return load(); }
+$("bell").addEventListener("click", (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); open(); });   // the bar's: a link to THE DASHBOARD's, until this has come
 $("notices").addEventListener("close", async () => {
   const ids = shown;
   shown = [];
@@ -81,8 +100,10 @@ $("notices").addEventListener("close", async () => {
   if (v && ids.length) await api("POST", "/api/notices", { read: ids }).catch(() => {});
   await load();
 });
-if (location.hash === "#notices") document.addEventListener("notices", () => { if (v) { open(); history.replaceState(null, "", location.pathname); } }, { once: true });   // E-134: the bell of another page
-document.addEventListener("me", load);
+if (location.hash === "#notices") {   // E-134: an old link to them; once they have come (E-159: not the first, empty answer)
+  const at = () => { if (!v) return; document.removeEventListener("notices", at); open(); history.replaceState(null, "", location.pathname + location.search); };
+  document.addEventListener("notices", at);
+}
 document.addEventListener("ruled", load);   // E-64: on a daemon's page
 await load();
 setInterval(() => { if (document.visibilityState === "visible") load(); }, EVERY_MS);

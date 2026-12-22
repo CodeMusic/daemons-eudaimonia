@@ -17,7 +17,7 @@ export function slotFor(path, me) {
 }
 /** THE COMPANY'S SETTINGS (E-143), a tab each: what the company's icon opens, and the window's own tabs */
 export const COMPANY = [
-  { id: "farm", name: "FARMERY", line: "The farm, its colours, and you" },
+  { id: "farm", name: "THE FARM", line: "The farm, its colours, and you" },   // E-156: FARMERY was only an example of a name
   { id: "hours", name: "WORKING HOURS", line: "When the daemons work, and their caps" },
   { id: "bands", name: "BANDS", line: "The company, its teams and who sits where" },
   { id: "harnesses", name: "HARNESSES", line: "What can work a channel" },
@@ -45,7 +45,7 @@ export function companyOver(path, search, hash, at) {
   const rest = q.toString();
   return `${path}?${rest ? `${rest}&` : ""}company=${companyAt(at)}${hash}`;
 }
-/** the company in words: THE FARMERY MANIFOLD, or YOUR COMPANY while it has no name */
+/** the company in words: the farm's name, so Orchard is THE ORCHARD MANIFOLD, or YOUR COMPANY while it has none */
 export const companyName = (name) => (name ? `THE ${name.replace(/^the\s+/i, "").toUpperCase()} MANIFOLD` : "YOUR COMPANY");
 /** whether the bar stands: always, but over a live session of someone with no account, who came by a code to play */
 export const stands = (path, me) => !live(path) || !!me?.account;
