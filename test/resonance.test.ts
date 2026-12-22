@@ -12,7 +12,7 @@ import { makeServer } from "../src/server.ts";
 
 const measure = (phrase: number, pitch: number | null) => ({
   tempo: { weeks: [{ week: "2026-12-07", count: phrase, so_far: false }], this_week: phrase, accelerando: null, mean: phrase },
-  phrase: { count: phrase, tickets: [] }, sustain: { hours: 2 }, ring: { days: 1 }, pitch: { share: pitch, groomed: [], landed: [] },
+  phrase: { count: phrase, tickets: [] }, sustain: { hours: 2 }, ring: { days: 1 }, pitch: { share: pitch, refined: [], landed: [] },
   chord: { mean: 1, most: 1, dial: 2, over: false, held: {} }, ties: { in: [], out: [] }, overtones: { count: 0, tickets: [] },
   echoes: { count: 0, share: 0, tickets: [] }, rests: { count: 0, tickets: [] }, response: { hours: 3 }, timbre: { features: phrase },
 });

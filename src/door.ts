@@ -106,6 +106,7 @@ export class Door {
     else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/relations\.json$/))) { const id = g[1]; write = () => this.relate(this.find(id), b.relation, who); }
     else if (method === "POST" && (g = m(/^\/projects\/([\w-]+)\/versions\.json$/))) { const id = g[1]; write = () => this.version(this.ident(id), b.version); }
     else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/unsay\.json$/))) { const id = g[1]; write = () => this.unsay(this.find(id), b, who); }
+    else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/resay\.json$/))) { const id = g[1]; write = () => this.resay(this.find(id), b, who); }
     else if (method === "PUT" && path === "/my/account.json") write = () => this.account(b.user, who);
     else if (method === "POST" && (g = m(/^\/issues\/(\d+)\/unrelate\.json$/))) { const id = g[1]; write = () => this.unrelate(this.find(id), b.relation, who); }
     if (!write) throw new No(404, "Not found");
@@ -449,17 +450,38 @@ export class Door {
     return { code: 204 };
   }
 
-  /** A note taken back for good (PRAXIS's removeNote), which Redmine's API has no words for: the one written at `at` that begins
-   *  with `starts`. A lane takes back its own; the sessions' key, anyone's. The ticket is marked changed, so what copies it copies it again. */
-  private unsay(h: Held, said: Any, who: Person): Answer {
+  /** The note written at `at` that begins with `starts`, if `who` may change it: a lane its own, the sessions' key anyone's. */
+  private written(h: Held, said: Any, who: Person) {
     if (!h.item || typeof said.at !== "string" || typeof said.starts !== "string" || said.starts.trim().length < 3) throw new No(422, "at and starts are needed: when the note was written, and how it begins");
     const found = this.px.notes(h.item.id).filter((n) => n.at === said.at && n.text.startsWith(said.starts));
     if (found.length !== 1) throw new No(422, `${found.length} notes were written then that begin so`);
     const me = actorOf(this.me(who));
     if (me !== "sessions" && found[0].actor !== me) throw new No(403, "That is another's note");
+    return { item: h.item.id, note: found[0], me };
+  }
+  /** the ticket marked changed, so what copies it copies it again */
+  private touched(h: Held) { this.take([{ ...h.json, updated_on: [this.now(), clean(new Date(Date.parse(h.json.updated_on) + 1000))].sort()[1] }, h.project]); }
+
+  /** A note taken back for good (PRAXIS's removeNote), which Redmine's API has no words for: the one written at `at` that begins
+   *  with `starts`. A lane takes back its own; the sessions' key, anyone's. The ticket is marked changed, so what copies it copies it again. */
+  private unsay(h: Held, said: Any, who: Person): Answer {
+    const { note, me } = this.written(h, said, who);
+    this.px.transaction(() => { this.px.removeNote(note.id, { actor: me }); this.touched(h); });
+    this.cache = null;
+    return { code: 204 };
+  }
+
+  /** T-906: a note reworded, which Redmine's API has no words for either: the one written at `at` that begins with `starts` says
+   *  `text` instead. It keeps its writer and its time, so it keeps its place; its old words go as a note taken back goes, from every
+   *  replica that learns of it. Who may: as unsay. */
+  private resay(h: Held, said: Any, who: Person): Answer {
+    if (typeof said.text !== "string" || !said.text.trim()) throw new No(422, "text is needed: the note's new words");
+    const { item, note, me } = this.written(h, said, who);
+    if (note.text === said.text) return { code: 204 };
     this.px.transaction(() => {
-      this.px.removeNote(found[0].id, { actor: me });
-      this.take([{ ...h.json, updated_on: [this.now(), clean(new Date(Date.parse(h.json.updated_on) + 1000))].sort()[1] }, h.project]);
+      this.px.removeNote(note.id, { actor: me });
+      this.px.note(item, said.text, { at: note.at!, actor: note.actor });
+      this.touched(h);
     });
     this.cache = null;
     return { code: 204 };

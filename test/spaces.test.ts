@@ -73,6 +73,13 @@ test("a ticket of the site's own: made, numbered, changed as its account, and it
   assert.throws(() => s.make("person:admin", "HOME", { title: "" }), /needs a title/);
 });
 
+test("T-906: an item's notes read in the order they were written, so a reworded one keeps its place", () => {
+  const { p } = mirrored(), s = new Spaces(p);
+  const it = p.items(p.spaces().find((x) => x.prefix === "T")!.id).find((i) => i.handle === "T-10")!;
+  p.note(it.id, "Refined into R1.", { at: "2026-11-21T08:00:00Z" });   // written after, by its hlc; before, by its time
+  assert.deepEqual(s.item("T-10", false).notes.map((n) => n.text), ["Refined into R1.", "Claimed by lane-game."]);
+});
+
 test("a mirrored ticket reads here and changes only in Redmine", () => {
   const { p } = mirrored(), s = new Spaces(p);
   const it = s.item("T-10", false);

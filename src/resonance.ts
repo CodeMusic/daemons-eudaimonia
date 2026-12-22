@@ -16,7 +16,7 @@ export type Measure = {
   tempo: { weeks: Week[]; this_week: number; accelerando: number | null; mean: number | null };
   phrase: { count: number; before?: number; accelerando?: number | null };
   sustain: { hours: number | null }; ring: { days: number | null };
-  pitch: { share: number | null; groomed: string[]; landed: string[] };
+  pitch: { share: number | null; refined: string[]; landed: string[] };   // T-906: a file from before names this by the old word; only share is read
   chord: { mean: number; most: number; dial: number; over: boolean };
   ties: { in: string[]; out: string[] }; overtones: { count: number }; echoes: { count: number; share: number | null };
   rests: { count: number; tickets: string[] }; response: { hours: number | null };

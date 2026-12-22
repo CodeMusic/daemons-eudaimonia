@@ -166,6 +166,22 @@ test("a note is taken back by whoever wrote it, or by the sessions, and is nowhe
   assert.equal(one(40).journals.length, 1);
 });
 
+test("T-906: a note is reworded by whoever wrote it, or by the sessions; it keeps its writer, its time and its place, and its old words are nowhere", async () => {
+  const { ask, one, b, p } = await made();
+  ask("PUT", "/issues/40.json", { issue: { notes: "Put into R1 wrongly.", status_id: 2 } });
+  ask("PUT", "/issues/40.json", { issue: { notes: "Plain." } });
+  const [j, k] = one(40).journals, was = one(40).updated_on, resay = (said: Any, who = b.users[0]) => ask("POST", "/issues/40/resay.json", said, who).code;
+  for (const said of [{ at: j.created_on, starts: "Put into" }, { at: j.created_on, starts: "Put into", text: " " }, { at: j.created_on, starts: "Other", text: "Refined." }, { at: j.created_on, text: "Refined." }]) assert.equal(resay(said), 422);
+  assert.equal(resay({ at: j.created_on, starts: "Put into", text: "Refined into R1." }, b.users[1]), 403);
+  assert.equal(resay({ at: j.created_on, starts: "Put into", text: "Refined into R1." }, b.users[2]), 204);
+  assert.deepEqual(one(40).journals.map((x: Any) => [x.notes, x.user.id, x.created_on, x.details.length]),
+    [["Refined into R1.", j.user.id, j.created_on, 1], ["Plain.", k.user.id, k.created_on, 0]]);
+  assert.ok(one(40).updated_on > was);
+  assert.doesNotMatch(JSON.stringify(p.missing({})), /wrongly/);
+  assert.equal(resay({ at: j.created_on, starts: "Refined", text: "Refined into R1." }), 204);   // the same words: nothing to do
+  assert.equal(one(40).journals.length, 2);
+});
+
 test("E-119, T-880: a ticket takes a Band, a Field and a Goal once the book and the form know them, and is told once", async () => {
   const { p, b, mirror, ask, one } = await made();
   for (const x of Object.values(b.projects)) x.issue_custom_fields = [...FIELDS];

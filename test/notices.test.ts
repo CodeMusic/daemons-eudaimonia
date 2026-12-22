@@ -106,7 +106,7 @@ test("E-64: a daemon's ladder as the user's switches: what can be done now, what
   for (const r of c.switches("game").flat()) for (const to of r.can) { const d = fresh(); d.requestRung("game", "open-tickets", "x"); d.ruleRung(U, "game", r.rung, to); }
   const open = new CompanyLog(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), { locked: true });
   assert.equal(open.switches("game")[0][1].waits, "waits for open-tickets");
-  c.setRole(U, "game", "resolution-conductor"); c.ruleRung(U, "game", "groom-field", "granted"); c.setRole(U, "game", "engineer");
+  c.setRole(U, "game", "resolution-conductor"); c.ruleRung(U, "game", "refine-field", "granted"); c.setRole(U, "game", "engineer");
   const left = c.switches("game").at(-1)![0];
-  assert.deepEqual([left.rung, left.held, left.can], ["groom-field", false, ["kept", "suspended", "taken-back"]]);
+  assert.deepEqual([left.rung, left.held, left.can], ["refine-field", false, ["kept", "suspended", "taken-back"]]);
 });

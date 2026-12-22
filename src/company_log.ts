@@ -79,7 +79,7 @@ export type Role = (typeof ROLES)[number];
 export const LADDERS = {
   engineer: ["open-tickets", "merge-own", "merge-engine"],
   ops: ["build", "release"],
-  "resolution-conductor": ["groom-field", "reprioritise", "approve-time-off"],
+  "resolution-conductor": ["refine-field", "reprioritise", "approve-time-off"],
 } as const;
 export const ACTING: ReadonlySet<string> = new Set(["merge-own", "merge-engine", "release"]);
 const HELD = new Set(["granted", "used", "kept"]);

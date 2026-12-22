@@ -15,7 +15,7 @@ function daemons() {
   const root = mkdtempSync(join(tmpdir(), "eud-frm-"));
   const put = (p: string, s: string) => { mkdirSync(join(root, p, ".."), { recursive: true }); writeFileSync(join(root, p), s); };
   put("FRM/index.html", "<!doctype html><html><body>all</body></html>\n");
-  put("FRM/grooming.html", "not this one");
+  put("FRM/refinement.html", "not this one");
   put("FRM/R1C1F Forward/demo.html", "<!doctype html><html><body><script>let a = 1;</script></body>\n</html>\n");
   put("FRM/R1C1F Forward/retro.html", "<html><body><script>bad()</script></body></html>\n");
   put("FRM/R1C1F Forward/T-604.mp3", "0123456789");
@@ -33,7 +33,7 @@ test("only the FRM's own pages, sounds and public pictures are found", () => {
   const f = new Frm({ root: daemons() });
   for (const p of ["FRM/index.html", "FRM/R1C1F%20Forward/demo.html", "FRM/R1C1F%20Forward/T-604.mp3", "gfx/daemons/bootrom_front.png", "qa/screenshots/2026-11-22/a%20picture.png"])
     assert.ok(f.find(p), p);
-  for (const p of ["FRM/grooming.html", "FRM/R1C1F%20Forward/T-604.json", "qa/screenshots/private/secret.png", "qa/screenshots/2026-11-22/linked.png",
+  for (const p of ["FRM/refinement.html", "FRM/R1C1F%20Forward/T-604.json", "qa/screenshots/private/secret.png", "qa/screenshots/2026-11-22/linked.png",
                    "qa/screenshots/2026-11-22/..%2Fprivate%2Fsecret.png", "docs/private/HANDOFF.md", "FRM/../docs/private/HANDOFF.md", "%", ""])
     assert.equal(f.find(p), null, p);
 });
