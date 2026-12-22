@@ -5,6 +5,7 @@
 // lean grows from courses it taught that the learner passed: LEAN_EVERY of them in one discipline raise it a point (to 3),
 // or bring a new one in at 1, and it keeps its strongest three (a tie keeps its species' own). Mood is shown, never scored (card 3): the work face, and a
 // blend when one holds.
+import { readFileSync } from "node:fs";
 import { workFace, type WorkFace } from "./fields.ts";
 
 /** the twelve, as DAEMONS tools/faculty.py and the companion's teaching.ts have them */
@@ -55,14 +56,28 @@ export function leaned(base: Faculty, passed: Discipline[]): Faculty {
     .sort((a, b) => b.strength - a.strength || own(a.discipline) - own(b.discipline) || DISCIPLINES.indexOf(a.discipline) - DISCIPLINES.indexOf(b.discipline)).slice(0, 3);
 }
 
-/** NATURE in words: each trait's pair, the Tiiny's words (DRAFT; the user chose them 2026-12-22); a trait
- *  between -2 and 2 is left out; a pip is two points */
-export const NATURE_WORDS: Record<keyof Nature, [high: string, low: string]> = {
-  O: ["CURIOUS", "CONVENTIONAL"], C: ["CAREFUL", "IMPULSIVE"], E: ["OUTGOING", "QUIET"], A: ["WARM", "BLUNT"], N: ["WORRIED", "STEADY"],
-};
+/** NATURE in words: the companion's nature_words.json, the one table every platform reads (DAEMONS
+ *  docs/superpowers/specs/2026-12-22-shared-nature-words-design.md); its phrases are for a model, and not read here */
+type NatureEnd = { word: string };
+export type NatureWords = { from: number; traits: Record<keyof Nature, { high: NatureEnd; low: NatureEnd }> };
+const TRAITS = ["O", "C", "E", "A", "N"] as const;
+/** the file, or null where it is missing or not whole: never a second copy of the words kept here */
+export function readNatureWords(file: string): NatureWords | null {
+  try {
+    const t = JSON.parse(readFileSync(file, "utf8")) as NatureWords;
+    const whole = typeof t.from === "number" && TRAITS.every((k) => t.traits?.[k]?.high?.word && t.traits[k].low?.word);
+    return whole ? t : null;
+  } catch { return null; }
+}
+let said: NatureWords | null = null;
+/** set once at the start (main.ts); null: a card says its NATURE is not known */
+export const useNatureWords = (t: NatureWords | null) => { said = t; };
+/** a trait short of the table's `from` is left out; a pip is two points */
 export function natureWords(n: Nature): { trait: keyof Nature; word: string; pips: number }[] {
-  return (["O", "C", "E", "A", "N"] as const).filter((t) => Math.abs(n[t]) >= 3)
-    .map((t) => ({ trait: t, word: NATURE_WORDS[t][n[t] > 0 ? 0 : 1], pips: Math.min(5, Math.round(Math.abs(n[t]) / 2)) }));
+  const t = said;
+  if (!t) return [];
+  return TRAITS.filter((k) => Math.abs(n[k]) >= t.from)
+    .map((k) => ({ trait: k, word: t.traits[k][n[k] > 0 ? "high" : "low"].word.toUpperCase(), pips: Math.min(5, Math.round(Math.abs(n[k]) / 2)) }));
 }
 /** how it teaches: the companion's characterOf (lifemanagement/teaching.ts), the same lines its lessons are written in */
 export function teachingLine(n: Nature): string {
@@ -90,12 +105,13 @@ export function moodOf(mood: Record<string, number> | null, n: Nature): { face: 
   return { face: workFace(mood), blend, known: true };
 }
 
-export type TeacherCard = { id: number; name: string; types: string[]; nature: ReturnType<typeof natureWords>; teaches: string;
+export type TeacherCard = { id: number; name: string; types: string[]; nature: ReturnType<typeof natureWords>;
+                            /** false: no nature or no words for it, which is not the same as an even one */ natureKnown: boolean; teaches: string;
                             mood: ReturnType<typeof moodOf> | null; faculty: Faculty };
 /** a candidate as the hire card shows it; `mood` is left off where the reader is a learner (a teacher, not its weather) */
 export function teacherCard(d: { id: number; name: string; types: string[]; nature?: Nature | null; faculty?: Faculty | null },
                             o: { mood?: Record<string, number> | null; passed?: Discipline[]; withMood?: boolean } = {}): TeacherCard {
   const n = d.nature ?? { O: 0, C: 0, E: 0, A: 0, N: 0 };
-  return { id: d.id, name: d.name, types: d.types, nature: natureWords(n), teaches: teachingLine(n),
+  return { id: d.id, name: d.name, types: d.types, nature: natureWords(n), natureKnown: !!d.nature && !!said, teaches: teachingLine(n),
            mood: o.withMood === false ? null : moodOf(o.mood ?? null, n), faculty: leaned(d.faculty ?? [], o.passed ?? []) };
 }

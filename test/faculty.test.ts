@@ -3,8 +3,20 @@
 // hire card (never scored); a teacher picked by FACULTY in the course's discipline.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { disciplineOf, leaned, LEAN_EVERY, moodOf, natureWords, teacherCard } from "../src/faculty.ts";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { disciplineOf, leaned, LEAN_EVERY, moodOf, natureWords, readNatureWords, teacherCard, useNatureWords } from "../src/faculty.ts";
 import { teacherFor, type Teacher } from "../src/courses.ts";
+
+// the shape of the companion's server/data/nature_words.json (a checkout of this repository alone does not have it)
+const end = (word: string) => ({ word, phrase: `${word} and more` });
+const WORDS = { from: 3, very: 7, traits: {
+  O: { high: end("curious"), low: end("conventional") }, C: { high: end("careful"), low: end("impulsive") },
+  E: { high: end("outgoing"), low: end("quiet") }, A: { high: end("warm"), low: end("blunt") }, N: { high: end("worried"), low: end("steady") } } };
+const dir = mkdtempSync(join(tmpdir(), "nature-")), file = join(dir, "nature_words.json");
+writeFileSync(file, JSON.stringify(WORDS));
+useNatureWords(readNatureWords(file));
 
 const PERIHELION = { O: 6, C: -3, E: 5, A: 1, N: 4 };
 
@@ -27,6 +39,18 @@ test("the lean: every few passed courses in one discipline raise it, or bring it
 test("NATURE in words: an even trait is left out, a pip is two points", () => {
   assert.deepEqual(natureWords(PERIHELION).map((x) => `${x.word} ${x.pips}`), ["CURIOUS 3", "IMPULSIVE 2", "OUTGOING 3", "WORRIED 2"]);
   assert.deepEqual(natureWords({ O: 0, C: 2, E: -2, A: 0, N: 0 }), []);
+});
+
+test("no words to read, or no nature: the card says it is not known, never that it is even", () => {
+  const d = { id: 255, name: "PERIHELION", types: ["SIGNAL"], nature: PERIHELION };
+  assert.equal(teacherCard(d).natureKnown, true);
+  assert.equal(teacherCard({ ...d, nature: null }).natureKnown, false);
+  assert.equal(readNatureWords(join(dir, "none.json")), null);
+  const torn = join(dir, "torn.json");
+  writeFileSync(torn, JSON.stringify({ from: 3, traits: { O: WORDS.traits.O } }));
+  assert.equal(readNatureWords(torn), null);
+  useNatureWords(null);
+  try { assert.deepEqual([teacherCard(d).natureKnown, teacherCard(d).nature], [false, []]); } finally { useNatureWords(WORDS); }
 });
 
 test("the mood on the card: a strong feeling shows its face, a blend when one holds, and nothing when unknown", () => {
