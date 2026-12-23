@@ -9,8 +9,8 @@ import { retiredNow } from "./company.ts";
 import { LANES } from "./redmine.ts";
 
 export type Cycle = { name: string; weeks: number };
-/** the first cycle that is paid: the user's to say (T-782); until then nobody is */
-export const PAID_FROM: string | null = null;
+/** the first cycle that is paid (the user, 2026-12-21, T-782); null pays nobody */
+export const PAID_FROM: string | null = "R1C2F";
 
 export function ended(daemons: string, from: string): Promise<Cycle[]> {
   return new Promise((done, no) => execFile("python3", ["tools/company.py", "ended", from], { cwd: daemons, timeout: 30_000 }, (e, out) => {
