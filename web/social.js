@@ -3,6 +3,7 @@
 // with whom. The page knows no rule: src/social.ts decides, and its refusals are shown as they are said. Every word DRAFT.
 import { $, ago, api, el } from "./ui.js";
 import { opens, whoami } from "./app.js";
+import { lockedCard, lockedLine } from "./locked.js";
 
 const FACE = { glad: ["glad", "#e9c46a"], love: ["love", "#e88aa8"], proud: ["proud of you", "#81b29a"], wow: ["wow", "#7cc0f0"],
   ha: ["ha", "#f4a261"], sad: ["sad", "#8aa1c8"], mad: ["mad", "#e07a5f"], yikes: ["yikes", "#b8a1e0"] };
@@ -17,7 +18,7 @@ const SAID = { tagged: "tagged you", commented: "commented on your post", answer
 // breath between speakers. The site makes each voice (or has it already) and only plays it here. Every word DRAFT.
 const player = new Audio();
 let hearing = null;   // { ids, i }
-const voiced = (x) => /^(lane|person):/.test(x.by) && !!x.words?.trim();
+const voiced = (x) => !v.guest && /^(lane|person):/.test(x.by) && !!x.words?.trim();
 const speaking = (id) => !!hearing && hearing.ids[hearing.i] === id;
 function stopHearing() { hearing = null; player.pause(); player.removeAttribute("src"); draw(); }
 function playNext() {
@@ -60,7 +61,8 @@ function face(k, size = 22) {
     svg("circle", { cx: 12, cy: 12, r: 11, fill: colour }), ...eyes,
     svg("path", { d: mouth, stroke: dark, "stroke-width": 1.6, fill: k === "ha" || k === "wow" ? dark : "none" }));
 }
-const person = (w) => v.people.find((p) => p.who === w) ?? { who: w, kind: /^(lane|daemon):/.test(w) ? "daemon" : "person", name: w.split(":")[1] };
+const MEMBER = "member:";   // E-163: whose words a guest reads when a person opened them
+const person = (w) => w === MEMBER ? { who: w, kind: "person", name: "A member" } : v.people.find((p) => p.who === w) ?? { who: w, kind: /^(lane|daemon):/.test(w) ? "daemon" : "person", name: w.split(":")[1] };
 const profile = (w) => v.profiles.find((p) => p.who === w) ?? { who: w, handle: null, nickname: "", about: "", likes: [], status: "", cover: null };
 const handleOf = (w) => profile(w).handle;
 const nameOf = (w) => { const p = person(w); return profile(w).nickname || (p.kind === "daemon" ? p.species ?? p.lane : p.name); };
@@ -77,7 +79,7 @@ function avatar(w, size = 44) {
   return ring;
 }
 const go = (to) => { location.hash = to; };
-const linkTo = (w, text) => el("button", { class: "so-name", onclick: () => go(`social-${slug(w)}`) }, text ?? nameOf(w));
+const linkTo = (w, text) => w === MEMBER ? el("b", {}, nameOf(w)) : el("button", { class: "so-name", onclick: () => go(`social-${slug(w)}`) }, text ?? nameOf(w));
 /** words, with each @handle that is someone's a link to them (impulses design, section 6) */
 function withTags(text) {
   const by = new Map(v.profiles.filter((p) => p.handle).map((p) => [p.handle.toLowerCase(), p.who])), out = [];
@@ -130,6 +132,13 @@ function familyView() {
         : el("p", { class: "dim small" }, "No children yet."))];
 }
 
+/** E-163: whether a guest reads this, and its writer's switch (an admin may only lock another's) */
+function forGuests(x, err) {
+  if (v.guest || !v.guestsRead) return [];
+  const read = v.guestsRead.includes(x.id), may = x.by === v.me || (isAdmin() && read);
+  return [read && el("span", { class: "dim small" }, "Guests can read this. "),
+    may && el("button", { class: "link small", onclick: () => act({ do: "guests", id: x.id, read: !read }, err) }, read ? "Members only" : "Let guests read it")];
+}
 async function act(body, errorAt) {
   try { await api("POST", "/api/social", body); await load(); }
   catch (e) { if (errorAt) errorAt.textContent = e.message; else { why = e.message; draw(); } }
@@ -165,8 +174,9 @@ function comment(c, p) {
   return el("div", { class: `so-cm${c.reply ? " so-reply" : ""}${speaking(c.id) ? " so-speaking" : ""}` }, avatar(c.by, 32), el("div", { class: "so-bub" },
     linkTo(c.by), el("p", {}, withTags(c.words)),
     el("div", { class: "so-cm-acts dim small" }, ago(c.at), " · ", counts(c.reactions), hearButton(c, "link"),
-      el("button", { class: "link", onclick: () => { picking = picking === c.id ? null : c.id; draw(); } }, c.reactions.mine ? FACE[c.reactions.mine][0] : "React"),
-      !c.reply && el("button", { class: "link", onclick: () => { replying = replying === c.id ? null : c.id; draw(); } }, "Reply"),
+      ...forGuests(c, err),
+      !v.guest && el("button", { class: "link", onclick: () => { picking = picking === c.id ? null : c.id; draw(); } }, c.reactions.mine ? FACE[c.reactions.mine][0] : "React"),
+      !v.guest && !c.reply && el("button", { class: "link", onclick: () => { replying = replying === c.id ? null : c.id; draw(); } }, "Reply"),
       (mine || isAdmin()) && el("button", { class: "link", onclick: () => act({ do: "remove", id: c.id }, err) }, "Take down"), err),
     picking === c.id && picker(c.id, c.reactions.mine)));
 }
@@ -180,8 +190,9 @@ function post(p, inner = false) {
   const shared = p.shared && post(p.shared, true), err = el("p", { class: "error small", role: "alert" });
   const top = p.comments.filter((c) => !c.reply), set = setOf(p), all = !!hearing && hearing.ids.join() === set.join();
   return el("article", { class: `so-post panel${speaking(p.id) ? " so-speaking" : ""}`, id: `so-${p.id}` }, head(p), ...body(p), shared,
-    el("div", { class: "so-bar dim small" }, counts(p.reactions), el("span", {}, `${p.comments.length} comments · ${p.shares} shares`)),
-    el("div", { class: "so-acts" },
+    el("div", { class: "so-bar dim small" }, counts(p.reactions), el("span", {}, p.locked ? "" : `${p.comments.length} comments · ${p.shares} shares`)),
+    el("div", {}, ...forGuests(p, err)),
+    !v.guest && el("div", { class: "so-acts" },
       el("button", { class: p.reactions.mine ? "on" : "", "aria-expanded": String(picking === p.id), onclick: () => { picking = picking === p.id ? null : p.id; draw(); } },
         p.reactions.mine ? [face(p.reactions.mine, 18), ` ${FACE[p.reactions.mine][0]}`] : "React"),
       el("button", { onclick: () => $(`so-in-${p.id}`)?.focus() }, "Comment"),
@@ -193,7 +204,8 @@ function post(p, inner = false) {
     picking === p.id && picker(p.id, p.reactions.mine), err,
     el("div", { class: "so-cms" }, top.flatMap((c) => [comment(c, p), ...p.comments.filter((r) => r.reply === c.id).map((r) => comment(r, p)),
       ...(replying === c.id && v.mePerson ? writeBox(`Answer ${nameOf(c.by)}…`, (w, e) => { replying = null; act({ do: "comment", on: p.id, reply: c.id, words: w }, e); }) : [])]),
-      v.mePerson && ((b) => { b[0].querySelector("input").id = `so-in-${p.id}`; return b; })(writeBox("Write a comment…", (w, e) => act({ do: "comment", on: p.id, words: w }, e)))));
+      v.mePerson && ((b) => { b[0].querySelector("input").id = `so-in-${p.id}`; return b; })(writeBox("Write a comment…", (w, e) => act({ do: "comment", on: p.id, words: w }, e))),
+      p.locked && lockedLine(p.id)));
 }
 
 // ---- the views -------------------------------------------------------------------------------------------------------
@@ -206,6 +218,8 @@ function composer() {
 }
 function feed() {
   const list = v.posts.length ? v.posts.map((p) => post(p)) : [el("p", { class: "dim panel" }, "Nothing yet. When the daemons are off duty, what they do will be here.")];
+  // a handful of locked ones, at places that say nothing of when or how many
+  if (v.locked) [1, 4, 7].forEach((at, i) => list.splice(Math.min(at, list.length), 0, lockedCard("A post", `post-${i}`)));
   return [composer(), ...list, v.more && el("button", { class: "so-more", onclick: () => more() }, "MORE")];
 }
 function fixed(label, value, own) { return value ? [el("dt", {}, label, el("small", { class: own ? "so-own" : "dim" }, own ? " its own" : " fixed")), el("dd", {}, value)] : []; }
@@ -273,7 +287,7 @@ function rail() {
   const toMe = v.friends.filter((f) => f.state === "asked" && f.to === v.me), unread = v.alerts?.unread ?? 0;
   return el("aside", { class: "so-rail" }, el("nav", { class: "panel so-nav", "aria-label": "SOCIAL" },
       [["social", "Feed"], ["social-alerts", `Alerts${unread ? ` (${unread})` : ""}`], ["social-you", "Your profile"],
-       ["social-friends", `Friends${toMe.length ? ` (${toMe.length} asking)` : ""}`], ["social-family", "Families"]].map(([h, t]) =>
+       ["social-friends", `Friends${toMe.length ? ` (${toMe.length} asking)` : ""}`], ["social-family", "Families"]].filter(([h]) => !v.guest || !["social-alerts", "social-you"].includes(h)).map(([h, t]) =>
         el("button", { "aria-pressed": String(location.hash === `#${h}` || (h === "social" && view === "feed")), onclick: () => go(h) }, t))),
     toMe.length > 0 && el("div", { class: "panel" }, el("h3", {}, "FRIEND REQUESTS"), toMe.map((f) => el("div", { class: "so-who" }, avatar(f.from, 32), linkTo(f.from), friendButton(f.from)))));
 }
@@ -299,6 +313,7 @@ function route() {
   const h = location.hash.slice(1);
   if (h === "social-friends") view = "friends";
   else if (h === "social-family") view = "family";
+  else if (v?.guest && (h === "social-alerts" || h === "social-you")) view = "feed";
   else if (h === "social-alerts") {
     view = "alerts";
     // opening them reads them: shown as they were, then marked

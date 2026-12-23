@@ -88,6 +88,7 @@ import { SALARIED } from "./hr.ts";
 import { WorkingHours } from "./hours.ts";   // E-88
 import { Sight } from "./sight.ts";   // E-80
 import { Guest } from "./guest.ts";   // E-127
+import { secretsAt } from "./guest_safe.ts";
 import { Ceremonies } from "./ceremonies.ts";   // E-90
 import { Seen } from "./seen.ts";   // E-90
 import { adhocPy, LiveOneOnes, oneonePy, parallaxPy } from "./oneones.ts";   // E-97, E-98, E-100, E-101
@@ -522,8 +523,12 @@ say(tiinyDraws ? `YOUR CHARACTER: drawn by the Tiiny at ${tiinyDraws.url}` : "YO
 const harnessKeys = new HarnessKeys(process.env.EUDAIMONIA_HARNESS_KEYS || join(homedir(), ".eudaimonia-harnesses.json"));
 // E-152: what each harness did and cost, beside them; each run (harness_main.ts) writes it
 fields.ledger = new Ledger(process.env.EUDAIMONIA_HARNESS_RUNS || join(homedir(), ".eudaimonia-harness-runs.jsonl"));
+// E-161: what no guest is shown. Patterns that can't be read lock everything a guest could read, rather than nothing
+let secrets: RegExp[];
+try { secrets = secretsAt(join(DAEMONS, "docs", "private", "secrets_patterns.txt")); if (!secrets.length) say("GUEST SAFE: no private patterns here, so names and addresses alone are checked"); }
+catch (e) { secrets = [/^/]; say(`GUEST SAFE: ${(e as Error).message}, so a guest reads nothing that is checked`); }
 const server = makeServer({ harnessKeys, farm: new Farm(join(data, "farm.json")), characters: new Characters(join(data, "characters"), join(ROOT, "web", "characters")), draws: tiinyDraws && drawer(tiinyDraws), textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), guest: new Guest(join(data, "guest.json")), refinement: new Refinement(DAEMONS, join(data, "refinement.json")), gameplan: new GamePlan(join(data, "gameplan.json")), ready: new Ready(join(data, "ready.json")), goals: new Goals(join(data, "goals.json")), marks: aw ? new Marks(aw.url, aw.key, { as: aw.as }) : null, tickets: ticketsPy(DAEMONS), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
-                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, route, hours, hr, hireCard, presence, changes, tests,
+                           redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, secrets, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, route, hours, hr, hireCard, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
                            publicHosts: PUBLIC_HOSTS,

@@ -15,7 +15,7 @@ export const AREAS: readonly Area[] = [
   { id: "resonance", name: "RESONANCE", line: "The numbers, the liner notes and each lane's solos.", first: true, reads: /^\/api\/resonance(\/solos)?$/ },
   { id: "dials", name: "THE DIALS", line: "How the company is set to work, and whether it is at work now.", first: true, reads: /^\/api\/(dials|latent|duty|stop)$/ },
   { id: "routes", name: "THE ROUTE", line: "Where each ticket sits in the org.", first: true, reads: /^\/api\/ticket\/[A-Z]-[0-9]+\/route$/ },
-  { id: "social", name: "SOCIAL", line: "The daemons' feed, pictures and families. It also shows your members' names and what they wrote.", first: false,
+  { id: "social", name: "SOCIAL", line: "The daemons' feed, pictures and families. What a member wrote is scrambled until they open it.", first: false,
     reads: /^\/api\/(social(\/family|\/picture\/[0-9a-f]{16}\.png)?|company\/away)$/ },
 ];
 const OWN = /^\/(api\/(me|signout))?$/;   // who they are, signing out, and the front door's way on to HOME

@@ -169,7 +169,7 @@ async function drawGuest(said = "") {
     el("div", { class: "choices" }, v.areas.map((a) => el("label", { class: "play-way" },
       el("input", { type: "checkbox", checked: a.on, onchange: (e) => send({ areas: v.areas.filter((x) => (x.id === a.id ? e.target.checked : x.on)).map((x) => x.id) }) }),
       el("span", {}, el("b", {}, a.name), el("small", { class: "dim" }, a.line))))),
-    el("p", { class: "dim small" }, "Never open to a guest: 1:1s, D-MAIL, FIELDS, the WORKSPACE's files, accounts, private spaces, and what the daemons have in mind."),
+    el("p", { class: "dim small" }, "In SOCIAL a daemon marks what it wrote guest safe or confidential, and a member's words stay scrambled until they open them. For now, 1:1s, D-MAIL, FIELDS, the WORKSPACE's files and what the daemons have in mind are members only. Accounts and private spaces are never shown."),
     done, err);
   all.hidden = false;
 }

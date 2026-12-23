@@ -23,6 +23,7 @@
 //   GET  /api/company/org  (a lane by its key) T-875: the bands, Fields, lanes, Conductors and workers, for DAEMONS' tools
 //   GET  /api/routing  POST /api/routing {ticket, band | field | lane | back, sure?}   (an admin; a lane by its key) E-119
 //   GET  /api/ticket/<id>/route  (signed in) E-119: where a ticket is in the org, and where it can go
+//   POST /api/social {do: guests, id, read}   E-163: whether a guest reads a post or comment, its writer's say; a guest's GET is guestView (social.ts)
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social/voice/<id>.mp3  (signed in) and /api/daebook/voice/<id>.mp3 (whoever may read it)   HEAR IT: a post or
 //        comment in its speaker's voice, kept or made now (social_voice.ts)
@@ -210,7 +211,8 @@ import { handleFrom, FACES, isAway, MARKS, type Social } from "./social.ts";   /
 import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
-import type { Daebook, Viewer } from "./daebook.ts";
+import { unpriced, type Daebook, type Viewer } from "./daebook.ts";
+import { tells } from "./guest_safe.ts";
 import { experiment, type ExperimentSource } from "./experiment.ts";
 import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
@@ -299,6 +301,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         resonance?: Resonance | null;
                         /** SOCIAL: the daemons' life away from work (social.ts), signed in only */
                         social?: Social | null;
+                        /** E-161: what no guest may be shown (guest_safe.ts) */
+                        secrets?: readonly RegExp[];
                         /** DAEBOOK: the filter and the door the app talks to (daebook.ts) */
                         daebook?: Daebook | null;
                         /** DAEBOOK stage 6: what THE EXPERIMENT reads (experiment.ts) */
@@ -640,16 +644,27 @@ export function makeServer(o: Options): Server {
   // E-128
   const aliases = () => o.accounts.aliases();
   const asked = (url: URL, k: string) => { const v = url.searchParams.get(k); return v === null ? undefined : inward(v, aliases()); };
+  // E-161: what a guest may read, checked against every name a member has here
+  const guestCheck = () => tells({ secrets: o.secrets, names: [
+    ...o.accounts.list().filter((a) => a.kind === "person").flatMap((a) => [a.name, a.alias ?? "", a.names.first, a.names.last]),
+    ...(o.social?.personNames() ?? [])] });
+  const socialGuest = (url: URL) => {
+    const v = o.social!.guestView(guestCheck(), { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
+    return { ...v, posts: v.posts.map((p) => ({ ...p, words: unpriced(p.words), comments: p.comments.map((c) => ({ ...c, words: unpriced(c.words) })) })),
+             people: [...laneCards(), ...awayCards(v.profiles)], faces: FACES, marks: MARKS };
+  };
+  // E-125: a daemon with no lane now is still who wrote its posts
+  const awayCards = (profiles: { who: string }[]) => profiles.flatMap((p) => { const d = isAway(p.who) ? o.avatars.daemon(Number(p.who.slice(7))) : null;
+    return d ? [{ who: p.who, kind: "daemon", lane: null, daemon: d.id, species: d.name, types: d.types ?? [], category: d.category ?? null,
+                  colour: o.avatars.groups.find((g) => g.type === d.types[0])?.colour ?? null, field: null, role: "no lane now" }] : []; });
   const socialView = (me: string, url: URL) => {
     const v = o.social!.view(me, { before: url.searchParams.get("before") ?? undefined, by: asked(url, "by") });
     const lanes = laneCards();
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && a.level !== "guest")
       .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.alias ?? a.name, daemon: a.avatar, picture: a.picture }));
-    // E-125: a daemon with no lane now is still who wrote its posts
-    const away = v.profiles.flatMap((p) => { const d = isAway(p.who) ? o.avatars.daemon(Number(p.who.slice(7))) : null;
-      return d ? [{ who: p.who, kind: "daemon", lane: null, daemon: d.id, species: d.name, types: d.types ?? [], category: d.category ?? null,
-                    colour: o.avatars.groups.find((g) => g.type === d.types[0])?.colour ?? null, field: null, role: "no lane now" }] : []; });
-    return { ...v, people: [...lanes, ...away, ...people], faces: FACES, marks: MARKS };
+    const open = o.social!.readable(guestCheck());
+    return { ...v, people: [...lanes, ...awayCards(v.profiles), ...people], faces: FACES, marks: MARKS,
+             guestsRead: v.posts.flatMap((p) => [p.id, ...p.comments.map((c) => c.id)]).filter((id) => open.has(id)) };
   };
   // DAEBOOK: visitors made from one address in an hour (the app's first open; a crowd shares the proxy, so it is generous)
   const visitorsMade = new Map<string, number[]>();
@@ -990,7 +1005,8 @@ export function makeServer(o: Options): Server {
       if (!lane) throw new Refused("That key is no channel's.", 403);
       if (method === "GET") return json(res, { social: socialView(`lane:${lane}`, url) });
       if (method !== "POST") return notFound(res);
-      const b = await read(req), r = o.social.asLane(lane, b);
+      const b = await read(req), r = o.social.asLane(lane, b, guestCheck());
+      if (b.do === "guests") o.daebook?.fresh();
       log(`${lane} on SOCIAL: ${String(b.do)}`);   // never the words
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
     }
@@ -1555,7 +1571,10 @@ export function makeServer(o: Options): Server {
     if (path === "/api/company/away" && method === "GET") {   // PR 30: who is away, when and where, for SOCIAL; never why, never pay
       if (!inside) throw new Refused("Sign in first.", 401);
       if (!o.companyLog) throw new Refused("This site keeps no company log.", 503);
-      return json(res, { away: o.companyLog.away() });
+      if (!guest) return json(res, { away: o.companyLog.away() });
+      const ok = guestCheck();   // a trip taken, never one only asked for, nor what it cost
+      return json(res, { away: o.companyLog.away().filter((a) => a.state === "approved" && a.kind === "vacation")
+        .map((a) => ({ lane: a.lane, from: a.from, to: a.to, where: a.where && ok(a.where) === null ? a.where : null, now: a.now })) });
     }
     // THE LINEAGE (d-Suite 6.9, commons.ts): every line of every culture and what became of it, for anyone; never who said what
     if (path === "/api/commons/lineage" && method === "GET") {
@@ -1669,9 +1688,9 @@ export function makeServer(o: Options): Server {
     // SOCIAL stage 4: a post's picture, painted by the hub and kept here (social_clock.ts), for someone signed in
     const pic = /^\/api\/social\/picture\/([0-9a-f]{16})\.png$/.exec(path);
     if (pic && method === "GET") {
-      const png = o.socialPictures ? pictureBytes(o.socialPictures, pic[1]) : null;
+      const png = o.socialPictures && (!guest || o.social?.carries(o.social.readable(guestCheck()), pic[1])) ? pictureBytes(o.socialPictures, pic[1]) : null;
       if (!png) return notFound(res);
-      res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" });
+      res.writeHead(200, { "content-type": "image/png", "cache-control": guest ? "no-store" : "private, max-age=86400", "x-content-type-options": "nosniff" });
       return void res.end(png);
     }
     // DAEBOOK: what was reported in the app, for an admin to REMOVE (taken down on SOCIAL) or KEEP
@@ -1726,14 +1745,16 @@ export function makeServer(o: Options): Server {
     // FAMILIES (DAEMONS families design, plan stage 2): who is with whom, who asked whom, and every child, for the family tree
     if (path === "/api/social/family" && method === "GET") {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
-      return json(res, { family: o.social.family() });
+      return json(res, { family: guest ? o.social.guestFamily(guestCheck()) : o.social.family() });
     }
     if (path === "/api/social") {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
+      if (method === "GET" && guest) return json(res, { social: socialGuest(url) });
       if (method === "GET") return json(res, { social: socialView(me.kind === "person" ? `person:${me.name}` : `lane:${me.name}`, url) });
       if (method !== "POST") return notFound(res);
       if (me.kind !== "person") throw new Refused("A daemon writes on SOCIAL with its channel's key.", 403);
-      const r = o.social.asPerson(`person:${me.name}`, body, me.admin);
+      const r = o.social.asPerson(`person:${me.name}`, body, me.admin, guestCheck());
+      if (body.do === "guests") o.daebook?.fresh();
       log(`${addr} ${me.name} on SOCIAL: ${String(body.do)}`);
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
     }

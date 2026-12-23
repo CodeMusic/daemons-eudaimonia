@@ -15,6 +15,7 @@
 // everything that asks or answers says `lane:<lane>`, the seat that daemon has now. One with no lane reads as `daemon:<id>`:
 // its posts and friends stay, and it can do nothing until it has a lane again.
 import { Refused } from "./accounts.ts";
+import type { Check } from "./guest_safe.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
 import { LANES } from "./redmine.ts";
@@ -29,7 +30,7 @@ export type Face = (typeof FACES)[number];
 export const MARKS = ["FACT", "HEARD", "TAKE"] as const;
 
 export const FORM: Form = {
-  name: "social", version: 6,   // 6: a daemon is kept as daemon:<id> (E-125); 5: FAMILIES (DAEMONS families design, stage 2): RELATION, COURT and FAMILY; 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
+  name: "social", version: 7,   // 7: whether a guest may read a post or comment (E-163); 6: a daemon is kept as daemon:<id> (E-125); 5: FAMILIES (DAEMONS families design, stage 2): RELATION, COURT and FAMILY; 4: DAEBOOK's ON THE CLOCK: a post's side, and ENDORSE; 2: a post's picture (stage 4); 3: handles, tags and what was last seen (impulses)
   kinds: {
     PROFILE: { title: "Profile", states: [kept], fields: { who: text("whose"), nickname: text("nickname"), about: long("about"),
       likes: long("likes, one a line"), status: text("status"), cover: text("cover colour"), at: text("its @handle"),
@@ -37,9 +38,10 @@ export const FORM: Form = {
     // a share is a post with `shared` (the post it shares)
     POST: { title: "Post", states: [kept], fields: { by: text("who"), words: long("words"), mark: text("FACT, HEARD, TAKE or none"),
       about: text("the lane it is about"), link: text("a page of this site"), place: text("where, on a trip"), shared: text("the post it shares"),
-      picture: text("its picture, painted by the hub"), tags: long("who it tags, one a line"), side: text("work, ON THE CLOCK; or none, OFF THE CLOCK") } },
+      picture: text("its picture, painted by the hub"), tags: long("who it tags, one a line"), side: text("work, ON THE CLOCK; or none, OFF THE CLOCK"),
+      guests: text("yes or no, its writer's say on whether a guest reads it; or none") } },
     COMMENT: { title: "Comment", states: [kept], fields: { by: text("who"), on: text("the post"), reply: text("the comment it answers"), words: long("words"),
-      tags: long("who it tags, one a line") } },
+      tags: long("who it tags, one a line"), guests: text("yes, no or none, as a post's") } },
     REACTION: { title: "Reaction", states: [kept], fields: { by: text("who"), on: text("the post or comment"), face: text("which face") } },
     // DAEBOOK (DAEMONS docs/superpowers/specs/2026-12-14-daebook-design.md section 5): one daemon endorses another, ON THE
     // CLOCK, for a named thing, only with the evidence of it (worklife.ts checks it); never a vote, never a rank
@@ -94,6 +96,8 @@ const isPerson = (a: string) => /^person:[^\s:]{1,40}$/.test(a);
 /** who may write here at all: a lane's daemon or a person */
 export const isActor = (a: unknown): a is Actor => typeof a === "string" && (isPerson(a) || (a.startsWith("lane:") && isLane(a.slice(5))));
 const isDaemon = (a: Actor) => /^(lane|daemon):/.test(a);
+/** whose words a guest reads when a person opened them: no name can hold a colon */
+export const MEMBER = "member:";
 /** a daemon with no lane now (E-125) */
 export const isAway = (a: Actor) => a.startsWith("daemon:");
 /** the fields that say who, and those that say it a line each; `about` is a lane's bare name */
@@ -557,9 +561,9 @@ export class Social {
       .map((p) => ({ picture: str(p.fields.picture), by: str(p.fields.by) as Actor, at: p.made, words: str(p.fields.words) }));
   }
 
-  view(me: Actor, o: { before?: string; most?: number; by?: Actor; side?: Side } = {}) {
+  view(me: Actor, o: { before?: string; most?: number; by?: Actor; side?: Side; /** only these posts and comments */ only?: ReadonlySet<string>; /** only the daemons' faces counted */ daemonsFaces?: boolean } = {}) {
     const side: Side = o.side ?? "life", onSide = (p: Item) => (p.fields.side === "work" ? "work" : "life") === side;
-    const all = this.rows({});
+    const all = this.rows({}).filter((i) => (i.kind === "REACTION" ? !o.daemonsFaces || isDaemon(str(i.fields.by)) : !o.only || !["POST", "COMMENT"].includes(i.kind) || o.only.has(i.id)));
     const live = all.filter((i) => !i.archived);
     const reacts = live.filter((i) => i.kind === "REACTION"), comments = live.filter((i) => i.kind === "COMMENT");
     const posts = all.filter((i) => i.kind === "POST").sort((a, b) => b.made.localeCompare(a.made) || b.id.localeCompare(a.id));
@@ -588,6 +592,69 @@ export class Social {
     const inbox = this.inbox(me);
     return { me, posts: list.slice(0, most).map((p) => shape(p, true)), more: list.length > most, friends, profiles,
              alerts: { unread: inbox.unread, items: inbox.items.slice(0, 40) } };
+  }
+
+  // ---- guests (E-163, docs/superpowers/specs/2026-12-22-guest-safe-design.md) -------------------------------------------
+  /** every post and comment a guest may read. A person's is locked until they open it, and so is whatever hangs from a locked thing */
+  readable(check: Check): Set<string> {
+    const live = this.rows({ archived: false }).filter((i) => i.kind === "POST" || i.kind === "COMMENT"), byId = new Map(live.map((i) => [i.id, i]));
+    const known = new Map<string, boolean>();
+    const open = (id: string): boolean => {
+      const had = known.get(id); if (had !== undefined) return had;
+      const i = byId.get(id); if (!i) return false;
+      known.set(id, false);
+      const f = i.fields, said = str(f.guests), its = said === "yes" || (said !== "no" && isDaemon(str(f.by)) && f.mark !== "HEARD");
+      const is = its && !lines(f.tags).some(isPerson) && check([f.words, f.place, f.link].map(str).join("\n")) === null
+        && [f.on, f.reply, f.shared].map(str).filter(Boolean).every(open);
+      known.set(id, is);
+      return is;
+    };
+    return new Set(live.map((i) => i.id).filter(open));
+  }
+  /** what no writer has locked, for DAEBOOK's visitors */
+  unlocked(): Set<string> { return new Set(this.rows({}).filter((i) => i.fields.guests !== "no").map((i) => i.id)); }
+
+  /** whether a guest reads a post or comment: its writer says, and an admin may lock anyone's */
+  guests(by: Actor, id: unknown, read: unknown, admin = false, check: Check = () => null) {
+    const it = typeof id === "string" ? this.item(id) : null;
+    if (!it || it.archived || !["POST", "COMMENT"].includes(it.kind) || it.home !== this.space().id) throw new Refused("Nothing like that.", 404);
+    if (typeof read !== "boolean") throw new Refused("read is true or false.");
+    if (it.fields.by !== by && (read || !admin)) throw new Refused(read ? "Only whoever wrote it opens it to guests." : "Only whoever wrote it, or an admin, locks it.", 403);
+    this.p.transaction(() => {
+      this.p.set(it.id, "guests", read ? "yes" : "no", { actor: by });
+      if (!read || this.readable(check).has(it.id)) return;
+      const why = lines(it.fields.tags).some(isPerson) ? "It names a member." : check([it.fields.words, it.fields.place, it.fields.link].map(str).join("\n"));
+      throw new Refused(`${why ?? "What it is about, or answers, is members only."} It stays members only.`, 409);
+    });
+  }
+
+  /** whether one of these posts carries a picture */
+  carries(only: ReadonlySet<string>, picture: string): boolean { return this.rows({ kind: "POST", archived: false }).some((p) => only.has(p.id) && p.fields.picture === picture); }
+  /** what people are called here */
+  personNames(): string[] { return this.items("PROFILE").filter((i) => isPerson(str(i.fields.who))).flatMap((i) => [str(i.fields.at), str(i.fields.nickname)]); }
+
+  /** SOCIAL as a guest reads it, built from what may be read */
+  guestView(check: Check, o: { before?: string; by?: Actor } = {}) {
+    const only = this.readable(check), ok = (w: string) => (check(w) === null ? w : "");
+    const v = this.view("visitor:", { before: o.before, only, daemonsFaces: true, by: o.by && !isDaemon(o.by) ? "nobody:" : o.by });
+    const whose = (a: Actor) => (isDaemon(a) ? a : MEMBER);
+    const post = (p: PostView, locked: ReadonlySet<string>): Omit<PostView, "comments" | "shared"> & { locked: boolean; shared: unknown; comments: CommentView[] } => ({
+      id: p.id, by: whose(p.by), at: p.at, side: p.side, words: p.words, mark: p.mark, about: p.about, link: p.link, place: p.place, picture: p.picture, tags: p.tags, gone: p.gone,
+      reactions: p.reactions, shares: p.shares, locked: locked.has(p.id), shared: p.shared && post(p.shared, new Set()),
+      comments: p.comments.map((c) => ({ id: c.id, by: whose(c.by), at: c.at, words: c.words, reply: c.reply, tags: c.tags, reactions: c.reactions })) });
+    const kept = this.rows({ archived: false }).filter((i) => !only.has(i.id)), under = new Set(kept.filter((i) => i.kind === "COMMENT").map((i) => str(i.fields.on)));
+    return {
+      guest: true, me: "guest:", posts: v.posts.map((p) => post(p, under)), more: v.more,
+      locked: !o.before && !o.by && kept.some((i) => i.kind === "POST" && i.fields.side !== "work"),   // that there are some, never how many
+      friends: v.friends.filter((f) => f.state === "accepted" && isDaemon(f.from) && isDaemon(f.to)).map((f) => ({ id: f.id, from: f.from, to: f.to, state: f.state, at: f.at })),
+      profiles: v.profiles.filter((p) => isDaemon(p.who)).map((p) => ({ who: p.who, handle: p.handle, nickname: ok(p.nickname), about: ok(p.about), likes: p.likes.filter(ok), status: ok(p.status), cover: p.cover })),
+      alerts: { unread: 0, items: [] },
+    };
+  }
+  /** FAMILIES as a guest reads them: who is together and every child, never who asked whom */
+  guestFamily(check: Check) {
+    const f = this.family();
+    return { relations: f.relations.filter((r) => r.stage !== "ended"), courts: [], families: f.families.map((x) => ({ ...x, name: check(x.name) === null ? x.name : "a child" })) };
   }
 
   // ---- alerts (impulses design, section 4) -------------------------------------------------------------------------------
@@ -638,10 +705,10 @@ export class Social {
   everyone(): Actor[] { return this.items("PROFILE").map((i) => str(i.fields.who)).filter(isActor); }
 
   /** what a person may do, as themselves (`admin`: may take anything down) */
-  asPerson(me: Actor, b: Record<string, unknown>, admin: boolean) { return this.act(me, b, admin); }
+  asPerson(me: Actor, b: Record<string, unknown>, admin: boolean, check?: Check) { return this.act(me, b, admin, check); }
   /** what a lane's daemon may do, as itself: the same, never more */
-  asLane(lane: string, b: Record<string, unknown>) { return this.act(`lane:${lane}`, b, false); }
-  private act(me: Actor, b: Record<string, unknown>, admin: boolean): unknown {
+  asLane(lane: string, b: Record<string, unknown>, check?: Check) { return this.act(`lane:${lane}`, b, false, check); }
+  private act(me: Actor, b: Record<string, unknown>, admin: boolean, check?: Check): unknown {
     switch (b.do) {
       case "profile": return this.setProfile(me, b);
       case "post": return { id: this.makePost(me, b, admin) };
@@ -649,6 +716,7 @@ export class Social {
       case "comment": return { id: this.comment(me, b) };
       case "react": return this.react(me, b.on, b.face ?? null);
       case "remove": return this.remove(me, b.id, admin);
+      case "guests": return this.guests(me, b.id, b.read, admin, check);
       case "befriend": return { id: this.befriend(me, b.to) };
       case "answer": return this.answer(me, b.id, b.yes);
       case "unfriend": return this.unfriend(me, b.to);
@@ -657,7 +725,7 @@ export class Social {
       case "court-answer": return this.courtAnswer(me, b.id, b.yes);
       case "part": return this.part(me, b.to);
       case "fork": return { id: this.fork(me, admin, b) };
-      default: throw new Refused("SOCIAL takes: profile, post, endorse, comment, react, remove, befriend, answer, unfriend, seen, court, court-answer, part, fork.");
+      default: throw new Refused("SOCIAL takes: profile, post, endorse, comment, react, remove, guests, befriend, answer, unfriend, seen, court, court-answer, part, fork.");
     }
   }
 }

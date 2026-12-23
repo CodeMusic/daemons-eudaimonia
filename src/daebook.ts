@@ -383,7 +383,7 @@ export class Daebook {
     const key = JSON.stringify([self, o.side, o.most, o.before ?? "", o.by ?? ""]), now = this.now(), hit = this.cache.get(key);
     if (hit && now - hit.at < DAEBOOK_LIMITS.cacheMs) return hit.v;
     if (this.cache.size > 500) this.cache.clear();
-    const v = this.social.view(self, o);
+    const v = this.social.view(self, self === "visitor:" ? { ...o, only: this.social.unlocked() } : o);   // E-163: what its writer locked is no visitor's
     this.cache.set(key, { at: now, v });
     return v;
   }
