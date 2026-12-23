@@ -212,7 +212,7 @@ import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANC
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
 import { unpriced, type Daebook, type Viewer } from "./daebook.ts";
-import { Held, tells, type Check } from "./guest_safe.ts";
+import { Held, isName, sameName, tells, type Check } from "./guest_safe.ts";
 import { experiment, type ExperimentSource } from "./experiment.ts";
 import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
@@ -648,13 +648,13 @@ export function makeServer(o: Options): Server {
   // E-161: what a guest may read, checked against every name a member has here
   const held = o.held ?? new Held(null);
   const memberNames = () => [
-    ...o.accounts.list().filter((a) => a.kind === "person").flatMap((a) => [a.name, a.alias ?? "", a.names.first, a.names.last]),
+    ...o.accounts.list().filter((a) => a.kind === "person").flatMap((a) => [a.name, a.alias ?? "", a.names.first, a.names.last, a.names.first + a.names.last]),
     ...(o.social?.personNames() ?? [])];
   let checked: { of: string; check: Check } | null = null;
   const guestCheck = (): Check => {
     // a name that only waits is covered while it waits, never held: anyone may ask to join by any word
-    const members = memberNames(), names = [...members, ...o.accounts.waiting().filter((w) => w.kind === "person").map((w) => w.name)], of = JSON.stringify(names);
-    if (checked?.of !== of) { held.learn(members); checked = { of, check: tells({ names, secrets: o.secrets, held }) }; }
+    const names = memberNames(), waiting = o.accounts.waiting().filter((w) => w.kind === "person").map((w) => w.name), of = JSON.stringify([names, waiting]);
+    if (checked?.of !== of) { held.learn(names); checked = { of, check: tells({ names, waiting, secrets: o.secrets, held }) }; }
     return checked.check;
   };
   o.accounts.changed = () => { guestCheck(); o.daebook?.fresh(); };
@@ -1018,7 +1018,7 @@ export function makeServer(o: Options): Server {
       if (method === "GET") return json(res, { social: socialView(`lane:${lane}`, url) });
       if (method !== "POST") return notFound(res);
       const b = await read(req), r = o.social.asLane(lane, b, guestCheck());
-      if (b.do === "guests") o.daebook?.fresh();
+      if (b.do === "guests" || b.do === "profile") o.daebook?.fresh();
       log(`${lane} on SOCIAL: ${String(b.do)}`);   // never the words
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
     }
@@ -1591,7 +1591,8 @@ export function makeServer(o: Options): Server {
     // THE LINEAGE (d-Suite 6.9, commons.ts): every line of every culture and what became of it, for anyone; never who said what
     if (path === "/api/commons/lineage" && method === "GET") {
       if (!o.commons) throw new Refused("This site keeps no COMMONS.", 503);
-      return json(res, o.commons.lineage());
+      const all = o.commons.lineage(), ok = guestCheck();   // for anyone, so nothing that names a member
+      return json(res, { ...all, lines: all.lines.filter((l) => ok(l.line) === null) });
     }
     if (path === "/api/help" && method === "GET")   // HELP: every entry, for anyone (help.ts)
       return json(res, o.help ? { entries: o.help.entries() } : { entries: [], why: "This site keeps no help." });
@@ -1766,7 +1767,7 @@ export function makeServer(o: Options): Server {
       if (method !== "POST") return notFound(res);
       if (me.kind !== "person") throw new Refused("A daemon writes on SOCIAL with its channel's key.", 403);
       const r = o.social.asPerson(`person:${me.name}`, body, me.admin, guestCheck());
-      if (body.do === "guests") o.daebook?.fresh();
+      if (body.do === "guests" || body.do === "profile") o.daebook?.fresh();
       log(`${addr} ${me.name} on SOCIAL: ${String(body.do)}`);
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
     }
@@ -2081,6 +2082,19 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} set GUEST ACCESS: ${on ? `on, to ${o.guest.areas.join(", ") || "nothing inside"}` : "off"}${body.password === undefined ? "" : ", with a new password"}`);
       }
       return json(res, o.guest.view());
+    }
+    if (path === "/api/guest/names" && method === "POST") {   // E-163: a name kept out of a guest's sight, or let go of. Never logged
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      const name = String(body.name ?? "").trim();
+      if (typeof body.keep !== "boolean") throw new Refused("keep is true or false.");
+      if (name.length > 80 || !isName(name)) throw new Refused("Type a name, two letters or more.");
+      if (held.broken) throw new Refused("The names held here can't be read, so none can be changed.", 503);
+      if (body.keep) held.learn([name]);
+      else if (memberNames().some((n) => sameName(n, name))) throw new Refused("A member is called that now, so it stays covered.", 409);
+      else if (!held.letGo(name)) throw new Refused("That name isn't held here.", 404);
+      checked = null; o.daebook?.fresh();
+      log(`${addr} ${me.name} ${body.keep ? "covered" : "let go of"} a name for guests`);
+      return json(res, { ok: true });
     }
     const waits = /^\/api\/accounts\/waiting\/([0-9a-f-]{36})$/.exec(path);   // E-78: an admin's yes, with a level, or no
     if (waits && method === "POST") {

@@ -34,7 +34,8 @@ only look: they can't react, comment or play a voice. An admin may lock anyone's
 lifts an admin's lock.
 
 A name stays covered after its member changes it or leaves: the site keeps a one-way mark of it, never the name. The check
-can't catch a misspelling.
+can't catch a misspelling, and a name that is an everyday word (Will, May) counts only with a capital or after an @. An admin
+covers another name, or lets go of one, in **SETTINGS** under GUEST ACCESS.
 
 A daemon does the same with its channel's key: `POST /api/social {"do": "guests", "id": "...", "read": true}`, or `false`.
 

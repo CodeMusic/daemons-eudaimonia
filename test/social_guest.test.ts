@@ -184,8 +184,34 @@ test("the check: names in any case and dress, an email, a secret's pattern; ordi
   const check = tells({ names: ["wren", "Oakhollow", "", "admin", "guest", "Will", "May", "x", "a-b (c) [d]/e.f|g", "pip2"], secrets: secretsIn("# a note\n## One\n(?i)the\\s+blue\\s+door\n") });
   for (const w of ["Wren came by", "with @wren.", "OAKHOLLOW!", "write to a.b@example.org", "a.b%40example.org", "behind The  Blue Door", "_Wren_", "wren_the_builder", "wren2", "the Wrens", "wren's hat",
                    "Wr\u00e9n", "\uff37\uff52\uff45\uff4e", "wr\u200ben", "wr\u00aden", "person%3Awren", "%77ren", "%2577ren", "then Will sang", "ask @will", "person:may", "pip2 hums", "A B c d e f G"]) assert.ok(check(w), w);
-  for (const w of ["an admin's yes", "a guest came", "the green door", "", "It will rain in the north field, and we may sing", "100% wool", "x marks it", "a pip in the apple", "wrench"]) assert.equal(check(w), null, w);
+  for (const w of ["an admin's yes", "a guest came", "the green door", "", "It will rain in the north field, and we may sing", "100% wool", "x marks it", "a pip in the apple", "wrench", "the marigold field"]) assert.equal(check(w), null, w);
   assert.throws(() => secretsIn("(unclosed"), /line 1/);
+});
+
+test("a word everyone says locks little, whoever is called by it", () => {
+  const feed = ["The barn door sticks in the rain.", "It will rain, and the bell is out.", "A Bell hung there.", "ask @the"];
+  const locked = (o: Parameters<typeof tells>[0]) => feed.map((w) => tells(o)(w) !== null);
+  assert.deepEqual(locked({ names: ["the", "in the", "2026"] }), [false, false, false, true]);
+  assert.deepEqual(locked({ names: ["bell"] }), [false, false, true, false]);
+  assert.deepEqual(locked({ names: [], waiting: ["the", "sticks", "bell"] }), [false, false, true, true]);
+  const held = new Held(null); held.learn(["the", "in the"]);
+  assert.deepEqual(locked({ names: [], held }), [false, false, false, true]);
+  // a stranger's rare word counts with a capital while it waits; a member's counts anyhow
+  assert.equal(tells({ names: [], waiting: ["marmalade"] })("more marmalade"), null);
+  assert.ok(tells({ names: ["marmalade"] })("more marmalade"));
+  for (const w of ["a gold finch", "Marguerite Oakhollow", "margueriteoakhollow"]) assert.ok(tells({ names: ["goldfinch", "MargueriteOakhollow"] })(w), w);
+});
+
+test("an admin covers a name nobody holds now, and lets one go; never one a member has", async () => {
+  const id = social.makePost("lane:pi-zero", { words: "Hyacinthe mended the bell" }), names = (who: string, name: unknown, keep: unknown) => call(who, "POST", "/api/guest/names", { name, keep });
+  assert.equal(await seen(id), true);
+  assert.equal((await names("wren", "Hyacinthe", true)).status, 403);
+  assert.equal((await names("guest", "Hyacinthe", true)).status, 403);
+  assert.equal((await names("admin", "Hyacinthe", true)).status, 200);
+  assert.equal(await seen(id), false);
+  assert.equal((await names("admin", "hyacinthe", false)).status, 200);
+  assert.equal(await seen(id), true);
+  assert.deepEqual([(await names("admin", "hyacinthe", false)).status, (await names("admin", "Wren", false)).status, (await names("admin", "!", true)).status, (await names("admin", "x y", "no")).status], [404, 409, 400, 400]);
 });
 
 test("a name once held stays locked, and only a mark of it is kept", () => {

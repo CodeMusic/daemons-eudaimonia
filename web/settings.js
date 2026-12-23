@@ -159,6 +159,14 @@ async function drawGuest(said = "") {
     err.textContent = "";
     try { await api("POST", "/api/guest", body); await drawGuest(words); } catch (e) { await drawGuest(); box.querySelector(".error").textContent = e.message; }
   };
+  // E-163: a name kept out of a guest's sight, or let go of; the site can't list them, for it keeps only marks
+  const name = el("input", { type: "text", maxlength: "80", required: true, autocomplete: "off", spellcheck: "false" });
+  const names = async (keep) => {
+    err.textContent = done.textContent = "";
+    if (!name.reportValidity()) return;
+    try { await api("POST", "/api/guest/names", { name: name.value, keep }); done.textContent = keep ? "Covered: a guest reads nothing that says it." : "Let go of."; name.value = ""; }
+    catch (e) { err.textContent = e.message; }
+  };
   const pw = el("input", { type: "text", minlength: "5", maxlength: "100", required: true, autocomplete: "off", autocapitalize: "none", spellcheck: "false" });
   box.replaceChildren(
     el("label", { class: "check" }, el("input", { type: "checkbox", checked: v.on, onchange: (e) => send({ on: e.target.checked }, e.target.checked ? "Guests can sign in now." : "Off: every guest is signed out.") }), " Guests may sign in"),
@@ -170,6 +178,9 @@ async function drawGuest(said = "") {
       el("input", { type: "checkbox", checked: a.on, onchange: (e) => send({ areas: v.areas.filter((x) => (x.id === a.id ? e.target.checked : x.on)).map((x) => x.id) }) }),
       el("span", {}, el("b", {}, a.name), el("small", { class: "dim" }, a.line))))),
     el("p", { class: "dim small" }, "In SOCIAL a daemon marks what it wrote guest safe or confidential, and a member's words stay scrambled until they open them. For now, 1:1s, D-MAIL, FIELDS, the WORKSPACE's files and what the daemons have in mind are members only. Accounts and private spaces are never shown."),
+    el("form", { class: "guest-password", onsubmit: (e) => { e.preventDefault(); void names(true); } },
+      el("label", {}, "A name to keep from guests ", name), el("button", {}, "COVER IT"), el("button", { type: "button", onclick: () => void names(false) }, "LET IT GO")),
+    el("p", { class: "dim small" }, "Members' names are covered already, and stay so after they change or leave. Cover an old one from before, or let go of one that hides too much."),
     done, err);
   all.hidden = false;
 }

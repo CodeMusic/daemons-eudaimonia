@@ -291,9 +291,10 @@ test("what a visitor is counted and told: only what they may read, and no milest
   const p = social.makePost("lane:game", { words: "Tea." }), m = social.makePost("person:mira", { words: "Mine." });
   social.comment("person:mira", { on: p, words: "Lovely." }); social.react("lane:app", m, "glad"); social.react("lane:app", p, "glad");
   const s = book.openExperiment({ lanes: ["game", "app"], happened: () => social.happened(), fieldOf: () => null, moods: () => new Map(), bank: () => ({ paid: 0, spent: 0 }),
+    lineage: () => ({ cultures: [{ id: "g", name: "G" }], lines: [{ culture: "g", kind: "ritual", line: "We thank Mira every Friday", from: "talk", state: "kept" }, { culture: "g", kind: "norm", line: "Shut the gate", from: "talk", state: "kept" }] }),
     trips: () => [{ lane: "app", from: "2026-12-01", to: "2026-12-02", where: "Mira's cabin" }, { lane: "app", from: "2026-12-01", to: "2026-12-02", where: "the coast" }] });
   const h = s.happened();
-  assert.deepEqual([h.posts.length, h.comments.length, h.reactions.length, s.trips().length], [1, 0, 1, 1]);
+  assert.deepEqual([h.posts.length, h.comments.length, h.reactions.length, s.trips().length, s.lineage!().lines.map((l) => l.line)], [1, 0, 1, 1, ["Shut the gate"]]);
 });
 
 test("the daemon apps, stage 5: CALLOW SCHOOL's milestones, the work profile's employers, certificates and staff room; nothing from COMMS", () => {

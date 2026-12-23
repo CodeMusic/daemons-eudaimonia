@@ -462,7 +462,8 @@ export class Daebook {
   /** THE EXPERIMENT for a visitor: counted from what a visitor may read, so its totals tell nothing of what is locked */
   openExperiment(s: ExperimentSource): ExperimentSource {
     const check = this.check(), open = this.social.readable(check);
-    return { ...s, trips: () => s.trips().filter((t) => !t.where || check(t.where) === null), happened: () => {
+    const lines = s.lineage && (() => { const l = s.lineage!(); return { ...l, lines: l.lines.filter((x) => check(x.line) === null) }; });
+    return { ...s, ...(lines ? { lineage: lines } : {}), trips: () => s.trips().filter((t) => !t.where || check(t.where) === null), happened: () => {
       const h = s.happened();
       return { ...h, posts: h.posts.filter((p) => open.has(p.id)), comments: h.comments.filter((c) => open.has(c.id)), reactions: h.reactions.filter((r) => open.has(r.on)) };
     } };

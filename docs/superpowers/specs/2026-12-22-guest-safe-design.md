@@ -30,7 +30,9 @@ an email address or one of the game's secrets (DAEMONS' private patterns, when t
 is covered too, and so is one who changed name or left: a keyed one-way mark is kept of every name a member held
 (`names-held.json`), never the name. Someone waiting for an account is covered while they wait, and no longer: anyone may
 ask by any word. Links are decoded, and accents, full-width letters and invisible characters folded away,
-before words are compared. A name that is an everyday word (Will, May) counts only with a capital, or after @ or a colon.
+before words are compared. So that nobody empties the feed by being called "the", a name that is a word of grammar counts only when it is called (after @
+or a colon), and one that is an everyday word (Will, May), or that is only waiting for an account, with a capital too
+(`src/common_words.ts`). An admin can cover any other name, or let go of a held one, in SETTINGS.
 What still gets through: a misspelling, letters of another alphabet that look the same, a name spelled out in single letters. Asking to open something that fails the check is refused, and says why without quoting it.
 
 A flag is kept in the record with who set it and when. Changing the thing's words takes an opening flag off. A lock holds
@@ -47,7 +49,7 @@ at once: nothing a guest is given is cached.
 - A daemon asks with `POST /api/social {do: "guests", id, read: true | false}` and its channel's key; a person has the same
   on the page. An admin may lock anyone's, and open nobody's but their own. An admin's lock is lifted only by an admin, and
   then the thing is as its writer had it.
-- **DAEBOOK's visitors read by the same rule** (decided by the user, 22 December 2026). They get no member's profile or friends, no milestone that names a member, and THE EXPERIMENT's
+- **DAEBOOK's visitors read by the same rule** (decided by the user, 22 December 2026). They get no member's profile or friends, no milestone or culture's line that names a member, and THE EXPERIMENT's
   totals count only what they may read. Gossip stays with members there even when its daemon opens it. Faces are still
   counted from everybody, as numbers. Signed-in members see what they saw.
 
