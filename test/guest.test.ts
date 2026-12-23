@@ -87,6 +87,18 @@ test("with every area ticked, all else that needs a sign-in is shut to a guest",
   for (const p of ["/workspace/", "/fields/", "/downdrift/"]) assert.equal((await call("guest", "GET", p)).status, 302, p);
 });
 
+test("a visitor is told the guest's door is open only while guest / guest opens it (E-160)", async () => {
+  const told = async (who: string | null) => (await call(who, "GET", "/api/me")).body.guestDoor;
+  await call("admin", "POST", "/api/guest", { on: true });
+  assert.equal(await told(null), true);
+  assert.equal(await told("contributor"), undefined);
+  assert.equal(await told("guest"), undefined);
+  await call("admin", "POST", "/api/guest", { on: false });
+  assert.equal(await told(null), undefined);
+  await call("admin", "POST", "/api/guest", { on: true });
+  assert.equal(await signIn("guest"), 200);
+});
+
 test("a guest isn't told a person's sign-in name, nor the reasons they gave", async () => {
   for (const p of ["/api/dials", "/api/latent"]) {
     const full = JSON.stringify((await call("admin", "GET", p)).body), g = await call("guest", "GET", p), seen = JSON.stringify(g.body);
@@ -122,6 +134,7 @@ test("a new password, or off, signs every guest out; the session lasts a day", a
   assert.equal((await call("guest", "GET", "/api/me")).body.account, null);
   assert.equal(await signIn("guest"), 401);
   assert.equal(await signIn("come in"), 200);
+  assert.equal((await call(null, "GET", "/api/me")).body.guestDoor, undefined);   // E-160: a password of its own is not hinted at
   t += 25 * 60 * 60 * 1000;
   assert.equal((await call("guest", "GET", "/api/me")).body.account, null);
   assert.equal(await signIn("come in"), 200);

@@ -75,6 +75,10 @@ A guest changes nothing. Never open to one, whatever is ticked: the 1:1s, D-MAIL
 accounts, private spaces, and what the daemons have in mind. Anyone who has the password can pass it on, so open only
 what you would show anybody.
 
+**The way in, shown.** Someone who follows THE MANIFOLD here from [the main site](https://daemons.codemusic.ca) sees its notes
+write **guest** in both boxes of the sign-in, in green 1s and 0s, and fade. It only shows them: the boxes stay empty, and a
+click or a key ends it. It plays only while guests may sign in with that first password, so setting your own ends the hint too.
+
 ## Removing an account
 
 CLOSE shuts an account and keeps it. Once it is closed, **REMOVE** takes it away for good, with what its person wrote on
