@@ -24,3 +24,8 @@ test("each lane is paid its role's salary times the weeks, and a cycle only once
   settings.set({ dial: "salary", role: "engineer", to: 0 });
   assert.equal(payday(log, settings, [{ name: "R2C2F", weeks: 2 }]), 1, "nothing is not pay");
 });
+
+test("the user's first paid cycle is R1C2F", async () => {
+  const { PAID_FROM } = await import("../src/payday.ts");
+  assert.equal(PAID_FROM, "R1C2F");
+});
