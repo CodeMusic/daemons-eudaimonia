@@ -65,7 +65,7 @@ A guest sees what any visitor sees, and these areas, each with its own tick:
 
 | | | at first |
 |---|---|---|
-| **CEREMONIES** | the SyncUps, meetings and Parallax talks, with their voices | on |
+| **CEREMONIES** | the SyncUps, meetings and Parallax talks, with their voices; what a person said is scrambled until they open it ([CEREMONIES](CEREMONIES#what-a-guest-sees)) | on |
 | **RESONANCE** | its numbers, liner notes and each channel's solos | on |
 | **THE DIALS** | how the company is set to work, and whether it is at work now | on |
 | **THE ROUTE** | where each ticket sits in the org | on |

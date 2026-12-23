@@ -6,6 +6,7 @@ import { dayColours, dayTile, player } from "./syncup.js";   // E-93
 import { call, list as oneoneList } from "./oneone.js";   // E-96
 import { list as parallaxList } from "./parallax.js";   // E-100
 import { list as adhocList } from "./adhoc.js";   // E-101
+import { lockedCard } from "./locked.js";   // E-164
 
 let items = null, latent = null, refinement = [], gameplan = false;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
@@ -64,6 +65,21 @@ function row(r) {
     el("td", {}, when(r.when)));
 }
 
+// E-164: beneath what is open: what a guest isn't given, as noise; and for a member, whether guests read it
+const PART = { all: "Guests can read this. ", part: "Guests can read part of this. ", none: "Members only. " };
+function foot(v = {}, kind = "") {
+  const err = el("p", { class: "error small", role: "alert" }), g = v.guests;
+  const say = async (read) => {
+    err.textContent = "";
+    try { foot({ guests: (await api("POST", "/api/ceremonies/guests", { id: g.id, read })).guests }); }
+    catch (e) { err.textContent = e.message; }
+  };
+  $("ceremony-foot").replaceChildren(...[v.locked && lockedCard(kind, `ceremony ${kind}`),
+    g && el("p", { class: "dim small" }, PART[g.read], g.may && el("button", { class: "link", onclick: () => say(g.read === "none") }, g.read === "none" ? "Let guests read it" : "Members only")),
+    g && err].filter(Boolean));
+}
+const none = (v, words) => (v.locked ? "" : el("p", { class: "dim" }, words));
+
 // E-93: SyncUps, a Field at a time, each with its WEEK and DAY; a row opens the player here
 let field = null, stopping = null;
 async function syncups(v) {
@@ -79,7 +95,7 @@ async function syncups(v) {
         el("td", {}, r.fresh ? el("span", { class: "new-bubble" }, "NEW") : ""),
         el("td", {}, el("a", { href: r.href, onclick: (ev) => { ev.preventDefault(); openSyncup(r); } }, r.long), el("small", { class: "dim" }, r.heading)),
         el("td", {}, `WEEK ${r.week}`), el("td", {}, dayTile(r.day, cs), el("small", { class: "dim" }, r.dates)), el("td", {}, el("small", { class: "dim" }, r.covers))))))
-    : el("p", { class: "dim" }, `No ${v.many} yet: the first is made at the next working day's first wake.`));
+    : none(v, `No ${v.many} yet: the first is made at the next working day's first wake.`));
 }
 async function openSyncup(r) {
   const [cycle, f, wd] = r.href.slice("#syncup=".length).split("/").map(decodeURIComponent);
@@ -90,6 +106,7 @@ async function openSyncup(r) {
   $("ceremony").dataset.kind = "";   // a redraw does not take the player away
   stopping?.();
   stopping = player($("ceremony-body"), s, { cycle, field: f, wd }, () => show("syncups"));
+  foot(s, "A REPORT");
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 $("ceremony").addEventListener("close", () => { stopping?.(); stopping = null; });
@@ -104,6 +121,7 @@ async function openAdhoc(r) {
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = player($("ceremony-body"), s, { cycle, field: "AD-HOC", adhoc: id }, () => show("adhoc"));
+  foot(s, "A REPORT");
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 
@@ -117,6 +135,7 @@ async function openOneone(r) {
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("oneones"));
+  foot();
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 
@@ -130,12 +149,14 @@ async function openParallax(r) {
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("parallax"), "parallax");
+  foot(one);
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 
 export async function show(kind) {
   shut();
   const v = await api("GET", `/api/ceremonies/${kind}`);
+  foot(v, v.one?.toUpperCase());
   if (kind === "oneones") {
     $("ceremony-title").textContent = `${v.symbol} ${v.name}`; $("ceremony-line").textContent = v.line;
     $("ceremony").dataset.kind = kind;
@@ -170,7 +191,7 @@ export async function show(kind) {
     ? el("table", { class: "ceremony-list" },
         el("thead", {}, el("tr", {}, el("th", { "aria-label": "New" }, ""), el("th", {}, "CYCLE"), el("th", {}, "HEADING"), el("th", {}, "WHEN"))),
         el("tbody", {}, v.rows.map(row)))
-    : el("p", { class: "dim" }, `No ${v.many} yet.`));
+    : none(v, `No ${v.many} yet.`));
   $("ceremony").dataset.kind = kind;   // so a mark made meanwhile redraws it
   if (!$("ceremony").open) $("ceremony").showModal();
 }

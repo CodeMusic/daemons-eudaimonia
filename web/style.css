@@ -832,7 +832,7 @@ a.parked { text-decoration: none; }
 /* THE ORG (E-120): one layer at a time */
 .row button.link { padding: 0; font-size: 14px; }
 /* E-127: what a guest can't use is not drawn; the server refuses it whatever is drawn */
-.guest :is(.ask-hand, .call-meeting, .hand-up, .so-compose, .so-new, .so-acts, .so-cms button.link) { display: none; }
+.guest :is(.plan-do, .ask-hand, .call-meeting, .hand-up, .so-compose, .so-new, .so-acts, .so-cms button.link) { display: none; }
 .guest-password { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 label.play-way input[type="checkbox"] { width: auto; }
 

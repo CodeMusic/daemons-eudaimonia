@@ -44,14 +44,14 @@ export async function list(box, v, open) {
       el("td", {}, el("b", {}, up(s.a)), " ⇄ ", el("b", {}, up(s.b))),
       el("td", {}, s.period), el("td", {}, s.date),
       el("td", {}, swapping
-        ? (swapping.join() === pairOf(s).join() ? el("small", { class: "dim" }, "this one") : el("button", { class: "chip", onclick: () => change({ do: "swap", pair: swapping, with: pairOf(s) }, note) }, "SWAP WITH THIS"))
-        : [el("button", { class: "chip", title: "Trade days with another pair", onclick: () => { swapping = pairOf(s); redraw(); } }, "SWAP"), " ",
-           el("button", { class: "chip", title: "It does not meet this year", onclick: () => change({ do: "drop", pair: pairOf(s) }, note) }, "DROP")])));
+        ? (swapping.join() === pairOf(s).join() ? el("small", { class: "dim" }, "this one") : el("button", { class: "chip plan-do", onclick: () => change({ do: "swap", pair: swapping, with: pairOf(s) }, note) }, "SWAP WITH THIS"))
+        : [el("button", { class: "chip plan-do", title: "Trade days with another pair", onclick: () => { swapping = pairOf(s); redraw(); } }, "SWAP"), " ",
+           el("button", { class: "chip plan-do", title: "It does not meet this year", onclick: () => change({ do: "drop", pair: pairOf(s) }, note) }, "DROP")])));
     return el("div", {}, head, note, rows.length ? el("table", { class: "ceremony-list" },
       el("thead", {}, el("tr", {}, el("th", {}, "WHO"), el("th", {}, "WHEN"), el("th", {}, "DAY"), el("th", { "aria-label": "Change" }, ""))), el("tbody", {}, rows))
       : el("p", { class: "dim small" }, "Every pair this year has met."),
       plan.dropped.length ? el("p", { class: "small" }, el("b", {}, "DROPPED "), ...plan.dropped.flatMap((d) =>
-        [`${up(d[0])} ⇄ ${up(d[1])} `, el("button", { class: "link", onclick: () => change({ do: "restore", pair: d }, note) }, "restore"), "  "])) : "");
+        [`${up(d[0])} ⇄ ${up(d[1])} `, el("button", { class: "link plan-do", onclick: () => change({ do: "restore", pair: d }, note) }, "restore"), "  "])) : "");
   };
   box.replaceChildren(req, ...groups.map((g) => {
     const rows = g === PLAN ? plan?.coming ?? [] : by(g), shown = g === openGroup;
