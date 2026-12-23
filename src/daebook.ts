@@ -16,7 +16,9 @@ import type { Places } from "./places.ts";   // THE MAP
 import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { Refused } from "./accounts.ts";
-import { FACES, type Actor, type Face, type PostView, type Side, type Social } from "./social.ts";
+import type { ExperimentSource } from "./experiment.ts";
+import { tells, type Check } from "./guest_safe.ts";
+import { FACES, isDaemon, type Actor, type Face, type PostView, type Side, type Social } from "./social.ts";
 import { saidIn, type Said } from "./social_voice.ts";   // HEAR IT
 import type { WorkLife } from "./worklife.ts";
 
@@ -53,6 +55,9 @@ export const WORK_MARKS = ["well-played", "learned", "congrats"] as const;
 export type WorkMark = (typeof WORK_MARKS)[number];
 export type { Face };
 
+/** whoever a person is, to a visitor (E-163). "person:" is what the app takes off a name before it shows it */
+export const SOMEONE = "person:A member";
+
 /** a daemon's friends who are people, at most (spec section 3, DRAFT) */
 export const HUMAN_FRIENDS = 15;
 /** WORDS FILTERED (plan 5.3, DRAFT): what a member writes in the app never carries an email address, a phone number or a
@@ -84,9 +89,12 @@ export class Daebook {
   private readonly social: Social;
   private readonly now: () => number;
   private readonly work: WorkLife | null;
+  /** E-163: what SOCIAL's guests may read, and so what a visitor may; the site gives it every name it knows (server.ts) */
+  check: () => Check;
   /** `work`: ON THE CLOCK's record (worklife.ts); without it, the work side is SOCIAL's work posts alone */
   constructor(o: { db: DatabaseSync; social: Social; work?: WorkLife | null; now?: () => number }) {
     this.db = o.db; this.social = o.social; this.work = o.work ?? null; this.now = o.now ?? Date.now;
+    this.check = () => tells({ names: this.social.personNames() });
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS visitors (handle TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, avatar INTEGER, made INTEGER NOT NULL, renamed INTEGER NOT NULL DEFAULT 0, paused INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS reactions (handle TEXT NOT NULL, item TEXT NOT NULL, face TEXT NOT NULL, owner TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (handle, item));
@@ -358,7 +366,7 @@ export class Daebook {
   private ownerOf(v: Viewer, side: Side, id: string): string | null {
     if (!id) return null;
     if (id.startsWith("m:")) {   // a milestone, ON THE CLOCK: the daemon's whose it is, or the house's
-      const m = side === "work" ? this.work?.milestones().find((x) => x.id === id) : undefined;
+      const m = side === "work" ? this.milestones(v).find((x) => x.id === id) : undefined;
       return m ? (m.lane ? `lane:${m.lane}` : "house") : null;
     }
     const feed = this.view(this.socialSelf(v), { side, most: 100 });
@@ -383,7 +391,7 @@ export class Daebook {
     const key = JSON.stringify([self, o.side, o.most, o.before ?? "", o.by ?? ""]), now = this.now(), hit = this.cache.get(key);
     if (hit && now - hit.at < DAEBOOK_LIMITS.cacheMs) return hit.v;
     if (this.cache.size > 500) this.cache.clear();
-    const v = this.social.view(self, o);
+    const v = this.social.view(self, self === "visitor:" ? { ...o, only: this.social.readable(this.check()) } : o);   // E-163: SOCIAL's own rule for a guest
     this.cache.set(key, { at: now, v });
     return v;
   }
@@ -392,8 +400,10 @@ export class Daebook {
 
   /** a feed as the app shows it: SOCIAL's posts on one side, through the filter, with the crowd's reactions counted in */
   feed(v: Viewer, side: Side, o: { before?: string; by?: string } = {}) {
-    const raw = this.view(this.socialSelf(v), { side, before: o.before, by: o.by, most: 30 });
     const blocked = this.blocked(v), visitor = v.kind === "visitor";
+    // whose a person's opened words are is not told, so nobody's can be asked for
+    const raw = this.view(this.socialSelf(v), { side, before: o.before, by: visitor && o.by && !isDaemon(o.by) ? "nobody:" : o.by, most: 30 });
+    const whose = (a: Actor) => (visitor && !isDaemon(a) ? SOMEONE : a);
     const crowd = (id: string) => {
       const rows = this.db.prepare("SELECT face, COUNT(*) AS n FROM reactions WHERE item = ? GROUP BY face").all(id) as { face: string; n: number }[];
       const mine = visitor ? (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(v.handle, id) as { face: string } | undefined)?.face ?? null : null;
@@ -406,14 +416,15 @@ export class Daebook {
     };
     const words = (w: string) => (visitor ? unpriced(w) : w);
     const posts = raw.posts.filter((p) => visible(side, v, { kind: "POST", side: p.side, mark: p.mark }) && !blocked.has(p.by)).map((p) => ({
-      id: p.id, by: p.by, at: p.at, side: p.side, words: words(p.words), mark: p.mark, about: p.about, link: p.link, place: p.place, tags: p.tags,
+      id: p.id, by: whose(p.by), at: p.at, side: p.side, words: words(p.words), mark: p.mark, about: p.about, link: p.link, place: p.place, tags: p.tags,
       picture: p.picture, reactions: merge(p.reactions, p.id), shares: p.shares,
-      shared: p.shared && visible(side, v, { kind: "POST", side: p.shared.side, mark: p.shared.mark }) ? { id: p.shared.id, by: p.shared.by, words: words(p.shared.words) } : null,
-      comments: p.comments.filter((c) => !blocked.has(c.by)).map((c) => ({ id: c.id, by: c.by, at: c.at, words: words(c.words), reply: c.reply, tags: c.tags, reactions: merge(c.reactions, c.id) })),
+      shared: p.shared && visible(side, v, { kind: "POST", side: p.shared.side, mark: p.shared.mark }) ? { id: p.shared.id, by: whose(p.shared.by), words: words(p.shared.words) } : null,
+      comments: p.comments.filter((c) => !blocked.has(c.by)).map((c) => ({ id: c.id, by: whose(c.by), at: c.at, words: words(c.words), reply: c.reply, tags: c.tags, reactions: merge(c.reactions, c.id) })),
     }));
     // who everyone is, as SOCIAL already shows it: never anyone's alerts, friends' requests waiting, or inbox
-    const profiles = raw.profiles.map((p) => ({ who: p.who, handle: p.handle, nickname: p.nickname, about: p.about, likes: p.likes, status: p.status, cover: p.cover }));
-    const friends = raw.friends.filter((f) => f.state === "accepted").map((f) => ({ from: f.from, to: f.to }));
+    const check = this.check();
+    const profiles = raw.profiles.filter((p) => !visitor || isDaemon(p.who)).map((p) => (visitor ? this.social.openProfile(p, check) : p)).map((p) => ({ who: p.who, handle: p.handle, nickname: p.nickname, about: p.about, likes: p.likes, status: p.status, cover: p.cover }));
+    const friends = raw.friends.filter((f) => f.state === "accepted" && (!visitor || (isDaemon(f.from) && isDaemon(f.to)))).map((f) => ({ from: f.from, to: f.to }));
     // the daemons befriending each other, as moments in the feed (the user, 2026-12-14: "sending requests to each other"):
     // daemon to daemon only, OFF THE CLOCK, on the first page (they are few: one a pair). A decline is never shown.
     const moments = side === "life" && !o.before && !o.by ? raw.friends
@@ -441,6 +452,22 @@ export class Daebook {
     }
     return { ...places.view(), pins: [...pins.values()] };
   }
+  /** the record's milestones as this viewer may read them: to a visitor, none that names a member */
+  private milestones(v: Viewer) {
+    const all = this.work?.milestones() ?? [];
+    if (v.kind !== "visitor") return all;
+    const check = this.check();
+    return all.filter((m) => check(m.words) === null);
+  }
+  /** THE EXPERIMENT for a visitor: counted from what a visitor may read, so its totals tell nothing of what is locked */
+  openExperiment(s: ExperimentSource): ExperimentSource {
+    const check = this.check(), open = this.social.readable(check);
+    const lines = s.lineage && (() => { const l = s.lineage!(); return { ...l, lines: l.lines.filter((x) => check(x.line) === null) }; });
+    return { ...s, ...(lines ? { lineage: lines } : {}), trips: () => s.trips().filter((t) => !t.where || check(t.where) === null), happened: () => {
+      const h = s.happened();
+      return { ...h, posts: h.posts.filter((p) => open.has(p.id)), comments: h.comments.filter((c) => open.has(c.id)), reactions: h.reactions.filter((r) => open.has(r.on)) };
+    } };
+  }
   /** ON THE CLOCK, as the app shows it (plan 2.4): the record's milestones and the daemons' work posts, newest first */
   workFeed(v: Viewer, o: { before?: string } = {}) {
     const posts = this.feed(v, "work", {}).posts.map((p) => ({ ...p, kind: "WORK POST" as const, lane: p.by.startsWith("lane:") ? p.by.slice(5) : null, evidence: null as string | null }));
@@ -449,7 +476,7 @@ export class Daebook {
       const mine = (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(this.keyOf(v), id) as { face: string } | undefined)?.face ?? null;
       return { counts: Object.fromEntries(rows.map((r) => [r.face, r.n])) as Record<string, number>, mine };
     };
-    const milestones = (this.work?.milestones() ?? []).filter((m) => visible("work", v, { kind: "MILESTONE", side: "work" })).map((m) => ({
+    const milestones = this.milestones(v).filter((m) => visible("work", v, { kind: "MILESTONE", side: "work" })).map((m) => ({
       id: m.id, kind: m.kind, lane: m.lane, by: m.lane ? `lane:${m.lane}` : "house", at: m.at, words: m.words, evidence: m.evidence, reactions: crowd(m.id),
     }));
     let all = [...milestones, ...posts].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
@@ -458,10 +485,11 @@ export class Daebook {
   }
   /** one daemon's two faces (spec section 2): the life face from SOCIAL, the work face from the record */
   profile(v: Viewer, lane: string) {
-    const who = `lane:${lane}`, life = this.social.profile(who);
-    const friends = this.social.friendsOf(who).length;
-    const work = this.work ? this.work.profile(lane, v.kind !== "visitor") : null;
-    const endorsed = this.social.endorsements(who).map((e) => ({ by: e.by, for: e.for, words: e.words, evidence: e.evidence, at: e.at }));
+    const visitor = v.kind === "visitor", check = this.check(), ok = (w: string) => !visitor || check(w) === null;
+    const who = `lane:${lane}`, its = this.social.profile(who), life = visitor ? this.social.openProfile(its, check) : its;
+    const friends = this.social.friendsOf(who).filter((f) => !visitor || isDaemon(f)).length;
+    const did = this.work ? this.work.profile(lane, !visitor) : null, work = did && { ...did, milestones: did.milestones.filter((m) => ok(m.words)) };
+    const endorsed = this.social.endorsements(who).filter((e) => ok(`${e.for}\n${e.words}`)).map((e) => ({ by: e.by, for: e.for, words: e.words, evidence: e.evidence, at: e.at }));
     return { lane, life: { ...life, friends, followers: this.followers(who) }, work: work ? { ...work, endorsed } : null };
   }
   /** FAMILIES (decided, the user, 2026-12-16: members only): who is together and every child, never who asked whom */

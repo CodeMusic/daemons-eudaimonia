@@ -143,7 +143,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   work posts, endorsements on evidence, colleagues given by Field and reporting line, a pay band). Anyone who opens the
   app is a VISITOR at once (react, follow, save; no words), kept in `daebook.sqlite` with its own reactions, reports and
   blocks, never in SOCIAL's record; every answer passes one filter, `visible()` (`src/daebook.ts`): nothing private to
-  anyone, gossip (HEARD) and money as a figure for members only. ON THE CLOCK's record is `src/worklife.ts`; the clock
+  anyone, gossip (HEARD) and money as a figure for members only. A visitor reads what SOCIAL's guests may (`readable()`,
+  E-163): a person's words only once that person opens them, and then as "A member"'s. ON THE CLOCK's record is `src/worklife.ts`; the clock
   may, between tasks, post ON THE CLOCK or endorse a colleague, in the daemon's work voice, and feels the crowd's
   reactions lightly (log-scaled, at most six "liked" a day). An admin rules on what was reported
   (`GET /api/daebook/reports`). A visitor may ASK TO JOIN (`{do: "join", name, password, why}`: REGISTER, approved in

@@ -638,7 +638,10 @@ export class Accounts {
     return k.length === want.length && timingSafeEqual(k, want);
   }
 
+  /** E-163: told whenever anything here changes, so a name is known before it can go */
+  changed: (() => void) | null = null;
   private save() {
+    this.changed?.();
     if (!this.file) return;
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = this.file + ".writing";
