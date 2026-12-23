@@ -177,6 +177,10 @@ test("a page is read as it is sent, not only as it shows", () => {
   for (const h of ["<!-- ask wren > -->", "<script>const who = 'wren'</script>", "<p data-who=wren>x</p>", '<a href="/wall/Marigold">x</a>', "<img alt=wren>", "<p>W<b>ren</b></p>", "<p>W<!-- x -->ren</p>",
     "<p>Mari&shy;gold</p>", "<p>Mari<wbr>gold</p>", "<p>Jos&eacute;</p>", "<p>&#77arigold</p>", "<script>x = '\\u0077ren'</script>", "<style>.wren{}</style>"]) assert.ok(says(h), h);
   for (const h of ["<p>The pier is dry.</p>", '<img src="data:image/png;base64,iVB0+wren/9jose+wren==">', "<td>W</td><td>ren</td>"]) assert.equal(says(h), null, h);
+  const t = performance.now(); pageWords("<".repeat(100_000) + "<b ".repeat(30_000)); assert.ok(performance.now() - t < 2000, "unclosed tags are read quickly");
+  const house = tells({ names: ["codemusic"] }), at = (h: string) => house(pageWords(h));
+  for (const h of ['<a href="https://dashboard.daemons.codemusic.ca/#ticket=T-1">T-1</a>', "<a href='https://github.com/CodeMusic/daemons-site'>x</a>"]) assert.equal(at(h), null, h);
+  for (const h of ["<p>CodeMusic said so</p>", '<a href="https://daemons.codemusic.ca/wall/codemusic">x</a>', '<a href="https://codemusic.ca.example/">x</a>']) assert.ok(at(h), h);
 });
 
 test("members are told what a guest reads, and who may change it", async () => {

@@ -112,10 +112,12 @@ const NAMED: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<",
 const point = (n: number, m: string) => { try { return String.fromCodePoint(n); } catch { return m; } };
 const decoded = (t: string) => t.replace(/&#x([0-9a-f]{1,6});?|&#(\d{1,7});?|\\u([0-9a-f]{4})/gi, (m, h, d, u) => point(d ? Number(d) : parseInt(h ?? u, 16), m))
   .replace(/&([a-z])(?:acute|grave|circ|uml|tilde|cedil|ring|caron|slash);/gi, "$1").replace(/&([a-z]+);/g, (m, n) => NAMED[n] ?? m);
-const INLINE = /<\/?(?:a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|mark|q|s|small|span|strong|sub|sup|u|var|wbr)\b[^>]*>/gi;
+const INLINE = /<\/?(?:a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|mark|q|s|small|span|strong|sub|sup|u|var|wbr)\b[^<>]*>/gi;
 
+/** the house's own addresses, in a link: they name nobody */
+const HOUSE = /https?:\/\/(?:(?:[\w-]+\.)*codemusic\.ca|github\.com\/CodeMusic)(?=[/"'#?\s])/gi;
 /** a cycle page's words for the check: as it shows, and as it is sent (scripts, comments, links), but for pictures' own bytes */
 export const pageWords = (html: string): string => {
-  const sent = html.replace(/(data:[\w/+.-]+;base64,)[\w+/=]+/gi, "$1"), shown = sent.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
-  return [shown.replace(INLINE, "").replace(/<[^>]+>/g, " "), shown.replace(/<[^>]+>/g, " "), sent].map(decoded).join("\n");
+  const sent = html.replace(/(data:[\w/+.-]+;base64,)[\w+/=]+/gi, "$1").replace(HOUSE, " "), shown = sent.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  return [shown.replace(INLINE, "").replace(/<[^<>]+>/g, " "), shown.replace(/<[^<>]+>/g, " "), sent].map(decoded).join("\n");
 };
