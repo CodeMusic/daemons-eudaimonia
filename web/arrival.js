@@ -73,15 +73,16 @@ export function arrive(form) {
   const said = el("p", { class: "arrival-said", role: "status" });
   document.body.append(canvas, said);
   said.textContent = "A hint: a guest may look round. The name is guest, and so is the password.";
-  const g = canvas.getContext("2d"), began = performance.now();
-  let frame = 0;
+  const g = canvas.getContext("2d");
+  let frame = 0, began = 0;   // at the first frame drawn: a tab opened in the background draws none until it is looked at
   const stop = () => {
     cancelAnimationFrame(frame); canvas.remove();
     for (const e of ["pointerdown", "keydown"]) removeEventListener(e, stop, true);
   };
   for (const e of ["pointerdown", "keydown"]) addEventListener(e, stop, true);
   const step = (now) => {
-    let ms = Math.max(0, now - began);
+    began ||= now;
+    let ms = now - began;
     if (ms >= END || filled()) return stop();
     if (still) ms = ms < 4000 ? 7000 : 8500;   // both words, then the stars, and no flight
     const width = document.documentElement.clientWidth, height = innerHeight, d = Math.min(3, devicePixelRatio || 1);
