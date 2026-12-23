@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -11,7 +11,7 @@ import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { Daebook } from "../src/daebook.ts";
 import { Guest } from "../src/guest.ts";
-import { secretsIn, tells } from "../src/guest_safe.ts";
+import { Held, secretsIn, tells } from "../src/guest_safe.ts";
 import { px, type Db } from "../src/praxis.ts";
 import { makeServer } from "../src/server.ts";
 import { Social } from "../src/social.ts";
@@ -180,9 +180,106 @@ test("what its writer locked is kept from DAEBOOK's visitors at once, and from n
   await call(null, "POST", "/api/social", { do: "guests", id: ids.open, read: true }, { "X-Redmine-Key": "key-audio" });
 });
 
-test("the check: names whole and in any case, an email, a secret's pattern; ordinary words pass", () => {
-  const check = tells({ names: ["wren", "Oakhollow", "", "admin", "guest", "a-b (c) [d]/e.f|g"], secrets: secretsIn("# a note\n## One\n(?i)the\\s+blue\\s+door\n") });
-  for (const w of ["Wren came by", "with @wren.", "OAKHOLLOW!", "write to a.b@example.org", "behind The  Blue Door"]) assert.ok(check(w), w);
-  for (const w of ["wrens in the hedge", "an admin's yes", "a guest came", "the green door", ""]) assert.equal(check(w), null, w);
+test("the check: names in any case and dress, an email, a secret's pattern; ordinary words pass", () => {
+  const check = tells({ names: ["wren", "Oakhollow", "", "admin", "guest", "Will", "May", "x", "a-b (c) [d]/e.f|g", "pip2"], secrets: secretsIn("# a note\n## One\n(?i)the\\s+blue\\s+door\n") });
+  for (const w of ["Wren came by", "with @wren.", "OAKHOLLOW!", "write to a.b@example.org", "a.b%40example.org", "behind The  Blue Door", "_Wren_", "wren_the_builder", "wren2", "the Wrens", "wren's hat",
+                   "Wr\u00e9n", "\uff37\uff52\uff45\uff4e", "wr\u200ben", "wr\u00aden", "person%3Awren", "%77ren", "%2577ren", "then Will sang", "ask @will", "person:may", "pip2 hums", "A B c d e f G"]) assert.ok(check(w), w);
+  for (const w of ["an admin's yes", "a guest came", "the green door", "", "It will rain in the north field, and we may sing", "100% wool", "x marks it", "a pip in the apple", "wrench"]) assert.equal(check(w), null, w);
   assert.throws(() => secretsIn("(unclosed"), /line 1/);
+});
+
+test("a name once held stays locked, and only a mark of it is kept", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "eudaimonia-names-")), "names.json");
+  const held = new Held(file);
+  held.learn(["Marguerite", "Oak Hollow", "admin", "will"]);
+  const again = new Held(file), check = tells({ names: [], held: again });
+  for (const w of ["Marguerite hummed", "with oak-hollow", "MARGUERITE2", "Will sang"]) assert.equal(check(w), "It names a member.", w);
+  for (const w of ["an oak in the hollow", "the admin", "it will rain"]) assert.equal(check(w), null, w);
+  assert.ok(!/marguerite|hollow/i.test(readFileSync(file, "utf8")));
+  writeFileSync(file, "{ not json");
+  const broken = new Held(file);
+  assert.equal(broken.broken, true);
+  assert.ok(tells({ names: [], held: broken })("anything at all"), "marks that can't be read lock everything");
+  broken.learn(["pip"]);
+  assert.equal(readFileSync(file, "utf8"), "{ not json", "and are not written over");
+});
+
+test("a name that changes, goes or waits stays out of a guest's sight", async () => {
+  const lanes = ["app", "hub", "docs", "art", "body"], says = (w: string) => social.makePost(`lane:${lanes.shift()}`, { words: w });
+  accounts.setAlias(accounts.byName("robin")!, accounts.byName("robin")!.id, "siskin");
+  accounts.setNames(accounts.byName("robin")!, { first: "Clementine", last: "Oakhollow" });
+  await accounts.register("bramling", PW);
+  const old = [says("Lunch with goldfinch"), says("Marguerite hummed again"), says("Bramling is at the gate")];
+  for (const id of old) assert.equal(await seen(id), false);
+  await accounts.register("dunnock", PW);
+  accounts.approve(accounts.byName("admin")!, accounts.waiting().find((w) => w.name === "dunnock")!.id, "contributor");
+  accounts.setDisabled(accounts.byName("admin")!, accounts.byName("dunnock")!.id, true);
+  accounts.remove(accounts.byName("admin")!, accounts.byName("dunnock")!.id);
+  assert.equal(await seen(says("dunnock left us")), false);
+  accounts.refuse(accounts.byName("admin")!, accounts.waiting().find((w) => w.name === "bramling")!.id);
+  assert.equal(await seen(old[2]), true, "a name that only waited is held no longer");
+  assert.equal(await seen(says("a fine evening")), true);
+});
+
+test("a child called as a member is, is told to a guest by no handle either", () => {
+  const real = social.family.bind(social), at = "2026-12-22T00:00:00Z";
+  social.family = () => ({ relations: [{ id: "r", a: "kin:wren", b: PIP, stage: "together", bond: 1, at, since: at }], courts: [],
+    families: [{ id: "f", parents: [PIP, SPARKS], child: "kin:wren", name: "Wren", species: 1, nature: "", stage: "child", at, since: at },
+               { id: "g", parents: ["kin:wren", PIP], child: "kin:moss", name: "Moss", species: 1, nature: "", stage: "child", at, since: at }] }) as unknown as ReturnType<Social["family"]>;
+  try {
+    const f = social.guestFamily(tells({ names: ["wren"] }));
+    assert.ok(!/wren/i.test(JSON.stringify(f)));
+    assert.equal(f.families[0].name, "a child");
+    assert.deepEqual([f.relations[0].a, f.families[1].parents[0], f.families[1].child], [f.families[0].child, f.families[0].child, "kin:moss"]);
+  } finally { social.family = real; }
+});
+
+test("an admin's lock holds until an admin lifts it, and lifting it opens nothing its writer had locked", async () => {
+  const say = (read: boolean) => call(null, "POST", "/api/social", { do: "guests", id: ids.paid, read }, { "X-Redmine-Key": "key-game" });
+  const admin = (id: string, read: boolean) => call("admin", "POST", "/api/social", { do: "guests", id, read });
+  assert.equal((await admin(ids.paid, false)).status, 200);
+  assert.equal((await say(true)).status, 403);
+  assert.equal(await seen(ids.paid), false);
+  assert.ok((await call("admin", "GET", "/api/social")).body.social.guestsHeld.includes(ids.paid));
+  assert.equal((await admin(ids.paid, true)).status, 200);
+  assert.equal(await seen(ids.paid), true);
+  await say(false); await admin(ids.paid, false); await admin(ids.paid, true);
+  assert.equal(await seen(ids.paid), false, "its daemon had it confidential");
+  await admin(ids.paid, false); await say(false); await admin(ids.paid, true);
+  assert.equal(await seen(ids.paid), false, "or says so while it is held");
+  assert.equal((await say(true)).status, 200);
+  await call("wren", "POST", "/api/social", { do: "guests", id: ids.post, read: true });
+  await admin(ids.post, false); await admin(ids.post, true);
+  assert.equal(await seen(ids.post), false, "a person's stays theirs to open");
+});
+
+// DAEBOOK's visitors read by the same rule (the user, 22 December 2026)
+test("nothing a person wrote reaches a DAEBOOK visitor, nor what hangs from it, nor their names, on any of its routes", async () => {
+  const v = { "X-Daebook-Visitor": (await call(null, "POST", "/api/daebook/visitor", {})).body.token }, get = (p: string) => call(null, "GET", p, undefined, v);
+  daebook.fresh();
+  for (const path of ["/api/daebook/feed", `/api/daebook/feed?by=${WREN}`, `/api/daebook/feed?before=${ids.post}`, "/api/daebook/feed?side=work", "/api/daebook/profile/audio", "/api/daebook/profile/game", "/api/daebook/people", "/api/daebook/me"]) {
+    const { text, status } = await get(path);
+    assert.equal(status, 200, path);
+    for (const w of ["MARKER", "wren", "robin", "goldfinch", "siskin", "Marguerite", "Clementine", "Oakhollow", ...["members", "answer", "post", "share", "under", "gossip", "names"].map((k) => ids[k])])
+      assert.ok(!text.toLowerCase().includes(w.toLowerCase()), `${path} tells ${w}`);
+  }
+  const act = (b: unknown) => call(null, "POST", "/api/daebook", b, v);
+  for (const id of [ids.post, ids.share, ids.answer]) { assert.equal((await act({ do: "react", on: id, face: "glad" })).status, 404); assert.equal((await act({ do: "report", on: id, why: "x" })).status, 404); }
+  assert.equal((await get(`/api/daebook/picture/${PIC2}.png`)).status, 404);
+  assert.equal((await get(`/api/daebook/picture/${PIC}.png`)).headers.get("cache-control"), "no-store");
+  const wrens = (await call("wren", "GET", "/api/daebook/feed")).text;
+  assert.ok(wrens.includes("MARKER-POST") && wrens.includes("MARKER-GOSSIP"), "a member reads on as before");
+});
+
+test("a person's opened words are a member's to a DAEBOOK visitor, who may react to and report them", async () => {
+  const v = { "X-Daebook-Visitor": (await call(null, "POST", "/api/daebook/visitor", {})).body.token };
+  await call("wren", "POST", "/api/social", { do: "guests", id: ids.post, read: true });
+  const f = await call(null, "GET", "/api/daebook/feed", undefined, v), p = f.body.posts.find((x: any) => x.id === ids.post);
+  assert.deepEqual([p.by, p.words], ["person:A member", "MARKER-POST by a person"]);
+  assert.ok(!/wren/i.test(f.text));
+  assert.deepEqual((await call(null, "GET", `/api/daebook/feed?by=${WREN}`, undefined, v)).body.posts, []);
+  assert.equal((await call(null, "POST", "/api/daebook", { do: "react", on: ids.post, face: "glad" }, v)).status, 200);
+  assert.equal((await call(null, "POST", "/api/daebook", { do: "report", on: ids.post, why: "a test" }, v)).status, 200);
+  await call("wren", "POST", "/api/social", { do: "guests", id: ids.post, read: false });
+  assert.ok(!(await call(null, "GET", "/api/daebook/feed", undefined, v)).text.includes(ids.post), "locked again at once");
 });

@@ -132,12 +132,12 @@ function familyView() {
         : el("p", { class: "dim small" }, "No children yet."))];
 }
 
-/** E-163: whether a guest reads this, and its writer's switch (an admin may only lock another's) */
+/** E-163: whether a guest reads this, and its writer's switch (an admin may lock another's, and lift that lock) */
 function forGuests(x, err) {
   if (v.guest || !v.guestsRead) return [];
-  const read = v.guestsRead.includes(x.id), may = x.by === v.me || (isAdmin() && read);
-  return [read && el("span", { class: "dim small" }, "Guests can read this. "),
-    may && el("button", { class: "link small", onclick: () => act({ do: "guests", id: x.id, read: !read }, err) }, read ? "Members only" : "Let guests read it")];
+  const read = v.guestsRead.includes(x.id), held = (v.guestsHeld ?? []).includes(x.id), may = isAdmin() ? x.by === v.me || read || held : x.by === v.me && !held;
+  return [(read || held) && el("span", { class: "dim small" }, read ? "Guests can read this. " : "An admin keeps this members only. "),
+    may && el("button", { class: "link small", onclick: () => act({ do: "guests", id: x.id, read: !read }, err) }, read ? "Members only" : held ? "Lift the lock" : "Let guests read it")];
 }
 async function act(body, errorAt) {
   try { await api("POST", "/api/social", body); await load(); }

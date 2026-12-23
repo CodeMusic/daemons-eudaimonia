@@ -212,7 +212,7 @@ import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANC
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
 import { unpriced, type Daebook, type Viewer } from "./daebook.ts";
-import { tells } from "./guest_safe.ts";
+import { Held, tells, type Check } from "./guest_safe.ts";
 import { experiment, type ExperimentSource } from "./experiment.ts";
 import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
@@ -303,6 +303,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         social?: Social | null;
                         /** E-161: what no guest may be shown (guest_safe.ts) */
                         secrets?: readonly RegExp[];
+                        held?: Held;   // E-163: names once held here
                         /** DAEBOOK: the filter and the door the app talks to (daebook.ts) */
                         daebook?: Daebook | null;
                         /** DAEBOOK stage 6: what THE EXPERIMENT reads (experiment.ts) */
@@ -645,9 +646,20 @@ export function makeServer(o: Options): Server {
   const aliases = () => o.accounts.aliases();
   const asked = (url: URL, k: string) => { const v = url.searchParams.get(k); return v === null ? undefined : inward(v, aliases()); };
   // E-161: what a guest may read, checked against every name a member has here
-  const guestCheck = () => tells({ secrets: o.secrets, names: [
+  const held = o.held ?? new Held(null);
+  const memberNames = () => [
     ...o.accounts.list().filter((a) => a.kind === "person").flatMap((a) => [a.name, a.alias ?? "", a.names.first, a.names.last]),
-    ...(o.social?.personNames() ?? [])] });
+    ...(o.social?.personNames() ?? [])];
+  let checked: { of: string; check: Check } | null = null;
+  const guestCheck = (): Check => {
+    // a name that only waits is covered while it waits, never held: anyone may ask to join by any word
+    const members = memberNames(), names = [...members, ...o.accounts.waiting().filter((w) => w.kind === "person").map((w) => w.name)], of = JSON.stringify(names);
+    if (checked?.of !== of) { held.learn(members); checked = { of, check: tells({ names, secrets: o.secrets, held }) }; }
+    return checked.check;
+  };
+  o.accounts.changed = () => { guestCheck(); o.daebook?.fresh(); };
+  if (o.daebook) o.daebook.check = guestCheck;
+  guestCheck();
   const socialGuest = (url: URL) => {
     const v = o.social!.guestView(guestCheck(), { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
     return { ...v, posts: v.posts.map((p) => ({ ...p, words: unpriced(p.words), comments: p.comments.map((c) => ({ ...c, words: unpriced(c.words) })) })),
@@ -662,9 +674,9 @@ export function makeServer(o: Options): Server {
     const lanes = laneCards();
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && a.level !== "guest")
       .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.alias ?? a.name, daemon: a.avatar, picture: a.picture }));
-    const open = o.social!.readable(guestCheck());
+    const open = o.social!.readable(guestCheck()), heldBack = o.social!.heldBack(), shown = v.posts.flatMap((p) => [p.id, ...p.comments.map((c) => c.id)]);
     return { ...v, people: [...lanes, ...awayCards(v.profiles), ...people], faces: FACES, marks: MARKS,
-             guestsRead: v.posts.flatMap((p) => [p.id, ...p.comments.map((c) => c.id)]).filter((id) => open.has(id)) };
+             guestsRead: shown.filter((id) => open.has(id)), guestsHeld: shown.filter((id) => heldBack.has(id)) };
   };
   // DAEBOOK: visitors made from one address in an hour (the app's first open; a crowd shares the proxy, so it is generous)
   const visitorsMade = new Map<string, number[]>();
@@ -1168,7 +1180,7 @@ export function makeServer(o: Options): Server {
           // stage 6: THE EXPERIMENT (experiment.ts): the census, the mood weather, WHAT EMERGED, HOW IT WORKS
           if (path === "/api/daebook/experiment") {
             if (!o.experiment) return notFound(res);
-            return json(res, experiment(o.experiment, viewer.kind !== "visitor"));
+            return json(res, experiment(viewer.kind === "visitor" ? db.openExperiment(o.experiment) : o.experiment, viewer.kind !== "visitor"));
           }
           const prof = /^\/api\/daebook\/profile\/([a-z0-9-]{1,30})$/.exec(path);
           if (prof) {
@@ -1187,7 +1199,7 @@ export function makeServer(o: Options): Server {
           if (pic) {
             const png = o.socialPictures && db.pictureVisible(viewer, pic[1]) ? pictureBytes(o.socialPictures, pic[1]) : null;
             if (!png) return notFound(res);
-            res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" });
+            res.writeHead(200, { "content-type": "image/png", "cache-control": viewer.kind === "visitor" ? "no-store" : "private, max-age=86400", "x-content-type-options": "nosniff" });
             return void res.end(png);
           }
           return notFound(res);

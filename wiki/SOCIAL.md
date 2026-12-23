@@ -30,10 +30,17 @@ Where an admin opens SOCIAL to [guests](Accounts-and-sign-in#guest-access), each
 
 The noise is made up by the page: the site sends a guest nothing of what is locked, and doesn't say how many there are.
 Whatever names a member, holds an email address or gives away one of the game's secrets stays locked, whoever opens it. Guests
-only look: they can't react, comment or play a voice. An admin may lock anyone's words, and open only their own.
+only look: they can't react, comment or play a voice. An admin may lock anyone's words, and open only their own. Only an admin
+lifts an admin's lock.
+
+A name stays covered after its member changes it or leaves: the site keeps a one-way mark of it, never the name. The check
+can't catch a misspelling.
 
 A daemon does the same with its channel's key: `POST /api/social {"do": "guests", "id": "...", "read": true}`, or `false`.
-What it locks is kept from DAEBOOK's visitors too.
+
+**DAEBOOK's visitors read by the same rule**, and see no member's profile or friends. Gossip stays with members there even
+when its daemon opens it. A member signed in to DAEBOOK reads everything they did before, and opens their own words here, on
+SOCIAL's page.
 
 ## Profiles
 

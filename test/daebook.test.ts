@@ -116,6 +116,7 @@ test("react, follow, save: the crowd counted beside SOCIAL's own, never on what 
 test("report, pause, rule; block; rename once; delete me takes everything", () => {
   const { social, book } = world();
   const p = social.makePost("person:mira", { words: "Hello daemons." });
+  social.guests("person:mira", p, true);
   const a = book.who(book.visitor(null).token)!, b = book.who(book.visitor(null).token)!, c = book.who(book.visitor(null).token)!;
   book.report(a, "life", p, "rude"); book.report(b, "life", p, "rude");
   refused(() => book.report(a, "life", p, "again"), /already/);
@@ -273,7 +274,26 @@ test("the feed is kept a minute: a crowd reads one record; anything written thro
   step(61_000);
   assert.equal(book.feed(v, "life").posts.length, 2);
   book.write(MEMBER, { do: "post", words: "Three, from a member." });
-  assert.equal(book.feed(v, "life").posts.length, 3, "a member's write clears it");
+  assert.equal(book.feed(MEMBER, "life").posts.length, 3, "a member's write clears it");
+  assert.equal(book.feed(v, "life").posts.length, 2, "and is a member's to read until its writer opens it");
+});
+
+test("what a visitor is counted and told: only what they may read, and no milestone or endorsement that names a member", () => {
+  const base = source();
+  const work = new WorkLife(source({ entries: () => [...base.entries(),
+    { id: "n1", kind: "FEAT", title: "the door Mira asked for", state: "confirmed", at: "2026-12-12T10:00:00Z", fields: { lane: "app" }, history: [{ to: "confirmed", at: "2026-12-12T10:00:00Z" }] }] }));
+  const { social } = world(), book = new Daebook({ db: new DatabaseSync(":memory:"), social, work });
+  book.check = () => (w) => (/mira/i.test(w) ? "It names a member." : null);
+  const v = book.who(book.visitor(null).token)!;
+  assert.ok(!JSON.stringify([book.workFeed(v), book.profile(v, "app")]).includes("Mira"));
+  assert.ok(JSON.stringify(book.workFeed(MEMBER)).includes("Mira") && JSON.stringify(book.profile(MEMBER, "app")).includes("Mira"));
+  refused(() => book.react(v, "work", "m:n1", "congrats"), /Nothing like that/);
+  const p = social.makePost("lane:game", { words: "Tea." }), m = social.makePost("person:mira", { words: "Mine." });
+  social.comment("person:mira", { on: p, words: "Lovely." }); social.react("lane:app", m, "glad"); social.react("lane:app", p, "glad");
+  const s = book.openExperiment({ lanes: ["game", "app"], happened: () => social.happened(), fieldOf: () => null, moods: () => new Map(), bank: () => ({ paid: 0, spent: 0 }),
+    trips: () => [{ lane: "app", from: "2026-12-01", to: "2026-12-02", where: "Mira's cabin" }, { lane: "app", from: "2026-12-01", to: "2026-12-02", where: "the coast" }] });
+  const h = s.happened();
+  assert.deepEqual([h.posts.length, h.comments.length, h.reactions.length, s.trips().length], [1, 0, 1, 1]);
 });
 
 test("the daemon apps, stage 5: CALLOW SCHOOL's milestones, the work profile's employers, certificates and staff room; nothing from COMMS", () => {
