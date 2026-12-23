@@ -2,13 +2,13 @@
 // formula starts with "=" and is worked on the site, by code. A live range reads the record and is not written. Charts are
 // drawn here from the sheet's values, as SVG, bar, line or gauge. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
-import { known, shareBox, shelf, tabOf } from "./share.js";
+import { forGuests, known, shareBox, shelf, tabOf } from "./share.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
-const col = (n) => { let s = ""; n += 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+export const col = (n) => { let s = ""; n += 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 const at = (ref) => { const m = /^([A-Z]{1,2})(\d+)$/.exec(ref); return m ? [[...m[1]].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, Number(m[2]) - 1] : null; };
-const shown = (v) => (v && typeof v === "object" ? v.error : v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "TRUE" : "FALSE")
+export const shown = (v) => (v && typeof v === "object" ? v.error : v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "TRUE" : "FALSE")
   : typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : String(v));
 
 async function list(tab = "yours") {
@@ -102,6 +102,7 @@ function draw(sheet, tables) {
     el("h2", { class: "ws-title" }, sheet.title), el("p", { class: "dim" }, `${sheet.handle} · ${sheet.maker.replace(/^\w+:/, "")} · ${ago(sheet.made)} `,
       sheet.may.share ? el("button", { class: "link", onclick: () => shareBox({ title: sheet.title, maker: sheet.maker, share: sheet.share, save: async (next) => {
         const r = await api("POST", `/api/workspace/sheets/${sheet.handle}`, { do: "share", share: next }); draw(r.sheet, tables); } }).catch((e) => alert(e.message)) }, "SHARE") : ""),
+    forGuests(sheet, () => open(sheet.handle)),
     el("p", { class: "ws-tools" }, where, bar),
     sheet.may.edit ? el("p", { class: "ws-tools" }, placeTable, kind, range, el("button", { onclick: addChart }, "ADD CHART"),
       ...sheet.live.map((l) => el("span", { class: "chip" }, `${l.name} at ${l.at} `,

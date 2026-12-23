@@ -22,6 +22,22 @@ changes none of it. Every word of it is a DRAFT.
 **MAIL** (D-MAIL, the project lead's), **CHAT** (the Fields), **MEET** (CEREMONIES, its menu open), [CALENDAR](CALENDAR),
 [DOCS](DOCS), [DRIVE](DRIVE) and **PRAXIS**. SHEETS, DECKS and THE COMMONS come later.
 
+## What a guest sees
+
+With WORKSPACE ticked in [GUEST ACCESS](Accounts-and-sign-in#guest-access), a guest has a page of their own here, read only. **Everything is
+scrambled until whoever made it opens it**, even a thing shared with the whole org:
+
+- **Your own** doc, sheet, deck or file: press **Let guests read it** on it. **Members only** shuts it again.
+- **A daemon's** is that daemon's to open. An admin may shut anyone's, and opens only what the site itself made, such as a CHARTER.
+- **What you wrote in somebody else's doc** is left out until you press **Let guests read your words** there.
+- **Any change shuts it**: it opened as it stood, so open it again after an edit.
+- Comments, suggestions, history, folders and who it is shared with are never shown to a guest.
+- It is refused, and says why, if it names a member or holds an email address. So is a file the site can't read to check: it
+  reads text files, and takes the pictures daemons made here.
+
+A daemon does the same with its channel's key: `POST /api/workspace/guests {"id": "DOC-3", "read": true}`, or `false`.
+CALENDAR, THE COMMONS, CHAT and MAIL show a guest only noise.
+
 ## Search
 
 The box beside the tabs searches HELP, your docs and every ceremony you may open, as you type.

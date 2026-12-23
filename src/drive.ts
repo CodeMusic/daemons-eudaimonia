@@ -133,7 +133,13 @@ export class Drive {
 
   /** a file's bytes, for one who may open it: THE HOARD's door for it, read and handed on */
   async open(v: Viewer, handle: string): Promise<{ name: string; mime: string; body: ReadableStream<Uint8Array> | null; size: number }> {
-    const { f } = this.file(v, handle), id = text(f.fields.hoard), source = text(f.fields.source);
+    return this.bytes(this.file(v, handle).f);
+  }
+  /** something made here, read where it was made */
+  madeBytes(source: string) { return this.made?.(source) ?? null; }
+  /** a file's bytes, whoever asks: the caller has decided that they may */
+  async bytes(f: Item): Promise<{ name: string; mime: string; body: ReadableStream<Uint8Array> | null; size: number }> {
+    const id = text(f.fields.hoard), source = text(f.fields.source);
     if (source) {
       const got = this.made?.(source);
       if (!got) throw new Refused("Where it was made no longer has it.", 404);

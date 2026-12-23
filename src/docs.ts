@@ -14,26 +14,28 @@ import { mayEdit, mayOpen, mayShare, ONLY_ME, refuseShare, type Share, shareOf, 
 export const BLOCKS = ["heading", "paragraph", "list", "quote", "table", "picture", "ticket", "daemon"] as const;
 export type BlockType = (typeof BLOCKS)[number];
 
+/** E-165: whose yes lets a guest read it, and to which words (workspace_guests.ts) */
+const GUESTS = { type: "long" } as const;
 export const FORM: Form = {
-  name: "workspace", version: 5,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3); 4: SHEET and CELL (7.1); 5: DECK and SLIDE (7.4)
+  name: "workspace", version: 6,   // 2: FILE (DRIVE) and EVENT (CALENDAR), d-Suite stage 4; 3: a FILE's source (4.3); 4: SHEET and CELL (7.1); 5: DECK and SLIDE (7.4); 6: guests (E-165)
   kinds: {
     DOC: { title: "Doc", prefix: "DOC", states: [{ name: "open", phase: "open" }],
-           fields: { share: { type: "long" }, folder: { type: "text" } } },
+           fields: { share: { type: "long" }, folder: { type: "text" }, guests: GUESTS } },
     BLOCK: { title: "Block", prefix: "BLOCK", states: [{ name: "open", phase: "open" }],
              fields: { type: { type: "choice", choices: [...BLOCKS] }, text: { type: "long" } } },
     // d-Suite 4.2: a file in DRIVE -- its bytes on THE HOARD, MANIFOLD's (drive.ts); here who may open it, and where it is
     FILE: { title: "File", prefix: "FILE", states: [{ name: "open", phase: "open" }],
             fields: { hoard: { type: "text" }, folder: { type: "text" }, share: { type: "long" }, mime: { type: "text" }, size: { type: "number" },
                       // 4.3: what a daemon made, kept where it was made ("picture:<id>", "certificate:CS-0001"): no bytes on THE HOARD
-                      source: { type: "text" } } },
+                      source: { type: "text" }, guests: GUESTS } },
     // d-Suite 7.1: a sheet (sheets.ts) and its cells, one item a cell under it; its live ranges and charts as JSON
     SHEET: { title: "Sheet", prefix: "SHEET", states: [{ name: "open", phase: "open" }],
-             fields: { share: { type: "long" }, folder: { type: "text" }, live: { type: "long" }, charts: { type: "long" } } },
+             fields: { share: { type: "long" }, folder: { type: "text" }, live: { type: "long" }, charts: { type: "long" }, guests: GUESTS } },
     CELL: { title: "Cell", prefix: "CELL", states: [{ name: "open", phase: "open" }],
             fields: { ref: { type: "text" }, raw: { type: "long" } } },
     // d-Suite 7.4: a deck (decks.ts) and its slides, in order under it
     DECK: { title: "Deck", prefix: "DECK", states: [{ name: "open", phase: "open" }],
-            fields: { share: { type: "long" }, folder: { type: "text" } } },
+            fields: { share: { type: "long" }, folder: { type: "text" }, guests: GUESTS } },
     SLIDE: { title: "Slide", prefix: "SLIDE", states: [{ name: "open", phase: "open" }],
              fields: { type: { type: "text" }, heading: { type: "text" }, text: { type: "long" }, lane: { type: "text" },
                        file: { type: "text" }, sheet: { type: "text" }, chart: { type: "text" } } },
@@ -254,7 +256,7 @@ export class Docs {
   history(v: Viewer, handle: string): { at: string; by: string; what: string; block: string | null }[] {
     const { d } = this.doc(v, handle);
     const blocks = this.p.items(this.space().id, { kind: "BLOCK", parent: d.id });
-    const say = (op: string, field?: string) => op === "make" ? "made it" : op === "set" ? (field === "text" ? "wrote" : field === "share" ? "shared it" : `changed its ${field}`)
+    const say = (op: string, field?: string) => op === "make" ? "made it" : op === "set" ? (field === "text" ? "wrote" : field === "share" ? "shared it" : field === "guests" ? "changed whether guests read it" : `changed its ${field}`)
       : op === "note" ? "commented" : op === "propose" ? "suggested" : op === "accept" ? "accepted a suggestion" : op === "decline" ? "declined a suggestion"
       : op === "archive" ? "removed it" : op === "move" ? "moved it" : op;
     return [...this.p.log(d.id).map((e) => ({ e, block: null as string | null })), ...blocks.flatMap((b) => this.p.log(b.id).map((e) => ({ e, block: b.id })))]

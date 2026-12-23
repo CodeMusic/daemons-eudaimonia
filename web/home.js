@@ -11,7 +11,7 @@ const me = r?.account;
 const fields = !!(me && r.fields && me.level !== "host" && me.level !== "guest" && me.kind === "person");
 $("home-fields").hidden = !fields;
 $("home-dmail").hidden = !(fields && me.admin);
-$("home-workspace").hidden = me?.level === "guest";   // E-127
+$("home-workspace").hidden = me?.level === "guest" && !r.guest?.includes("workspace");   // E-127, E-165
 $("home-dials").hidden = me?.level === "guest" && !r.guest?.includes("dials");
 $("frame").hidden = !me || r.limited;
 const top = el("p", { class: "facts", id: "top-facts" });

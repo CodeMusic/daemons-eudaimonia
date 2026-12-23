@@ -80,11 +80,11 @@ test("on: guest / guest signs in, and reads the areas that are ticked", async ()
 
 test("with every area ticked, all else that needs a sign-in is shut to a guest", async () => {
   for (const p of ["/api/accounts", "/api/guest", "/api/addresses", "/api/addresses/resolve?address=x", "/api/waiting", "/api/types", "/api/tenancies", "/api/company", "/api/company/log",
-    "/api/company/available", "/api/oneone/R1C3H/ops-art", "/api/ceremonies/oneones", "/api/parallax/changes", "/api/workspace/home", "/api/workspace/search?q=a", "/api/workspace/docs",
-    "/api/workspace/sharing", "/api/workspace/sheets", "/api/workspace/decks", "/api/workspace/drive", "/api/workspace/calendar", "/api/commons", "/api/copilot/talks", "/api/notices", "/api/private-merges",
+    "/api/company/available", "/api/oneone/R1C3H/ops-art", "/api/ceremonies/oneones", "/api/parallax/changes", "/api/workspace/search?q=a",
+    "/api/workspace/sharing", "/api/workspace/calendar", "/api/workspace/docs/DOC-1", "/api/workspace/docs/DOC-1/history", "/api/commons", "/api/copilot/talks", "/api/notices", "/api/private-merges",
     "/api/metronome", "/api/commands", "/api/sight", "/api/hours", "/api/egg", "/api/frm", "/api/social/voice/00000000-0000-0000-0000-000000000000.mp3", "/fields/api/comms", "/fields/api/dmail"])
     assert.equal((await call("guest", "GET", p)).status, 401, p);
-  for (const p of ["/workspace/", "/fields/", "/downdrift/"]) assert.equal((await call("guest", "GET", p)).status, 302, p);
+  for (const p of ["/fields/", "/downdrift/"]) assert.equal((await call("guest", "GET", p)).status, 302, p);
 });
 
 test("a visitor is told the guest's door is open only while guest / guest opens it (E-160)", async () => {

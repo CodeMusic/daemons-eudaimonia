@@ -58,6 +58,7 @@
 //   GET  /api/commands  POST /api/commands {command, arg?}   (an admin, a person) E-87: THE DIALS' COMMANDS, run here
 //   GET  /api/metronome (admin, or a lane by its Redmine key)  POST (admin) {lanes?, after?, merge?, ticket?, on?}   E-57, T-896
 //   GET  /api/stop  POST /api/stop {which: all | lane, on}   E-58: STOP, seen signed in, turned by an admin
+//   POST /api/workspace/guests {id, read}   E-165: whether a guest reads a doc, sheet, deck or file: its maker's say, a person's for their own words in it
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: each page's own, and every page of the wiki and the house words searched, for anyone (help.ts)
 //   GET  /glossary              E-141: THE GLOSSARY, every house word A to Z, for anyone
@@ -240,7 +241,8 @@ import { askAbout, askHow, bestSuited, type Frm, type Kind as FrmKind, type Run 
 import type { Help } from "./help.ts";   // HELP
 import type { Farm } from "./farm.ts";   // E-144
 import type { Characters, Draws } from "./characters.ts";   // E-145
-import { home as workspaceHome, search, tabsFor, unread } from "./workspace.ts";
+import { home as workspaceHome, search, tabsFor, tabsForGuest, unread } from "./workspace.ts";
+import { guestAnswer, WorkspaceGuests } from "./workspace_guests.ts";   // E-165
 import { type Docs, docsAnswer } from "./docs.ts";   // DOCS (d-Suite stage 3)
 import { type Sheets, sheetsAnswer } from "./sheets.ts";   // SHEETS (d-Suite stage 7)
 import { type Commons, commonsAnswer } from "./commons.ts";   // THE COMMONS (d-Suite stage 6)
@@ -665,6 +667,14 @@ export function makeServer(o: Options): Server {
   guestCheck();
   // E-164: the ceremonies as a guest is given them (ceremony_guests.ts)
   const forGuests = o.ceremonyGuests ?? new CeremonyGuests(null);
+  // E-165: THE MANIFOLD WORKSPACE as a guest is given it (workspace_guests.ts)
+  const wsGuests = o.docs ? new WorkspaceGuests(o.docs, { sheets: o.sheets ?? null, drive: o.drive ?? null }) : null;
+  /** what a member is told beside a thing they opened */
+  const withGuests = <T extends object>(r: T, v: ShareViewer): T => {
+    const x = r as Record<string, any>;
+    for (const k of ["doc", "sheet", "deck"]) if (x[k]?.handle && wsGuests) x[k] = { ...x[k], guests: wsGuests.state(v, x[k].handle, guestCheck()) };
+    return r;
+  };
   const pageShut = (kind: FrmKind, cycle: string | null) => {
     const words = o.frm?.words(kind, cycle) ?? null;
     return words === null || guestCheck()(words) !== null || (kind !== "index" && forGuests.pageLocked(`${kind === "retro" ? "feedback" : "showcases"}:${cycle}`));
@@ -904,7 +914,7 @@ export function makeServer(o: Options): Server {
       if (path === "/workspace/") {
         const w = o.accounts.who(cookie(req, COOKIE), null);
         if (!w || w.limited || w.account.host) { res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
-        return file(res, join(o.web, "workspace.html"), "no-cache");
+        return file(res, join(o.web, w.account.guest ? "workspace_guest.html" : "workspace.html"), "no-cache");
       }
       // PRIVACY (the daemon apps 8.2; App Review 5.1.1(i)): for anyone, every app links here; the contact is the site's own
       if (path === "/privacy") {
@@ -1063,7 +1073,16 @@ export function makeServer(o: Options): Server {
       const b = withShare(method === "POST" ? await read(req) : {});
       const r = docsAnswer(o.docs, laneViewer(lane), method, path.slice("/api/workspace/docs".length), b, url.searchParams);
       if (method === "POST") log(`${lane} in DOCS: ${String(b.do ?? "new")}`);   // never the words
-      return r ? json(res, r) : notFound(res);
+      return r ? json(res, withGuests(r, laneViewer(lane))) : notFound(res);
+    }
+    // E-165: a lane's daemon says whether a guest reads what it made
+    if (path === "/api/workspace/guests" && method === "POST" && req.headers["x-redmine-key"] !== undefined) {
+      if (!wsGuests || !o.laneOf) throw new Refused("This site keeps no WORKSPACE.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no channel's.", 403);
+      const b = await read(req), guests = await wsGuests.say(laneViewer(lane), b.id, b.read, guestCheck());
+      log(`${lane} ${b.read ? "opened" : "locked"} ${String(b.id)} for guests`);
+      return json(res, { guests });
     }
     // THE COMMONS, for a lane's daemon (DAEMONS tools/commons.py): it proposes, and runs THE CALL and THE LOOK BACK
     if (path === "/api/commons" && req.headers["x-redmine-key"] !== undefined) {
@@ -2307,6 +2326,32 @@ export function makeServer(o: Options): Server {
       const given = rows(k);
       return json(res, { kind: k, ...ITEMS[k], rows: given, ...locked(k, given.length), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
     }
+    // E-165: a guest's reads of the workspace, before any route a member's ask reaches (guest.ts lets only these by)
+    if (guest && path.startsWith("/api/workspace/")) {
+      if (!wsGuests || method !== "GET") return notFound(res);
+      const ok = guestCheck(), rest = path.slice("/api/workspace".length), f = /^\/drive\/([0-9a-f-]{36})\/open$/.exec(rest);
+      if (rest === "/home") {
+        const docs = wsGuests.list("docs", ok);
+        return json(res, { tabs: tabsForGuest({ docs: true, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }, !!o.ceremonies && !!o.guest?.areas.includes("ceremonies")),
+                           docs: docs.rows.slice(0, 8), locked: docs.locked });
+      }
+      if (f) {
+        const got = await wsGuests.file(f[1], ok);
+        if (!got) return notFound(res);
+        res.writeHead(200, { ...HEADERS, "Content-Type": got.mime, "Content-Length": got.bytes.length, "Cache-Control": "no-store",
+                             "Content-Disposition": `attachment; filename="${got.name.replace(/[^\w .()-]/g, "_")}"` }).end(got.bytes);
+        return;
+      }
+      const r = guestAnswer(wsGuests, rest, ok);
+      return r ? json(res, r) : notFound(res);
+    }
+    if (path === "/api/workspace/guests" && method === "POST") {
+      if (!inside || me.host) throw new Refused("Sign in first.", 401);
+      if (!wsGuests) throw new Refused("This site keeps no WORKSPACE.", 503);
+      const guests = await wsGuests.say(viewerOf(me), body.id, body.read, guestCheck());
+      log(`${addr} ${me.name} ${body.read ? "opened" : "locked"} ${String(body.id)} for guests`);
+      return json(res, { guests });
+    }
     // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
     // already keeps -- nothing here is written. Signed in, and not a HOST.
     // E-132: who a thing can be shared with, by name: the bands, the Fields, the daemons, and the people this one may name
@@ -2323,21 +2368,21 @@ export function makeServer(o: Options): Server {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.docs) throw new Refused("This site keeps no DOCS.", 503);
       const r = docsAnswer(o.docs, viewerOf(me), method, path.slice("/api/workspace/docs".length), withShare(body), url.searchParams);
-      return r ? json(res, r) : notFound(res);
+      return r ? json(res, withGuests(r, viewerOf(me))) : notFound(res);
     }
     // SHEETS (d-Suite stage 7, sheets.ts): as DOCS, through share.ts; formulas worked by formula.ts
     if (path === "/api/workspace/sheets" || path.startsWith("/api/workspace/sheets/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.sheets) throw new Refused("This site keeps no SHEETS.", 503);
       const r = sheetsAnswer(o.sheets, viewerOf(me), method, path.slice("/api/workspace/sheets".length), withShare(body), url.searchParams);
-      return r ? json(res, r) : notFound(res);
+      return r ? json(res, withGuests(r, viewerOf(me))) : notFound(res);
     }
     // DECKS (d-Suite stage 7.4, decks.ts): as DOCS, through share.ts
     if (path === "/api/workspace/decks" || path.startsWith("/api/workspace/decks/")) {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
       if (!o.decks) throw new Refused("This site keeps no DECKS.", 503);
       const r = decksAnswer(o.decks, viewerOf(me), method, path.slice("/api/workspace/decks".length), withShare(body), url.searchParams);
-      return r ? json(res, r) : notFound(res);
+      return r ? json(res, withGuests(r, viewerOf(me))) : notFound(res);
     }
     // THE COMMONS (d-Suite stage 6, commons.ts): each Field's culture; anyone signed in reads and proposes, the user rules
     if (path === "/api/commons") {
@@ -2352,7 +2397,9 @@ export function makeServer(o: Options): Server {
       const v = viewerOf(me), dr = o.drive, rest = path.slice("/api/workspace/drive".length);
       if (rest === "" && method === "GET") {
         const folder = url.searchParams.get("folder");
-        return json(res, folder ? dr.list(v, folder) : { folders: dr.folders(v), kept: dr.kept });
+        if (!folder) return json(res, { folders: dr.folders(v), kept: dr.kept });
+        const l = dr.list(v, folder), ok = guestCheck();
+        return json(res, { ...l, files: l.files.map((f) => ({ ...f, guests: wsGuests?.state(v, f.handle, ok) ?? null })) });
       }
       const m = /^\/(FILE-\d+)(?:\/(open|versions))?$/.exec(rest);
       if (!m) return notFound(res);

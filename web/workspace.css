@@ -32,6 +32,11 @@
 .ws-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ws-comment { margin: 4px 0 4px 12px; font-size: 14px; }
 .ws-dialog { min-width: 360px; }
+/* E-165: a guest's */
+.ws-guest { max-width: 820px; }
+.ws-guest .locked, .ws-guest .deck-mini { margin: 14px 0; }
+.ws-para { white-space: pre-wrap; }
+.ws-said { margin: 12px 0; padding-left: 12px; border-left: 3px solid var(--accent); font-style: italic; white-space: pre-wrap; }
 /* DRIVE and CALENDAR (d-Suite stage 4) */
 .ws-drive, .ws-cal { max-width: 1100px; margin: 0 auto; }
 .ws-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
