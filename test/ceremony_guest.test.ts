@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { Ceremonies } from "../src/ceremonies.ts";
-import { CeremonyGuests } from "../src/ceremony_guests.ts";
+import { CeremonyGuests, pageWords } from "../src/ceremony_guests.ts";
 import { Frm } from "../src/frm.ts";
 import { Guest } from "../src/guest.ts";
 import { tells } from "../src/guest_safe.ts";
@@ -133,6 +133,16 @@ test("a person can't open a meeting that names a member, and is told why without
   assert.equal(r.status, 409); assert.doesNotMatch(r.text, /marigold/i); assert.match(r.text, /names a member/);
 });
 
+test("a caller's yes opens their own words, never another person's hand at the same meeting", async () => {
+  const id = "20261222-two-hands-ab34";
+  put(`FRM/${CY} Horizon/adhoc/${id}.json`, { ...when, field: "AD-HOC", topic: "The gate", ticket: "", by: "wren", invited: ["game"], question: "Who shuts it?", seats: [seat("game", "I do.")],
+    hands: [{ ...hand("game", "wren", "Who shuts it?"), caller: true }, hand("game", "a visitor", "Someone else asked this", 1)] });
+  assert.equal((await flag("wren", `adhoc:${CY}-${id}`, true)).status, 200);
+  const r = await call("guest", "GET", `/api/adhoc/${CY}/${id}`);
+  assert.deepEqual([r.status, r.body.adhoc.hands.length, r.body.adhoc.locked], [200, 1, true]);
+  assert.doesNotMatch(r.text, /Someone else|a visitor/);
+});
+
 test("a Parallax: either daemon locks it; one with a person in it stays shut to everybody's yes; no brief is sent", async () => {
   const at = `/api/parallax/${CY}/app-hub`, id = `parallax:${CY}-app-hub`, live = `parallax:${CY}-game-navigator`;
   const r = await call("guest", "GET", at);
@@ -160,6 +170,13 @@ test("the cycle pages: one that names a member, or that a daemon in it locked, i
   answer = "Marigold made it.";
   const r = await ask(null); assert.notEqual(r.status, 200); assert.doesNotMatch(r.text, /marigold/i);
   assert.equal((await ask("wren")).status, 200);
+});
+
+test("a page is read as it is sent, not only as it shows", () => {
+  const check = tells({ names: ["wren", "marigold", "jose"] }), says = (h: string) => check(pageWords(`<html><body>${h}</body></html>`));
+  for (const h of ["<!-- ask wren > -->", "<script>const who = 'wren'</script>", "<p data-who=wren>x</p>", '<a href="/wall/Marigold">x</a>', "<img alt=wren>", "<p>W<b>ren</b></p>", "<p>W<!-- x -->ren</p>",
+    "<p>Mari&shy;gold</p>", "<p>Mari<wbr>gold</p>", "<p>Jos&eacute;</p>", "<p>&#77arigold</p>", "<script>x = '\\u0077ren'</script>", "<style>.wren{}</style>"]) assert.ok(says(h), h);
+  for (const h of ["<p>The pier is dry.</p>", '<img src="data:image/png;base64,iVB0+wren/9jose+wren==">', "<td>W</td><td>ren</td>"]) assert.equal(says(h), null, h);
 });
 
 test("members are told what a guest reads, and who may change it", async () => {

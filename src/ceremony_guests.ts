@@ -66,24 +66,25 @@ export class CeremonyGuests {
   /** a cycle page is one thing: any daemon in it, or an admin, locks it */
   pageLocked(id: string) { return this.broken || !!this.v.locks[id]; }
 
-  private seated(id: string, s: SyncUp, check: Check, open: boolean): GuestSyncUp | null {
+  /** `caller`: whoever called this meeting and opened it; anybody else's hand stays shut */
+  private seated(id: string, s: SyncUp, check: Check, caller: string | null): GuestSyncUp | null {
     if (this.lockedAll(id)) return null;
     const lanes = new Set(s.seats.map((x) => x.lane)), daemon = (w: string) => isLane(w) || lanes.has(w);
     const seats = s.seats.filter((x) => !this.has(id, x.lane) && x.lines.every((l) => daemon(l.speaker))).map(seatFor).filter((x) => !wrong(x, check));
     const heard = new Set(seats.map((x) => x.lane));
     const hands = (s.hands ?? []).filter((h) => {
-      const said = h.rounds.flat().every((l) => daemon(l.speaker) || (open && l.speaker === h.by));
-      return heard.has(h.presenter) && said && (daemon(h.by) ? !this.has(id, h.by) : open);
+      const said = h.rounds.flat().every((l) => daemon(l.speaker) || (h.by === caller && l.speaker === caller));
+      return heard.has(h.presenter) && said && (daemon(h.by) ? !this.has(id, h.by) : h.by === caller);
     }).map((h) => handFor(h, daemon(h.by) ? h.by : MEMBER)).filter((h) => !wrong(h, check));
     const head = { field: s.field, cycle: s.cycle, long: s.long, week: s.week, day: s.day, date: s.date, since: s.since };
     return seats.length && !wrong(head, check) ? { ...head, seats, hands, locked: seats.length < s.seats.length || hands.length < (s.hands ?? []).length } : null;
   }
-  syncup(id: string, s: SyncUp, check: Check) { return this.seated(id, s, check, false); }
+  syncup(id: string, s: SyncUp, check: Check) { return this.seated(id, s, check, null); }
 
   /** a channel's name is never a person's (accounts.ts), so any other caller is a person */
   private opened(id: string, m: AdHoc) { return isLane(m.by) || (!this.broken && this.v.opens[id]?.of === ofWords(m)); }
   meeting(id: string, m: AdHoc, check: Check, open = this.opened(id, m)): GuestMeeting | null {
-    const s = open ? this.seated(id, m, check, open) : null;
+    const s = open ? this.seated(id, m, check, m.by) : null;
     if (!s) return null;
     const about = { topic: m.topic, ticket: m.ticket, ticketTitle: m.ticketTitle, by: isLane(m.by) ? m.by : MEMBER, invited: m.invited, question: m.question };
     return wrong(about, check) ? null : { ...s, ...about };
@@ -107,9 +108,14 @@ export class CeremonyGuests {
   }
 }
 
-/** a cycle page's words, as someone reading it meets them */
+const NAMED: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " ", middot: ".", shy: "", zwj: "", zwnj: "" };
+const point = (n: number, m: string) => { try { return String.fromCodePoint(n); } catch { return m; } };
+const decoded = (t: string) => t.replace(/&#x([0-9a-f]{1,6});?|&#(\d{1,7});?|\\u([0-9a-f]{4})/gi, (m, h, d, u) => point(d ? Number(d) : parseInt(h ?? u, 16), m))
+  .replace(/&([a-z])(?:acute|grave|circ|uml|tilde|cedil|ring|caron|slash);/gi, "$1").replace(/&([a-z]+);/g, (m, n) => NAMED[n] ?? m);
+const INLINE = /<\/?(?:a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|mark|q|s|small|span|strong|sub|sup|u|var|wbr)\b[^>]*>/gi;
+
+/** a cycle page's words for the check: as it shows, and as it is sent (scripts, comments, links), but for pictures' own bytes */
 export const pageWords = (html: string): string => {
-  const bare = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " "), said = [...bare.matchAll(/\s(?:alt|title|aria-label|placeholder|content)\s*=\s*("[^"]*"|'[^']*')/gi)].map((m) => m[1].slice(1, -1));
-  return [bare.replace(/<[^>]+>/g, " "), ...said].join("\n").replace(/&#x([0-9a-f]{1,6});|&#(\d{1,7});/gi, (m, h, d) => { try { return String.fromCodePoint(h ? parseInt(h, 16) : Number(d)); } catch { return m; } })
-    .replace(/&(amp|quot|apos|lt|gt|nbsp|middot);/g, (_, n) => ({ amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " ", middot: "." })[n as "amp"]);
+  const sent = html.replace(/(data:[\w/+.-]+;base64,)[\w+/=]+/gi, "$1"), shown = sent.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  return [shown.replace(INLINE, "").replace(/<[^>]+>/g, " "), shown.replace(/<[^>]+>/g, " "), sent].map(decoded).join("\n");
 };
