@@ -26,6 +26,7 @@ async function shelf(id) {
 const lines = (t) => t.split("\n").filter((x) => x.trim());
 const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 function block(b) {
+  if (b.file) return el("img", { class: "ws-picture", src: `/api/workspace/drive/${b.file}/open`, alt: "" });
   if (b.type === "heading") return el("h3", {}, b.text);
   if (b.type === "quote") return el("blockquote", { class: "ws-said" }, b.text);
   if (b.type === "list") return el("ul", {}, ...lines(b.text).map((l) => el("li", {}, l.replace(/^\s*([-*]|\d+\.)\s+/, ""))));

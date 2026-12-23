@@ -3,10 +3,11 @@
 // those too. A yes is for the thing as it stands: any change to it shuts it again. Every view is built here field by field.
 import { createHash } from "node:crypto";
 import { Refused } from "./accounts.ts";
-import { pageWords } from "./ceremony_guests.ts";
+import { decoded, pageWords } from "./ceremony_guests.ts";
 import { unpriced } from "./daebook.ts";
 import type { Docs } from "./docs.ts";
 import type { Drive } from "./drive.ts";
+import { cellAt } from "./formula.ts";
 import type { Check } from "./guest_safe.ts";
 import type { Item } from "./praxis.ts";
 import { mayOpen, ONLY_ME, shareOf, type Share, type Viewer } from "./share.ts";
@@ -23,9 +24,21 @@ const json = <T>(v: unknown, or: T): T => { try { return (JSON.parse(text(v) || 
 const isPerson = (actor: string) => actor.startsWith("person:");
 const hash = (v: unknown) => createHash("sha256").update(typeof v === "string" || Buffer.isBuffer(v) ? v : JSON.stringify(v)).digest("base64url");
 
+/** a guest's words: no pay, and no numbers of ours, which would say how many there are */
+const CALLED: Record<string, string> = { DOC: "a doc", SHEET: "a sheet", DECK: "a deck", FILE: "a file", EVENT: "a day" };
+const reworded = (t: string) => unpriced(t).replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/gi, (_, k: string) => CALLED[k.toUpperCase()]);
+/** a table read down its columns: a name can be split over two rows */
+const down = (rows: string[][]) => { const cols: string[][] = []; for (const r of rows) r.forEach((x, c) => (cols[c] ??= []).push(x)); return cols.map((c) => c.join("\n")).join("\n"); };
+const piped = (t: string) => down(t.split("\n").filter((l) => l.includes("|") && !/^[\s|:-]+$/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|")));
+const commas = (t: string) => down(t.split("\n").map((l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1])));
+/** escapes undone as a page, a style or a script would */
+const unhidden = (t: string) => decoded(t.replace(/\\x([0-9a-f]{2})/gi, "\\u00$1")).replace(/\\([0-9a-f]{1,6})\s?/gi, (m, h: string) => { const n = parseInt(h, 16); return n > 0x10ffff ? m : String.fromCodePoint(n); });
+/** something carried inside a text as bytes */
+const CARRIED = /\bdata:[\w.+-]{0,60}[/;]/i;
+
 /** kept on the thing itself: who said yes, to exactly which words; and an admin's lock over it */
 type Said = { opens: Record<string, string>; held?: true };
-type Part = { by: ReadonlySet<string>; words: string[]; give: () => object | null };
+type Part = { by: ReadonlySet<string>; words: string[]; /** as a guest gets it; null where what it shows is locked */ give: (check: Check) => object | null };
 type Whole = { of: string; head: Part; parts: Part[]; /** one part a guest can't have shuts it all */ all: boolean; /** why nobody can open it */ shut?: string; more: boolean };
 
 /** its id, not its handle: DOC-21 would say how many there are */
@@ -38,11 +51,13 @@ export class WorkspaceGuests {
   private readonly sheets: Sheets | null;
   private readonly drive: Drive | null;
   constructor(docs: Docs, o: { sheets?: Sheets | null; drive?: Drive | null } = {}) { this.docs = docs; this.sheets = o.sheets ?? null; this.drive = o.drive ?? null; }
+  /** how often a no was said about a thing, so a yes still being checked is not written over it */
+  private readonly noes = new Map<string, number>();
   private get p() { return this.docs.p; }
   private under(i: Item, kind: string) { return this.p.items(this.docs.space().id, { kind, parent: i.id, archived: false }); }
   private things(kind: Kind) { return this.p.items(this.docs.space().id, { kind, archived: false }); }
   private find(handle: unknown): Item | null {
-    const m = HANDLE.exec(text(handle)), i = m && this.p.numbered(this.docs.space().id, Number(m[2]), m[1]);
+    const m = typeof handle === "string" ? HANDLE.exec(handle) : null, i = m && this.p.numbered(this.docs.space().id, Number(m[2]), m[1]);
     return i && !i.archived ? i : null;
   }
   private byId(id: string): Item | null {
@@ -65,22 +80,33 @@ export class WorkspaceGuests {
     return by;
   }
 
-  private whole(i: Item): Whole {
+  /** as it stands: its words, and who it is shared with */
+  private whole(i: Item): Whole { const w = this.read(i); return { ...w, of: hash([w.of, text(i.fields.share)]) }; }
+  private read(i: Item): Whole {
     const head: Part = { by: this.people(i, ["title"]), words: [i.title], give: () => null };
     const part = (b: Item, fields: string[], words: string[], give: Part["give"]): Part => ({ by: this.people(b, fields), words, give });
     if (i.kind === "DOC") {
       const blocks = this.under(i, "BLOCK"), ids = new Set(blocks.map((b) => b.id));
       return { of: hash([i.title, blocks.map((b) => [b.fields.type, b.fields.text])]), head, all: false,
         more: blocks.some((b) => this.p.notes(b.id).length > 0) || this.p.proposals(this.docs.space().id, "open").some((s) => ids.has(s.item)),
-        parts: blocks.map((b) => part(b, ["text"], [text(b.fields.text)], () => ({ type: text(b.fields.type), text: unpriced(text(b.fields.text)) }))) };
+        parts: blocks.map((b) => {
+          const type = text(b.fields.type), t = text(b.fields.text), file = type === "picture" ? /^\s*(FILE-\d+)\s*$/i.exec(t)?.[1].toUpperCase() : null;
+          return part(b, ["text"], type === "table" ? [t, piped(t)] : [t], (check) => {
+            if (!file) return { type, text: reworded(t) };
+            const f = this.open(this.find(file), "FILE", check);
+            return f && { type, text: "", file: f.i.id };
+          });
+        }) };
     }
     if (i.kind === "DECK") {
       const slides = this.under(i, "SLIDE"), f = (s: Item, k: string) => text(s.fields[k]), all = ["type", "heading", "text", "lane", "file", "sheet", "chart"];
       return { of: hash([i.title, slides.map((s) => all.map((k) => f(s, k)))]), head, all: false, more: false,
-        parts: slides.map((s) => part(s, all, [f(s, "heading"), f(s, "text"), f(s, "lane")], () => {
-          const give = { kind: f(s, "type"), title: unpriced(f(s, "heading")), text: unpriced(f(s, "text")), lane: f(s, "lane") || null };
-          if (give.kind === "picture") return { ...give, file: f(s, "file") || null };
-          return give.kind === "chart" ? { ...give, sheet: f(s, "sheet"), chart: Number(f(s, "chart")) || 0 } : give;
+        parts: slides.map((s) => part(s, all, [f(s, "heading"), f(s, "text"), f(s, "lane")], (check) => {
+          const slide = { kind: f(s, "type"), title: reworded(f(s, "heading")), text: reworded(f(s, "text")), lane: f(s, "lane") || null };
+          if (slide.kind === "picture" && f(s, "file")) { const p = this.open(this.find(f(s, "file")), "FILE", check); return p && { ...slide, file: p.i.id }; }
+          if (slide.kind !== "chart") return slide;
+          const from = this.sheetOf(this.find(f(s, "sheet")), check), chart = from?.charts[Number(f(s, "chart")) || 0];
+          return chart ? { ...slide, drawn: { chart, values: from!.values } } : null;
         })) };
     }
     if (i.kind === "SHEET") {
@@ -99,12 +125,12 @@ export class WorkspaceGuests {
   private readsAsText(f: Item) { return /^text\/(plain|markdown|csv|html)(;|$)/i.test(text(f.fields.mime)); }
 
   /** what of it a guest may have: null, or the parts, and whether some are kept back */
-  private given(i: Item, w: Whole, s: Said, check: Check): { parts: Part[]; left: boolean } | null {
+  private given(i: Item, w: Whole, s: Said, check: Check): { views: object[]; left: boolean } | null {
     const yes = (who: string) => s.opens[who] === w.of, agreed = (p: Part) => [...p.by].every((who) => who === i.maker || yes(who));
     if (s.held || w.shut || !yes(i.maker) || !agreed(w.head)) return null;
-    const parts = w.parts.filter(agreed);
+    const some = w.parts.filter(agreed).flatMap((p) => { const v = p.give(check); return v ? [{ p, v }] : []; }), parts = some.map((x) => x.p);
     if ((w.all && parts.length < w.parts.length) || (w.parts.length && !parts.length) || this.why(w, parts, check)) return null;
-    return { parts, left: parts.length < w.parts.length || w.more };
+    return { views: some.map((x) => x.v), left: parts.length < w.parts.length || w.more };
   }
   private why(w: Whole, parts: Part[], check: Check): string | null {
     for (const p of [w.head, ...parts]) for (const t of p.words) { const no = check(t); if (no) return no; }
@@ -112,7 +138,7 @@ export class WorkspaceGuests {
   }
 
   private row(i: Item): GuestRow {
-    return { id: i.id, title: unpriced(i.title), maker: isPerson(i.maker) ? MEMBER : i.maker, made: i.made };
+    return { id: i.id, title: reworded(i.title), maker: isPerson(i.maker) ? MEMBER : i.maker, made: i.made };
   }
   /** what a guest finds on a shelf, and that something else is there, never how much */
   list(kind: "docs" | "sheets" | "decks" | "files", check: Check): { rows: GuestRow[]; locked: boolean } {
@@ -128,35 +154,24 @@ export class WorkspaceGuests {
 
   doc(id: string, check: Check): GuestThing | null {
     const g = this.open(this.byId(id), "DOC", check);
-    return g && { ...this.row(g.i), locked: g.left, parts: g.parts.map((p) => p.give()!) };
+    return g && { ...this.row(g.i), locked: g.left, parts: g.views };
   }
   sheet(id: string, check: Check) { return this.sheetOf(this.byId(id), check); }
   private sheetOf(i: Item | null, check: Check): (GuestRow & Pick<SheetView, "values" | "charts" | "size">) | null {
     const g = this.open(i, "SHEET", check), v = g && this.sheets?.read({ actor: g.i.maker, admin: false, fields: [], bands: [], employers: [] }, g.i.handle);
-    if (!v) return null;
-    const values = Object.fromEntries(Object.entries(v.values).map(([ref, x]) => [ref, typeof x === "string" ? unpriced(x) : x]));
-    // a formula can join two cells into what neither says
-    if (check(Object.values(values).filter((x) => typeof x === "string").join("\n")) !== null || Object.values(values).some((x) => typeof x === "string" && check(x) !== null)) return null;
-    return { ...this.row(g.i), values, charts: v.charts.map((c) => ({ ...c, title: unpriced(text(c.title)) })), size: v.size };
+    if (!v || this.valuesWhy(v.values, check)) return null;
+    const values = Object.fromEntries(Object.entries(v.values).map(([ref, x]) => [ref, typeof x === "string" ? reworded(x) : x]));
+    return { ...this.row(g.i), values, charts: v.charts.map((c) => ({ ...c, title: reworded(text(c.title)) })), size: v.size };
   }
-  /** a deck: a picture or a chart only where its own file or sheet is open too */
   deck(id: string, check: Check): GuestThing | null {
     const g = this.open(this.byId(id), "DECK", check);
-    if (!g) return null;
-    const slides = g.parts.flatMap((p) => {
-      const s = p.give() as { kind: string; file?: string | null; sheet?: string; chart?: number };
-      if (s.kind === "picture" && s.file) { const f = this.open(this.find(s.file), "FILE", check); return f ? [{ ...s, file: f.i.id }] : []; }
-      if (s.kind !== "chart") return [s];
-      const { sheet, chart, ...rest } = s, from = sheet ? this.sheetOf(this.find(sheet), check) : null, c = from?.charts[chart ?? 0];
-      return c ? [{ ...rest, drawn: { chart: c, values: from!.values } }] : [];
-    });
-    return slides.length ? { ...this.row(g.i), locked: g.left || slides.length < g.parts.length, parts: slides } : null;
+    return g && { ...this.row(g.i), locked: g.left, parts: g.views };
   }
   async file(id: string, check: Check): Promise<{ name: string; mime: string; bytes: Buffer } | null> {
     const g = this.open(this.byId(id), "FILE", check);
     if (!g || !this.drive) return null;
-    const got = await this.bytes(g.i, check);
-    return "why" in got ? null : { name: unpriced(g.i.title), ...got };
+    const of = this.whole(g.i).of, got = await this.bytes(g.i, check), still = this.open(this.byId(id), "FILE", check);   // it may be locked while it is fetched
+    return "why" in got || !still || this.whole(still.i).of !== of ? null : { name: reworded(g.i.title), ...got };
   }
   private async bytes(f: Item, check: Check): Promise<{ mime: string; bytes: Buffer } | { why: string }> {
     const got = await this.drive!.bytes(f), parts: Uint8Array[] = [];
@@ -170,8 +185,11 @@ export class WorkspaceGuests {
     let words: string;
     try { words = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return { why: "The site can't read it to check it." }; }
     if (words.includes("\0")) return { why: "The site can't read it to check it." };
-    const html = /^text\/html\b/i.test(got.mime) || /^text\/html\b/i.test(text(f.fields.mime)), why = check(html ? pageWords(words) : words);
-    return why ? { why } : { mime: `${html ? "text/html" : text(f.fields.mime).split(";")[0]}; charset=utf-8`, bytes: Buffer.from(unpriced(words)) };
+    const html = /^text\/html\b/i.test(got.mime) || /^text\/html\b/i.test(text(f.fields.mime)), mime = text(f.fields.mime), open = unhidden(words);
+    if (CARRIED.test(words) || CARRIED.test(open)) return { why: "It carries something the site can't read to check." };
+    let why: string | null = null;
+    for (const t of html ? [pageWords(words), pageWords(open)] : [words, open, piped(open), /^text\/csv/i.test(mime) ? commas(open) : ""]) why ??= check(t);
+    return why ? { why } : { mime: `${html ? "text/html" : mime.split(";")[0]}; charset=utf-8`, bytes: Buffer.from(reworded(words)) };
   }
 
   private thing(i: Item): { maker: string; share: Share } { return { maker: i.maker, share: i.fields.share ? shareOf(json(i.fields.share, {})) : ONLY_ME }; }
@@ -189,36 +207,51 @@ export class WorkspaceGuests {
     return { read: !g ? "none" : g.left ? "part" : "all", open: s.held ? admin : !!voice && !mine && !w.shut, lock: !s.held && (mine || (admin && s.opens[i.maker] === w.of)), ...(voice && voice !== i.maker && !admin ? { words: true as const } : {}) };
   }
 
+  /** what they ask about, as it is now. One who can't open it may still take their own yes back */
+  private asked(v: Viewer, handle: unknown, read: unknown) {
+    const i = this.find(handle), s = i && this.said(i);
+    if (!v || !i || !s || (!mayOpen(v, this.thing(i)) && !(read === false && Object.hasOwn(s.opens, v.actor)))) throw new Refused("Nothing like that.", 404);
+    const w = this.whole(i);
+    return { v, i, s, w, admin: v.admin && isPerson(v.actor), voice: this.voice(v, i, w) };
+  }
   /** a yes or a no: the maker's for the thing, a person's for their own words in it. An admin locks anyone's, and lifts only that */
-  async say(v: Viewer, handle: unknown, read: unknown, check: Check): Promise<GuestState> {
-    const i = this.find(handle);
-    if (!v || !i || !mayOpen(v, this.thing(i))) throw new Refused("Nothing like that.", 404);
+  async say(viewer: Viewer, handle: unknown, read: unknown, check: Check): Promise<GuestState> {
+    let a = this.asked(viewer, handle, read);
     if (typeof read !== "boolean") throw new Refused("read is true or false.");
-    const w = this.whole(i), s = this.said(i), admin = v.admin && isPerson(v.actor), voice = this.voice(v, i, w);
+    if (read && a.i.kind === "FILE" && a.voice && !a.s.held && !a.w.shut) {
+      const of = a.w.of, noes = this.noes.get(a.i.id), why = await this.fileWhy(a.i, check);
+      if (why) throw new Refused(`${why} It stays members only.`, 409);
+      a = this.asked(viewer, handle, read);
+      if (a.w.of !== of || this.noes.get(a.i.id) !== noes) throw new Refused("It changed while it was being checked. Look again.", 409);
+    }
+    // nothing waits from here on, so what is written is worked from what is kept
+    const { v, i, s, w, admin, voice } = a;
     const keep = (to: Said) => this.p.set(i.id, "guests", JSON.stringify({ opens: Object.fromEntries(Object.entries(to.opens).filter(([, of]) => of === w.of)), ...(to.held ? { held: true } : {}) }), { actor: v.actor });
-    const { held: _, ...open } = s;
-    if (s.held) {
-      if (!admin) throw new Refused(read ? "An admin keeps this members only." : "It is members only already.", 403);
-      if (read) keep(open);
-    } else if (!read) {
-      if (voice && (!admin || voice === i.maker || voice === SITE)) { const opens = { ...s.opens }; delete opens[voice]; keep({ opens }); }
-      else if (admin) keep({ ...s, held: true });
-      else throw new Refused("Only its maker, or an admin, locks it.", 403);
+    if (!read) {
+      this.noes.set(i.id, (this.noes.get(i.id) ?? 0) + 1);
+      const own = voice ?? (Object.hasOwn(s.opens, v.actor) ? v.actor : null), { [own ?? ""]: _, ...opens } = s.opens;
+      if (!own && !admin) throw new Refused("Only its maker, or an admin, locks it.", 403);
+      keep({ opens, ...(s.held || (admin && own !== i.maker) ? { held: true } : {}) });
+    } else if (s.held) {
+      if (!admin) throw new Refused("An admin keeps this members only.", 403);
+      keep({ opens: s.opens });
     } else {
       if (!voice) throw new Refused("Only its maker opens it to guests, and a person their own words in it.", 403);
-      const next: Said = { opens: { ...s.opens, [voice]: w.of } }, ok = (p: Part) => [...p.by].every((who) => who === i.maker || next.opens[who] === w.of);
-      const why = w.shut ?? this.why(w, w.parts.filter(ok), check) ?? (i.kind === "FILE" ? await this.fileWhy(i, check) : null)
-        ?? (i.kind === "SHEET" && this.sheets && w.parts.every(ok) ? this.sheetWhy(i, check) : null);
+      const next: Said = { opens: { ...s.opens, [voice]: w.of } }, theirs = w.parts.filter((p) => [...p.by].every((who) => who === i.maker || next.opens[who] === w.of));
+      const why = w.shut ?? this.why(w, theirs, check) ?? this.why(w, theirs.filter((p) => p.give(check)), check)
+        ?? (i.kind === "SHEET" && this.sheets && theirs.length === w.parts.length ? this.valuesWhy(this.valuesOf(i), check) : null);
       if (why) throw new Refused(`${why} It stays members only.`, 409);
-      if (this.whole(this.find(handle)!).of !== w.of) throw new Refused("It changed while it was being checked. Look again.", 409);
       keep(next);
     }
     return this.state(v, i.handle, check);
   }
   private async fileWhy(f: Item, check: Check) { if (!this.drive) return "This site keeps no DRIVE."; const got = await this.bytes(f, check); return "why" in got ? got.why : null; }
-  private sheetWhy(i: Item, check: Check): string | null {
-    const v = this.sheets!.read({ actor: i.maker, admin: false, fields: [], bands: [], employers: [] }, i.handle), words = Object.values(v.values).filter((x): x is string => typeof x === "string");
-    for (const t of [...words, words.join("\n")]) { const no = check(t); if (no) return no; }
+  private valuesOf(i: Item) { return this.sheets!.read({ actor: i.maker, admin: false, fields: [], bands: [], employers: [] }, i.handle).values; }
+  /** a sheet's words as they are read: each cell, along the rows and down the columns. A formula can make what no cell says */
+  private valuesWhy(values: SheetView["values"], check: Check): string | null {
+    const cells = Object.entries(values).flatMap(([ref, x]) => { const at = cellAt(ref); return at && typeof x === "string" ? [{ col: at[0], row: at[1], x }] : []; });
+    const rows = [...cells].sort((a, b) => a.row - b.row || a.col - b.col), cols = [...cells].sort((a, b) => a.col - b.col || a.row - b.row);
+    for (const t of [...cells.map((c) => c.x), ...[rows, cols].map((l) => l.map((c) => c.x).join("\n"))]) { const no = check(t); if (no) return no; }
     return null;
   }
 }

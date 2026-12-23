@@ -23,6 +23,7 @@ import { TABS, tabsForGuest } from "../src/workspace.ts";
 const PW = "a good long secret", ALL = { everyone: true };
 let site: Server, base = "", docs: Docs, sheets: Sheets, decks: Decks, drive: Drive, charter = "<p>The pier is swept at dusk</p>";
 const cookies: Record<string, string> = {}, logs: string[] = [], hoard = new Map<string, Buffer>();
+let slow: { asked: () => void; until: Promise<void> } | null = null;   // THE HOARD, taking its time
 const lane = (l: string): Viewer => ({ actor: `agent:${l}`, admin: false, fields: [], bands: [], employers: [] });
 const person = (n: string, admin = false): Viewer => ({ actor: `person:${n}`, admin, fields: [], bands: [], employers: [] });
 
@@ -48,6 +49,7 @@ before(async () => {
     const u = new URL(url);
     if (u.pathname === "/api/hoard/upload") { const id = (++n).toString(16).padStart(16, "0"); hoard.set(id, init.body as Buffer); return Response.json({ file: { id, size: hoard.get(id)!.length } }); }
     if (u.pathname === "/api/hoard/files") return Response.json({ files: [...hoard.keys()].map((id) => ({ id, door: `/d/${id}` })) });
+    if (slow) { slow.asked(); await slow.until; }
     return new Response(new Uint8Array(hoard.get(u.pathname.slice(3))!));
   }) as unknown as typeof fetch;
   drive = new Drive(docs, { hoard: { url: "http://hub", key: "k" }, fetch: fake, made: (s) => (s.startsWith("picture:") ? { bytes: Buffer.from("PNG"), mime: "image/png" } : s === "charter:x" ? { bytes: Buffer.from(charter), mime: "text/html; charset=utf-8" } : null) });
@@ -268,4 +270,105 @@ test("a mark that can't be read keeps the thing shut", async () => {
   docs.p.set(id, "guests", "{not json", { actor: "eudaimonia" });
   assert.equal((await see(`/docs/${at(h)}`)).status, 404);
   assert.equal((await say("key-game", h, true)).status, 403);
+});
+
+test("what is said while a file is being checked stands: an admin's lock, its maker's no, another's version", async () => {
+  /** `ask` is made, THE HOARD holds its answer, `then` happens, and only then does it answer */
+  const during = async <T>(ask: () => Promise<T>, then: () => Promise<unknown>) => {
+    let go = () => {}, seen = () => {};
+    const reached = new Promise<void>((r) => { seen = r; });
+    slow = { asked: () => seen(), until: new Promise<void>((r) => { go = r; }) };
+    const asked = ask(); await reached; await then(); go(); slow = null;
+    return asked;
+  };
+  const put = (name: string) => drive.put(lane("hub"), { name, mime: "text/plain", share: ALL }, Buffer.from("High at noon"));
+  const a = await put("race-a.txt");
+  assert.equal((await during(() => say("key-hub", a, true), () => say("admin", a, false))).status, 409);
+  assert.equal((await see(`/drive/${at(a)}/open`)).status, 404);
+  assert.equal((await say("key-hub", a, true)).status, 403, "the admin's lock is still on");
+  const b = await put("race-b.txt");
+  assert.equal((await during(() => say("key-hub", b, true), () => say("key-hub", b, false))).status, 409);
+  assert.equal((await see(`/drive/${at(b)}/open`)).status, 404);
+  const c = await put("race-c.txt"); await say("key-hub", c, true);
+  assert.equal((await during(() => see(`/drive/${at(c)}/open`), () => say("admin", c, false))).status, 404, "locked while a guest was being given it");
+});
+
+test("a name split over cells is found along the rows and down the columns, in whatever order they were written", async () => {
+  for (const cells of [{ A1: "Mari", A2: "Ash", B1: "gold", B2: "tree" }, { A1: "Mari", B1: "x", A2: "gold" }, { A1: "Mari", C1: "gold", B2: "y" }] as Record<string, string>[]) {
+    const h = sheets.make(lane("audio"), { title: "Names", share: ALL });
+    for (const [ref, raw] of Object.entries(cells)) sheets.set(lane("audio"), h, ref, raw);
+    assert.equal((await say("key-audio", h, true)).status, 409, JSON.stringify(cells));
+  }
+  const d = docs.make(lane("game"), { title: "A table", share: ALL, blocks: [{ type: "table", text: "| Mari | Ash |\n|---|---|\n| gold | tree |" }] });
+  assert.equal((await say("key-game", d, true)).status, 409);
+  const csv = await drive.put(lane("hub"), { name: "names.csv", mime: "text/csv", share: ALL }, Buffer.from('Mari,"Ash, the elder"\ngold,tree\n'));
+  assert.equal((await say("key-hub", csv, true)).status, 409);
+});
+
+test("who it is shared with is part of how it stands; and anyone can always take their own yes back", async () => {
+  const h = doc(lane("game"), "Shared then not", ["Mine"], { everyone: true, editors: ["person:wren"] });
+  docs.add(person("wren"), h, { text: "A line of theirs" });
+  await say("key-game", h, true); await say("wren", h, true);
+  assert.equal((await see(`/docs/${at(h)}`)).body.doc.parts.length, 2);
+  docs.share(lane("game"), h, {});
+  assert.equal((await see(`/docs/${at(h)}`)).status, 404, "shared with nobody now");
+  assert.equal((await say("key-game", h, true)).body.guests.read, "part", "its maker may still open a thing only they can see");
+  assert.equal((await say("wren", h, true)).status, 404);
+  const k = doc(lane("game"), "Taken back", ["Mine"], { everyone: true, editors: ["person:wren"] });
+  docs.add(person("wren"), k, { text: "A line of theirs" });
+  await say("key-game", k, true); await say("wren", k, true);
+  docs.share(lane("game"), k, {});
+  assert.equal((await say("wren", k, false)).status, 200);
+  docs.share(lane("game"), k, { everyone: true, editors: ["person:wren"] });
+  await say("key-game", k, true);
+  assert.equal((await see(`/docs/${at(k)}`)).body.doc.parts.length, 1);
+  // under an admin's lock too: lifting it doesn't bring back a yes its maker has taken back
+  const m = doc(lane("game"), "Under a lock", ["Mine"]);
+  await say("key-game", m, true); await say("admin", m, false);
+  assert.equal((await say("key-game", m, false)).status, 200);
+  await say("admin", m, true);
+  assert.equal((await see(`/docs/${at(m)}`)).status, 404);
+});
+
+test("a deck is checked as it is given: a locked picture between two slides brings them together", async () => {
+  drive.gather([{ source: "picture:00000000000000cc", maker: "agent:art", name: "shut.png", mime: "image/png", folder: "", share: { everyone: true } as any }]);
+  const file = drive.list(lane("art"), "YOURS").files.find((f) => f.name === "shut.png")!.handle;
+  const h = decks.make(lane("art"), { title: "Slides", share: ALL, slides: [{ kind: "title", title: "Mari" }, { kind: "picture", title: "between", file }, { kind: "title", title: "gold" }] });
+  assert.equal((await say("key-art", h, true)).status, 409);
+  await say("key-art", file, true);
+  assert.equal((await say("key-art", h, true)).status, 200);
+  await say("key-art", file, false);
+  assert.equal((await see(`/decks/${at(h)}`)).status, 404);
+});
+
+test("no number reaches a guest: not in a doc's words, a title, a file, or a picture's block", async () => {
+  const file = drive.list(lane("art"), "YOURS").files.find((f) => f.name === "pier.png")!.handle;
+  const h = docs.make(lane("game"), { title: "After DOC-77", share: ALL, blocks: [{ type: "paragraph", text: "See SHEET-12 and deck-3" }, { type: "picture", text: file }] });
+  await say("key-art", file, false);
+  assert.equal((await say("key-game", h, true)).body.guests.read, "part");
+  await say("key-art", file, true);
+  const r = await see(`/docs/${at(h)}`);
+  assert.deepEqual([r.body.doc.title, r.body.doc.parts], ["After a doc", [{ type: "paragraph", text: "See a sheet and a deck" }, { type: "picture", text: "", file: at(file) }]]);
+  const f = await drive.put(lane("hub"), { name: "refs.txt", mime: "text/plain", share: ALL }, Buffer.from("From FILE-9"));
+  await say("key-hub", f, true);
+  assert.equal((await see(`/drive/${at(f)}/open`)).text, "From a file");
+});
+
+test("a name written in escapes, or something carried inside a file that can't be read, keeps the file shut", async () => {
+  for (const [name, mime, bytes] of [["css.html", "text/html", "<style>p::after{content:'Mari\\67 old'}</style><p>x</p>"], ["b64.html", "text/html", '<a href="data:text/plain;base64,TWFyaWdvbGQ=">x</a>'],
+                                   ["img.md", "text/markdown", "![x](data:image/jpeg;base64,AAAA)"], ["ent.md", "text/markdown", "M&#97;rigold"], ["hex.md", "text/markdown", "M&#x61;rigold"], ["json.txt", "text/plain", '{"a":"M\\u0061rigold"}']] as const)
+    assert.equal((await say("key-hub", await drive.put(lane("hub"), { name, mime, share: ALL }, Buffer.from(bytes)), true)).status, 409, name);
+  const plain = await drive.put(lane("hub"), { name: "log.txt", mime: "text/plain", share: ALL }, Buffer.from("data: 3, 4 in C:\\tides\\noon &amp; after"));
+  assert.equal((await say("key-hub", plain, true)).status, 200);
+});
+
+test("an id is one string", async () => {
+  const h = doc(lane("game"), "Listed", ["x"]);
+  assert.equal((await call("key-game", "POST", "/api/workspace/guests", { id: [h], read: true })).status, 404);
+});
+
+test("the longest file is read in a moment, whatever is in it", { timeout: 20_000 }, async () => {
+  const M = 1024 * 1024 - 8;
+  for (const [name, mime, s] of [["wide.csv", "text/csv", ",".repeat(M / 2) + "\n".repeat(M / 2)], ["nums.txt", "text/plain", "1,".repeat(M / 2)], ["cmt.html", "text/html", "<!--".repeat(M / 4)], ["sty.html", "text/html", "<style>".repeat(M / 7)]] as const)
+    assert.equal((await say("key-hub", await drive.put(lane("hub"), { name, mime, share: ALL }, Buffer.from(s)), true)).status, 200, name);
 });

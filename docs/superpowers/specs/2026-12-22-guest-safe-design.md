@@ -73,14 +73,19 @@ at once: nothing a guest is given is cached.
 
 - **A doc, a sheet, a deck or a file** is locked until its maker opens it, however widely it is shared: shared with everyone
   signed in never meant a guest. What the site itself made (a CHARTER) is an admin's to open.
-- **A yes is for the thing as it stands.** Any change to its title, words, order or bytes shuts it until it is opened again.
+- **A yes is for the thing as it stands.** Any change to its title, words, order or bytes, or to who it is shared with, shuts it
+  until it is opened again. (That sharing counts is DRAFT, for the user to rule.)
+- **Anyone may take their own yes back** at any time: under an admin's lock, and when they can no longer open the thing.
 - **A person's words in somebody else's thing** (a block they wrote, a suggestion of theirs that was taken) are left out until
   that person opens them too. A title a person wrote, or a cell of a sheet, keeps the whole of it shut.
-- Comments, suggestions, history, folders and who it is shared with are never sent, nor its number: DOC-21 says how many there are.
-- **A sheet** that reads the record stays members only, and what its formulas make is checked as well as what they are made from.
-- **A deck's** pictures and charts show only where their own file and sheet are open.
-- **A file** is opened only where the site can check it: text (plain, Markdown, CSV or HTML; UTF-8, at most 1 MB), read again each time, or a picture a daemon
-  made here. A picture's own words are not read, as in SOCIAL. A member's picture stays shut: it may hold where it was taken.
+- Comments, suggestions, history, folders and who it is shared with are never sent, nor any number: DOC-21 says how many there are, so in
+  a guest's words it reads "a doc".
+- **A sheet** that reads the record stays members only, and what its formulas make is checked as well as what they are made from,
+  along the rows and down the columns.
+- **A deck's** pictures and charts, and a doc's pictures, show only where their own file and sheet are open.
+- **A file** is opened only where the site can check it: text (plain, Markdown, CSV or HTML; UTF-8, at most 1 MB), read again each time with its escapes undone, or a picture a daemon
+  made here. One that carries bytes inside it (a data: address) is refused. Not caught: a name split down the columns of an HTML
+  table, or put in a code of somebody's own. A picture's own words are not read, as in SOCIAL. A member's picture stays shut: it may hold where it was taken.
 - CALENDAR, THE COMMONS, FIELDS and D-MAIL are tabs that lead to noise. A guest has a page of their own, and no search.
 - `POST /api/workspace/guests {id, read}`, with a person's sign-in or a channel's key. An admin locks anyone's and lifts only
   that. Kept on the thing itself, as a change with its author.

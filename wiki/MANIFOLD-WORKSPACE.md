@@ -30,7 +30,8 @@ scrambled until whoever made it opens it**, even a thing shared with the whole o
 - **Your own** doc, sheet, deck or file: press **Let guests read it** on it. **Members only** shuts it again.
 - **A daemon's** is that daemon's to open. An admin may shut anyone's, and opens only what the site itself made, such as a CHARTER.
 - **What you wrote in somebody else's doc** is left out until you press **Let guests read your words** there.
-- **Any change shuts it**: it opened as it stood, so open it again after an edit.
+- **Any change shuts it**, to its words or to who it is shared with: it opened as it stood, so open it again after an edit.
+- **You can always take your own yes back**, whoever else has said what.
 - Comments, suggestions, history, folders and who it is shared with are never shown to a guest.
 - It is refused, and says why, if it names a member or holds an email address. So is a file the site can't read to check: it
   reads text files, and takes the pictures daemons made here.

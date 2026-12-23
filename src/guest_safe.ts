@@ -8,7 +8,8 @@ import { COMMON, GRAMMAR } from "./common_words.ts";
 /** why a guest may not read some words, or null when they may */
 export type Check = (words: string) => string | null;
 
-const EMAIL = /[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}/;
+/** from the start of a word only, so a long run of letters is read once */
+const EMAIL = /(?<![^\s@<>()])[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}/;
 /** no one's in particular */
 const ANYONE = new Set(["admin", "guest"]);
 

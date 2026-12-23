@@ -110,14 +110,31 @@ export class CeremonyGuests {
 
 const NAMED: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " ", middot: ".", shy: "", zwj: "", zwnj: "" };
 const point = (n: number, m: string) => { try { return String.fromCodePoint(n); } catch { return m; } };
-const decoded = (t: string) => t.replace(/&#x([0-9a-f]{1,6});?|&#(\d{1,7});?|\\u([0-9a-f]{4})/gi, (m, h, d, u) => point(d ? Number(d) : parseInt(h ?? u, 16), m))
+export const decoded = (t: string) => t.replace(/&#x([0-9a-f]{1,6});?|&#(\d{1,7});?|\\u([0-9a-f]{4})/gi, (m, h, d, u) => point(d ? Number(d) : parseInt(h ?? u, 16), m))
   .replace(/&([a-z])(?:acute|grave|circ|uml|tilde|cedil|ring|caron|slash);/gi, "$1").replace(/&([a-z]+);/g, (m, n) => NAMED[n] ?? m);
 const INLINE = /<\/?(?:a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|mark|q|s|small|span|strong|sub|sup|u|var|wbr)\b[^<>]*>/gi;
 
 /** the house's own addresses, in a link: they name nobody */
 const HOUSE = /https?:\/\/(?:(?:[\w-]+\.)*codemusic\.ca|github\.com\/CodeMusic)(?=[/"'#?\s])/gi;
+/** a text without what stands between an opening and its close; one never closed stays, and is looked for once */
+const without = (t: string, open: RegExp, close: (m: RegExpExecArray) => string, put: string): string => {
+  const never = new Set<string>();
+  let out = "", from = 0, at = 0;
+  for (;;) {
+    open.lastIndex = at;
+    const m = open.exec(t);
+    if (!m) return out + t.slice(from);
+    at = m.index + m[0].length;
+    const c = close(m).toLowerCase();
+    if (never.has(c)) continue;
+    const end = new RegExp(c, "gi"); end.lastIndex = at;
+    const e = end.exec(t);
+    if (!e) { never.add(c); continue; }
+    out += t.slice(from, m.index) + put; from = at = e.index + e[0].length;
+  }
+};
 /** a cycle page's words for the check: as it shows, and as it is sent (scripts, comments, links), but for pictures' own bytes */
 export const pageWords = (html: string): string => {
-  const sent = html.replace(/(data:[\w/+.-]+;base64,)[\w+/=]+/gi, "$1").replace(HOUSE, " "), shown = sent.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  const sent = html.replace(/(data:[\w/+.-]+;base64,)[\w+/=]+/gi, "$1").replace(HOUSE, " "), shown = without(without(sent, /<!--/g, () => "-->", ""), /<(script|style)\b/gi, (m) => `</${m[1]}>`, " ");
   return [shown.replace(INLINE, "").replace(/<[^<>]+>/g, " "), shown.replace(/<[^<>]+>/g, " "), sent].map(decoded).join("\n");
 };
