@@ -34,6 +34,8 @@ export class Guest {
     } catch { /* off */ }
   }
   get on() { return this.now.on; }
+  /** E-160: guest / guest signs in now, so the front door may hint at it */
+  get opensToAnyone() { return this.now.on && this.now.password !== "own"; }
   get areas(): readonly string[] { return this.now.areas; }
   /** for SETTINGS: never the password itself, only whether it is still the first one */
   view() {

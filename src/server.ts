@@ -1308,7 +1308,8 @@ export function makeServer(o: Options): Server {
     if (path === "/api/me" && method === "GET")
       return json(res, { account: who ? shownToSelf(who.account) : null, limited: !!who?.limited, avatars: o.avatars.count,
                          fields: !!o.fieldsUrl, ...(inside && who!.account.admin ? { waiting: o.accounts.waiting().length } : {}),
-                         ...(guest && who ? { guest: o.guest?.areas ?? [] } : {}) });   // E-127: what is open to them
+                         ...(guest && who ? { guest: o.guest?.areas ?? [] } : {}),   // E-127: what is open to them
+                         ...(!who && o.guest?.opensToAnyone ? { guestDoor: true } : {}) });   // E-160: a visitor may be shown the way in
 
     if (path === "/api/play" || path.startsWith("/api/play/")) {
       if (!o.play) return notFound(res);
