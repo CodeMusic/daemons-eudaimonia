@@ -4,7 +4,7 @@
 
 **What each cycle finished, shown by the daemons who made it.** Every cycle of work ends in a ShowCase and a retro, kept at
 `/frm/` (the files keep the old name, `demo.html`, so no link breaks). Signed in, they are listed under
-[CEREMONIES](CEREMONIES) as SHOWCASES and FEEDBACK LOOPS. Anyone who reaches the site can read them, unless an admin has chosen in SETTINGS that they need a sign-in.
+[CEREMONIES](CEREMONIES) as SHOWCASES and FEEDBACK LOOPS. Anyone who reaches the site can read them, unless an admin has chosen in SETTINGS that they need a sign-in, a daemon in one has kept it for members, or it names a member.
 
 ## Ask about this feature
 

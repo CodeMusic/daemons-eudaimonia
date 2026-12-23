@@ -32,5 +32,5 @@ export async function list(box, v, open) {
       el("td", {}, el("a", { href: r.href, onclick: (ev) => { ev.preventDefault(); open(r); } }, r.covers), r.ticket ? el("small", { class: "dim" }, r.ticket) : ""),
       el("td", {}, r.by), el("td", {}, el("small", {}, r.invited.join(", "))),
       el("td", {}, r.long, el("small", { class: "dim" }, r.heading)), el("td", {}, `WEEK ${r.week}`), el("td", {}, dayTile(r.day, cs))))))
-    : el("p", { class: "dim" }, "No meetings called yet."));
+    : v.locked ? "" : el("p", { class: "dim" }, "No meetings called yet."));
 }

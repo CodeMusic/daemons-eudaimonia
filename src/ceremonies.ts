@@ -85,6 +85,21 @@ export function covers(features: Pick<Feature, "name" | "tickets">[]): string {
   return out;
 }
 
+/** "3 of 4 lanes reported, 1 hand raised" */
+export function reported(s: SyncUp): string {
+  const said = s.seats.filter((x) => x.working?.length || x.finished?.length || x.blocked?.length).length;
+  return `${said} of ${s.seats.length} lanes reported${s.hands?.length ? `, ${s.hands.length} hand${s.hands.length === 1 ? "" : "s"} raised` : ""}`;
+}
+
+/** a row's id, taken apart: which ceremony, in which cycle */
+export function ceremonyAt(id: unknown): { kind: Ceremony; cycle: string; field: string; at: string } | null {
+  const m = /^([a-z]+):(R\d{1,3}(?:C\d{1,2}[FHL]|L))(?:-(.+))?$/.exec(String(id ?? ""));
+  if (!m || !isCeremony(m[1])) return null;
+  const wd = m[1] === "syncups" ? /^(.+)-(W\dD[0-6])$/.exec(m[3] ?? "") : null;
+  if (m[1] === "syncups" && !wd) return null;
+  return { kind: m[1], cycle: m[2], field: wd?.[1] ?? "", at: wd?.[2] ?? m[3] ?? "" };
+}
+
 export class Ceremonies {
   private readonly root: string;
   constructor(o: { root: string }) { this.root = o.root; }
@@ -111,10 +126,9 @@ export class Ceremonies {
           if (!wd || !f.endsWith(".json")) continue;
           const s = read<SyncUp>(join(dir, f));
           if (!s || !Array.isArray(s.seats)) continue;
-          const said = s.seats.filter((x) => x.working?.length || x.finished?.length || x.blocked?.length).length;
           out.push({ id: `syncups:${m[1]}-${field}-W${wd[1]}D${wd[2]}`, kind: "syncups", cycle: m[1], long: longOf(m),
                      dates: String(s.date ?? ""), heading: HEADINGS[m[4] as "F" | "H" | "L"],
-                     covers: `${said} of ${s.seats.length} lanes reported${s.hands?.length ? `, ${s.hands.length} hand${s.hands.length === 1 ? "" : "s"} raised` : ""}`,
+                     covers: reported(s),
                      when: s.date ? `${s.date}T09:00:00` : statSync(join(dir, f)).mtime.toISOString(),
                      href: `#syncup=${m[1]}/${encodeURIComponent(field)}/W${wd[1]}D${wd[2]}`, field, week: Number(wd[1]), day: Number(wd[2]) });
         }

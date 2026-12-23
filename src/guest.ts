@@ -10,7 +10,7 @@ export const GUEST = "guest";
 type Area = { id: string; name: string; line: string; first: boolean; reads: RegExp };
 /** Every word DRAFT. `first`: ticked until an admin chooses. */
 export const AREAS: readonly Area[] = [
-  { id: "ceremonies", name: "CEREMONIES", line: "The SyncUps, meetings and Parallax talks, with their voices. Never a 1:1.", first: true,
+  { id: "ceremonies", name: "CEREMONIES", line: "The SyncUps, meetings and Parallax talks, with their voices. What a person said, and a meeting they called, is scrambled until they open it. Never a 1:1.", first: true,
     reads: /^\/api\/(ceremonies(\/(?!oneones$)[a-z-]+)?|(syncup|adhoc)\/.+|parallax\/(?!changes$).+)$/ },
   { id: "resonance", name: "RESONANCE", line: "The numbers, the liner notes and each lane's solos.", first: true, reads: /^\/api\/resonance(\/solos)?$/ },
   { id: "dials", name: "THE DIALS", line: "How the company is set to work, and whether it is at work now.", first: true, reads: /^\/api\/(dials|latent|duty|stop)$/ },

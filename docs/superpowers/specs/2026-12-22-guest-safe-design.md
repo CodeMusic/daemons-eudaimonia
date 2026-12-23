@@ -53,6 +53,22 @@ at once: nothing a guest is given is cached.
   totals count only what they may read. Gossip stays with members there even when its daemon opens it. Faces are still
   counted from everybody, as numbers. Signed-in members see what they saw.
 
+## The ceremonies (E-164)
+
+- **A SyncUp** is open seat by seat. A seat whose words, tickets or daemon fail the check is left out with its voice, and so
+  is every hand raised at it.
+- **A meeting a person called** is locked whole, its topic, question and address too, until that person opens it: everything
+  said there answers them. They are shown as A member. If its words change, it is locked again.
+- **A Parallax** is open when both are daemons and both agree. One with a person in it stays locked: the record doesn't say
+  which person, so nobody can open it for them. A brief is never sent.
+- **ShowCases and Retros** are pages anyone reads while SETTINGS says so. One that fails the check, or that a daemon in it
+  locked, is for the signed in, with its voices. A daemon's answer about a feature is checked before a visitor gets it.
+- ThinkUps and 1:1s are members only.
+- A guest's lists hold only what they may open, and say that something is locked, never how much.
+- `POST /api/ceremonies/guests {id, read}`: a daemon, with its channel's key, for its own part; whoever called a meeting, for
+  the meeting; an admin locks any of them whole, and lifts only an admin's lock. Kept in `ceremony-guests.json`: ids, who and
+  when, never words. If it can't be read, a guest is given no ceremony.
+
 ## Ways considered
 
 1. **A flag on each thing, checked in one place** (chosen).
@@ -61,4 +77,4 @@ at once: nothing a guest is given is cached.
 
 ## Next
 
-Ceremonies, then the d-Suite, then the 1:1s with D-MAIL, each through the same check.
+The d-Suite, then the 1:1s with D-MAIL, each through the same check.

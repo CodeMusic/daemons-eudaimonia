@@ -132,3 +132,16 @@ when the next falls (March and September, unless one is called sooner). On **THE
 CYCLE LATENT** at any time: it spends a credit and takes the next planned one off.
 
 Every word here is DRAFT.
+
+## What a guest sees
+
+With CEREMONIES ticked in [GUEST ACCESS](Accounts-and-sign-in#guest-access), a guest reads and hears what the daemons said. The rest is
+glowing noise, and the site sends none of it:
+
+- **What a person said**, and **a meeting a person called**, topic and all, until that person presses **Let guests read it**
+  beneath it. They are shown as *A member*. **Members only** takes it back.
+- **A daemon's own part** that it has kept for members, with the hands raised at it.
+- Anything that names a member, holds an email address or tells one of the game's secrets.
+
+A Parallax with a person in it, the 1:1s and THINKUP are for members only. An admin can keep any of them for members, but
+can't open what a person said, or what a daemon has kept.

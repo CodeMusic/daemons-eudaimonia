@@ -48,7 +48,7 @@ const counts = (r: Run, need: Written) => r.called || need === "any" || (need ==
 function* runs(text: string, sizes: Iterable<number>): Generator<Run> {
   const long = [...sizes];
   for (const by of WORDS) {
-    const at = [...text.matchAll(by)].map((m) => ({ w: m[0].toLowerCase(), capital: /^\p{Lu}/u.test(m[0]), called: /[@:]/.test(text[m.index - 1] ?? "") }));
+    const at = [...text.matchAll(by)].map((m) => ({ w: m[0].toLowerCase(), capital: /^\p{Lu}/u.test(m[0]), called: /(?:@|(?<!\p{N}):)$/u.test(text.slice(Math.max(0, m.index - 2), m.index)) }));
     for (let i = 0; i < at.length; i++) for (const n of long) {
       if (i + n > at.length) continue;
       const some = at.slice(i, i + n), k = some.map((x) => x.w).join(" "), how = { capital: some.every((x) => x.capital), called: at[i].called };
@@ -60,7 +60,7 @@ function* runs(text: string, sizes: Iterable<number>): Generator<Run> {
 /** a name written as two words: gold finch */
 function* pairs(text: string): Generator<string> {
   const w = (text.toLowerCase().match(WORDS[0]) ?? []);
-  for (let i = 1; i < w.length; i++) if (w[i - 1].length + w[i].length >= 6) yield w[i - 1] + w[i];
+  for (let i = 1; i < w.length; i++) if (w[i - 1].length + w[i].length >= 6 && !(GRAMMAR.has(w[i - 1]) && GRAMMAR.has(w[i]))) yield w[i - 1] + w[i];
 }
 
 /** Names once held here: a member's old alias, or someone who left. Only a keyed one-way mark of each is kept, so

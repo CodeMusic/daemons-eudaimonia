@@ -23,6 +23,7 @@
 //   GET  /api/company/org  (a lane by its key) T-875: the bands, Fields, lanes, Conductors and workers, for DAEMONS' tools
 //   GET  /api/routing  POST /api/routing {ticket, band | field | lane | back, sure?}   (an admin; a lane by its key) E-119
 //   GET  /api/ticket/<id>/route  (signed in) E-119: where a ticket is in the org, and where it can go
+//   POST /api/ceremonies/guests {id, read}   E-164: whether a guest reads a ceremony: a lane its own part, a person their own meeting, an admin the whole
 //   POST /api/social {do: guests, id, read}   E-163: whether a guest reads a post or comment, its writer's say; a guest's GET is guestView (social.ts)
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
 //   GET  /api/social/voice/<id>.mp3  (signed in) and /api/daebook/voice/<id>.mp3 (whoever may read it)   HEAR IT: a post or
@@ -195,7 +196,8 @@ import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
 import { Guest } from "./guest.ts";   // E-127
-import { ADMIN_ONLY, CEREMONIES, type Ceremonies, isCeremony, ITEMS, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
+import { type AdHoc, ADMIN_ONLY, CEREMONIES, type Ceremonies, ceremonyAt, isCeremony, ITEMS, type Parallax, reported, type Row as CeremonyRow, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
+import { CeremonyGuests } from "./ceremony_guests.ts";   // E-164
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
 import type { Latent } from "./latent.ts";   // E-102
 import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
@@ -234,7 +236,7 @@ import type { MetronomeChoices } from "./metronome.ts";   // E-57
 import type { Stops } from "./stop.ts";   // E-58
 import type { Play } from "./play_server.ts";   // E-66
 import type { CodeReader } from "./code.ts";   // E-81
-import { askAbout, askHow, bestSuited, type Frm, type Run } from "./frm.ts";   // E-27, E-28
+import { askAbout, askHow, bestSuited, type Frm, type Kind as FrmKind, type Run } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
 import type { Farm } from "./farm.ts";   // E-144
 import type { Characters, Draws } from "./characters.ts";   // E-145
@@ -291,6 +293,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         guest?: Guest;   // E-127: GUEST ACCESS
+                        ceremonyGuests?: CeremonyGuests;   // E-164: what a guest reads of the ceremonies
                         sight?: Sight;   // E-80: who sees what is inside
                         /** THE ROUTE: writes a ticket's band, Field and lane on the ticket (routing.ts; null: no key to write with) */
                         route?: Pick<Sends, "put"> | null;
@@ -660,6 +663,67 @@ export function makeServer(o: Options): Server {
   o.accounts.changed = () => { guestCheck(); o.daebook?.fresh(); };
   if (o.daebook) o.daebook.check = guestCheck;
   guestCheck();
+  // E-164: the ceremonies as a guest is given them (ceremony_guests.ts)
+  const forGuests = o.ceremonyGuests ?? new CeremonyGuests(null);
+  const pageShut = (kind: FrmKind, cycle: string | null) => {
+    const words = o.frm?.words(kind, cycle) ?? null;
+    return words === null || guestCheck()(words) !== null || (kind !== "index" && forGuests.pageLocked(`${kind === "retro" ? "feedback" : "showcases"}:${cycle}`));
+  };
+  /** the row a guest is given, or null */
+  const guestRow = (r: CeremonyRow): CeremonyRow | null => {
+    const cer = o.ceremonies!, at = ceremonyAt(r.id), ok = guestCheck();
+    if (!at) return null;
+    const row = { id: r.id, kind: r.kind, cycle: r.cycle, long: r.long, dates: r.dates, heading: r.heading, when: r.when, href: r.href, week: r.week, day: r.day };
+    if (at.kind === "syncups") {
+      const s = cer.syncup(at.cycle, at.field, at.at), v = s && forGuests.syncup(r.id, s, ok);
+      return v ? { ...row, field: r.field, covers: reported(v) } : null;
+    }
+    if (at.kind === "adhoc") {
+      const m = cer.adhoc(at.cycle, at.at), v = m && forGuests.meeting(r.id, m, ok);
+      return v ? { ...row, covers: v.topic, by: v.by, invited: v.invited, ticket: v.ticket } as CeremonyRow : null;
+    }
+    if (at.kind === "parallax") {
+      const p = cer.parallax(at.cycle, at.at), v = p && forGuests.parallax(r.id, p, ok);
+      return v ? { ...row, covers: String(v.about).slice(0, 200), a: v.a, b: v.b, group: v.group, live: false, pair: at.at, sparked: v.sparked } as CeremonyRow : null;
+    }
+    if (at.kind === "showcases" || at.kind === "feedback") {
+      const kind = at.kind === "feedback" ? "retro" : "demo";
+      return o.frm?.public()[kind] && !pageShut(kind, at.cycle) && ok(`${r.covers}\n${r.long}`) === null ? { ...row, covers: r.covers } : null;
+    }
+    return null;
+  };
+  /** what a member is told of it: what a guest reads now, and whether they may change it */
+  const guestsOf = (id: string, me: { name: string; admin: boolean; kind: string }) => {
+    const cer = o.ceremonies!, at = ceremonyAt(id)!, ok = guestCheck(), person = me.kind === "person";
+    const m = at.kind === "adhoc" ? cer.adhoc(at.cycle, at.at) : null, theirs = !!m && !isLaneName(m.by);
+    const v = at.kind === "adhoc" ? m && forGuests.meeting(id, m, ok) : at.kind === "syncups" ? forGuests.syncup(id, cer.syncup(at.cycle, at.field, at.at)!, ok) : forGuests.parallax(id, cer.parallax(at.cycle, at.at)!, ok);
+    const locked = forGuests.lockedAll(id), shutToAll = at.kind === "parallax" && !!cer.parallax(at.cycle, at.at)?.live;
+    const may = person && !shutToAll && (theirs && m!.by === me.name ? me.admin || !locked : me.admin && (!theirs || locked || !!v));
+    return { id, read: v ? ("locked" in v && v.locked ? "part" : "all") : "none", may };
+  };
+  /** a lane's say over its own part, or a person's over their meeting, or an admin's over the whole */
+  const guestsSay = (who: { lane: string } | { me: { name: string; admin: boolean; kind: string } }, b: Record<string, unknown>) => {
+    const cer = o.ceremonies, at = ceremonyAt(b.id), id = String(b.id);
+    if (typeof b.read !== "boolean") throw new Refused("read is true or false.");
+    const s = cer && at ? (at.kind === "syncups" ? cer.syncup(at.cycle, at.field, at.at) : at.kind === "adhoc" ? cer.adhoc(at.cycle, at.at) : null) : null;
+    const p = cer && at?.kind === "parallax" ? cer.parallax(at.cycle, at.at) : null;
+    const page = at && !at.at && (at.kind === "showcases" ? "demo" : at.kind === "feedback" ? "retro" : null);
+    if (!at || !(s || p || (page && o.frm?.words(page, at.cycle) != null))) throw new Refused("No such ceremony, or not one a guest could read.", 404);
+    if ("lane" in who) {
+      const there = s ? s.seats.some((x) => x.lane === who.lane) || (s.hands ?? []).some((h) => h.by === who.lane) : p ? p.a === who.lane || p.b === who.lane : page === "retro" || !!o.frm?.lanesAt(at.cycle).includes(who.lane);
+      if (!there) throw new Refused("Your channel wasn't in that one.", 403);
+      forGuests.lock(id, who.lane, !b.read);
+      return;
+    }
+    const { me } = who, m = at.kind === "adhoc" ? s as AdHoc : null, theirs = !!m && !isLaneName(m.by), mine = theirs && m!.by === me.name;
+    if (me.kind !== "person" || (!me.admin && !mine)) throw new Refused(theirs ? "Whoever called it says that, or an admin." : "A daemon says that of its own part, or an admin of the whole.", 403);
+    if (mine && !b.read) return forGuests.open(id, m!, me.name, false, guestCheck());
+    if (!b.read) return forGuests.lockAll(id, true);
+    const was = forGuests.lockedAll(id);
+    if (!mine && ((theirs && !was) || p?.live)) throw new Refused("There is a person in it, and only they can open it.", 403);
+    if (me.admin && was) forGuests.lockAll(id, false);
+    if (mine) forGuests.open(id, m!, me.name, true, guestCheck());
+  };
   const socialGuest = (url: URL) => {
     const v = o.social!.guestView(guestCheck(), { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
     return { ...v, posts: v.posts.map((p) => ({ ...p, words: unpriced(p.words), comments: p.comments.map((c) => ({ ...c, words: unpriced(c.words) })) })),
@@ -808,7 +872,8 @@ export function makeServer(o: Options): Server {
       if (path === "/frm" || path === "/frm/") { res.writeHead(302, { Location: "/frm/FRM/index.html", ...HEADERS }).end(); return; }
       const f = o.frm.find(path.slice("/frm/".length));
       if (!f) return notFound(res);
-      const open = o.frm.public()[f.kind], cache = open && !f.page ? "public, max-age=3600" : "private, no-cache";
+      const shut = (f.page || !!f.cycle) && pageShut(f.kind, f.cycle);   // E-164
+      const open = o.frm.public()[f.kind] && !shut, cache = open && !f.page && !f.cycle ? "public, max-age=3600" : "private, no-cache";
       if (!open) {
         const w = o.accounts.who(cookie(req, COOKIE), null);
         if (!w || w.limited || w.account.host) {
@@ -1021,6 +1086,16 @@ export function makeServer(o: Options): Server {
       if (b.do === "guests" || b.do === "profile") o.daebook?.fresh();
       log(`${lane} on SOCIAL: ${String(b.do)}`);   // never the words
       return json(res, { ok: true, ...(r && typeof r === "object" ? r : {}) });
+    }
+    // E-164: a lane's daemon says whether a guest reads its own part of a ceremony
+    if (path === "/api/ceremonies/guests" && method === "POST" && req.headers["x-redmine-key"] !== undefined) {
+      if (!o.ceremonies || !o.laneOf) throw new Refused("This site keeps no CEREMONIES.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no channel's.", 403);
+      const b = await read(req);
+      guestsSay({ lane }, b);
+      log(`${lane} ${b.read ? "freed" : "locked"} its part of ${String(b.id).split(":")[0]} for guests`);
+      return json(res, { ok: true });
     }
     // E-57: THE METRONOME reads its choices as a lane, and never writes them
     if (path === "/api/metronome" && req.headers["x-redmine-key"] !== undefined) {
@@ -1466,7 +1541,7 @@ export function makeServer(o: Options): Server {
       if (!o.frm || !o.speaker) throw new Refused("The daemons can't answer here.", 503);
       if (!o.frm.public().demo && !inside) throw new Refused("Sign in first.", 401);
       const f = o.frm.feature(body.cycle, body.feature), ask = String(body.question ?? "").trim();
-      if (!f) throw new Refused("No such feature in that demo.", 404);
+      if (!f || (!inside && pageShut("demo", String(body.cycle)))) throw new Refused("No such feature in that demo.", 404);
       if (!ask) throw new Refused("Ask a question.", 400);
       if (ask.length > 600) throw new Refused("That is a long question: 600 letters at most.", 400);
       const by = bestSuited(f, ask), d = o.avatars.byName(by.daemon);
@@ -1476,6 +1551,7 @@ export function makeServer(o: Options): Server {
         .map((t) => ({ said: t.said.slice(0, 600), answer: t.answer.slice(0, 1000) }));
       const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: askHow(d.name, by.lane, f.name), about: async () => { const found = await o.code?.read(`${f.name}. ${f.feature ?? ""}`, tickets, ask, history.slice(-2).map((h) => h.said)) ?? ""; return { about: askAbout(f, tickets, found), plain: found }; },   // E-81
                                          ask, history, voice: body.voice === true, client });
+      if (!inside && guestCheck()(r.text) !== null) throw new Refused("I can only say that to a member.", 403);   // E-164
       return json(res, { ...r, daemon: by.daemon, sprite: d.id });   // the question is never logged
     }
     const spoken = /^\/api\/speak\/([0-9a-f]{24})(\/voice)?$/.exec(path);
@@ -2209,19 +2285,27 @@ export function makeServer(o: Options): Server {
       const refinements = () => { try { return o.refinement?.menu() ?? []; } catch { return []; } };   // its own page says what is wrong
       const cer = o.ceremonies, seen = o.seen?.of(me.id) ?? new Set<string>();
       const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
-      const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).map((r) => ({ ...r, ...(guest && "by" in r ? { by: caller(r.by) } : {}), fresh: !guest && !seen.has(r.id) }));
+      const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).flatMap((r) => { const v = guest ? guestRow(r) : r; return v ? [{ ...v, fresh: !guest && !seen.has(r.id) }] : []; });
+      // that a guest isn't given all of it, never how much is missing
+      const locked = (k: (typeof CEREMONIES)[number], given: number) => (guest ? { locked: given < cer.rows(k).length } : {});
+      if (path === "/api/ceremonies/guests" && method === "POST") {
+        guestsSay({ me }, body);
+        log(`${addr} ${me.name} ${body.read ? "opened" : "locked"} a ceremony for guests`);
+        return json(res, { guests: ["showcases", "feedback"].includes(ceremonyAt(body.id)!.kind) ? null : guestsOf(String(body.id), me) });
+      }
       if (path === "/api/ceremonies/seen" && method === "POST") {
         if (!o.seen) throw new Refused("Nothing is kept here.", 503);
         return json(res, { marked: o.seen.mark(me.id, body.ids) });
       }
       if (method !== "GET") return notFound(res);
       if (path === "/api/ceremonies")
-        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, fresh: l.filter((r) => r.fresh) }; }),
+        return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, ...locked(k, l.length), fresh: l.filter((r) => r.fresh) }; }),
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
                            refinement: me.admin && me.kind === "person" ? refinements() : [], gameplan: !!o.gameplan && me.admin && me.kind === "person" });   // E-126, E-129, E-130: one a band
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
-      return json(res, { kind: k, ...ITEMS[k], rows: rows(k), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
+      const given = rows(k);
+      return json(res, { kind: k, ...ITEMS[k], rows: given, ...locked(k, given.length), ...(k === "adhoc" ? { fields: fieldsNow().filter((f) => f.lanes.length).map((f) => f.name) } : {}) });   // who can be invited, as the org stands
     }
     // THE MANIFOLD WORKSPACE (d-Suite stage 2, workspace.ts): its tabs, its HOME and its one search, read from what the site
     // already keeps -- nothing here is written. Signed in, and not a HOST.
@@ -2379,12 +2463,13 @@ export function makeServer(o: Options): Server {
       if (method !== "GET" && method !== "HEAD") return notFound(res);
       const [cycle, field, last] = path.slice("/api/syncup/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
       if (last?.endsWith(".mp3")) {
-        const p = cer.audio(cycle, field, last);
-        return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res);
+        const p = cer.audio(cycle, field, last), wd = last.slice(0, 4), whole = guest && p ? cer.syncup(cycle, field, wd) : null;
+        if (guest && !(whole && voiced(forGuests.syncup(`syncups:${cycle}-${field}-${wd}`, whole, guestCheck()), last))) return notFound(res);
+        return p ? stream(res, p, "audio/mpeg", guest ? "no-store" : "private, no-cache") : notFound(res);
       }
-      const s = cer.syncup(cycle, field, last);
+      const id_ = `syncups:${cycle}-${field}-${last}`, all = cer.syncup(cycle, field, last), s = all && guest ? forGuests.syncup(id_, all, guestCheck()) : all;
       if (!s) return notFound(res);
-      return json(res, { syncup: { ...s, seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+      return json(res, { syncup: { ...s, ...(guest ? {} : { guests: guestsOf(id_, me) }), seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
     }
     // E-101: AD-HOC MEETINGS -- called by a person signed in, made by DAEMONS' tools/adhoc.py, seen by anyone signed in
     if (o.ceremonies && path.startsWith("/api/adhoc/")) {
@@ -2408,10 +2493,15 @@ export function makeServer(o: Options): Server {
       }
       if (method !== "GET" && method !== "HEAD") return notFound(res);
       const [cycle, last] = path.slice("/api/adhoc/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
-      if (last?.endsWith(".mp3")) { const p = cer.adhocAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
-      const s = cer.adhoc(cycle, last);
+      const asGuest = (x: string) => { const m = cer.adhoc(cycle, x); return m && forGuests.meeting(`adhoc:${cycle}-${x}`, m, guestCheck()); };
+      if (last?.endsWith(".mp3")) {
+        const p = cer.adhocAudio(cycle, last);
+        if (guest && !cer.rows("adhoc").some((x) => { const at = ceremonyAt(x.id)!; return at.cycle === cycle && last.startsWith(`${at.at}-`) && voiced(asGuest(at.at), last); })) return notFound(res);
+        return p ? stream(res, p, "audio/mpeg", guest ? "no-store" : "private, no-cache") : notFound(res);
+      }
+      const s = guest ? asGuest(last) : cer.adhoc(cycle, last);
       if (!s) return notFound(res);
-      return json(res, { adhoc: { ...s, ...(guest ? { by: caller(s.by), hands: (s.hands ?? []).map((h) => ({ ...h, by: caller(h.by) })) } : {}), seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
+      return json(res, { adhoc: { ...s, ...(guest ? {} : { guests: guestsOf(`adhoc:${cycle}-${last}`, me) }), seats: s.seats.map((x) => { const id = agents.get(x.lane) ?? null; return { ...x, sprite: id, daemon: id == null ? x.daemon : o.avatars.daemon(id)?.name ?? x.daemon }; }) } });
     }
     // E-96 to E-98: the 1:1s -- an admin's alone (they carry what HR keeps); live with a person, and asked for by hand
     if (o.ceremonies && path.startsWith("/api/oneone/")) {
@@ -2527,12 +2617,17 @@ export function makeServer(o: Options): Server {
       }
       if (method !== "GET" && method !== "HEAD") return notFound(res);
       const [cycle, last] = path.slice("/api/parallax/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
-      if (last?.endsWith(".mp3")) { const p = cer.parallaxAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
-      const one = cer.parallax(cycle, last);
+      const asGuest = (x: string) => { const p = cer.parallax(cycle, x); return p && forGuests.parallax(`parallax:${cycle}-${x}`, p, guestCheck()); };
+      if (last?.endsWith(".mp3")) {
+        const p = cer.parallaxAudio(cycle, last);
+        if (guest && asGuest(last.slice(0, -4))?.audio !== last) return notFound(res);
+        return p ? stream(res, p, "audio/mpeg", guest ? "no-store" : "private, no-cache") : notFound(res);
+      }
+      const one = guest ? asGuest(last) as Parallax | null : cer.parallax(cycle, last);
       if (!one) return notFound(res);
       const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? (me.admin ? calledOf(me) : "the Navigator") : lane), sprite: d?.id ?? null, picture: lane === "navigator" && me.admin ? faceOf(me) : null }; };
       const { briefs: _, ...shown } = one;   // a brief is the daemons' own working, and may name what an observer should not see
-      return json(res, { parallax: { ...(me.admin ? one : shown), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
+      return json(res, { parallax: { ...(me.admin ? one : shown), ...(guest ? {} : { guests: guestsOf(`parallax:${cycle}-${last}`, me) }), who: { a: face(one.a), b: face(one.b) }, ...(one.live && o.live && me.admin ? { now: o.live.of(`parallax:${cycle}/${last}`) } : {}) } });
     }
     if (o.latent && (path === "/api/latent" || path === "/api/latent/call")) {   // E-102
       if (path === "/api/latent" && (method === "GET" || method === "HEAD")) return json(res, guest ? unsigned(o.latent.view()) : o.latent.view());
@@ -2718,8 +2813,9 @@ function cookie(req: IncomingMessage, name: string): string | null {
 function unsigned<T>(v: T): T {
   return JSON.parse(JSON.stringify(v, (k, x) => (typeof x !== "string" ? x : k === "by" ? "an admin" : k === "why" ? "" : x)));
 }
-/** E-127: who called a meeting, for a guest: a lane by its name, a person without one */
-const caller = (by: unknown) => ((LANES as readonly unknown[]).includes(by) ? by : "a person here");
+const isLaneName = (by: unknown) => (LANES as readonly unknown[]).includes(by);   // never a person's name (accounts.ts)
+/** E-164: whether a voice is one of the parts a guest is given */
+const voiced = (s: { seats: { audio?: string }[]; hands: { audio?: string }[] } | null, file: string) => !!s && [...s.seats, ...s.hands].some((x) => x.audio === file);
 
 /** a request's cookies, but for one */
 function without(req: IncomingMessage, name: string): string {

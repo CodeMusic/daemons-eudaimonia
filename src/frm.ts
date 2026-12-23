@@ -7,9 +7,10 @@
 // What it will serve is a list, not a folder: DAEMONS also holds what is private (docs/private, qa/screenshots/private).
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { Refused } from "./accounts.ts";
+import { pageWords } from "./ceremony_guests.ts";
 import { type Detail, LANES, PROJECTS, TICKET_ID } from "./redmine.ts";
 
 export const KINDS = ["index", "demo", "retro"] as const;
@@ -26,7 +27,7 @@ const ASSETS: [RegExp, string][] = [
 ];
 const TEXT_MOST = 2000, ITEMS_MOST = 40;
 
-export type Found = { kind: Kind; path: string; type: string; page: boolean };
+export type Found = { kind: Kind; path: string; type: string; page: boolean; cycle: string | null };
 export type Feedback = { feature: string; wants: "change" | "note"; text: string; id?: string };
 export type Said = { feature: string; ok: boolean; ticket?: string; error?: string };
 /** a feature's presentation, as DAEMONS' tools/demoaudio.py leaves it */
@@ -112,7 +113,7 @@ export class Frm {
     if (!existsSync(path)) return null;
     // a link out of the folder it stands in is not followed
     if (realpathSync(path) !== join(realpathSync(this.root), ...rel.split("/")) || path.includes(`${sep}private${sep}`)) return null;
-    return { kind: (page ? page[1] ?? page[3] : "demo") as Kind, path, type, page: !!page };
+    return { kind: (page ? page[1] ?? page[3] : "demo") as Kind, path, type, page: !!page, cycle: page ? page[2] ?? null : /^FRM\/(R\d{1,3}C\d{1,2}[FH]) /.exec(rel)?.[1] ?? null };
   }
 
   /** A page as it is sent, its own script allowed by its hash, and the feedback's script beside it on a demo. */
@@ -129,6 +130,18 @@ export class Frm {
     const c = String(cycle ?? "");
     const dir = /^R\d{1,3}C\d{1,2}[FH]$/.test(c) ? join(this.root, "FRM", `${c} ${c.endsWith("H") ? "Horizon" : "Forward"}`) : "";
     return dir && existsSync(join(dir, "demo.html")) ? dir : null;
+  }
+
+  /** E-164: a page's words as a reader meets them, or null where there is none */
+  words(kind: Kind, cycle: string | null): string | null {
+    if (kind !== "index" && !/^R\d{1,3}C\d{1,2}[FH]$/.test(cycle ?? "")) return null;
+    const file = join(this.root, "FRM", ...(kind === "index" ? ["index.html"] : [`${cycle} ${cycle!.endsWith("H") ? "Horizon" : "Forward"}`, `${kind}.html`]));
+    return existsSync(file) ? pageWords(readFileSync(file, "utf8")) : null;
+  }
+  /** E-164: the lanes that show something at a cycle's demo */
+  lanesAt(cycle: string): string[] {
+    const dir = this.folder(cycle);
+    return dir ? readdirSync(dir).filter((f) => /^[TCEB]-\d{1,5}\.json$/.test(f)).flatMap((f) => { const x = this.feature(cycle, f.slice(0, -5)); return x ? [x.lane, ...(x.with ?? []).map((w) => w.lane)] : []; }) : [];
   }
 
   /** One feature of a demo, by its first ticket. */
