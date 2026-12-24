@@ -48,7 +48,16 @@ export function writePng(p: Picture): Buffer {
 
 /** One sheet cut into its views, the biggest first: whatever stands apart on the paper, with the paper gone from behind
  *  it. What is too small to be a view (a swatch, a stray mark) is left out. */
-export function views(p: Picture, o: { most?: number; tolerance?: number } = {}): Picture[] {
+export const views = (p: Picture, o: { most?: number; tolerance?: number } = {}): Picture[] => pieces(p, o);
+/** E-162: a drawn logo, every piece of it kept together with the paper gone; null where there is nothing on the paper */
+export const emblem = (p: Picture): Picture | null => pieces(p, { whole: true })[0] ?? null;
+/** the same picture as one faint grey, to stand behind a page's words, dark or light */
+export function quiet(p: Picture): Picture {
+  const data = new Uint8Array(p.data.length);
+  for (let i = 0; i < data.length; i += 4) if (p.data[i + 3]) data.set([140, 140, 140, Math.round(p.data[i + 3] * .3)], i);
+  return { width: p.width, height: p.height, data };
+}
+function pieces(p: Picture, o: { most?: number; tolerance?: number; whole?: boolean }): Picture[] {
   const { width: w, height: h, data: d } = p, most = o.most ?? 6, tolerance = o.tolerance ?? 40, PAPER = 1;
   const rim: number[] = [];
   for (let x = 0; x < w; x += 4) rim.push(x, (h - 1) * w + x);
@@ -78,11 +87,14 @@ export function views(p: Picture, o: { most?: number; tolerance?: number } = {})
     }
     found.push(f);
   }
-  return found.filter((f) => f.size > w * h * .015 && f.y1 - f.y0 > h * .15 && f.x1 - f.x0 > w * .08).sort((a, b) => b.size - a.size).slice(0, most).map((f) => {
+  const parts = o.whole ? found.filter((f) => f.size > w * h * .0005) : [];   // less than that is a speck
+  const one = parts.length && { size: 0, x0: Math.min(...parts.map((f) => f.x0)), y0: Math.min(...parts.map((f) => f.y0)), x1: Math.max(...parts.map((f) => f.x1)), y1: Math.max(...parts.map((f) => f.y1)), ids: new Set(parts.map((f) => f.id)) };
+  const cut = o.whole ? (one ? [one] : []) : found.filter((f) => f.size > w * h * .015 && f.y1 - f.y0 > h * .15 && f.x1 - f.x0 > w * .08).sort((a, b) => b.size - a.size).slice(0, most).map((f) => ({ ...f, ids: new Set([f.id]) }));
+  return cut.map((f) => {
     const width = f.x1 - f.x0 + 1, height = f.y1 - f.y0 + 1, data = new Uint8Array(width * height * 4);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       const i = (y + f.y0) * w + x + f.x0, j = (y * width + x) * 4;
-      if (mark[i] !== f.id) continue;
+      if (!f.ids.has(mark[i])) continue;
       let edge = false; round(i, (k) => { if (mark[k] === PAPER) edge = true; });
       // a pixel at the edge is part ink and part paper: the paper is taken out of it, so that no pale line is left round it
       const a = edge ? Math.max(.05, ...[0, 1, 2].map((c) => (paper[c] > 127 ? (paper[c] - d[i * 4 + c]) / paper[c] : (d[i * 4 + c] - paper[c]) / (255 - paper[c])))) : 1;

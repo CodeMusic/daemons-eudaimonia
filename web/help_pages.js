@@ -73,6 +73,7 @@ export const PAGES = {
       ["Choose who the channels report to", "tabs", "REPORTING: their Conductor, or the Navigator. Press a line under AS IT STANDS to see its 1:1s."],
       ["Draw your character", "tabs", "On THE FARM, say what it looks like and press DRAW IT. Then choose a view for your face."],
       ["Change the colours of the whole site", "tabs", "THE FARM has three. You see them as you choose, and SAVE keeps them."],
+      ["Give the farm a logo", "tabs", "On THE FARM, press USE THIS ONE, or describe another and press DRAW ONE. NO LOGO takes it off."],
       ["Change your mind", "shut", "It closes. If you changed something it asks whether to save it first."]] },
   ceremonies: { name: "CEREMONIES", at: "/ceremonies", read: ["ceremonies"], line: "The meetings of the company, grouped by when they are held.",
     map: [BAR, ["before", "BEFORE A CYCLE", 1, 2, 12, 1], ["during", "WHILE IT RUNS", 1, 3, 12, 1], ["after", "WHEN IT ENDS", 1, 4, 12, 1], ["any", "ANY TIME", 1, 5, 12, 1]],
