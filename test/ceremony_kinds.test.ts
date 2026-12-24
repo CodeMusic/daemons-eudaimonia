@@ -23,7 +23,7 @@ test("every kind the ticket names is there, and every list the site keeps has a 
 });
 
 test("an admin sees all of it; a list says how many it holds and how many are new", () => {
-  const v = answer(CEREMONIES, { gameplan: true, refinement: [{ name: "DESIGN REFINEMENT", href: "/refinement#design" }] });
+  const v = answer(CEREMONIES, { gameplan: true, will: true, refinement: [{ name: "DESIGN REFINEMENT", href: "/refinement#design" }] });
   assert.equal(ids(v, true).length, GROUPS.flatMap((g) => g.kinds).length);
   const of = (id: string) => kindsOf(v, true).find((k: { id: string }) => k.id === id);
   assert.deepEqual(of("syncups").links, [{ name: "THE SYNCUPS (3)", href: "/dashboard#ceremony=syncups", fresh: 2 }]);
