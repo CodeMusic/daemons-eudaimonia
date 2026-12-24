@@ -172,6 +172,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
+import { Agreed, type Voice } from "./agreed.ts";   // E-166
+import { LetterGuests } from "./letter_guests.ts";
+import { OneOneGuests } from "./oneone_guests.ts";
+import type { LetterReader } from "../fields/src/dmail/reader.ts";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
 import { inward, outward, type Aliases } from "./alias.ts";
@@ -296,6 +300,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         guest?: Guest;   // E-127: GUEST ACCESS
                         ceremonyGuests?: CeremonyGuests;   // E-164: what a guest reads of the ceremonies
+                        agreed?: Agreed; letters?: LetterReader;   // E-166: the 1:1s and the letters everyone in them opened to guests
                         sight?: Sight;   // E-80: who sees what is inside
                         /** THE ROUTE: writes a ticket's band, Field and lane on the ticket (routing.ts; null: no key to write with) */
                         route?: Pick<Sends, "put"> | null;
@@ -667,6 +672,12 @@ export function makeServer(o: Options): Server {
   guestCheck();
   // E-164: the ceremonies as a guest is given them (ceremony_guests.ts)
   const forGuests = o.ceremonyGuests ?? new CeremonyGuests(null);
+  // E-166: a 1:1 and a letter, shut to a guest until everyone in it agrees (agreed.ts)
+  const leadId = () => { const h = company(o.accounts, o.fields).navigator.holder; return h && `person:${h.id}`; };
+  const agreed = o.agreed ?? new Agreed(null), oneGuests = new OneOneGuests(agreed, leadId), mailGuests = o.letters ? new LetterGuests(o.letters, agreed, leadId) : null;
+  const voiceOf = (a: { id: string; admin: boolean; kind: string }): Voice => ({ who: `person:${a.id}`, admin: a.admin && a.kind === "person" });
+  const talkOf = (cycle: string, pair: string) => o.live?.of(`${cycle}/${pair}`).talk ?? [];
+  const oneForGuest = (cycle: string, pair: string) => { const one = o.ceremonies!.oneone(cycle, pair); return one && oneGuests.view(`oneones:${cycle}-${pair}`, one, talkOf(cycle, pair), guestCheck()); };
   // E-165: THE MANIFOLD WORKSPACE as a guest is given it (workspace_guests.ts)
   const wsGuests = o.docs ? new WorkspaceGuests(o.docs, { sheets: o.sheets ?? null, drive: o.drive ?? null }) : null;
   /** what a member is told beside a thing they opened */
@@ -696,6 +707,10 @@ export function makeServer(o: Options): Server {
       const p = cer.parallax(at.cycle, at.at), v = p && forGuests.parallax(r.id, p, ok);
       return v ? { ...row, covers: String(v.about).slice(0, 200), a: v.a, b: v.b, group: v.group, live: false, pair: at.at, sparked: v.sparked } as CeremonyRow : null;
     }
+    if (at.kind === "oneones") {
+      const v = oneForGuest(at.cycle, at.at);
+      return v ? { ...row, covers: v.about.slice(0, 200), manager: v.manager, report: v.report, group: v.group, live: false, pair: at.at } as CeremonyRow : null;
+    }
     if (at.kind === "showcases" || at.kind === "feedback") {
       const kind = at.kind === "feedback" ? "retro" : "demo";
       return o.frm?.public()[kind] && !pageShut(kind, at.cycle) && ok(`${r.covers}\n${r.long}`) === null ? { ...row, covers: r.covers } : null;
@@ -712,9 +727,14 @@ export function makeServer(o: Options): Server {
     return { id, read: v ? ("locked" in v && v.locked ? "part" : "all") : "none", may };
   };
   /** a lane's say over its own part, or a person's over their meeting, or an admin's over the whole */
-  const guestsSay = (who: { lane: string } | { me: { name: string; admin: boolean; kind: string } }, b: Record<string, unknown>) => {
+  const guestsSay = (who: { lane: string } | { me: { id: string; name: string; admin: boolean; kind: string } }, b: Record<string, unknown>) => {
     const cer = o.ceremonies, at = ceremonyAt(b.id), id = String(b.id);
     if (typeof b.read !== "boolean") throw new Refused("read is true or false.");
+    if (cer && at?.kind === "oneones") {
+      const one = cer.oneone(at.cycle, at.at);
+      if (!one) throw new Refused("No such ceremony, or not one a guest could read.", 404);
+      return { id, ...oneGuests.say(id, one, talkOf(at.cycle, at.at), "lane" in who ? { who: who.lane, admin: false } : voiceOf(who.me), b.read, guestCheck()) };
+    }
     const s = cer && at ? (at.kind === "syncups" ? cer.syncup(at.cycle, at.field, at.at) : at.kind === "adhoc" ? cer.adhoc(at.cycle, at.at) : null) : null;
     const p = cer && at?.kind === "parallax" ? cer.parallax(at.cycle, at.at) : null;
     const page = at && !at.at && (at.kind === "showcases" ? "demo" : at.kind === "feedback" ? "retro" : null);
@@ -1111,10 +1131,18 @@ export function makeServer(o: Options): Server {
       if (!o.ceremonies || !o.laneOf) throw new Refused("This site keeps no CEREMONIES.", 503);
       const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
       if (!lane) throw new Refused("That key is no channel's.", 403);
-      const b = await read(req);
-      guestsSay({ lane }, b);
+      const b = await read(req), guests = guestsSay({ lane }, b);
       log(`${lane} ${b.read ? "freed" : "locked"} its part of ${String(b.id).split(":")[0]} for guests`);
-      return json(res, { ok: true });
+      return json(res, { ok: true, ...(guests ? { guests } : {}) });
+    }
+    // E-166: and whether a guest reads a letter it wrote or was sent
+    if (path === "/api/dmail/guests" && method === "POST" && req.headers["x-redmine-key"] !== undefined) {
+      if (!mailGuests || !o.laneOf) throw new Refused("This site keeps no D-MAIL.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no channel's.", 403);
+      const b = await read(req), guests = mailGuests.say({ who: lane, admin: false }, b.id, b.read, guestCheck());
+      log(`${lane} ${b.read ? "opened" : "locked"} a letter for guests`);
+      return json(res, { ok: true, guests });
     }
     // E-57: THE METRONOME reads its choices as a lane, and never writes them
     if (path === "/api/metronome" && req.headers["x-redmine-key"] !== undefined) {
@@ -2303,14 +2331,14 @@ export function makeServer(o: Options): Server {
     if (o.ceremonies && (path === "/api/ceremonies" || path.startsWith("/api/ceremonies/"))) {
       const refinements = () => { try { return o.refinement?.menu() ?? []; } catch { return []; } };   // its own page says what is wrong
       const cer = o.ceremonies, seen = o.seen?.of(me.id) ?? new Set<string>();
-      const may = (k: (typeof CEREMONIES)[number]) => me.admin || !ADMIN_ONLY.includes(k);
+      const may = (k: (typeof CEREMONIES)[number]) => me.admin || guest || !ADMIN_ONLY.includes(k);
       const rows = (k: (typeof CEREMONIES)[number]) => cer.rows(k).flatMap((r) => { const v = guest ? guestRow(r) : r; return v ? [{ ...v, fresh: !guest && !seen.has(r.id) }] : []; });
       // that a guest isn't given all of it, never how much is missing
       const locked = (k: (typeof CEREMONIES)[number], given: number) => (guest ? { locked: given < cer.rows(k).length } : {});
       if (path === "/api/ceremonies/guests" && method === "POST") {
-        guestsSay({ me }, body);
+        const said = guestsSay({ me }, body);
         log(`${addr} ${me.name} ${body.read ? "opened" : "locked"} a ceremony for guests`);
-        return json(res, { guests: ["showcases", "feedback"].includes(ceremonyAt(body.id)!.kind) ? null : guestsOf(String(body.id), me) });
+        return json(res, { guests: said ? said : ["showcases", "feedback"].includes(ceremonyAt(body.id)!.kind) ? null : guestsOf(String(body.id), me) });
       }
       if (path === "/api/ceremonies/seen" && method === "POST") {
         if (!o.seen) throw new Refused("Nothing is kept here.", 503);
@@ -2332,9 +2360,10 @@ export function makeServer(o: Options): Server {
       const ok = guestCheck(), rest = path.slice("/api/workspace".length), f = /^\/drive\/([0-9a-f-]{36})\/open$/.exec(rest);
       if (rest === "/home") {
         const docs = wsGuests.list("docs", ok);
-        return json(res, { tabs: tabsForGuest({ docs: true, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }, !!o.ceremonies && !!o.guest?.areas.includes("ceremonies")),
+        return json(res, { tabs: tabsForGuest({ docs: true, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }, !!o.ceremonies && !!o.guest?.areas.includes("ceremonies"), !!mailGuests),
                            docs: docs.rows.slice(0, 8), locked: docs.locked });
       }
+      if (rest === "/mail") return mailGuests ? json(res, mailGuests.view(ok)) : notFound(res);
       if (f) {
         const got = await wsGuests.file(f[1], ok);
         if (!got) return notFound(res);
@@ -2344,6 +2373,15 @@ export function makeServer(o: Options): Server {
       }
       const r = guestAnswer(wsGuests, rest, ok);
       return r ? json(res, r) : notFound(res);
+    }
+    if (path === "/api/dmail/guests") {
+      if (!me.admin) throw new Refused("D-Mail is the project lead's.", 403);
+      if (!mailGuests) throw new Refused("This site keeps no D-MAIL.", 503);
+      if (method === "GET") return json(res, { letters: mailGuests.states(voiceOf(me), guestCheck()) });
+      if (method !== "POST" || me.kind !== "person") return notFound(res);
+      const guests = mailGuests.say(voiceOf(me), body.id, body.read, guestCheck());
+      log(`${addr} ${me.name} ${body.read ? "opened" : "locked"} a letter for guests`);
+      return json(res, { guests });
     }
     if (path === "/api/workspace/guests" && method === "POST") {
       if (!inside || me.host) throw new Refused("Sign in first.", 401);
@@ -2552,7 +2590,7 @@ export function makeServer(o: Options): Server {
     }
     // E-96 to E-98: the 1:1s -- an admin's alone (they carry what HR keeps); live with a person, and asked for by hand
     if (o.ceremonies && path.startsWith("/api/oneone/")) {
-      if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+      if (!me.admin && !guest) throw new Refused("Only an admin can do that.", 403);
       const cer = o.ceremonies, agents = o.accounts.agents();
       const daemonOf = (lane: string) => { const id = agents.get(lane); return id == null ? null : o.avatars.daemon(id); };
       if (method === "POST") {
@@ -2596,11 +2634,19 @@ export function makeServer(o: Options): Server {
       }
       if (method !== "GET" && method !== "HEAD") return notFound(res);
       const [cycle, last] = path.slice("/api/oneone/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
+      if (guest) {
+        const voice = !!last?.endsWith(".mp3"), v = oneForGuest(cycle, voice ? last.slice(0, -4) : last), p = voice && v?.audio === last ? cer.oneoneAudio(cycle, last) : null;
+        if (!v || (voice && !p)) return notFound(res);
+        if (p) return stream(res, p, "audio/mpeg", "no-store");
+        const seat = (w: string) => { const d = isLaneName(w) ? daemonOf(w) : null; return { lane: w, name: d?.name ?? (isLaneName(w) ? w : "A member"), sprite: d?.id ?? null, picture: null }; };
+        return json(res, { oneone: { ...v, who: { manager: seat(v.manager), report: seat(v.report) } } });
+      }
       if (last?.endsWith(".mp3")) { const p = cer.oneoneAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.oneone(cycle, last);
       if (!one) return notFound(res);
       const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? calledOf(me) : lane), sprite: d?.id ?? null, picture: lane === "navigator" && me.admin ? faceOf(me) : null }; };
-      return json(res, { oneone: { ...one, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
+      const id = `oneones:${cycle}-${last}`, guests = { id, ...oneGuests.state(id, one, talkOf(cycle, last), voiceOf(me), guestCheck()) };
+      return json(res, { oneone: { ...one, guests, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
     }
     // E-100: PARALLAX -- seen by anyone signed in; changed, held live and asked for by an admin who is a person
     if (o.ceremonies && path.startsWith("/api/parallax/")) {

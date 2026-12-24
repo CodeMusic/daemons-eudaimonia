@@ -29,9 +29,9 @@ export function tabsFor(v: Viewer, kept: Record<string, boolean> = {}, tabs: rea
 }
 
 /** E-165: a guest's tabs: every one this site has, those a guest can't open leading to noise */
-export function tabsForGuest(kept: Record<string, boolean>, ceremonies: boolean, tabs: readonly Tab[] = TABS): (Pick<Tab, "id" | "name" | "line" | "open"> & { locked: boolean })[] {
-  const opens = (t: Tab) => t.id === "praxis" || (t.id === "meet" ? ceremonies : ["docs", "sheets", "decks", "drive"].includes(t.id));
-  return tabs.filter((t) => t.built || kept[t.id]).map((t) => ({ id: t.id, name: t.name, line: t.line, open: !opens(t) ? `/workspace/#locked=${t.id}` : t.id === "meet" ? "/ceremonies" : t.open, locked: !opens(t) }));
+export function tabsForGuest(kept: Record<string, boolean>, ceremonies: boolean, mail = false, tabs: readonly Tab[] = TABS): (Pick<Tab, "id" | "name" | "line" | "open"> & { locked: boolean })[] {
+  const opens = (t: Tab) => t.id === "praxis" || (t.id === "meet" ? ceremonies : t.id === "mail" ? mail : ["docs", "sheets", "decks", "drive"].includes(t.id));
+  return tabs.filter((t) => t.built || kept[t.id]).map((t) => ({ id: t.id, name: t.name, line: t.line, open: !opens(t) ? `/workspace/#locked=${t.id}` : t.id === "meet" ? "/ceremonies" : t.id === "mail" ? "#mail" : t.open, locked: !opens(t) }));
 }
 
 export type CeremonyItem = { kind: string; name: string; one: string; fresh: { id: string; cycle: string; long: string; covers: string; when: string; href: string; field?: string }[] };

@@ -2,7 +2,7 @@
 // like the org chart (REQUESTED, CEO, NAVIGATORS, CONDUCTORS), one group open at a time; the call is a video call drawn from
 // one timeline: the other daemon fills the frame, the one whose seat you are in sits small at the bottom right, and a
 // click on the small box swaps them. The speaker bobs with a mouth over its sprite and faces in bubbles; subtitles run
-// beneath. With you as the manager, only its opener was made ahead: the rest is live. An admin's alone. Every word DRAFT.
+// beneath. With you as the manager, only its opener was made ahead: the rest is live. An admin's alone, but for one opened to guests (E-166). Every word DRAFT.
 import { api, el } from "./ui.js";
 import { dayColours, dayTile } from "./syncup.js";
 
@@ -17,7 +17,7 @@ let openGroup = null;
 export async function list(box, v, open, seen) {
   const cs = await dayColours();
   const by = Object.fromEntries(GROUPS.map((g) => [g, v.rows.filter((r) => r.group === g)]));
-  if (!openGroup) openGroup = GROUPS.find((g) => by[g].length) ?? "CONDUCTORS";
+  if (!openGroup || (v.locked !== undefined && !by[openGroup].length)) openGroup = GROUPS.find((g) => by[g].length) ?? "CONDUCTORS";
   const who = (lane) => (lane === "navigator" ? "you (the Navigator)" : `the ${lane} channel`);
   const req = el("form", { class: "ask-hand" },
     el("label", {}, "REQUEST a 1:1 for ", el("input", { name: "report", placeholder: "a channel, e.g. game", size: "10", required: true })),
@@ -31,7 +31,8 @@ export async function list(box, v, open, seen) {
       note.textContent = "Asked for: it is being made, and appears under REQUESTED in a few minutes.";
     } catch (e) { note.textContent = e.message; }
   });
-  box.replaceChildren(req, ...GROUPS.map((g) => {
+  const guest = v.locked !== undefined;   // E-166: a guest asks for none, and isn't told which groups have some
+  box.replaceChildren(guest ? "" : req, ...GROUPS.filter((g) => !guest || by[g].length).map((g) => {
     const rows = by[g], shown = g === openGroup;
     return el("section", { class: "fold" },
       el("button", { class: "fold-head", "aria-expanded": String(shown), onclick: () => { openGroup = shown ? null : g; list(box, v, open, seen); } },

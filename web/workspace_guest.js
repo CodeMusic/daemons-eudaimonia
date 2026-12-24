@@ -6,7 +6,7 @@ import { face, present } from "./decks.js";
 import { chart, col, shown } from "./sheets.js";
 
 const SHELVES = { docs: ["DOCS", "A DOC", "📄 ", "doc"], sheets: ["SHEETS", "A SHEET", "📊 ", "sheet"], decks: ["DECKS", "A DECK", "🎞️ ", "deck"], drive: ["DRIVE", "A FILE", "🗂️ ", null] };
-const LOCKED = { mail: "A LETTER", chat: "A CHAT", meet: "A CEREMONY", calendar: "A DAY", commons: "A CULTURE'S LINE" };
+const LOCKED = { chat: "A CHAT", meet: "A CEREMONY", calendar: "A DAY", commons: "A CULTURE'S LINE" };
 const by = (maker) => (maker === "eudaimonia" ? "this site" : String(maker).replace(/^agent:/, ""));
 /** always three, so there is nothing to count */
 const noise = (kind) => [1, 2, 3].map((n) => lockedCard(kind, `workspace ${kind} ${n}`));
@@ -54,6 +54,15 @@ async function sheet(h) {
         ...Array.from({ length: s.size.cols }, (_, c) => { const v = s.values[`${col(c)}${r + 1}`]; return el("td", { class: typeof v === "number" ? "num" : "" }, shown(v)); }))))))];
 }
 
+// E-166: the letters everyone in them opened, a correspondence at a time
+async function mail() {
+  const { threads, locked } = await api("GET", "/api/workspace/mail"), to = (l) => (l.to ? `to ${l.to}` : "sent up");
+  return [el("h2", {}, tabs.find((t) => t.id === "mail")?.name ?? "MAIL"), ...threads.map((t, i) => el("article", { class: "panel ws-letters" }, el("h3", {}, t.subject),
+      ...t.letters.map((l) => el("section", {}, el("p", { class: "dim" }, `${l.from}, ${to(l)} · ${l.kind.replace("-", " ")} · ${ago(l.at)}`), el("p", { class: "ws-para" }, l.body),
+        l.tickets.length > 0 && el("p", { class: "dim" }, `About ${l.tickets.join(", ")}`))), t.locked && lockedCard("PART OF A CORRESPONDENCE", `mail ${i}`))),
+    ...(locked ? noise("A LETTER") : threads.length ? [] : [el("p", { class: "dim" }, "No letters yet.")])];
+}
+
 async function route() {
   const [, page = "home", what] = /^#(\w+)(?:=([\w-]+))?$/.exec(location.hash) ?? [], tab = { doc: "docs", sheet: "sheets", deck: "decks" }[page] ?? (page === "locked" ? what : page);
   for (const a of $("ws-tabs").querySelectorAll("a")) a.classList.toggle("on", a.dataset.tab === tab);
@@ -61,8 +70,9 @@ async function route() {
   let v;
   if (page === "locked" && Object.hasOwn(LOCKED, what)) v = [el("h2", {}, tabs.find((t) => t.id === what)?.name ?? what.toUpperCase()), ...noise(LOCKED[what])];
   else if (Object.hasOwn(SHELVES, page)) v = await shelf(page);
+  else if (page === "mail" && !tabs.find((t) => t.id === "mail")?.locked) v = await mail();
   else if (one) v = await one(what).catch((e) => { if (e.status !== 404) throw e; return [back(tab), lockedCard(SHELVES[tab][1], String(what))]; });
-  else v = [el("p", {}, "You are looking round as a guest. What a maker opened to guests reads as it is; the rest shows as noise."), ...await shelf("docs")];
+  else v = [el("p", {}, "You are looking round as a guest. What its makers opened to guests reads as it is; the rest shows as noise."), ...await shelf("docs")];
   $("ws-guest").replaceChildren(...v.filter(Boolean));
 }
 

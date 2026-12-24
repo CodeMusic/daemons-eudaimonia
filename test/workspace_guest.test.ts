@@ -369,6 +369,21 @@ test("an id is one string", async () => {
 
 test("the longest file is read in a moment, whatever is in it", { timeout: 20_000 }, async () => {
   const M = 1024 * 1024 - 8;
-  for (const [name, mime, s] of [["wide.csv", "text/csv", ",".repeat(M / 2) + "\n".repeat(M / 2)], ["nums.txt", "text/plain", "1,".repeat(M / 2)], ["cmt.html", "text/html", "<!--".repeat(M / 4)], ["sty.html", "text/html", "<style>".repeat(M / 7)]] as const)
+  for (const [name, mime, s] of [["wide.csv", "text/csv", ",".repeat(M / 2) + "\n".repeat(M / 2)], ["nums.txt", "text/plain", "1,".repeat(M / 2)], ["cmt.html", "text/html", "<!--".repeat(M / 4)], ["sty.html", "text/html", "<style>".repeat(M / 7)], ["tag.html", "text/html", "<p".repeat(M / 2)], ["quo.csv", "text/csv", '"'.repeat(M - 1) + ";"]] as const)
     assert.equal((await say("key-hub", await drive.put(lane("hub"), { name, mime, share: ALL }, Buffer.from(s)), true)).status, 200, name);
+});
+
+test("a table in a file is read down its columns, whichever mark parts them (E-166)", async () => {
+  for (const [i, by] of [";", "\t"].entries()) {
+    const h = await drive.put(lane("hub"), { name: `cols${i}.csv`, mime: "text/csv", share: ALL }, Buffer.from(["Mari", '"Ash, the elder"'].join(by) + "\n" + ["gold", "tree"].join(by) + "\n"));
+    assert.equal((await say("key-hub", h, true)).status, 409, JSON.stringify(by));
+  }
+});
+
+test("an HTML file's own code is left as it works, and still tells no number of ours and no pay (E-166)", async () => {
+  const page = '<style>.file-1{color:red}</style><p class="file-1" title="DOC-21">See doc-3 for 240 staters, if a < b.</p><script>const file_1 = document.querySelector(".file-1"), n = "240 staters";</script><!-- doc-4 -->';
+  const h = await drive.put(lane("hub"), { name: "code.html", mime: "text/html", share: ALL }, Buffer.from(page));
+  assert.equal((await say("key-hub", h, true)).status, 200);
+  assert.equal((await see(`/drive/${at(h)}/open`)).text,
+    '<style>.file-1{color:red}</style><p class="file-1" title="a doc">See a doc for some staters, if a < b.</p><script>const file_1 = document.querySelector(".file-1"), n = "some staters";</script><!-- a doc -->');
 });

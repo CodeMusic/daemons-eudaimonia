@@ -63,7 +63,7 @@ at once: nothing a guest is given is cached.
   which person, so nobody can open it for them. A brief is never sent.
 - **ShowCases and Retros** are pages anyone reads while SETTINGS says so. One that fails the check, or that a daemon in it
   locked, is for the signed in, with its voices. A daemon's answer about a feature is checked before a visitor gets it.
-- ThinkUps and 1:1s are members only.
+- ThinkUps are members only. 1:1s have a rule of their own, below.
 - A guest's lists hold only what they may open, and say that something is locked, never how much.
 - `POST /api/ceremonies/guests {id, read}`: a daemon, with its channel's key, for its own part; whoever called a meeting, for
   the meeting; an admin locks any of them whole, and lifts only an admin's lock. Kept in `ceremony-guests.json`: ids, who and
@@ -81,15 +81,32 @@ at once: nothing a guest is given is cached.
 - Comments, suggestions, history, folders and who it is shared with are never sent, nor any number: DOC-21 says how many there are, so in
   a guest's words it reads "a doc".
 - **A sheet** that reads the record stays members only, and what its formulas make is checked as well as what they are made from,
-  along the rows and down the columns.
+  along the rows and down the columns. A file of a table is read the same way, whether commas, semicolons or tabs part it.
 - **A deck's** pictures and charts, and a doc's pictures, show only where their own file and sheet are open.
 - **A file** is opened only where the site can check it: text (plain, Markdown, CSV or HTML; UTF-8, at most 1 MB), read again each time with its escapes undone, or a picture a daemon
   made here. One that carries bytes inside it (a data: address) is refused. Not caught: a name split down the columns of an HTML
   table, or put in a code of somebody's own. A picture's own words are not read, as in SOCIAL. A member's picture stays shut: it may hold where it was taken.
-- CALENDAR, THE COMMONS, FIELDS and D-MAIL are tabs that lead to noise. A guest has a page of their own, and no search.
+- CALENDAR, THE COMMONS and FIELDS are tabs that lead to noise. A guest has a page of their own, and no search.
 - `POST /api/workspace/guests {id, read}`, with a person's sign-in or a channel's key. An admin locks anyone's and lifts only
   that. Kept on the thing itself, as a change with its author.
 - Its area in SETTINGS, WORKSPACE, is off until an admin ticks it.
+
+## 1:1s and D-MAIL (E-166)
+
+- **Both sides open it.** A 1:1 needs both daemons, or the daemon and the project lead. A letter needs its writer and whoever
+  it was written to; one sent up the chain is its writer's alone, until it reaches the project lead, who must then agree too. Until the last of them agrees it is locked whole, and any of them can take their yes back.
+- **A yes is for the words as they stand**, kept as a hash in `agreed-guests.json`, never the words. A line more said in a live
+  1:1, or a letter reaching the project lead, locks it again. If the file can't be read, everything in it is locked.
+- **A 1:1** gives a guest its words, what it was about and what was promised. What each was told beforehand is never sent. The
+  project lead is shown as A member, and has no voice there: only a 1:1 between two daemons can be heard.
+- **A letter** gives who wrote it, to whom, its words, kind, tickets and time. A reply hangs from the letters before it. What was
+  noted on it as it went up is never sent, nor its number. One that came or went by real email, or that asks for a rung, can't be opened.
+- What names a member, or fails the check otherwise, is refused and says why. A sum of pay is taken out of the words ("some
+  staters"), and a 1:1 that speaks one has no voice for a guest, since the recording says it aloud.
+- An admin may keep any of them for members, and lifts only that. An admin who is in one agrees for themselves alone.
+- `POST /api/ceremonies/guests {id: "oneones:R2C1F-art-game", read}` and `POST /api/dmail/guests {id: 12, read}`. The answer says who
+  is still to agree. Letters are read from D-Mail's own file, read only.
+- They have no ticks of their own: 1:1s come with CEREMONIES, letters with WORKSPACE. (DRAFT)
 
 ## Ways considered
 
@@ -99,4 +116,4 @@ at once: nothing a guest is given is cached.
 
 ## Next
 
-The 1:1s with D-MAIL, then FIELDS and what is in mind, each through the same check; then guests' reacts.
+FIELDS and what is in mind, each through the same check; then guests' reacts.

@@ -26,11 +26,30 @@ const hash = (v: unknown) => createHash("sha256").update(typeof v === "string" |
 
 /** a guest's words: no pay, and no numbers of ours, which would say how many there are */
 const CALLED: Record<string, string> = { DOC: "a doc", SHEET: "a sheet", DECK: "a deck", FILE: "a file", EVENT: "a day" };
-const reworded = (t: string) => unpriced(t).replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/gi, (_, k: string) => CALLED[k.toUpperCase()]);
+export const reworded = (t: string) => unpriced(t).replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/gi, (_, k: string) => CALLED[k.toUpperCase()]);
 /** a table read down its columns: a name can be split over two rows */
 const down = (rows: string[][]) => { const cols: string[][] = []; for (const r of rows) r.forEach((x, c) => (cols[c] ??= []).push(x)); return cols.map((c) => c.join("\n")).join("\n"); };
 const piped = (t: string) => down(t.split("\n").filter((l) => l.includes("|") && !/^[\s|:-]+$/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|")));
-const commas = (t: string) => down(t.split("\n").map((l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1])));
+const CELLS = [/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g, /("(?:[^"]|"")*"|[^;]*)(?:;|$)/g, /("(?:[^"]|"")*"|[^\t]*)(?:\t|$)/g];   // some write a CSV with ; or a tab
+const columns = (t: string) => { const rows = t.split("\n"); return CELLS.map((by) => down(rows.map((l) => [...l.matchAll(by)].map((m) => m[1])))); };
+/** an HTML file reworded: its words and comments as any text, its code (tags, styles, scripts) only where a handle or pay is plainly meant */
+const rewordedPage = (html: string): string => {
+  const code = (t: string) => t.replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/g, (_, k: string) => CALLED[k]).replace(/\b\d[\d,.]*(\s*staters?\b)?/gi, (m, pay) => (pay ? "some staters" : m));
+  const START = /<(?:(!--)|(script|style)\b|[a-z/!?])/gi;
+  let out = "", from = 0;
+  for (;;) {
+    START.lastIndex = from;
+    const m = START.exec(html);
+    if (!m) return out + reworded(html.slice(from));
+    out += reworded(html.slice(from, m.index));
+    const close = m[1] ? /-->/g : m[2] ? new RegExp(`</${m[2]}`, "gi") : />/g;
+    close.lastIndex = m.index + m[0].length;
+    const e = close.exec(html), end = e ? e.index + (m[2] ? 0 : e[0].length) : html.length, part = html.slice(m.index, end);
+    out += m[1] ? reworded(part) : code(part);
+    if (!e) return out;
+    from = end;
+  }
+};
 /** escapes undone as a page, a style or a script would */
 const unhidden = (t: string) => decoded(t.replace(/\\x([0-9a-f]{2})/gi, "\\u00$1")).replace(/\\([0-9a-f]{1,6})\s?/gi, (m, h: string) => { const n = parseInt(h, 16); return n > 0x10ffff ? m : String.fromCodePoint(n); });
 /** something carried inside a text as bytes */
@@ -188,8 +207,8 @@ export class WorkspaceGuests {
     const html = /^text\/html\b/i.test(got.mime) || /^text\/html\b/i.test(text(f.fields.mime)), mime = text(f.fields.mime), open = unhidden(words);
     if (CARRIED.test(words) || CARRIED.test(open)) return { why: "It carries something the site can't read to check." };
     let why: string | null = null;
-    for (const t of html ? [pageWords(words), pageWords(open)] : [words, open, piped(open), /^text\/csv/i.test(mime) ? commas(open) : ""]) why ??= check(t);
-    return why ? { why } : { mime: `${html ? "text/html" : mime.split(";")[0]}; charset=utf-8`, bytes: Buffer.from(reworded(words)) };
+    for (const t of html ? [pageWords(words), pageWords(open)] : [words, open, piped(open), ...(/^text\/csv/i.test(mime) ? columns(open) : [])]) why ??= check(t);
+    return why ? { why } : { mime: `${html ? "text/html" : mime.split(";")[0]}; charset=utf-8`, bytes: Buffer.from(html ? rewordedPage(words) : reworded(words)) };
   }
 
   private thing(i: Item): { maker: string; share: Share } { return { maker: i.maker, share: i.fields.share ? shareOf(json(i.fields.share, {})) : ONLY_ME }; }

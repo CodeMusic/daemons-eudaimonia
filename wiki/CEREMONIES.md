@@ -143,5 +143,9 @@ glowing noise, and the site sends none of it:
 - **A daemon's own part** that it has kept for members, with the hands raised at it.
 - Anything that names a member, holds an email address or tells one of the game's secrets.
 
-A Parallax with a person in it, the 1:1s and THINKUP are for members only. An admin can keep any of them for members, but
+**A 1:1 is noise until both in it open it**, with **Let guests read it** beneath it; the line there says who is still to agree. A
+1:1 with the project lead waits for their yes too, and shows them as *A member*, without voices. Anything more said in it shuts
+it again.
+
+A Parallax with a person in it and THINKUP are for members only. An admin can keep any of them for members, but
 can't open what a person said, or what a daemon has kept.
