@@ -1,8 +1,11 @@
-// UNIFIED & ALIGNED WILL (E-83), part 1: typed. A member watches; the CEO calls it, says the will, takes each Field's
+// UNIFIED & ALIGNED WILL (E-83). A member watches; the CEO calls it, holds THE ROOM (will_room.js), says the will, takes each Field's
 // promise, hears the doubts and plants the seed. Its rules are the site's (src/will.ts). Every word DRAFT.
 import { sure } from "./ask.js";
 import { grown, seed, STAGES } from "./seed.js";
+import { Mic, noMic } from "./mic.js";
 import { $, api, day, el as make } from "./ui.js";
+import { guestPage } from "./will_guest.js";
+import { hush, record as roomRecord, theRoom } from "./will_room.js";
 
 /** the page nests its lists (a Field in the promises, in the meeting), and ui.js opens one level only */
 const el = (tag, props = {}, ...kids) => make(tag, props, ...kids.flat(Infinity));
@@ -24,10 +27,27 @@ async function act(body, words = "", path = "/api/will") {
 async function doing(words, work) {
   if (busy) return;
   busy = words; say(words); draw();
-  try { await work(); } finally { busy = ""; draw(); }
+  try { return await work(); } finally { busy = ""; draw(); }
 }
+/** the microphone beside a box: what it hears is written there to be corrected, and nothing is sent until its own button is pressed */
+const mic = new Mic(() => draw());
+const micFor = (key) => {
+  if (!v.hears) return null;
+  const why = noMic(), here = mic.for === key, press = () => {
+    if (mic.state === "on") return mic.stop();
+    hush(); mic.start(key, (words, wrong) => { if (words) typed.set(key, [(typed.get(key) ?? $(`w-${key}`)?.value ?? "").trim(), words].filter(Boolean).join(" ")); say(wrong || "Read it over, and correct it if it needs it.", !!wrong); });
+  };
+  const b = button(here && mic.state === "on" ? "\u25CF LISTENING: PRESS TO STOP" : here && mic.state === "hearing" ? "WRITING IT DOWN\u2026" : "\uD83C\uDFA4 SPEAK", (ev) => { if (!ev.detail) press(); },
+    { id: `w-mic-${key}`, class: here && mic.state === "on" ? "mic on" : "mic", title: why || "Hold it and speak, or press once to start and once to stop", disabled: !!busy || !!why || (mic.state !== "off" && !(here && mic.state === "on")) });
+  b.addEventListener("pointerdown", (ev) => { if (ev.button === 0) press(); });
+  return b;
+};
+for (const e of ["pointerup", "pointercancel"]) document.addEventListener(e, () => mic.letGo());
+document.addEventListener("visibilitychange", () => { if (document.hidden) mic.drop(); }); addEventListener("pagehide", () => mic.drop());
+/** a choice kept over a redraw */
+const pick = (key, label, options, value) => { const e = el("select", { id: `w-${key}`, "aria-label": label, onchange: (ev) => typed.set(key, ev.target.value) }, options.map(([id, name]) => el("option", { value: id }, name))); e.value = typed.get(key) ?? value ?? options[0]?.[0] ?? ""; return e; };
 const once = (words, body, after) => doing(words, async () => { if (await act(body, "Kept.")) after?.(); });
-const asked = (what, field) => act({ id: v.held.id, what, field }, "", "/api/will/ask");
+const asked = (what, field) => act({ id: v.held.id, what, field }, "", "/api/will/ask"), askRoom = (what, more) => act({ id: v.held.id, what, ...more }, " ", "/api/will/ask");
 /** each Field in turn, stopping at the first that can't answer, with the reason on the page */
 const each = (words, what, fields) => doing(words, async () => {
   for (const [i, f] of fields.entries()) { busy = `${words} ${i + 1} of ${fields.length}: ${f.name}`; say(busy); draw(); if (!(await asked(what, f.id))) return; }
@@ -73,37 +93,43 @@ function held(m) {
   const speakers = v.fields.filter((f) => f.speaks && m.fields.some((x) => x.id === f.id)), left = speakers.filter((f) => !m.pledges.some((p) => p.field === f.id)), unasked = speakers.filter((f) => !m.asked[f.id]);
   const keep = (words) => once("Keeping the will\u2026", { do: "say", id: m.id, will: words }, () => typed.delete("will"));
   const waiting = m.fields.filter((f) => m.pledges.find((p) => p.field === f.id)?.state === "offered");
+  const tools = { mine: v.mine, later: v.later, meeting: m, speakers, now: () => v.held, wrote: () => v.wrote, field: (id) => fieldName(m, id), busy: () => !!busy, say, step: (w) => { busy = w; say(w); draw(); }, draw, doing, once, act, asked: askRoom, button, box, mic: micFor, pick,
+                  picked: (k) => typed.get(k), typed: (k) => typed.get(k) ?? "", clear: (k) => { typed.delete(k); draw(); } };
   return el("section", {}, el("h2", {}, "THE MEETING"),
     el("p", { class: "dim small" }, `Called by ${m.by}, ${day(m.called)}. Nothing is planted until the end, and it waits here if you leave.`),
-    el("h3", {}, "1. THE WILL"),
-    v.mine ? [will, el("div", { class: "will-act" }, button(m.will ? "CHANGE THE WILL" : "THIS IS OUR WILL", () => keep(will.value), { class: m.will ? "" : "go" }),
+    theRoom(tools),
+    el("h3", {}, "2. THE WILL"),
+    v.mine ? [will, el("div", { class: "will-act" }, button(m.will ? "CHANGE THE WILL" : "THIS IS OUR WILL", () => keep(will.value), { class: m.will ? "" : "go" }), micFor("will"),
       m.will && m.offers.length < Math.min(3, speakers.length) && button("HEAR OTHER WORDINGS", () => doing("Asking the daemons for other wordings\u2026", async () => { for (let i = m.offers.length; i < Math.min(3, speakers.length); i++) { if (!(await asked("words"))) return; draw(); } })))]
       : el("p", { class: "will-words" }, m.will ? `\u201C${m.will}\u201D` : "The CEO has not said it yet."),
     v.mine && !!m.pledges.length && el("p", { class: "dim small" }, "Other words send every promise back to be accepted again, and every Field is asked for doubts again."),
     m.offers.map((x) => el("div", { class: "will-row" }, el("div", { class: "will-head" }, face(x), el("span", {}, el("b", {}, x.by), `: \u201C${x.said}\u201D`), v.mine ? button("USE THESE WORDS", () => keep(x.said)) : el("span")))),
-    !!m.will && [el("h3", {}, "2. THE PROMISES"), el("p", { class: "dim small" }, "A promise moves no ticket. REFINEMENT still decides what goes in a cycle."),
+    !!m.will && [el("h3", {}, "3. THE PROMISES"), el("p", { class: "dim small" }, "A promise moves no ticket. REFINEMENT still decides what goes in a cycle."),
       v.mine && !!left.length && el("div", { class: "will-act" }, button(`ASK ${left.length === speakers.length ? "EVERY FIELD" : "THE REST"}`, () => each("Asking for promises,", "promise", left))),
       m.fields.map((f) => promise(m, f)),
-      el("h3", {}, "3. DOES ANYTHING HERE NOT FIT?"),
+      el("h3", {}, "4. DOES ANYTHING HERE NOT FIT?"),
       v.mine && !!waiting.length && el("p", { class: "dim small" }, "Decide the promises first. A Field that says there are no doubts is asked again if a promise changes after it."),
       v.mine && !!unasked.length && el("div", { class: "will-act" }, button(unasked.length === speakers.length ? "ASK EVERY FIELD" : "ASK THE REST", () => each("Asking for doubts,", "doubt", unasked))),
-      el("ul", { class: "small" }, m.fields.map((f) => { const a = m.asked[f.id]; return el("li", {}, `${f.name}: `, el("span", { class: a && !a.doubt ? "" : "dim" }, !a ? "not asked" : a.doubt ? `${a.by} has a doubt` : `${a.by} said there are no doubts`)); })),
+      el("ul", { class: "small" }, m.fields.map((f) => { const a = m.asked[f.id]; return el("li", {}, `${f.name}: `, el("span", { class: a && !a.doubt ? "" : "dim" }, !a ? "not asked" : a.doubt ? (m.doubts.some((d) => d.field === f.id && !d.settled) ? `${a.by} has a doubt` : `${a.by} had a doubt, and you settled it`) : `${a.by} said there are no doubts`)); })),
       m.doubts.map((d) => doubt(m, d)),
-      v.mine && [el("h3", {}, "4. PLANT IT"), !!waiting.length && el("p", { class: "dim small" }, `First accept or change the promise from ${waiting.map((f) => f.name).join(", ")}.`),
+      v.mine && [el("h3", {}, "5. PLANT IT"), !!waiting.length && el("p", { class: "dim small" }, `First accept or change the promise from ${waiting.map((f) => f.name).join(", ")}.`),
         el("div", { class: "will-act" }, button("PLANT THE SEED", async () => {
-          const no = m.fields.filter((f) => !m.asked[f.id]).map((f) => f.name), old = v.growing;
-          if (!(await sure("Plant this will?", [`\u201C${m.will}\u201D`, no.length ? `Not asked for doubts: ${no.join(", ")}.` : "", old ? `\u201C${old.will}\u201D is harvested as far as it grew.` : "", "A planted will can't be changed."].filter(Boolean).join("\n"), "PLANT IT", { no: "NOT YET" }))) return;
+          const no = m.fields.filter((f) => !m.asked[f.id]).map((f) => f.name), old = v.growing, up = m.room.hands.filter((h) => h.state === "up").map((h) => h.by);
+          if (!(await sure("Plant this will?", [`\u201C${m.will}\u201D`, no.length ? `Not asked for doubts: ${no.join(", ")}.` : "", up.length ? `Hands still up: ${up.join(", ")}.` : "", old ? `\u201C${old.will}\u201D is harvested as far as it grew.` : "", "A planted will can't be changed."].filter(Boolean).join("\n"), "PLANT IT", { no: "NOT YET" }))) return;
           await once("Planting\u2026", { do: "plant", id: m.id }, () => scrollTo({ top: 0 }));
         }, { class: "go", disabled: !!busy || !!waiting.length }))]]);
 }
 
 const record = (m) => [m.pledges.filter((p) => p.state === "accepted").map((p) => el("div", { class: "will-row" }, el("div", { class: "will-head" }, face(p), el("b", {}, fieldName(m, p.field)), p.by && el("span", { class: "dim small" }, p.by)), el("p", {}, p.said), tickets(p))),
   m.doubts.map((d) => doubt(m, d)),
-  el("p", { class: "dim small" }, m.fields.map((f) => `${f.name}: ${!m.asked[f.id] ? "not asked for doubts" : m.asked[f.id].doubt ? "had a doubt" : "no doubts"}`).join(" \u00B7 "))];
+  el("p", { class: "dim small" }, m.fields.map((f) => `${f.name}: ${!m.asked[f.id] ? "not asked for doubts" : m.asked[f.id].doubt ? "had a doubt" : "no doubts"}`).join(" \u00B7 ")),
+  !!m.room.said.length && el("details", { id: `room-${m.id}` }, el("summary", { class: "small" }, "What was said in the room"), roomRecord(m)),
+  m.guests.can && el("div", { class: "will-act" }, button(m.guests.read ? "MEMBERS ONLY" : "LET GUESTS READ THIS", () => once("\u2026", { do: "guests", id: m.id, read: !m.guests.read })), el("span", { class: "dim small" }, m.guests.read ? "Guests can read the will and its promises." : "They would read the will and its promises. Never the doubts, or what was said in the room."))];
 
 function draw() {
   const at = document.activeElement, id = at?.id, sel = [at?.selectionStart, at?.selectionEnd], open = new Set([...document.querySelectorAll("#w-page details[open]")].map((d) => d.id));
   const g = v.growing, older = v.past.flatMap((m) => m.doubts.filter((d) => !d.settled).map((d) => [m, d]));
+  if (v.guest) return $("w-page").replaceChildren(...guestPage(v));
   $("w-page").replaceChildren(...[
     v.broken && el("p", { class: "error" }, "The record of these meetings can't be read, so nothing can be added until it is mended."),
     g && el("section", {}, el("h2", {}, v.held ? "THE LAST SEED" : "OUR WILL"), el("div", { class: "will-seed" }, seed(g.growth?.stage),
@@ -123,12 +149,13 @@ function draw() {
 const me = await api("GET", "/api/me").catch(() => null);
 if (!me) say("The site didn't answer. Try again.", true);
 else if (!me.account || me.limited) location.replace(me.account ? "/dashboard" : "/");
+else if (me.account.level === "guest" && !me.guest?.includes("ceremonies")) location.replace("/home");
 else {
   try { v = await api("GET", "/api/will"); draw(); } catch (e) { say(e.message, true); }
   // someone watching sees it move; nobody's typing is lost, and nothing is read over a question still being answered
   setInterval(async () => {
-    if (!v || busy || editing || document.visibilityState !== "visible") return;
+    if (!v || busy || editing || mic.state !== "off" || document.visibilityState !== "visible") return;
     const was = JSON.stringify(v), next = await api("GET", "/api/will").catch(() => null);
-    if (next && !busy && !editing && JSON.stringify(next) !== was) { v = next; draw(); }
-  }, 20_000);
+    if (next && !busy && !editing && mic.state === "off" && JSON.stringify(next) !== was) { v = next; draw(); }
+  }, 10_000);
 }

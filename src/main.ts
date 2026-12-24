@@ -34,6 +34,7 @@ import { GamePlan } from "./gameplan.ts";   // T-894
 import { Ready } from "./merges.ts";   // T-896
 import { Goals } from "./goals.ts";   // T-880
 import { Wills } from "./will.ts";   // E-83
+import { laterBy } from "./will_later.ts";
 import { Marks } from "./marks.ts";   // E-134
 import { Commands } from "./commands.ts";   // E-87
 import { MetronomeChoices } from "./metronome.ts";   // E-57
@@ -531,6 +532,7 @@ const sheets = new Sheets(docs, { tables: {
 // E-145: YOUR CHARACTER, drawn by the Tiiny, whose address and key are read where the house keeps them
 const farmMarks = new FarmMarks(join(data, "farm-marks"));   // E-162
 const wills = new Wills(join(data, "will.json"));   // E-83
+const FIELDS_AT = (process.env.EUDAIMONIA_FIELDS ?? "http://127.0.0.1:4743") || null;
 if (wills.broken) say("UNIFIED & ALIGNED WILL: will.json can't be read, so no meeting is held until it is mended");
 if (farmMarks.broken) say("THE FARM: farm-marks/marks.json can't be read, so its logo and colours can't be changed until it is mended");
 const tiinyDraws = tiinyOf(process.env.EUDAIMONIA_TIINY_CONFIG || join(homedir(), "daemons-litellm-config.yaml"));
@@ -557,7 +559,13 @@ const server = makeServer({ held, ceremonyGuests, agreed, letters: new LetterRea
                            publicHosts: PUBLIC_HOSTS,
                            hub,   // C-507
                            contact: process.env.EUDAIMONIA_CONTACT ?? null,   // the daemon apps 8.2: /privacy's contact
-                           fieldsUrl: (process.env.EUDAIMONIA_FIELDS ?? "http://127.0.0.1:4743") || null,   // E-78 ("" for none)
+                           fieldsUrl: FIELDS_AT,   // E-78 ("" for none)
+                           later: FIELDS_AT ? laterBy(FIELDS_AT, laneKeyMap) : undefined,   // E-83
+                           hears: hub ? async (audioBase64, audioMime) => {
+                             const r = await fetch(hub.url + "/api/ai/hear", { method: "POST", body: JSON.stringify({ audioBase64, audioMime }), signal: AbortSignal.timeout(90_000), headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } });
+                             if (!r.ok) throw new Error(`the hub: ${r.status}`);
+                             return ((await r.json()) as { heard?: string }).heard ?? null;
+                           } : undefined,
                            laneMoods: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, m.mood] as const)),   // COMMS's faces
                            laneMinds: () => new Map([...socialClock.lastMinds].map(([l, m]) => [l, { nature: m.nature, mood: m.mood }] as const)),   // 6.5 THE TALK's hands
                            gamePlayer: new GamePlayer({ hub }),

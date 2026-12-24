@@ -42,7 +42,7 @@ export type SpeakerOptions = {
 // the hub's thinker answers in seconds; a voice read in parts (a few paragraphs, whole) can take minutes
 const PLAIN_MS = 35 * 1000, THINK_MS = 60 * 1000, VOICE_MS = 3 * 60 * 1000, VOICE_TEXT_MOST = 2400;
 const KEEP_MS = 30 * 60 * 1000, KEPT_MOST = 80, FRESH_MOST = 6, FRESH_WINDOW_MS = 10 * 60 * 1000, VOICE_MOST = 4 * 1024 * 1024;
-const ASKED_MOST = 10, ASKED_ALL_MOST = 40;   // E-28: questions in ten minutes, from one asker and from everyone
+const ASKED_MOST = 10, ASKED_ALL_MOST = 40, READ_MOST = 40;   // E-28: questions in ten minutes, from one asker and from everyone
 const WORDS: Record<Depth, number> = { home: 34, modal: 90, full: 200 };
 const TOKENS: Record<Depth, number> = { home: 80, modal: 180, full: 380 };
 
@@ -187,11 +187,11 @@ export class Speaker {
 
   /** E-28: a daemon answers a question, from what it is told; never kept for anyone else, and never said plainly instead. */
   async answer(q: { daemon: { species: number; name: string }; how: string; about: string | (() => Promise<{ about: string; plain: string }>); ask: string;
-                    history: { said: string; answer: string }[]; voice: boolean; client: string }): Promise<Spoken> {
+                    history: { said: string; answer: string }[]; voice: boolean; client: string; /** E-83: a meeting only an admin holds has a count of its own */ most?: number }): Promise<Spoken> {
     const name = q.daemon.name.toUpperCase();
     if (!this.o.hub && this.o.ask === undefined) throw new Refused("The daemons can't answer here: this site has no hub.", 503);
-    if (!this.allowed(`ask|${q.client}`, ASKED_MOST)) throw new Refused("You have asked a lot just now. Wait a few minutes and ask again.", 429);
-    if (!this.allowed("ask", ASKED_ALL_MOST)) throw new Refused("The daemons are being asked a lot just now. Wait a few minutes and ask again.", 429);
+    if (!this.allowed(`ask|${q.client}`, q.most ?? ASKED_MOST)) throw new Refused("You have asked a lot just now. Wait a few minutes and ask again.", 429);
+    if (!q.most && !this.allowed("ask", ASKED_ALL_MOST)) throw new Refused("The daemons are being asked a lot just now. Wait a few minutes and ask again.", 429);
     let text = "", by = "the hub";
     const { about, plain } = typeof q.about === "string" ? { about: q.about, plain: "" } : await q.about();   // E-81: looked up only once it may be asked
     try {
@@ -207,6 +207,19 @@ export class Speaker {
     const k: Kept = { id, key: `ask|${id}`, text, voice: q.voice ? "making" : "none", audio: null, mime: "audio/mpeg", by, at: this.now() };
     this.kept.set(k.key, k); this.byId.set(id, k);
     if (q.voice) void this.voice(k, q.daemon.species);
+    return this.shown(k);
+  }
+
+  /** E-83: a voice for words already written and kept elsewhere, made once for everyone who plays them */
+  read(q: { species: number; text: string; client: string }): Spoken {
+    this.forget();
+    const key = `read|${q.species}|${createHash("sha256").update(q.text).digest("hex")}`, hit = this.kept.get(key);
+    if (hit && hit.voice !== "none") return this.shown(hit);
+    if (!this.o.hub && this.o.ask === undefined) return { id: "", text: q.text, voice: "none", by: "the site" };
+    if (!this.allowed(`read|${q.client}`, READ_MOST)) throw new Refused("You have played a lot just now. Wait a few minutes.", 429);
+    if (hit) this.byId.delete(hit.id);
+    const k: Kept = { id: randomBytes(12).toString("hex"), key, text: q.text, voice: "making", audio: null, mime: "audio/mpeg", by: "the site", at: this.now() };
+    this.kept.set(key, k); this.byId.set(k.id, k); void this.voice(k, q.species);
     return this.shown(k);
   }
 

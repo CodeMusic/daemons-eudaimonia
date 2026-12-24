@@ -114,7 +114,10 @@
 //   POST /api/ticket/<id>/state {state, why?, of?}   T-893: (an admin) Done, Duplicate (of), Cancelled (why) or Re-Open (why)
 //   GET  /will  /api/will                        E-83: (signed in, never a guest) UNIFIED & ALIGNED WILL: the seed, the meeting being held, the doubts, the year kept
 //   POST /api/will {do: call | say | pledge | none | settle | plant}   (an admin, a person) the CEO's part
-//   POST /api/will/ask {id, what: words | promise | doubt, field?}     (an admin, a person) one Field's daemon is asked, and its answer kept
+//   POST /api/will {do: slides | tell | hear | down | later | guests}   (the same) THE ROOM: the slides, what is said, the hands, and who lets guests in
+//   POST /api/will/voice {id, slide | hand}          (signed in) the voice of words said in the room, as /api/speak's
+//   POST /api/will/hear {audioBase64, audioMime}     (an admin, a person) the microphone: what was said, as words. Neither is kept
+//   POST /api/will/ask {id, what: words | promise | doubt | hand | slide | answer, field?, slide?, hand?, said?}     (an admin, a person) one Field's daemon is asked, and its answer kept
 //   GET  /api/gameplan[?cycle=R2C2F]  POST {cycle, ticket, estimate}   T-894: (an admin) the next cycle's estimates; (ops, by its key) POST {cycle, fields, tickets} | {cycle, applied: true}
 //   GET  /api/ready   POST {rows}   T-896: (an admin) every pull request in Code Review, and AUTO MERGE; (ops, by its key) what reviews.py found
 //   POST /api/ticket/<id>/approval {approval}        T-896: (an admin) why only the user merges it; "" lets it go
@@ -241,7 +244,9 @@ import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
-import { agreed as agreedNow, could, growth, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
+import { agreed as agreedNow, could, growth, guestWill, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
+import type { Later } from "./will_later.ts";
+import * as theRoom from "./will_room.ts";
 import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
 import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
 import { cycles as frmCycles } from "./calendar.ts";
@@ -270,6 +275,7 @@ import { Readable } from "node:stream";   // THE MANIFOLD WORKSPACE (d-Suite sta
 import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./reach.ts";
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
+const HEARD_MOST = 3 * 1024 * 1024;   // E-83
 const BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200, PLAN_MOST = 512 * 1024;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
@@ -309,6 +315,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         guest?: Guest;   // E-127: GUEST ACCESS
+                        /** E-83: LATER, and the microphone: a recording made into words */
+                        later?: Later; hears?: (audioBase64: string, audioMime: string) => Promise<string | null>;
                         ceremonyGuests?: CeremonyGuests;   // E-164: what a guest reads of the ceremonies
                         agreed?: Agreed; letters?: LetterReader; comms?: CommReader;   // E-166: the 1:1s and the letters everyone in them opened to guests
                         sight?: Sight;   // E-80: who sees what is inside
@@ -686,6 +694,7 @@ export function makeServer(o: Options): Server {
   guestCheck();
   // E-164: the ceremonies as a guest is given them (ceremony_guests.ts)
   const forGuests = o.ceremonyGuests ?? new CeremonyGuests(null);
+  const putOff = new Set<string>();   // E-83: the hands whose letters are on their way
   // E-166: a 1:1 and a letter, shut to a guest until everyone in it agrees (agreed.ts)
   const leadId = (): Lead | null => { const all = openAdmins(o.accounts); return all[0] ? { who: `person:${all[0].id}`, alone: all.length === 1 } : null; };
   const agreed = o.agreed ?? new Agreed(null), oneGuests = new OneOneGuests(agreed, leadId), mailGuests = o.letters ? new LetterGuests(o.letters, agreed, leadId) : null;
@@ -1472,7 +1481,9 @@ export function makeServer(o: Options): Server {
     // read before it is asked who sent it: a level taken away, or an account closed, meanwhile counts (E-78)
     // E-24: a private file merged is longer than anything else sent here, and is an admin's alone
     const long = method === "POST" && PRIVATE_MERGE.test(path) && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
-    const body = method === "POST" ? await read(req, long ? MERGE_BODY_MOST : BODY_MOST) : {};
+    // E-83: a minute of the CEO's voice, from an admin alone
+    const recorded = method === "POST" && path === "/api/will/hear" && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
+    const body = method === "POST" ? await read(req, long ? MERGE_BODY_MOST : recorded ? HEARD_MOST : BODY_MOST) : {};
     const textMay = !!texter && mayByText(method, path, body);
     if (texter && !textMay && method !== "GET" && method !== "HEAD") throw new Refused("That is not done by text.", 403);
     // anything else it reads, it reads as a visitor
@@ -2412,7 +2423,7 @@ export function makeServer(o: Options): Server {
       if (path === "/api/ceremonies")
         return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, ...locked(k, l.length), fresh: l.filter((r) => r.fresh) }; }),
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
-                           refinement: me.admin && me.kind === "person" ? refinements() : [], gameplan: !!o.gameplan && me.admin && me.kind === "person", will: !!o.wills && !guest });   // E-126, E-129, E-130: one a band
+                           refinement: me.admin && me.kind === "person" ? refinements() : [], gameplan: !!o.gameplan && me.admin && me.kind === "person", will: !!o.wills });   // E-126, E-129, E-130: one a band
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       const given = rows(k);
@@ -2874,10 +2885,11 @@ export function makeServer(o: Options): Server {
       return json(res, { at: v.at, rows, merge: o.metronome?.view().merge ?? null, stopped: !!o.stops?.view().all, names: Object.fromEntries([...agents.keys()].map((l) => [l, daemon(l)])) });
     }
     // E-83: UNIFIED & ALIGNED WILL -- a member watches; the CEO, an admin who is a person, holds it (will.ts keeps the rules)
-    if (o.wills && o.fields && (path === "/api/will" || path === "/api/will/ask")) {
+    if (o.wills && o.fields && ["/api/will", "/api/will/ask", "/api/will/voice", "/api/will/hear"].includes(path)) {
       const w = o.wills, mine = me.admin && me.kind === "person", agents = o.accounts.agents();
       const fields: FieldNow[] = o.fields.view().filter((f) => f.lanes.length).map((f) => ({ id: f.id, name: f.name, lanes: f.lanes }));
       const face = (lane: string) => { const id = agents.get(lane), d = id == null ? null : o.avatars.daemon(id); return d && { species: d.id, name: d.name }; };
+      let wrote: boolean | null = null;   // LATER: whether its daemon has answered yet
       /** a Field speaks by its Conductor's daemon, or its first channel that has one */
       const speaks = (f: FieldNow): (Speaks & { species: number }) | null => {
         for (const lane of [routeNow().conductorOf(f), ...f.lanes]) { const d = lane && face(lane); if (d) return { lane, by: d.name, species: d.species }; }
@@ -2886,13 +2898,51 @@ export function makeServer(o: Options): Server {
       const every = () => (o.redmine?.every?.() ?? Promise.resolve(null)).catch(() => null);
       const tickets = async () => { const t = await every(); if (!t) throw new Refused("The tickets can't be read just now. Try again in a minute.", 503); return t; };
       const fieldOf = (id: unknown) => { const f = fields.find((x) => x.id === id); if (!f) throw new Refused("No such Field here now.", 404); return f; };
+      if (guest) {   // what its caller opened, and only that something is kept back
+        if (path !== "/api/will") return notFound(res);
+        const all = await every(), had = w.list(), its = w.broken ? [] : had.flatMap((m) => guestWill(m, all, guestCheck()) ?? []).map((g) => ({ ...g, promises: g.promises.map(({ lane, ...p }) => ({ ...p, sprite: lane ? face(lane)?.species ?? null : null })) }));
+        return json(res, { guest: true, growing: its.find((g) => !g.harvested) ?? null, past: its.filter((g) => g.harvested), locked: its.length < had.length });
+      }
+      const minds = (v: { species: number; by: string }, q: { how: string; about: string; ask: string }, kind: string, history: { said: string; answer: string }[] = []) =>
+        o.speaker!.answer({ daemon: { species: v.species, name: v.by }, ...q, history, voice: false, client: `${client}|will-${kind}`, ...(kind === "hand" ? { most: 80 } : {}) });
+      if (path === "/api/will/voice") {
+        if (method !== "POST") return notFound(res);
+        if (!o.speaker) throw new Refused("The daemons have no voice here.", 503);
+        const r = w.list().find((m) => m.id === body.id)?.room, h = r?.hands.find((x) => x.id === body.hand && x.state !== "up" && x.state !== "later"), s = body.hand === undefined ? r?.show?.slides[Number(body.slide)] : undefined;
+        const lane = h?.lane ?? (s?.said ? r!.show!.lane : ""), words = h ? h.rounds.at(-1)?.answer ?? h.said : s?.said, d = lane && face(lane);
+        if (!words || !d) throw new Refused("Nothing has been said there yet.", 404);
+        return json(res, o.speaker.read({ species: d.species, text: words, client }));
+      }
       if (method === "POST" && !mine) throw new Refused("Only the CEO, an admin signed in, holds this meeting.", 403);
-      if (path === "/api/will/ask") {
+      if (path === "/api/will/hear") {
+        if (method !== "POST") return notFound(res);
+        if (!o.hears) throw new Refused("Nothing here can hear you. You can type it.", 503);
+        const mime = /^audio\/(webm|mp4|ogg|wav|mpeg|aac)\b/.exec(String(body.audioMime ?? ""))?.[0], audio = body.audioBase64;
+        if (!mime || typeof audio !== "string" || !audio || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) throw new Refused("That is not a recording.");
+        const words = await o.hears(audio, mime).catch(() => { throw new Refused("The house can't hear just now. You can type it.", 503); });
+        return json(res, { words: (words ?? "").replace(/\s+/g, " ").trim().slice(0, theRoom.TOLD_MOST) });   // neither the recording nor the words are kept or logged
+      }
+      if (path === "/api/will/ask" && (body.what === "slide" || body.what === "answer")) {   // THE ROOM's two that no Field is chosen for
         if (method !== "POST") return notFound(res);
         if (!o.speaker) throw new Refused("The daemons can't answer here. You can carry on by hand.", 503);
         const m = w.open(); if (!m || m.id !== body.id) throw new Refused("No such meeting is being held.", 404);
-        if (!m.will) throw new Refused("Say the will first.", 409);
-        const what = body.what as keyof typeof told; if (!Object.hasOwn(told, String(what))) throw new Refused("Ask for words, a promise or a doubt.");
+        const who = (lane: string) => { const d = face(lane); if (!d) throw new Refused("That daemon isn't here now.", 503); return { lane, by: d.name, species: d.species }; };
+        if (body.what === "slide") {
+          const k = Number(body.slide), show = m.room.show, s = show?.slides[k]; if (!show || !s) throw new Refused("No such slide.", 404);
+          const v = who(show.lane), r = await minds(v, theRoom.toldRoom.slide(v, s), "slide");
+          w.room(m.id, (room) => theRoom.present(room, show.made, k, r.text));
+        } else {
+          const h = theRoom.talking(m.room, body.hand), said = theRoom.words(body.said, theRoom.TOLD_MOST, "What you say"), v = who(h.lane);
+          const r = await minds(v, theRoom.toldRoom.answer(v, h, m.room, said), "answer", h.rounds);
+          w.room(m.id, (room) => theRoom.round(room, h.id, h.rounds.length, said, r.text));
+        }
+        log(`${addr} ${me.name} asked for a ${body.what} at ${m.id}`);
+      } else if (path === "/api/will/ask") {
+        if (method !== "POST") return notFound(res);
+        if (!o.speaker) throw new Refused("The daemons can't answer here. You can carry on by hand.", 503);
+        const m = w.open(); if (!m || m.id !== body.id) throw new Refused("No such meeting is being held.", 404);
+        const what = body.what as keyof typeof told; if (!Object.hasOwn(told, String(what))) throw new Refused("Ask for words, a promise, a doubt or a hand.");
+        if (!m.will && what !== "hand") throw new Refused("Say the will first.", 409);
         const its = fields.filter((f) => m.fields.some((x) => x.id === f.id) && speaks(f));
         // other wordings come from up to three Fields, a different first one each meeting
         const turn = its.length ? (Number(m.id.slice(2)) - 1) % its.length : 0, next = [...its.slice(turn), ...its.slice(0, turn)].slice(0, OFFERS_MOST).find((f) => !m.offers.some((x) => x.lane === speaks(f)!.lane));
@@ -2902,8 +2952,14 @@ export function makeServer(o: Options): Server {
         const v = speaks(f); if (!v) throw new Refused(`${f.name} has no daemon to speak for it yet.`, 503);
         const shown = could(f, await tickets()).slice(0, SHOWN_MOST), q = told[what](v, f.name, m, shown), voice = { lane: v.lane, by: v.by };
         // each kind of question is held to its own few in ten minutes, since one meeting asks every Field twice
-        const r = await o.speaker.answer({ daemon: { species: v.species, name: v.by }, ...q, history: [], voice: false, client: `${client}|will-${what}` });
-        if (what === "words") w.offer(m.id, m.will, voice, heard.words(r.text));
+        const to = m.room.said.length - 1;
+        if (what === "hand") {
+          if (to < 0) throw new Refused("Say something first.", 409);
+          if (theRoom.waving(m.room).length >= theRoom.HANDS_MOST) throw new Refused("Four hands are up already.", 409);
+        }
+        const r = await minds(v, q, what);
+        if (what === "hand") w.room(m.id, (room, now, at) => theRoom.raise(room, `${m.id}.h${now.room.hands.length + 1}`, f.id, to, voice, heard.hand(r.text, f.name), at));
+        else if (what === "words") w.offer(m.id, m.will, voice, heard.words(r.text));
         else if (what === "promise") { const p = heard.promise(r.text, shown); w.pledge(m.id, m.will, f.id, voice, p.said, p.tickets, shown, { was: stands(m, f.id) }); }
         else w.answered(m.id, m.will, f.id, voice, heard.doubt(r.text, f.name), agreedNow(m));
         log(`${addr} ${me.name} asked ${v.lane} for its ${what} at ${m.id}`);
@@ -2912,6 +2968,22 @@ export function makeServer(o: Options): Server {
         if (body.do === "call") w.call(by, fields);
         else if (body.do === "say") w.say(by, body.id, body.will);
         else if (body.do === "none") w.none(by, body.id, body.field);
+        else if (body.do === "tell") w.room(body.id, (room, _m, at) => theRoom.tell(room, body.said, at));
+        else if (body.do === "hear") w.room(body.id, (room) => theRoom.hear(room, body.hand));
+        else if (body.do === "down") w.room(body.id, (room) => theRoom.down(room, body.hand));
+        else if (body.do === "guests") w.guests(by, body.id, body.read === true, guestCheck());
+        else if (body.do === "slides") {
+          const d = fields.some((f) => f.lanes.includes(String(body.lane))) && face(String(body.lane)); if (!d) throw new Refused("Choose a daemon to present.");
+          const its = theRoom.slidesOf(await tickets(), w.growing()?.planted ?? null, new Date());
+          w.room(body.id, (room, _m, at) => { room.show = { lane: String(body.lane), by: d.name, made: at, slides: its }; });
+        } else if (body.do === "later") {
+          const m = w.open(); if (!m || m.id !== body.id) throw new Refused("No such meeting is being held.", 404);
+          const h = theRoom.waiting(m.room, body.hand), mineToo = cookie(req, COOKIE);
+          if (!o.later || !mineToo) throw new Refused("D-MAIL can't be reached from here. You can hear it now.", 503);
+          if (putOff.has(h.id)) throw new Refused("That hand is being put off already.", 409);
+          putOff.add(h.id);
+          try { wrote = await o.later(`${COOKIE}=${encodeURIComponent(mineToo)}`, h.lane, m.room.said[h.to]?.text ?? "", h.said); w.room(m.id, (room) => theRoom.later(room, h.id)); } finally { putOff.delete(h.id); }
+        }
         else if (body.do === "settle") w.settle(by, body.doubt, body.said);
         else if (body.do === "plant") w.plant(by, body.id, await tickets());
         else if (body.do === "pledge") {
@@ -2921,13 +2993,15 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} ${String(body.do)} at UNIFIED & ALIGNED WILL`);
       } else if (method !== "GET") return notFound(res);
       const all = await every(), names = new Map((all ?? []).map((t) => [t.id, t])), sprite = (lane: string) => face(lane)?.species ?? null;
-      const shown = ({ who: _, ...m }: ReturnType<Wills["list"]>[number]) => ({ ...m, growth: m.harvested ?? (all && growth(m, all)),
+      // a hand's words are nobody's until it is heard
+      const roomNow = ({ show, said, hands }: theRoom.Room) => ({ said, show: show && { ...show, sprite: sprite(show.lane) }, hands: hands.map((h) => ({ ...h, sprite: sprite(h.lane), said: h.state === "up" || h.state === "later" ? "" : h.said })) });
+      const shown = ({ who, open, room, ...m }: ReturnType<Wills["list"]>[number]) => ({ ...m, room: roomNow(room), guests: { read: !!open, can: mine && !!m.planted && (!!open || who.called === me.id) }, growth: m.harvested ?? (all && growth(m, all)),
         offers: m.offers.map((x) => ({ ...x, sprite: sprite(x.lane) })), doubts: m.doubts.map((x) => ({ ...x, settled: x.settled && { said: x.settled.said, at: x.settled.at, by: x.settled.by }, sprite: sprite(x.lane) })),
         pledges: m.pledges.map(({ who: _w, ...p }) => ({ ...p, sprite: sprite(p.lane), tickets: p.tickets.map((id) => ({ id, title: names.get(id)?.title ?? "", status: names.get(id)?.status ?? "" })) })), promised: promised(m).length });
       const list = w.list().map(shown), held = list.find((m) => !m.planted) ?? null;
-      return json(res, { mine, broken: w.broken, counted: !!all, most: WILL_MOST, held, growing: list.find((m) => m.planted && !m.harvested) ?? null, past: list.filter((m) => m.harvested),
+      return json(res, { mine, broken: w.broken, wrote, hears: mine && !!o.hears, later: mine && !!o.later, counted: !!all, most: WILL_MOST, held, growing: list.find((m) => m.planted && !m.harvested) ?? null, past: list.filter((m) => m.harvested),
         // what each Field could promise, for the CEO to change by hand
-        fields: mine && held ? fields.map((f) => ({ id: f.id, name: f.name, speaks: speaks(f)?.by ?? null, could: could(f, all ?? []).slice(0, 60).map(({ id, title }) => ({ id, title })) })) : [] });
+        fields: mine && held ? fields.map((f) => ({ id: f.id, name: f.name, speaks: speaks(f)?.by ?? null, lane: speaks(f)?.lane ?? null, could: could(f, all ?? []).slice(0, 60).map(({ id, title }) => ({ id, title })) })) : [] });
     }
     if (path === "/api/gameplan" && o.gameplan) {   // T-894: GAMEPLAN, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, changes an estimate here.", 403);
