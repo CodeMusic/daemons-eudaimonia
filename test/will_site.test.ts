@@ -77,7 +77,7 @@ test("an answer that comes back after the will changed is not kept; a question t
 });
 
 test("the room over HTTP: a member hears only what was heard, and only the CEO speaks", async () => {
-  const wrote: any[] = []; let answer = async () => true; const x = await site({ later: async (...a: any[]) => { wrote.push(a); return answer(); } });
+  const wrote: any[] = []; let answer = async () => true; const x = await site({ later: { newest: async () => 7, write: async (...a: any[]) => { wrote.push(a); return answer(); } } });
   try {
     const id = (await x.do({ do: "call" })).body.held.id, g = x.f("game"), h = x.f("hub"); assert.equal((await x.ask({ id, what: "hand", field: g })).status, 409, "nothing said yet");
     for (const b of [{ do: "tell", id, said: "Hi." }, { do: "slides", id, lane: "game" }, { do: "hear", id, hand: "x" }, { do: "later", id, hand: "x" }, { do: "guests", id, read: true }]) { assert.equal((await x.call("wren", "POST", "/api/will", b)).status, 403); assert.equal((await x.call("nobody", "POST", "/api/will", b)).status, 401); }
@@ -86,8 +86,8 @@ test("the room over HTTP: a member hears only what was heard, and only the CEO s
     v = (await x.do({ do: "hear", id, hand: a.id })).body; assert.equal(v.held.room.hands[0].said, "WHY-NORTH?"); assert.equal((await x.call("wren", "POST", "/api/will/voice", { id, hand: a.id })).body.text, "WHY-NORTH?");
     x.s.answer = async (q: any) => { assert.match(q.about, /WHY-NORTH/); assert.equal(q.ask, "It is colder."); return "I see now."; }; v = (await x.ask({ id, what: "answer", hand: a.id, said: "It is colder." })).body; assert.deepEqual(v.held.room.hands[0].rounds, [{ said: "It is colder.", answer: "I see now." }]);
     x.s.answer = async () => "Later, please."; v = (await x.ask({ id, what: "hand", field: h })).body; const b = v.held.room.hands[1]; let go!: (x: boolean) => void; answer = () => new Promise((r) => (go = r));
-    const one = x.do({ do: "later", id, hand: b.id }); while (!wrote.length) await new Promise((r) => setTimeout(r, 5)); assert.equal((await x.do({ do: "later", id, hand: b.id })).status, 409, "pressed twice, one letter"); go(true); v = (await one).body;
-    assert.deepEqual([v.wrote, v.held.room.hands[1].state, v.held.room.hands[1].said, wrote.length], [true, "later", "", 1]); assert.match(wrote[0][0], /^\w+=/); assert.deepEqual(wrote[0].slice(1), ["hub", "We go north.", "Later, please."]);
+    const one = x.do({ do: "later", id, hand: b.id }); while (!wrote.length) await new Promise((r) => setTimeout(r, 5)); assert.equal((await x.do({ do: "later", id, hand: b.id })).status, 409, "pressed twice, one letter"); assert.equal((await x.do({ do: "hear", id, hand: b.id })).status, 409, "nor heard while its letter is on its way"); assert.equal((await x.do({ do: "plant", id })).status, 409, "nor planted"); go(true); v = (await one).body;
+    assert.deepEqual([v.wrote, v.held.room.hands[1].state, v.held.room.hands[1].said, wrote.length], [true, "later", "", 1]); assert.match(wrote[0][0], /^\w+=/); assert.deepEqual(wrote[0].slice(1), ["hub", "We go north.", "Later, please.", 7]);
     for (const lane of ["nope", "__proto__", null]) assert.equal((await x.do({ do: "slides", id, lane })).status, 400); v = (await x.do({ do: "slides", id, lane: "game" })).body; assert.equal(v.held.room.show.slides.length, 3);
     assert.equal((await x.call("wren", "POST", "/api/will/voice", { id, slide: 0 })).status, 404); x.s.answer = async () => "Good news."; v = (await x.ask({ id, what: "slide", slide: 0 })).body; assert.equal(v.held.room.show.slides[0].said, "Good news."); assert.equal((await x.call("wren", "POST", "/api/will/voice", { id, slide: 0 })).status, 200);
   } finally { x.server.close(); }

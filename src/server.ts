@@ -2969,6 +2969,7 @@ export function makeServer(o: Options): Server {
         else if (body.do === "say") w.say(by, body.id, body.will);
         else if (body.do === "none") w.none(by, body.id, body.field);
         else if (body.do === "tell") w.room(body.id, (room, _m, at) => theRoom.tell(room, body.said, at));
+        else if (body.do === "hear" && putOff.has(String(body.hand))) throw new Refused("That hand is being put off just now.", 409);
         else if (body.do === "hear") w.room(body.id, (room) => theRoom.hear(room, body.hand));
         else if (body.do === "down") w.room(body.id, (room) => theRoom.down(room, body.hand));
         else if (body.do === "guests") w.guests(by, body.id, body.read === true, guestCheck());
@@ -2982,20 +2983,28 @@ export function makeServer(o: Options): Server {
           if (!o.later || !mineToo) throw new Refused("D-MAIL can't be reached from here. You can hear it now.", 503);
           if (putOff.has(h.id)) throw new Refused("That hand is being put off already.", 409);
           putOff.add(h.id);
-          try { wrote = await o.later(`${COOKIE}=${encodeURIComponent(mineToo)}`, h.lane, m.room.said[h.to]?.text ?? "", h.said); w.room(m.id, (room) => theRoom.later(room, h.id)); } finally { putOff.delete(h.id); }
+          try {
+            const as = `${COOKIE}=${encodeURIComponent(mineToo)}`, newest = h.after ?? await o.later.newest(as);
+            const after = w.room(m.id, (room) => theRoom.trying(room, h.id, newest));   // kept before it goes, so a restart doesn't forget
+            wrote = await o.later.write(as, h.lane, m.room.said[h.to]?.text ?? "", h.said, after);
+            w.room(m.id, (room) => theRoom.later(room, h.id));
+          } finally { putOff.delete(h.id); }
         }
         else if (body.do === "settle") w.settle(by, body.doubt, body.said);
-        else if (body.do === "plant") w.plant(by, body.id, await tickets());
+        else if (body.do === "plant") {
+          const its = await tickets(); if (putOff.size) throw new Refused("A letter is on its way. Plant it in a moment.", 409);   // or the hand would be left up in the record
+          w.plant(by, body.id, its);
+        }
         else if (body.do === "pledge") {
           const f = fieldOf(body.field), had = w.open()?.pledges.find((p) => p.field === f.id && p.said === body.said);
-          w.pledge(body.id, String(body.on ?? ""), f.id, had ? { lane: had.lane, by: had.by } : { lane: "", by: by.name }, body.said, body.tickets, could(f, await tickets()), by);
+          w.pledge(body.id, String(body.on ?? ""), f.id, had ? { lane: had.lane, by: had.by } : { lane: "", by: by.name }, body.said, body.tickets, could(f, await tickets()), had && !had.lane ? { ...by, id: had.who } : by);   // another person's words stay theirs
         } else throw new Refused("Say what to do.");
         log(`${addr} ${me.name} ${String(body.do)} at UNIFIED & ALIGNED WILL`);
       } else if (method !== "GET") return notFound(res);
       const all = await every(), names = new Map((all ?? []).map((t) => [t.id, t])), sprite = (lane: string) => face(lane)?.species ?? null;
       // a hand's words are nobody's until it is heard
-      const roomNow = ({ show, said, hands }: theRoom.Room) => ({ said, show: show && { ...show, sprite: sprite(show.lane) }, hands: hands.map((h) => ({ ...h, sprite: sprite(h.lane), said: h.state === "up" || h.state === "later" ? "" : h.said })) });
-      const shown = ({ who, open, room, ...m }: ReturnType<Wills["list"]>[number]) => ({ ...m, room: roomNow(room), guests: { read: !!open, can: mine && !!m.planted && (!!open || who.called === me.id) }, growth: m.harvested ?? (all && growth(m, all)),
+      const roomNow = ({ show, said, hands }: theRoom.Room) => ({ said, show: show && { ...show, sprite: sprite(show.lane) }, hands: hands.map(({ after: _a, ...h }) => ({ ...h, sprite: sprite(h.lane), said: h.state === "up" || h.state === "later" ? "" : h.said })) });
+      const shown = ({ who, open, room, ...m }: ReturnType<Wills["list"]>[number]) => ({ ...m, room: roomNow(room), guests: { read: !!open, can: mine && !!m.planted && (!!open || (who.called === me.id && who.said === me.id)) }, growth: m.harvested ?? (all && growth(m, all)),
         offers: m.offers.map((x) => ({ ...x, sprite: sprite(x.lane) })), doubts: m.doubts.map((x) => ({ ...x, settled: x.settled && { said: x.settled.said, at: x.settled.at, by: x.settled.by }, sprite: sprite(x.lane) })),
         pledges: m.pledges.map(({ who: _w, ...p }) => ({ ...p, sprite: sprite(p.lane), tickets: p.tickets.map((id) => ({ id, title: names.get(id)?.title ?? "", status: names.get(id)?.status ?? "" })) })), promised: promised(m).length });
       const list = w.list().map(shown), held = list.find((m) => !m.planted) ?? null;

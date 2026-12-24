@@ -155,8 +155,8 @@ be left and taken up later. Any member can watch; only an admin holds it.
 
 What was said in the room stays in the record, for members only.
 
-**LET GUESTS READ THIS**, under a planted will, is for the person who called the meeting; any admin can take it back with
-MEMBERS ONLY. A guest then reads the will, its promises and how far the seed has grown. They are never told of the doubts, which
+**LET GUESTS READ THIS**, under a planted will, is for the person who called the meeting and said its will; any admin can take it back
+with MEMBERS ONLY. A promise another person wrote stays scrambled. A daemon's is shown. A guest then reads the will, its promises and how far the seed has grown. They are never told of the doubts, which
 Fields were asked, or what was said in the room.
 
 ## LATENT, and 💡THINKUP
