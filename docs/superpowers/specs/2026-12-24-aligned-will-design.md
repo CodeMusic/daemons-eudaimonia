@@ -1,6 +1,6 @@
 # UNIFIED & ALIGNED WILL (E-83)
 
-**DRAFT, for the user to approve. Nothing is built.** The name and every word in it are DRAFT too.
+**Approved by the user, 2026-12-24.** The name and every word in it are DRAFT too.
 
 ![Four sketches: the room, the will, the seed on HOME, and the record](2026-12-24-aligned-will-sketch.png)
 
@@ -38,7 +38,8 @@ The CEO can stop at any point and come back later. Nothing is planted until step
 - It stands on HOME beside the will. It is a seed, then a sprout, a stem, leaves and a flower, by how much of the promised
   work is finished, counted from the tickets and never set by hand.
 - Press it to see the will, the promises with their tickets, and the open doubts.
-- A cancelled ticket is shown as let go, and is not counted as finished or as still to do.
+- A cancelled ticket is shown as let go, and is not counted as finished or as still to do. One opened again shrinks the seed.
+- With no promised ticket left to count (none promised, or every one cancelled) it stays a seed, and says which.
 - The next meeting harvests it, however far it grew. It is then kept with the others, so a year is a row of them. A seed that
   did not flower is kept just the same, and nothing scolds.
 
@@ -52,8 +53,10 @@ The CEO can stop at any point and come back later. Nothing is planted until step
 - **Doubts are not softened.** A doubt is kept in the daemon's own words. Only the CEO settles one, and it stays in the record.
 - **The microphone** is on only while its button is held or pressed. The words are shown to the CEO to correct before any
   daemon hears them. The recording is not kept. Typing always works.
-- **Guests** look and change nothing. They see that a meeting was held, scrambled, until it is opened to them as other
-  ceremonies are. Doubts stay with members even then.
+- **Guests** look and change nothing. It is locked whole until the person who called it opens it, as a meeting a person called
+  is; until then a guest sees it scrambled. The will and its seed on HOME follow the same lock. Doubts stay with members even
+  then, and a guest is never told that there are any, how many, or which Field said there were none.
+- **Who did each thing** is kept by their account from the first day, since any admin can hold it.
 - **If the house's thinker is asleep or slow**, the meeting waits and says so. The CEO can carry on by hand.
 
 ## What already exists, and what does not
@@ -67,7 +70,7 @@ The CEO can stop at any point and come back later. Nothing is planted until step
 | D-MAIL | Yes |
 | Counting growth from tickets | Yes, as THE ALMANAC does for a Campaign |
 | A CEO's seat, and a CTO | **Not yet** (E-76). Until then the CEO is the admin running it, and picks the daemon who presents |
-| The meeting changing how daemons feel | **No.** The hub has no way for this site to tell it. It needs work in the companion |
+| The meeting changing how daemons feel | The hub takes a daemon's moods from this site already, by kinds it knows. **It has no kind for this meeting yet** |
 
 ## Three ways to build it
 
@@ -83,7 +86,7 @@ The CEO can stop at any point and come back later. Nothing is planted until step
    opens it, and so does its row in CEREMONIES.
 2. **THE ROOM**: the slides, the presenter, live hands, LATER as a D-MAIL, and the microphone.
 3. **THE FEELING**: a meeting moves the daemons' engagement and excitement, which fade as they do in the game. The
-   companion's hub needs a new door for it, so it gets a companion ticket of its own.
+   companion's hub needs a new kind or two for it, live before this site sends them, so it gets a ticket of its own.
 
 **Real video slides** come after these: until then a slide is a picture, its words and a voice, as in ShowCases.
 

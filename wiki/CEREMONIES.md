@@ -16,6 +16,7 @@ and **CEREMONIES**.
 | 📣 AD-HOC MEETINGS | Called by someone, about one thing |
 | 💡 THINKUP | Before each LATENT cycle: the daemons' own ideas, each an OFFERING, for you to rule on ([below](#latent-and-thinkup)) |
 | 🔍 REFINEMENT | Picking what goes into the next cycle, one for each band, on [its own page](#refinement) (admins only) |
+| 🌱 UNIFIED & ALIGNED WILL | The whole company: one shared will, on [its own page](#unified-aligned-will) |
 | ⛳️ GAMEPLAN | The next cycle's estimates, and what fits each Field, on [its own page](#gameplan) (admins only) |
 
 **Every kind is on one page**, `/ceremonies`, which HOME's CEREMONIES panel opens: grouped by when it is held, each with
@@ -122,6 +123,24 @@ does not; otherwise only the Challenge counts. What is counted elsewhere takes n
 
 On the cycle's Monday, right after REFINEMENT's picks, the estimates go into PRAXIS and the tickets that fit become Ready. After
 that the page takes no more: an admin changes an estimate with the **Estimate** menu on the ticket's own page.
+
+## UNIFIED ALIGNED WILL
+
+*Every word here is DRAFT, the name too (E-83).* Once a Quarterly-Harvest, or whenever an admin calls it, the whole company
+meets at `/will`. The farm's logo in SETTINGS opens it, and so does its card in CEREMONIES. It leaves four things:
+
+- **The will**: one sentence. The admin holding the meeting says it. **HEAR OTHER WORDINGS** asks up to three daemons how
+  they would put it, and USE THESE WORDS takes one of theirs.
+- **A promise from each Field**, with up to five of its own open tickets that would carry it out. Its daemon offers one;
+  the admin accepts it, asks for another, changes it, writes it, or leaves the Field without one. A promise moves no ticket.
+- **The doubts.** Every Field is asked whether anything doesn't fit. A doubt is kept in the daemon's own words, with its
+  name, until someone settles it, even meetings later. A Field nobody asked is marked *not asked*.
+- **A seed.** Once planted, the will can't be changed. It stands on HOME and grows as promised tickets are finished. A
+  cancelled ticket is let go; one opened again shrinks the seed. Planting the next will harvests it, as far as it grew.
+
+If the will gets other words, every promise goes back to be accepted, and every Field is asked for doubts again. A meeting can
+be left and taken up later. Any member can watch; only an admin holds it; a guest sees nothing of it yet. It is typed for
+now: slides, raised hands and the microphone come next.
 
 ## LATENT, and 💡THINKUP
 

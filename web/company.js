@@ -89,7 +89,7 @@ async function shut() { if (await mayLeave()) { PAGES[at.tab].left?.(); d.close(
 function head() {
   const name = companyName(v.farm?.name);
   title.textContent = v.farm?.name ? `${name} \u00B7 SETTINGS` : `${name} SETTINGS`;
-  if (v.farm?.mark) title.prepend(el("img", { class: v.farm.mark === "sprout" ? "cs-mark" : "cs-mark cs-drawn", src: `/farm-mark?v=${v.farm.mark}${v.farm.colours.accent.slice(1)}${v.farm.colours.ok.slice(1)}`, alt: "" }));   // E-162
+  if (v.farm?.mark) title.prepend(el("a", { href: "/will", title: "UNIFIED & ALIGNED WILL", onclick: async (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); if (await mayLeave()) location.assign("/will"); } }, el("img", { class: v.farm.mark === "sprout" ? "cs-mark" : "cs-mark cs-drawn", src: `/farm-mark?v=${v.farm.mark}${v.farm.colours.accent.slice(1)}${v.farm.colours.ok.slice(1)}`, alt: "UNIFIED & ALIGNED WILL" })));   // E-162; E-83: it opens the meeting
 }
 function draw() {
   page = { changed: false, keep: null };

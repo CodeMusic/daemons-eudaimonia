@@ -112,6 +112,9 @@
 //   GET  /api/releases               every release, newest first   GET /api/release/<name>   one release's notes
 //   POST /api/ticket/<id>/answer {text, choice?, keep?}   (an admin) answer a ticket that waits on the user (answers.ts)
 //   POST /api/ticket/<id>/state {state, why?, of?}   T-893: (an admin) Done, Duplicate (of), Cancelled (why) or Re-Open (why)
+//   GET  /will  /api/will                        E-83: (signed in, never a guest) UNIFIED & ALIGNED WILL: the seed, the meeting being held, the doubts, the year kept
+//   POST /api/will {do: call | say | pledge | none | settle | plant}   (an admin, a person) the CEO's part
+//   POST /api/will/ask {id, what: words | promise | doubt, field?}     (an admin, a person) one Field's daemon is asked, and its answer kept
 //   GET  /api/gameplan[?cycle=R2C2F]  POST {cycle, ticket, estimate}   T-894: (an admin) the next cycle's estimates; (ops, by its key) POST {cycle, fields, tickets} | {cycle, applied: true}
 //   GET  /api/ready   POST {rows}   T-896: (an admin) every pull request in Code Review, and AUTO MERGE; (ops, by its key) what reviews.py found
 //   POST /api/ticket/<id>/approval {approval}        T-896: (an admin) why only the user merges it; "" lets it go
@@ -236,6 +239,7 @@ import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
+import { could, growth, heard, OFFERS_MOST, promised, SHOWN_MOST, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
 import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
 import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
 import { cycles as frmCycles } from "./calendar.ts";
@@ -384,7 +388,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         stops?: Stops | null;
                         /** E-57: THE METRONOME's two choices (null: none kept here) */
                         metronome?: MetronomeChoices | null;
-                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** T-896 */ ready?: Ready | null; /** T-880 */ goals?: Goals | null;
+                        /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** E-83 */ wills?: Wills | null; /** T-896 */ ready?: Ready | null; /** T-880 */ goals?: Goals | null;
                         /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate" | "approval" | "stepOf" | "link" | "qa"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
 type Who = { account: Account; limited: boolean; app?: string } | null;
@@ -963,6 +967,7 @@ export function makeServer(o: Options): Server {
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
       if (path === "/ceremonies") return file(res, join(o.web, "ceremonies.html"), "no-cache");   // E-84
       if (path === "/ready") return o.ready ? file(res, join(o.web, "ready.html"), "no-cache") : notFound(res);   // T-896
+      if (path === "/will") return o.wills ? file(res, join(o.web, "will.html"), "no-cache") : notFound(res);   // E-83
       if (path === "/gameplan") return o.gameplan ? file(res, join(o.web, "gameplan.html"), "no-cache") : notFound(res);   // T-894
       if (path === "/refinement") return o.refinement ? file(res, join(o.web, "refinement.html"), "no-cache") : notFound(res);   // E-129
       if (path === "/dials") return o.dials ? file(res, join(o.web, "dials.html"), "no-cache") : notFound(res);
@@ -2393,7 +2398,7 @@ export function makeServer(o: Options): Server {
       if (path === "/api/ceremonies")
         return json(res, { items: CEREMONIES.filter(may).map((k) => { const l = rows(k); return { kind: k, ...ITEMS[k], count: l.length, ...locked(k, l.length), fresh: l.filter((r) => r.fresh) }; }),
                            latent: o.latent ? (({ credit, next }) => ({ credit, next }))(o.latent.view()) : null,   // E-102: the fly-out's foot
-                           refinement: me.admin && me.kind === "person" ? refinements() : [], gameplan: !!o.gameplan && me.admin && me.kind === "person" });   // E-126, E-129, E-130: one a band
+                           refinement: me.admin && me.kind === "person" ? refinements() : [], gameplan: !!o.gameplan && me.admin && me.kind === "person", will: !!o.wills && !guest });   // E-126, E-129, E-130: one a band
       const k = decodeURIComponent(path.slice("/api/ceremonies/".length));
       if (!isCeremony(k) || !may(k)) return notFound(res);
       const given = rows(k);
@@ -2840,6 +2845,62 @@ export function makeServer(o: Options): Server {
       const v = o.ready.view(), agents = o.accounts.agents(), daemon = (l: string) => { const d = agents.get(l); return d == null ? null : o.avatars.daemon(d)?.name ?? null; };
       const rows = since(v, o.changes ?? null).map((r) => ({ ...r, prs: r.prs.map((p) => ({ ...p, title: o.changes?.titleOf(p.name) ?? p.name })) }));
       return json(res, { at: v.at, rows, merge: o.metronome?.view().merge ?? null, stopped: !!o.stops?.view().all, names: Object.fromEntries([...agents.keys()].map((l) => [l, daemon(l)])) });
+    }
+    // E-83: UNIFIED & ALIGNED WILL -- a member watches; the CEO, an admin who is a person, holds it (will.ts keeps the rules)
+    if (o.wills && o.fields && (path === "/api/will" || path === "/api/will/ask")) {
+      const w = o.wills, mine = me.admin && me.kind === "person", agents = o.accounts.agents();
+      const fields: FieldNow[] = o.fields.view().filter((f) => f.lanes.length).map((f) => ({ id: f.id, name: f.name, lanes: f.lanes }));
+      const face = (lane: string) => { const id = agents.get(lane), d = id == null ? null : o.avatars.daemon(id); return d && { species: d.id, name: d.name }; };
+      /** a Field speaks by its Conductor's daemon, or its first channel that has one */
+      const speaks = (f: FieldNow): (Speaks & { species: number }) | null => {
+        for (const lane of [routeNow().conductorOf(f), ...f.lanes]) { const d = lane && face(lane); if (d) return { lane, by: d.name, species: d.species }; }
+        return null;
+      };
+      const every = () => (o.redmine?.every?.() ?? Promise.resolve(null)).catch(() => null);
+      const tickets = async () => { const t = await every(); if (!t) throw new Refused("The tickets can't be read just now. Try again in a minute.", 503); return t; };
+      const fieldOf = (id: unknown) => { const f = fields.find((x) => x.id === id); if (!f) throw new Refused("No such Field here now.", 404); return f; };
+      if (method === "POST" && !mine) throw new Refused("Only the CEO, an admin signed in, holds this meeting.", 403);
+      if (path === "/api/will/ask") {
+        if (method !== "POST") return notFound(res);
+        if (!o.speaker) throw new Refused("The daemons can't answer here. You can carry on by hand.", 503);
+        const m = w.open(); if (!m || m.id !== body.id) throw new Refused("No such meeting is being held.", 404);
+        if (!m.will) throw new Refused("Say the will first.", 409);
+        const what = body.what as keyof typeof told; if (!Object.hasOwn(told, String(what))) throw new Refused("Ask for words, a promise or a doubt.");
+        const its = fields.filter((f) => m.fields.some((x) => x.id === f.id) && speaks(f));
+        // other wordings come from up to three Fields, a different first one each meeting
+        const turn = its.length ? (Number(m.id.slice(2)) - 1) % its.length : 0, next = [...its.slice(turn), ...its.slice(0, turn)].slice(0, OFFERS_MOST).find((f) => !m.offers.some((x) => x.lane === speaks(f)!.lane));
+        const f = what === "words" ? next : fieldOf(body.field);
+        if (!f) throw new Refused("Every daemon asked has offered its words.", 409);
+        if (!m.fields.some((x) => x.id === f.id)) throw new Refused("That Field was not in this meeting when it was called.", 409);
+        const v = speaks(f); if (!v) throw new Refused(`${f.name} has no daemon to speak for it yet.`, 503);
+        const shown = could(f, await tickets()).slice(0, SHOWN_MOST), q = told[what](v, f.name, m, shown), voice = { lane: v.lane, by: v.by };
+        // each kind of question is held to its own few in ten minutes, since one meeting asks every Field twice
+        const r = await o.speaker.answer({ daemon: { species: v.species, name: v.by }, ...q, history: [], voice: false, client: `${client}|will-${what}` });
+        if (what === "words") w.offer(m.id, m.will, voice, heard.words(r.text));
+        else if (what === "promise") { const p = heard.promise(r.text, shown); w.pledge(m.id, m.will, f.id, voice, p.said, p.tickets, shown, null); }
+        else w.answered(m.id, m.will, f.id, voice, heard.doubt(r.text));
+        log(`${addr} ${me.name} asked ${v.lane} for its ${what} at ${m.id}`);
+      } else if (method === "POST") {
+        const by = { id: me.id, name: calledOf(me) };
+        if (body.do === "call") w.call(by, fields);
+        else if (body.do === "say") w.say(by, body.id, body.will);
+        else if (body.do === "none") w.none(by, body.id, body.field);
+        else if (body.do === "settle") w.settle(by, body.doubt, body.said);
+        else if (body.do === "plant") w.plant(by, body.id, await tickets());
+        else if (body.do === "pledge") {
+          const f = fieldOf(body.field), had = w.open()?.pledges.find((p) => p.field === f.id && p.said === body.said);
+          w.pledge(body.id, String(body.on ?? ""), f.id, had ? { lane: had.lane, by: had.by } : { lane: "", by: by.name }, body.said, body.tickets, could(f, await tickets()), by);
+        } else throw new Refused("Say what to do.");
+        log(`${addr} ${me.name} ${String(body.do)} at UNIFIED & ALIGNED WILL`);
+      } else if (method !== "GET") return notFound(res);
+      const all = await every(), names = new Map((all ?? []).map((t) => [t.id, t])), sprite = (lane: string) => face(lane)?.species ?? null;
+      const shown = ({ who: _, ...m }: ReturnType<Wills["list"]>[number]) => ({ ...m, growth: m.harvested ?? (all && growth(m, all)),
+        offers: m.offers.map((x) => ({ ...x, sprite: sprite(x.lane) })), doubts: m.doubts.map((x) => ({ ...x, settled: x.settled && { said: x.settled.said, at: x.settled.at, by: x.settled.by }, sprite: sprite(x.lane) })),
+        pledges: m.pledges.map(({ who: _w, ...p }) => ({ ...p, sprite: sprite(p.lane), tickets: p.tickets.map((id) => ({ id, title: names.get(id)?.title ?? "", status: names.get(id)?.status ?? "" })) })), promised: promised(m).length });
+      const list = w.list().map(shown), held = list.find((m) => !m.planted) ?? null;
+      return json(res, { mine, broken: w.broken, counted: !!all, most: WILL_MOST, held, growing: list.find((m) => m.planted && !m.harvested) ?? null, past: list.filter((m) => m.harvested),
+        // what each Field could promise, for the CEO to change by hand
+        fields: mine && held ? fields.map((f) => ({ id: f.id, name: f.name, speaks: speaks(f)?.by ?? null, could: could(f, all ?? []).slice(0, 60).map(({ id, title }) => ({ id, title })) })) : [] });
     }
     if (path === "/api/gameplan" && o.gameplan) {   // T-894: GAMEPLAN, an admin's
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, changes an estimate here.", 403);

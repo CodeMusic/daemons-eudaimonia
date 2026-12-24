@@ -1,5 +1,6 @@
 // E-82: HOME. Who is here, then THE DASHBOARD's facts in the frame: what waits and who is working above, the rest below.
 import { $, api, el, plural } from "./ui.js";
+import { grown, seed } from "./seed.js";   // E-83
 import { middle } from "./bar.js";   // E-139: the bar says who is here
 
 if (location.hash) location.replace("/dashboard" + location.hash);   // a link from before THE DASHBOARD had a page of its own: /#ticket=T-1
@@ -25,7 +26,14 @@ async function load() {
   facts("foot-facts", [board && `${plural(board.projects.reduce((n, p) => n + p.open, 0), "ticket")} open`, rel?.releases?.[0] && `newest release ${rel.releases[0].name}`,
                        machines.length && (busy.length ? `look at ${busy.map((x) => x.name).join(", ")}` : "every machine well")]);
 }
+/** E-83: the will that is planted, and how far it has grown; members see it, a guest is given none */
+async function will() {
+  const g = (await api("GET", "/api/will").catch(() => null))?.growing;
+  $("home-will").hidden = !g;
+  if (g) $("home-will").replaceChildren(seed(g.growth?.stage), el("span", {}, el("p", { class: "will-words" }, `\u201C${g.will}\u201D`), el("span", { class: "dim small" }, grown(g))));
+}
 if (!$("frame").hidden) {
+  if (me.level !== "guest") will();
   await load();
   setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
 }
