@@ -1,7 +1,7 @@
 # The farm's logo (E-162)
 
-DRAFT wording throughout. **Waiting for the user's approval.** The user chose the picture on 2026-12-24: *a seed that is
-also a musical note*. Nothing here is built.
+DRAFT wording throughout. **Approved by the user 2026-12-24**, with sketch **B**, the sprout. The picture is theirs too: *a seed
+that is also a musical note*.
 
 ![Three sketches of the mark](2026-12-24-farm-mark-sketches.png)
 
@@ -78,8 +78,3 @@ logo's, a non-admin, writing in the farm's file by hand and a discarded logo are
 covers or catches a press meant for the page, at phone and desk widths. A ShowCase keeps its logo and
 its colours after the farm changes, even if nobody had opened it. A bad `mark` leaves the name and colours as they were.
 The quiet logo can be seen, faintly, on a dark page and a light one.
-
-## The user's to decide
-
-Which sketch: **A** plain, **B** sprout or **C** opening seed. B is recommended: it looks most like something growing, and
-still reads as a note when small.
