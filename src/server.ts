@@ -239,7 +239,7 @@ import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
-import { could, growth, heard, OFFERS_MOST, promised, SHOWN_MOST, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
+import { agreed as agreedNow, could, growth, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
 import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
 import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
 import { cycles as frmCycles } from "./calendar.ts";
@@ -2877,8 +2877,8 @@ export function makeServer(o: Options): Server {
         // each kind of question is held to its own few in ten minutes, since one meeting asks every Field twice
         const r = await o.speaker.answer({ daemon: { species: v.species, name: v.by }, ...q, history: [], voice: false, client: `${client}|will-${what}` });
         if (what === "words") w.offer(m.id, m.will, voice, heard.words(r.text));
-        else if (what === "promise") { const p = heard.promise(r.text, shown); w.pledge(m.id, m.will, f.id, voice, p.said, p.tickets, shown, null); }
-        else w.answered(m.id, m.will, f.id, voice, heard.doubt(r.text));
+        else if (what === "promise") { const p = heard.promise(r.text, shown); w.pledge(m.id, m.will, f.id, voice, p.said, p.tickets, shown, { was: stands(m, f.id) }); }
+        else w.answered(m.id, m.will, f.id, voice, heard.doubt(r.text, f.name), agreedNow(m));
         log(`${addr} ${me.name} asked ${v.lane} for its ${what} at ${m.id}`);
       } else if (method === "POST") {
         const by = { id: me.id, name: calledOf(me) };

@@ -18,6 +18,8 @@ leaves a will, promises, doubts and a seed that grows from tickets.
 - New words for the will send every promise back to be accepted again and clear each "no doubts": they answered other words.
 - A daemon's answer is kept only if the meeting is still open on the same words when it comes back.
 - Planting needs the will, and no promise left undecided. A Field never asked is recorded as *not asked*.
+- A daemon's promise never lands over one decided while it was thinking. A "no doubts" goes when an accepted promise changes,
+  and only those words alone count as one; a doubt stays.
 - A guest is given nothing at all in this part, the seed on HOME included.
 - An unreadable `will.json` shuts the meeting and is never written over.
 

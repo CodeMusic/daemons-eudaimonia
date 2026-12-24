@@ -134,7 +134,8 @@ meets at `/will`. The farm's logo in SETTINGS opens it, and so does its card in 
 - **A promise from each Field**, with up to five of its own open tickets that would carry it out. Its daemon offers one;
   the admin accepts it, asks for another, changes it, writes it, or leaves the Field without one. A promise moves no ticket.
 - **The doubts.** Every Field is asked whether anything doesn't fit. A doubt is kept in the daemon's own words, with its
-  name, until someone settles it, even meetings later. A Field nobody asked is marked *not asked*.
+  name, until someone settles it, even meetings later. A Field nobody asked is marked *not asked*, and
+  so is one whose *no doubts* came before a promise changed. Only the words *No doubts* alone count as none.
 - **A seed.** Once planted, the will can't be changed. It stands on HOME and grows as promised tickets are finished. A
   cancelled ticket is let go; one opened again shrinks the seed. Planting the next will harvests it, as far as it grew.
 

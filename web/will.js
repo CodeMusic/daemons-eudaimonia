@@ -85,6 +85,7 @@ function held(m) {
       v.mine && !!left.length && el("div", { class: "will-act" }, button(`ASK ${left.length === speakers.length ? "EVERY FIELD" : "THE REST"}`, () => each("Asking for promises,", "promise", left))),
       m.fields.map((f) => promise(m, f)),
       el("h3", {}, "3. DOES ANYTHING HERE NOT FIT?"),
+      v.mine && !!waiting.length && el("p", { class: "dim small" }, "Decide the promises first. A Field that says there are no doubts is asked again if a promise changes after it."),
       v.mine && !!unasked.length && el("div", { class: "will-act" }, button(unasked.length === speakers.length ? "ASK EVERY FIELD" : "ASK THE REST", () => each("Asking for doubts,", "doubt", unasked))),
       el("ul", { class: "small" }, m.fields.map((f) => { const a = m.asked[f.id]; return el("li", {}, `${f.name}: `, el("span", { class: a && !a.doubt ? "" : "dim" }, !a ? "not asked" : a.doubt ? `${a.by} has a doubt` : `${a.by} said there are no doubts`)); })),
       m.doubts.map((d) => doubt(m, d)),

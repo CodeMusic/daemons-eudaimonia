@@ -64,6 +64,10 @@ test("an answer that comes back after the will changed is not kept; a question t
     const id = (await x.do({ do: "call" })).body.held.id, g = x.f("game"); assert.equal((await x.ask({ id, what: "doubt", field: g })).status, 409, "no will yet"); await x.do({ do: "say", id, will: "One." });
     x.s.answer = async () => { await x.do({ do: "say", id, will: "Two." }); return "It is too much."; };
     const late = await x.ask({ id, what: "doubt", field: g }); assert.equal(late.status, 409); assert.equal(x.wills.open()!.doubts.length, 0);
+    x.s.answer = async () => { await x.do({ do: "pledge", id, on: "Two.", field: g, said: "By hand.", tickets: [] }); return "We will be late."; };
+    assert.equal((await x.ask({ id, what: "promise", field: g })).status, 409); assert.deepEqual(x.wills.open()!.pledges.map((p) => [p.said, p.state]), [["By hand.", "accepted"]], "the CEO's stands");
+    x.s.answer = async () => { await x.do({ do: "none", id, field: g }); return "No doubts."; };
+    assert.equal((await x.ask({ id, what: "doubt", field: x.f("hub") })).status, 409, "it was told of a promise since dropped");
     for (const what of ["constructor", "__proto__", "", null]) assert.equal((await x.ask({ id, what, field: g })).status, 400);
     x.s.answer = async () => "No doubts."; const v = (await x.ask({ id, what: "doubt", field: g })).body; assert.equal(v.held.asked[g].doubt, false); assert.equal(v.held.doubts.length, 0);
     x.s.answer = async () => { throw new Error("asleep"); }; assert.equal((await x.ask({ id, what: "doubt", field: x.f("hub") })).status, 503); assert.equal(x.wills.open()!.asked[x.f("hub")], undefined, "one that didn't answer was not heard");

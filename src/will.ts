@@ -55,6 +55,11 @@ export function growth(m: Pick<Meeting, "pledges">, tickets: readonly Ticket[]):
   return { total, finished, letGo, stage: !finished ? 0 : finished === total ? 4 : Math.min(3, Math.ceil((finished / total) * 3)) };
 }
 
+/** a Field's promise as it stands, and the accepted promises as every Field is told them: kept when a daemon is asked, so what
+ *  it answers can be told from an answer to something since changed */
+export const stands = (m: Meeting, field: string) => JSON.stringify(m.pledges.find((p) => p.field === field) ?? null);
+export const agreed = (m: Meeting) => JSON.stringify(m.fields.map((f) => m.pledges.find((p) => p.field === f.id && p.state === "accepted")?.said ?? null));
+
 export class Wills {
   private readonly file: string | null; private readonly now: () => Date;
   private kept: Meeting[] = [];
@@ -87,14 +92,16 @@ export class Wills {
   /** the seed in the ground */
   growing(): Meeting | null { return this.list().find((m) => m.planted && !m.harvested) ?? null; }
 
-  /** the meeting being held, changed. `on`: the words the change was made for; it is refused once they are others */
+  /** the meeting being held, changed. A "no doubts" was said of the promises as they were, so it goes when they change. `on`: the words the change was made for; it is refused once they are others */
   private held<T>(id: unknown, make: (m: Meeting) => T, on?: string): T {
     return this.change((all) => {
       const m = all.find((x) => x.id === id);
       if (!m) throw new Refused("No such meeting.", 404);
       if (m.planted) throw new Refused("That meeting's seed is planted already.", 409);
       if (on !== undefined && m.will !== on) throw new Refused("The will has other words now. Ask again.", 409);
-      return make(m);
+      const was = agreed(m), r = make(m);
+      if (agreed(m) !== was) m.asked = Object.fromEntries(Object.entries(m.asked).filter(([, x]) => x.doubt));
+      return r;
     });
   }
   private field(m: Meeting, id: unknown) { const f = m.fields.find((x) => x.id === id); if (!f) throw new Refused("No such Field in this meeting.", 404); return f; }
@@ -118,11 +125,15 @@ export class Wills {
   offer(id: unknown, on: string, v: Voice, said: string) {
     this.held(id, (m) => { m.offers = [...m.offers.filter((x) => x.lane !== v.lane), { ...v, said: words(said, WILL_MOST, "An offer") }].slice(-OFFERS_MOST); }, on);
   }
-  /** a Field's promise, from its daemon (offered) or accepted or written by a person (`who`). `may`: the tickets it can name */
-  pledge(id: unknown, on: string, field: unknown, v: Voice, said: unknown, tickets: unknown, may: readonly Ticket[], who: Who | null) {
+  /** a Field's promise, from its daemon (offered) or accepted or written by a person. A daemon's never lands over
+   *  one decided while it thought: `was` is how the promise stood when it was asked. `may`: the tickets it can name */
+  pledge(id: unknown, on: string, field: unknown, v: Voice, said: unknown, tickets: unknown, may: readonly Ticket[], from: Who | { was: string }) {
+    const who = "was" in from ? null : from;
     this.held(id, (m) => {
       if (!m.will) throw new Refused("Say the will first.", 409);
-      const f = this.field(m, field), its = [...new Set(Array.isArray(tickets) ? tickets.map(String) : [])], ok = new Set(may.map((t) => t.id));
+      const f = this.field(m, field);
+      if ("was" in from && stands(m, f.id) !== from.was) throw new Refused(`${f.name}'s promise was changed while ${v.by} was thinking, so that change was kept.`, 409);
+      const its = [...new Set(Array.isArray(tickets) ? tickets.map(String) : [])], ok = new Set(may.map((t) => t.id));
       if (its.length > TICKETS_MOST) throw new Refused(`A promise names ${TICKETS_MOST} tickets at most.`);
       const no = its.find((t) => !ok.has(t)); if (no) throw new Refused(`${no.slice(0, 20)} is not an open ticket of ${f.name}'s.`);
       m.pledges = [...m.pledges.filter((p) => p.field !== f.id), { ...v, field: f.id, said: words(said, SAID_MOST, "A promise"), tickets: its, state: who ? "accepted" : "offered", who: who?.id ?? "" }];
@@ -132,10 +143,11 @@ export class Wills {
   none(who: Who, id: unknown, field: unknown) {
     this.held(id, (m) => { const f = this.field(m, field); m.pledges = [...m.pledges.filter((p) => p.field !== f.id), { lane: "", by: "", field: f.id, said: "", tickets: [], state: "none", who: who.id }]; });
   }
-  /** what a Field answered when asked if anything doesn't fit: its doubt, or null when it said there is none */
-  answered(id: unknown, on: string, field: unknown, v: Voice, doubt: string | null) {
+  /** what a Field answered when asked if anything doesn't fit: its doubt, or null when it said there is none. `of`: the promises it was told */
+  answered(id: unknown, on: string, field: unknown, v: Voice, doubt: string | null, of: string) {
     this.held(id, (m) => {
       const f = this.field(m, field);
+      if (doubt === null && agreed(m) !== of) throw new Refused("The promises changed while it was thinking. Ask again.", 409);
       m.asked[f.id] = { ...v, doubt: doubt !== null };
       if (doubt !== null) m.doubts.push({ ...v, id: `${m.id}.${m.doubts.length + 1}`, field: f.id, said: words(doubt.slice(0, DOUBT_MOST), DOUBT_MOST, "A doubt"), at: this.now().toISOString(), settled: null });
     }, on);
@@ -187,6 +199,7 @@ export const told = {
 };
 const ID = /\b[A-Z]-\d{1,6}\b/g;
 const bare = (t: string) => t.replace(/^["“'\s]+|["”'\s]+$/g, "");
+const EDGE = "[\\s\"'\u201C\u201D\u2018\u2019*_.!]*";
 export const heard = {
   words: (t: string) => bare(t.split(/(?<=[.!?]["”']?)\s/)[0]).slice(0, WILL_MOST),
   /** the first sentence, and the ids it was shown that it named; any other id is left out */
@@ -195,6 +208,7 @@ export const heard = {
     const said = bare((t.match(/We will[^]*?(?:[.!?](?=["”']?(?:\s|$))|$)/i)?.[0] ?? t).replace(/\s*[(\[][^)\]]*\b[A-Z]-\d[^)\]]*[)\]]/g, "").replace(/[\s,:;-]*\b[A-Z]-\d{1,6}\b(?:\s*(?:,|and|&)\s*[A-Z]-\d{1,6}\b)*/g, "")).slice(0, SAID_MOST);
     return { said, tickets };
   },
-  /** null only when it plainly said there is none; anything more is kept as a doubt, in its own words */
-  doubt: (t: string) => (/^\W*no doubts?\b/i.test(t) && t.split(/\s+/).length <= 14 && !/\b(but|however|though|except|unless|only|worr|concern|still|yet)/i.test(t) ? null : t.trim()),
+  /** null only when it plainly said there is none; in those words alone. Anything more is kept as a doubt, in its
+   *  own words: a doubt too many costs the CEO a click, and one lost is never seen */
+  doubt: (t: string, field: string) => (new RegExp(`^${EDGE}no doubts?(?: (?:here|from us|from (?:the )?${field.replace(/[\\^$.*+?()[\]{}|\/]/g, "\\$&")}(?: field)?))?${EDGE}$`, "iu").test(t) ? null : t.trim()),
 };
