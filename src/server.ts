@@ -173,7 +173,8 @@ import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { byText, mayByText } from "./bytext.ts";   // C-767
-import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
+import { moodWord } from "./mood_words.ts";
+import { askFields, fieldsCall, fieldsPage, workFeeling } from "./fields.ts";   // E-78
 import { inward, outward, type Aliases } from "./alias.ts";
 import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, faceOf, namesOf, shown, shownToSelf } from "./accounts.ts";
 import { appList, appMay } from "./apps.ts";
@@ -851,10 +852,14 @@ export function makeServer(o: Options): Server {
         if (api) throw new Refused("Sign in first.", 401);
         res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
-      if (path === "/fields/api/faces" && method === "GET") {   // the site's own, beside Fields' calls (fields.ts workFace)
-        const faces: Record<string, string> = {};
-        for (const [lane, mood] of o.laneMoods?.() ?? []) { const f = workFace(mood); if (f) faces[lane] = f; }
-        return json(res, { faces });
+      if (path === "/fields/api/faces" && method === "GET") {   // the site's own, beside Fields' calls (fields.ts workFeeling); `feels` is the word for it (T-831), left out with no words read
+        const faces: Record<string, string> = {}, feels: Record<string, string> = {};
+        for (const [lane, mood] of o.laneMoods?.() ?? []) {
+          const f = workFeeling(mood), word = f && moodWord(f.axis, f.value);
+          if (f) faces[lane] = f.face;
+          if (word) feels[lane] = word;
+        }
+        return json(res, { faces, feels });
       }
       if (path === "/fields") { res.writeHead(302, { Location: "/fields/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
       const to = api ? fieldsCall(method, path, url.searchParams) : method === "GET" || method === "HEAD" ? fieldsPage(path) : null;
