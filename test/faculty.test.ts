@@ -7,6 +7,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { disciplineOf, leaned, LEAN_EVERY, moodOf, natureWords, readNatureWords, teacherCard, useNatureWords } from "../src/faculty.ts";
+import { readMoodWords, useMoodWords } from "../src/mood_words.ts";
+import { MOODS } from "./mood_words_fixture.ts";
 import { teacherFor, type Teacher } from "../src/courses.ts";
 
 // the shape of the companion's server/data/nature_words.json (a checkout of this repository alone does not have it)
@@ -55,10 +57,26 @@ test("no words to read, or no nature: the card says it is not known, never that 
 
 test("the mood on the card: a strong feeling shows its face, a blend when one holds, and nothing when unknown", () => {
   const calm = { O: 0, C: 0, E: 0, A: 0, N: 0 };
-  assert.deepEqual(moodOf(null, calm), { face: null, blend: null, known: false });
+  assert.deepEqual(moodOf(null, calm), { face: null, blend: null, said: null, known: false });
   assert.equal(moodOf({ glad: 1, excitement: 6 }, calm).face, "wow");
   assert.equal(moodOf({ afraid: 4, engagement: 4 }, calm).blend, "in awe");
   assert.equal(moodOf({ glad: 2 }, calm).face, null);
+});
+
+test("the card's MOOD is the mood's own word, never its face's, and a blend stands for its two moods (T-831)", () => {
+  const calm = { O: 0, C: 0, E: 0, A: 0, N: 0 }, on = (m: Record<string, number>) => moodOf(m, calm).said;
+  assert.equal(moodOf({ glad: 6 }, calm).known, false);   // no words read: not known, never at ease
+  useMoodWords(MOODS);
+  try {
+    assert.equal(on({ glad: 2 }), "at ease");
+    assert.equal(on({ companionship: 7 }), "close");
+    assert.equal(on({ companionship: -7 }), "lonely");
+    assert.equal(on({ engagement: 7 }), "absorbed");
+    assert.equal(on({ engagement: -7 }), "bored");   // it shows no face, and is still said
+    assert.equal(on({ afraid: 6, engagement: 5 }), "in awe");
+    assert.equal(on({ afraid: 4, engagement: 5, glad: -8 }), "in awe, joyless");
+    assert.deepEqual(readMoodWords(join(dir, "none.json")), null);
+  } finally { useMoodWords(null); }
 });
 
 test("a learner's card leaves the mood off", () => {

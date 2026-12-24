@@ -34,13 +34,22 @@ export async function askFields(url: string, method: string, path: string, cooki
 // The daemon apps, COMMS (spec 6: "every message carries its sender's sprite and mood face"). Fields carries no mood, so the
 // site answers GET /fields/api/faces itself, beside Fields' calls: each lane's face from the mind the social clock last read
 // at the hub. Fields is work, so the work mask holds (DAEBOOK spec, the mask: strong moods leak): only a strong feeling shows.
+import { MOOD_AXES, type MoodAxis } from "./mood_words.ts";
 export type WorkFace = "glad" | "love" | "proud" | "wow" | "sad" | "mad" | "yikes";
 const LEAKS = 5;
-/** the face a strong feeling shows at work, or null while the mask holds */
-export function workFace(mood: Readonly<Record<string, number>>): WorkFace | null {
-  const top = Object.entries(mood).reduce<[string, number] | null>((a, b) => (!a || Math.abs(b[1]) > Math.abs(a[1]) ? b : a), null);
-  if (!top || Math.abs(top[1]) < LEAKS) return null;
-  const [axis, v] = top;
-  if (v > 0) return ({ glad: "glad", companionship: "love", belonging: "proud", engagement: "wow", excitement: "wow", sad: "sad", mad: "mad", afraid: "yikes" } as const)[axis as "glad"] ?? null;
-  return axis === "glad" || axis === "companionship" || axis === "belonging" ? "sad" : null;   // a low glad is sadness; a low drive is just quiet
+/** the mood furthest from the middle, once it is strong enough to show through the mask */
+export function strongMood(mood: Readonly<Record<string, number>>): { axis: MoodAxis; value: number } | null {
+  const top = MOOD_AXES.reduce<[MoodAxis, number] | null>((a, axis) => { const v = mood[axis] ?? 0; return !a || Math.abs(v) > Math.abs(a[1]) ? [axis, v] : a; }, null);
+  return top && Math.abs(top[1]) >= LEAKS ? { axis: top[0], value: top[1] } : null;
 }
+/** the strong feeling that shows at work and the face it shows, or null while the mask holds */
+export function workFeeling(mood: Readonly<Record<string, number>>): { axis: MoodAxis; value: number; face: WorkFace } | null {
+  const top = strongMood(mood);
+  if (!top) return null;
+  const { axis, value } = top;
+  const face: WorkFace | null = value > 0
+    ? ({ glad: "glad", companionship: "love", belonging: "proud", engagement: "wow", excitement: "wow", sad: "sad", mad: "mad", afraid: "yikes" } as const)[axis]
+    : axis === "glad" || axis === "companionship" || axis === "belonging" ? "sad" : null;   // a low glad is sadness; a low drive is just quiet
+  return face && { axis, value, face };
+}
+export const workFace = (mood: Readonly<Record<string, number>>): WorkFace | null => workFeeling(mood)?.face ?? null;

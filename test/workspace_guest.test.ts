@@ -369,6 +369,44 @@ test("an id is one string", async () => {
 
 test("the longest file is read in a moment, whatever is in it", { timeout: 20_000 }, async () => {
   const M = 1024 * 1024 - 8;
-  for (const [name, mime, s] of [["wide.csv", "text/csv", ",".repeat(M / 2) + "\n".repeat(M / 2)], ["nums.txt", "text/plain", "1,".repeat(M / 2)], ["cmt.html", "text/html", "<!--".repeat(M / 4)], ["sty.html", "text/html", "<style>".repeat(M / 7)]] as const)
+  for (const [name, mime, s] of [["wide.csv", "text/csv", ",".repeat(M / 2) + "\n".repeat(M / 2)], ["nums.txt", "text/plain", "1,".repeat(M / 2)], ["cmt.html", "text/html", "<!--".repeat(M / 4)], ["sty.html", "text/html", "<style>".repeat(M / 7)], ["tag.html", "text/html", "<p".repeat(M / 2)], ["quo.csv", "text/csv", '"'.repeat(M - 1) + ";"]] as const)
     assert.equal((await say("key-hub", await drive.put(lane("hub"), { name, mime, share: ALL }, Buffer.from(s)), true)).status, 200, name);
+});
+
+test("a table in a file is read down its columns, whichever mark parts them (E-166)", async () => {
+  for (const [i, by] of [";", "\t"].entries()) {
+    const h = await drive.put(lane("hub"), { name: `cols${i}.csv`, mime: "text/csv", share: ALL }, Buffer.from(["Mari", '"Ash, the elder"'].join(by) + "\n" + ["gold", "tree"].join(by) + "\n"));
+    assert.equal((await say("key-hub", h, true)).status, 409, JSON.stringify(by));
+  }
+});
+
+test("an HTML file's own code is left as it works, and still tells no number of ours and no pay (E-166)", async () => {
+  const page = '<style>.file-1{color:red}</style><p class="file-1" title="DOC-21">See doc-3 for 240 staters, if a < b.</p><script>const file_1 = document.querySelector(".file-1"), n = "240 staters";</script><!-- doc-4 -->';
+  const h = await drive.put(lane("hub"), { name: "code.html", mime: "text/html", share: ALL }, Buffer.from(page));
+  assert.equal((await say("key-hub", h, true)).status, 200);
+  assert.equal((await see(`/drive/${at(h)}/open`)).text,
+    '<style>.file-1{color:red}</style><p class="file-1" title="a doc">See a doc for some staters, if a < b.</p><script>const file_1 = document.querySelector(".file-1"), n = "some staters";</script><!-- a doc -->');
+});
+
+test("an HTML file's words are read with their codes undone, in the page and in what a tag shows (E-166)", async () => {
+  const h = await drive.put(lane("hub"), { name: "codes.html", mime: "text/html", share: ALL }, Buffer.from('<p id="doc-7" title="see doc-7">240&nbsp;staters for DOC&#45;7, 1 &lt; 2 &amp; so on.</p><p>Fish &amp; chips</p>'));
+  assert.equal((await say("key-hub", h, true)).status, 200);
+  assert.equal((await see(`/drive/${at(h)}/open`)).text, '<p id="doc-7" title="see a doc">some staters for a doc, 1 &lt; 2 &amp; so on.</p><p>Fish &amp; chips</p>');
+});
+
+test("rewording an HTML file changes only the words it means to, whatever codes stand round them (E-166)", async () => {
+  const cases: [string, string][] = [
+    ['<p title="x > DOC&#45;7 &quot; onmouseover=&quot;go()">z</p>', '<p title="x > a doc &quot; onmouseover=&quot;go()">z</p>'],
+    ["<p title='x > DOC&#45;7 &#39; onmouseover=&#39;go()'>z</p>", "<p title='x > a doc &#39; onmouseover=&#39;go()'>z</p>"],
+    ["<p>&copy; 2026 caf&eacute; &hearts; 240&nbsp;staters &lt;b&gt;</p>", "<p>&copy; 2026 caf&eacute; &hearts; some staters &lt;b&gt;</p>"],
+    ['<script>a = \'<i title="DOC&#45;7 <b>">\';</script>', '<script>a = \'<i title="a doc <b>">\';</script>'],
+    ['<input value="240&nbsp;staters"><p title=DOC&#45;7>z</p><!-- 240&nbsp;staters -->', '<input value="some staters"><p title=a&#32;doc>z</p><!-- some staters -->'],
+    ["<p>DOC-7&eacute; D&shy;OC-7 &#50;40 staters, &amp;#45;</p>", "<p>a doc&eacute; a doc some staters, &amp;#45;</p>"],
+    ['<p id="doc-7" class="file-1">plain</p>', '<p id="doc-7" class="file-1">plain</p>'],
+  ];
+  for (const [from, to] of cases) {
+    const h = await drive.put(lane("hub"), { name: "codes.html", mime: "text/html", share: ALL }, Buffer.from(from));
+    assert.equal((await say("key-hub", h, true)).status, 200, from);
+    assert.equal((await see(`/drive/${at(h)}/open`)).text, to);
+  }
 });

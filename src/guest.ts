@@ -10,15 +10,15 @@ export const GUEST = "guest";
 type Area = { id: string; name: string; line: string; first: boolean; reads: RegExp };
 /** Every word DRAFT. `first`: ticked until an admin chooses. */
 export const AREAS: readonly Area[] = [
-  { id: "ceremonies", name: "CEREMONIES", line: "The SyncUps, meetings and Parallax talks, with their voices. What a person said, and a meeting they called, is scrambled until they open it. Never a 1:1.", first: true,
-    reads: /^\/api\/(ceremonies(\/(?!oneones$)[a-z-]+)?|(syncup|adhoc)\/.+|parallax\/(?!changes$).+)$/ },
+  { id: "ceremonies", name: "CEREMONIES", line: "The SyncUps, meetings and Parallax talks, with their voices. What a person said, and a meeting they called, is scrambled until they open it. A 1:1 is scrambled until both in it open it.", first: true,
+    reads: /^\/api\/(ceremonies(\/[a-z-]+)?|(syncup|adhoc|oneone)\/.+|parallax\/(?!changes$).+)$/ },
   { id: "resonance", name: "RESONANCE", line: "The numbers, the liner notes and each lane's solos.", first: true, reads: /^\/api\/resonance(\/solos)?$/ },
   { id: "dials", name: "THE DIALS", line: "How the company is set to work, and whether it is at work now.", first: true, reads: /^\/api\/(dials|latent|duty|stop)$/ },
   { id: "routes", name: "THE ROUTE", line: "Where each ticket sits in the org.", first: true, reads: /^\/api\/ticket\/[A-Z]-[0-9]+\/route$/ },
   { id: "social", name: "SOCIAL", line: "The daemons' feed, pictures and families. What a member wrote is scrambled until they open it.", first: false,
     reads: /^\/api\/(social(\/family|\/picture\/[0-9a-f]{16}\.png)?|company\/away)$/ },
-  { id: "workspace", name: "WORKSPACE", line: "The docs, sheets, decks and files whose maker opened them to guests. Everything else in it is scrambled.", first: false,
-    reads: /^\/(workspace\/|api\/workspace\/(home|(docs|sheets|decks)(\/[0-9a-f-]{36})?|drive(\/[0-9a-f-]{36}\/open)?))$/ },
+  { id: "workspace", name: "WORKSPACE", line: "The docs, sheets, decks and files whose maker opened them to guests, and the letters in D-MAIL that everyone in them opened. Everything else in it is scrambled.", first: false,
+    reads: /^\/(workspace\/|api\/workspace\/(home|mail|(docs|sheets|decks)(\/[0-9a-f-]{36})?|drive(\/[0-9a-f-]{36}\/open)?))$/ },
 ];
 const OWN = /^\/(api\/(me|signout))?$/;   // who they are, signing out, and the front door's way on to HOME
 const VISITOR_POSTS = /^\/api\/(signin|register|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;

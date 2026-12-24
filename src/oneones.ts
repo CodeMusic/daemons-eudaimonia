@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 
-export type Said = { said: string; answer: string; at: string; id?: string };
+export type Said = { said: string; answer: string; at: string; id?: string; /** E-166: whoever said it, by account */ by?: string };
 export type Live = { talk: Said[]; ended: string | null; notes: string };
 const TALK_MOST = 60, NOTES_MOST = 900;
 

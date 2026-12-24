@@ -336,9 +336,11 @@ export const NAVIGATOR_SCOPES = [
   { id: "band", name: "One per Band", ready: false },
 ] as const;
 
-/** the company as it stands. The Navigator is the site's first open admin (the house's own person). */
+/** the people who are admins now. The first is the Navigator: the house's own person */
+export const openAdmins = (accounts: Accounts) => accounts.list().filter((a) => a.kind === "person" && a.admin && !a.disabled);
+/** the company as it stands */
 export function company(accounts: Accounts, fields: Fields = new Fields()) {
-  const holder = accounts.list().find((a) => a.kind === "person" && a.admin && !a.disabled) ?? null;
+  const holder = openAdmins(accounts)[0] ?? null;
   return { fields: fields.view(), bands: fields.bands(),
            navigator: { scope: "one", scopes: NAVIGATOR_SCOPES, holder: holder && { id: holder.id, name: holder.alias ?? holder.name } } };
 }

@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { census, cultures, emerged, experiment, weather, ARGUMENT_TAKES, type ExperimentSource } from "../src/experiment.ts";
+import { useMoodWords } from "../src/mood_words.ts";
+import { MOODS } from "./mood_words_fixture.ts";
 import type { Happened } from "../src/social.ts";
 
 const NOW = Date.UTC(2026, 11, 14, 12);
@@ -48,6 +50,12 @@ test("the weather: each mood's mean over the daemons read, and the strongest", (
   assert.equal(w.mean.glad, 3); assert.equal(w.mean.sad, -1.5);
   assert.deepEqual(w.strongest, { axis: "glad", value: 3 });
   assert.deepEqual(weather(source({}, { moods: () => new Map() })).strongest, null, "nothing read, no weather");
+});
+
+test("the weather's strongest is said by the end it is at, once the words are read (T-831)", () => {
+  useMoodWords(MOODS);
+  try { assert.deepEqual(weather(source({}, { moods: () => new Map([["game", { ...zero, companionship: -4 }]]) })).strongest, { axis: "companionship", value: -4, word: "lonely" }); }
+  finally { useMoodWords(null); }
 });
 
 test("WHAT EMERGED: friends across Fields, a trip shared, a long argument, a crowd's favourite; never what work gave", () => {

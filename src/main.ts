@@ -83,6 +83,7 @@ import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: t
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
 import { Courses, type Teacher } from "./courses.ts";
+import { readMoodWords, useMoodWords } from "./mood_words.ts";
 import { leaned, readNatureWords, teacherCard, useNatureWords, type TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design: FACULTY and the hire card   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
 import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
 import { SALARIED } from "./hr.ts";
@@ -92,6 +93,8 @@ import { Guest } from "./guest.ts";   // E-127
 import { Held, secretsAt } from "./guest_safe.ts";
 import { Ceremonies } from "./ceremonies.ts";   // E-90
 import { CeremonyGuests } from "./ceremony_guests.ts";
+import { Agreed } from "./agreed.ts";   // E-166
+import { LetterReader } from "../fields/src/dmail/reader.ts";
 import { Seen } from "./seen.ts";   // E-90
 import { adhocPy, LiveOneOnes, oneonePy, parallaxPy } from "./oneones.ts";   // E-97, E-98, E-100, E-101
 import { PlanChanges } from "./parallax.ts";   // E-100
@@ -130,6 +133,11 @@ if (!avatars.count) say(`no daemons to pick from: the companion's INDEX cards ar
   const file = join(COMPANION, "server", "data", "nature_words.json"), words = readNatureWords(file);
   useNatureWords(words);
   if (!words) say(`no words for a daemon's nature: the companion's are not at ${file}, so a teacher's card says "not known"`);
+}
+{ // T-831: and its moods, from the table beside it
+  const file = join(COMPANION, "server", "data", "mood_words.json"), words = readMoodWords(file);
+  useMoodWords(words);
+  if (!words) say(`no words for a daemon's moods: the companion's are not at ${file}, so a teacher's card says "not known yet"`);
 }
 
 const egg = new Egg(RELEASES);
@@ -535,7 +543,9 @@ const held = new Held(join(data, "names-held.json"));
 if (held.broken) say("GUEST SAFE: names-held.json can't be read, so a guest reads nothing that is checked");
 const ceremonyGuests = new CeremonyGuests(join(data, "ceremony-guests.json"));   // E-164
 if (ceremonyGuests.broken) say("GUEST SAFE: ceremony-guests.json can't be read, so a guest reads no ceremony until it is mended");
-const server = makeServer({ held, ceremonyGuests, harnessKeys, farm: new Farm(join(data, "farm.json"), (id) => farmMarks.has(id)), farmMarks, characters: new Characters(join(data, "characters"), join(ROOT, "web", "characters")), draws: tiinyDraws && drawer(tiinyDraws), textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), guest: new Guest(join(data, "guest.json")), refinement: new Refinement(DAEMONS, join(data, "refinement.json")), gameplan: new GamePlan(join(data, "gameplan.json")), ready: new Ready(join(data, "ready.json")), goals: new Goals(join(data, "goals.json")), marks: aw ? new Marks(aw.url, aw.key, { as: aw.as }) : null, tickets: ticketsPy(DAEMONS), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
+const agreed = new Agreed(join(data, "agreed-guests.json"));   // E-166
+if (agreed.broken) say("GUEST SAFE: agreed-guests.json can't be read, so a guest reads no 1:1 and no letter until it is mended");
+const server = makeServer({ held, ceremonyGuests, agreed, letters: new LetterReader(process.env.FIELDS_DB || join(ROOT, "fields", "data", "fields.db")), harnessKeys, farm: new Farm(join(data, "farm.json"), (id) => farmMarks.has(id)), farmMarks, characters: new Characters(join(data, "characters"), join(ROOT, "web", "characters")), draws: tiinyDraws && drawer(tiinyDraws), textKey: process.env.DAEMONS_TEXT_KEY || join(homedir(), ".daemons-text.json"), play, sight: new Sight(join(data, "sight.json")), guest: new Guest(join(data, "guest.json")), refinement: new Refinement(DAEMONS, join(data, "refinement.json")), gameplan: new GamePlan(join(data, "gameplan.json")), ready: new Ready(join(data, "ready.json")), goals: new Goals(join(data, "goals.json")), marks: aw ? new Marks(aw.url, aw.key, { as: aw.as }) : null, tickets: ticketsPy(DAEMONS), dials, commands: new Commands(join(data, "commands.json")), metronome: new MetronomeChoices(join(data, "metronome.json")), stops: new Stops(process.env.DAEMONS_STOP || join(homedir(), ".daemons")), frm: new Frm({ root: DAEMONS, file: join(data, "frm.json") }), help: new Help({ wiki: join(ROOT, "wiki"), daemons: DAEMONS }), ceremonies: new Ceremonies({ root: DAEMONS }), resonance, seen: new Seen(join(data, "seen.json")), reporting, live: new LiveOneOnes(join(data, "oneones-live.json")), oneonePy: oneonePy(DAEMONS), planChanges: new PlanChanges(join(data, "parallax-changes.json")), parallaxPy: parallaxPy(DAEMONS), adhocPy: adhocPy(DAEMONS), latent: new Latent(join(data, "latent.json")), accounts, avatars, egg, player: PLAYER, web: join(ROOT, "web"), log: say,
                            redmine: tickets, merges, answers, spaces, tenancies, minds, copilot, laneOf, companyLog, social, secrets, daebook, experiment, school, courses, docs, sheets, commons, places: places.regions.length ? places : null, decks: new Decks(docs, { sheets }), drive, events, addresses: new MemberAddresses(join(data, "addresses.json")), socialPictures: SOCIAL_PICTURES, socialVoices, notices, fields, route, hours, hr, hireCard, presence, changes, tests,
                            tiiny, redmineUser: rm && tiiny ? redmineUsers(rm.url) : null, releases: new Releases(egg), art: join(COMPANION, "server", "data", "art"),
                            // E-19: the public name the house's web server proxies here (comma-separated; "" for none)
