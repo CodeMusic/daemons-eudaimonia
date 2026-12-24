@@ -51,7 +51,7 @@ grows into.
 |---|---|---|
 | The choice | `farm.json`: name, colours | `mark`: the id of the logo in use, or none |
 | Drawings | `src/characters.ts`, one person's own | `src/farm_marks.ts`: the farm's own, 100 in all; a prompt of its own, not the character sheet's; the same one-at-a-time queue |
-| Cutting out | `png.ts` `views()` | the largest piece only, so the prompt asks for one joined shape; a quiet copy in one mid grey, its faintness in the picture itself |
+| Cutting out | `png.ts` `views()` | every piece of the drawing, kept together; a quiet copy in one mid grey, its faintness in the picture itself |
 | Serving | `/farm.css` to everyone | `/farm-mark.svg` or `.png`, and its quiet copy: the logo in use and those ShowCases keep, to everyone; the rest to admins. Matched before the site's general file rule |
 | On pages | `bar.css` asks for `/farm.css` | the quiet logo is a background rule in `/farm.css`, for pages whose body has its class (FIELDS and D-MAIL gain one). It is sent even while the colours are the first ones, and with weight enough to stand over a page's own background |
 | ShowCases | `src/frm.ts` adds the bar as it sends a page | adds that cycle's own rule, not the shared class; no words are added. The notes are kept beside the farm |
@@ -62,8 +62,12 @@ grows into.
 - A picture cannot read the page's colours, so the site writes the farm's colours into ours as it sends it, never cached.
   In SETTINGS ours is drawn in the page itself, so it changes as a colour is tried.
 - The quiet copy is one mid grey because ShowCases have a light page as well as a dark one.
-- **First step: try the Tiiny.** Ask it for five logos from plain descriptions. If fewer than three are usable, DRAW ONE
-  waits and ours ships alone; the user is shown the five either way.
+- **The Tiiny was tried on five logos, 2026-12-24** (below: as drawn, cut to the largest piece, quiet and small). About
+  twenty seconds each. An apple tree, a fox, a barn and an ear of wheat are usable; the seed that is a note came back as
+  an ordinary note, so ours is drawn by hand. Two things follow: every piece is kept, since the largest alone loses the
+  barn's walls and the wheat; and a drawn logo stands on a small pale tile, since dark ink is lost on a dark page.
+
+![The five trial logos](2026-12-24-farm-mark-trial.png)
 
 ## Not in this
 
