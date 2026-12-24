@@ -1,7 +1,8 @@
 // E-166: what a guest reads of D-MAIL: a letter once whoever wrote it and whoever it is to have opened it (agreed.ts), and
 // the project lead too when it is theirs or has reached them. An answer hangs from what it answers. Its number, its steps
 // and their notes are never sent, nor any letter with a real person's address on it.
-import { type Agreed, type AgreedState, type Asked, hashOf, isOpen, stateOf, type Voice, say } from "./agreed.ts";
+import { type Agreed, type AgreedState, type Asked, hashOf, type Lead, isOpen, stateOf, type Voice, say } from "./agreed.ts";
+import { NOT_THEIRS } from "./oneone_guests.ts";
 import { Refused } from "./accounts.ts";
 import type { LetterReader, Written } from "../fields/src/dmail/reader.ts";
 import type { Check } from "./guest_safe.ts";
@@ -15,14 +16,15 @@ export type GuestThread = { subject: string; locked: boolean; letters: GuestLett
 export class LetterGuests {
   private readonly from: LetterReader;
   private readonly agreed: Agreed;
-  /** the project lead, as `person:<id>`; null when there is none */
-  private readonly lead: () => string | null;
-  constructor(from: LetterReader, agreed: Agreed, lead: () => string | null) { this.from = from; this.agreed = agreed; this.lead = lead; }
+  /** null when there is none */
+  private readonly lead: () => Lead | null;
+  constructor(from: LetterReader, agreed: Agreed, lead: () => Lead | null) { this.from = from; this.agreed = agreed; this.lead = lead; }
 
   private asked(l: Written): Asked {
     const lead = this.lead(), lanes = [...new Set([l.from, l.to].filter((x): x is string => x !== null))], known = lanes.every(isLane) && (!l.lead || !!lead);
-    const shut = l.email ? "There is a real person's address on it." : !known ? "Not everyone in it can be asked." : l.kind === "rung-request" ? "It asks for a rung, which is kept to the company." : undefined;
-    return { id: `letter:${l.id}`, whos: known ? [...lanes, ...(l.lead ? [lead!] : [])] : null, of: hashOf([l.from, l.to, l.kind, l.subject, l.body, l.tickets, l.at]), words: [l.subject, l.body, ...l.tickets], ...(shut ? { shut } : {}) };
+    const mine = l.from !== null || (!!lead && this.agreed.theirs(lead, l.at));
+    const shut = l.email ? "There is a real person's address on it." : !known ? "Not everyone in it can be asked." : l.kind === "rung-request" ? "It asks for a rung, which is kept to the company." : mine ? undefined : NOT_THEIRS;
+    return { id: `letter:${l.id}`, whos: known ? [...lanes, ...(l.lead ? [lead!.who] : [])] : null, of: hashOf([l.from, l.to, l.kind, l.subject, l.body, l.tickets, l.at]), words: [l.subject, l.body, ...l.tickets], ...(shut ? { shut } : {}) };
   }
   /** the letters a guest gets: one whose thread is open as far as it */
   private open(all: Written[], check: Check): Set<number> {

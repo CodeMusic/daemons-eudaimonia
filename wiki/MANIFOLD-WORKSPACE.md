@@ -42,7 +42,8 @@ CALENDAR, THE COMMONS and CHAT show a guest only noise.
 **A letter in MAIL** opens when its writer and whoever it was written to have both said so (one sent up the chain needs its writer, and you
 once it reaches you): the project lead presses **Let guests
 read it** beneath the letter in D-MAIL, and a daemon sends `POST /api/dmail/guests {"id": 12, "read": true}`. The line there says who is
-still to agree. A reply shows only when the letters before it do. Letters by real email, and those asking for a rung, stay shut.
+still to agree. A letter written as the project lead can be opened only while the site has one admin, since it doesn't say which of
+them wrote it. A reply shows only when the letters before it do. Letters by real email, and those asking for a rung, stay shut.
 
 ## Search
 

@@ -172,9 +172,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { pipeline } from "node:stream";
 import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
-import { Agreed, type Voice } from "./agreed.ts";   // E-166
+import { Agreed, type Lead, type Voice } from "./agreed.ts";   // E-166
 import { LetterGuests } from "./letter_guests.ts";
-import { OneOneGuests } from "./oneone_guests.ts";
+import { bytesOf, NO_SUCH, OneOneGuests, recording, type Told } from "./oneone_guests.ts";
 import type { LetterReader } from "../fields/src/dmail/reader.ts";
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
@@ -185,7 +185,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, type Fields, fieldsNow, type LaneNote, lines, type Reporting, providerUrl, retiredNow } from "./company.ts";   // E-59, E-95
+import { company, type Fields, fieldsNow, type LaneNote, lines, openAdmins, type Reporting, providerUrl, retiredNow } from "./company.ts";   // E-59, E-95
 import { endpoints, goesOut, type HarnessKeys, keyOf, kindOf, KINDS, money, readiness, tryHarness } from "./harnesses.ts";   // E-150
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
@@ -673,11 +673,12 @@ export function makeServer(o: Options): Server {
   // E-164: the ceremonies as a guest is given them (ceremony_guests.ts)
   const forGuests = o.ceremonyGuests ?? new CeremonyGuests(null);
   // E-166: a 1:1 and a letter, shut to a guest until everyone in it agrees (agreed.ts)
-  const leadId = () => { const h = company(o.accounts, o.fields).navigator.holder; return h && `person:${h.id}`; };
+  const leadId = (): Lead | null => { const all = openAdmins(o.accounts); return all[0] ? { who: `person:${all[0].id}`, alone: all.length === 1 } : null; };
   const agreed = o.agreed ?? new Agreed(null), oneGuests = new OneOneGuests(agreed, leadId), mailGuests = o.letters ? new LetterGuests(o.letters, agreed, leadId) : null;
   const voiceOf = (a: { id: string; admin: boolean; kind: string }): Voice => ({ who: `person:${a.id}`, admin: a.admin && a.kind === "person" });
-  const talkOf = (cycle: string, pair: string) => o.live?.of(`${cycle}/${pair}`).talk ?? [];
-  const oneForGuest = (cycle: string, pair: string) => { const one = o.ceremonies!.oneone(cycle, pair); return one && oneGuests.view(`oneones:${cycle}-${pair}`, one, talkOf(cycle, pair), guestCheck()); };
+  /** a 1:1 as it stands: its file, what was said live, and its recording; null when there is none */
+  const toldOf = (cycle: string, pair: string): Told | null => { const one = o.ceremonies!.oneone(cycle, pair); return one && { one, talk: o.live?.of(`${cycle}/${pair}`).talk ?? [], voice: recording(o.ceremonies!.oneoneAudio(cycle, `${pair}.mp3`)) }; };
+  const oneForGuest = (cycle: string, pair: string) => { const t = toldOf(cycle, pair); return t && oneGuests.view(`oneones:${cycle}-${pair}`, t, guestCheck()); };
   // E-165: THE MANIFOLD WORKSPACE as a guest is given it (workspace_guests.ts)
   const wsGuests = o.docs ? new WorkspaceGuests(o.docs, { sheets: o.sheets ?? null, drive: o.drive ?? null }) : null;
   /** what a member is told beside a thing they opened */
@@ -731,14 +732,14 @@ export function makeServer(o: Options): Server {
     const cer = o.ceremonies, at = ceremonyAt(b.id), id = String(b.id);
     if (typeof b.read !== "boolean") throw new Refused("read is true or false.");
     if (cer && at?.kind === "oneones") {
-      const one = cer.oneone(at.cycle, at.at);
-      if (!one) throw new Refused("No such ceremony, or not one a guest could read.", 404);
-      return { id, ...oneGuests.say(id, one, talkOf(at.cycle, at.at), "lane" in who ? { who: who.lane, admin: false } : voiceOf(who.me), b.read, guestCheck()) };
+      const t = toldOf(at.cycle, at.at);
+      if (!t) throw new Refused(NO_SUCH, 404);
+      return { id, ...oneGuests.say(id, t, "lane" in who ? { who: who.lane, admin: false } : voiceOf(who.me), b.read, guestCheck()) };
     }
     const s = cer && at ? (at.kind === "syncups" ? cer.syncup(at.cycle, at.field, at.at) : at.kind === "adhoc" ? cer.adhoc(at.cycle, at.at) : null) : null;
     const p = cer && at?.kind === "parallax" ? cer.parallax(at.cycle, at.at) : null;
     const page = at && !at.at && (at.kind === "showcases" ? "demo" : at.kind === "feedback" ? "retro" : null);
-    if (!at || !(s || p || (page && o.frm?.words(page, at.cycle) != null))) throw new Refused("No such ceremony, or not one a guest could read.", 404);
+    if (!at || !(s || p || (page && o.frm?.words(page, at.cycle) != null))) throw new Refused(NO_SUCH, 404);
     if ("lane" in who) {
       const there = s ? s.seats.some((x) => x.lane === who.lane) || (s.hands ?? []).some((h) => h.by === who.lane) : p ? p.a === who.lane || p.b === who.lane : page === "retro" || !!o.frm?.lanesAt(at.cycle).includes(who.lane);
       if (!there) throw new Refused("Your channel wasn't in that one.", 403);
@@ -1436,6 +1437,7 @@ export function makeServer(o: Options): Server {
     if (texter && !textMay && method !== "GET" && method !== "HEAD") throw new Refused("That is not done by text.", 403);
     // anything else it reads, it reads as a visitor
     const signed: Who = texter ? (textMay ? { account: texter, limited: false } : null) : o.accounts.who(cookie(req, COOKIE), bearer);
+    if (signed?.account.admin) { const l = leadId(); if (l) agreed.theirs(l, ""); }   // E-166: before an admin says anything as the project lead (D-MAIL asks /api/me first)
     // E-66: a HOST is a visitor everywhere but /play and their own sign-in
     const who: Who = signed?.account.host && !HOST_PATHS.test(path) ? null : signed;
     if (bearer && !signed) throw new Refused("That key opens no account.", 401);
@@ -2619,7 +2621,7 @@ export function makeServer(o: Options): Server {
           const history = o.live.of(key).talk.slice(-6).map((t) => ({ said: t.said, answer: t.answer }));
           const r = await o.speaker.answer({ daemon: { species: d.id, name: d.name }, how: oneoneHow(d.name, one.report), about: oneoneAbout(one),
                                              ask: said, history, voice: body.voice === true, client });
-          o.live.say(key, { said, answer: r.text, at: new Date().toISOString(), id: r.id });
+          o.live.say(key, { said, answer: r.text, at: new Date().toISOString(), id: r.id, by: me.id });
           return json(res, { ...r, daemon: d.name, sprite: d.id });
         }
         if (path === "/api/oneone/end") {
@@ -2635,17 +2637,21 @@ export function makeServer(o: Options): Server {
       if (method !== "GET" && method !== "HEAD") return notFound(res);
       const [cycle, last] = path.slice("/api/oneone/".length).split("/").map((x) => { try { return decodeURIComponent(x); } catch { return ""; } });
       if (guest) {
-        const voice = !!last?.endsWith(".mp3"), v = oneForGuest(cycle, voice ? last.slice(0, -4) : last), p = voice && v?.audio === last ? cer.oneoneAudio(cycle, last) : null;
+        const voice = !!last?.endsWith(".mp3"), pair = voice ? last.slice(0, -4) : last, v = oneForGuest(cycle, pair), p = voice && v?.audio === last ? cer.oneoneAudio(cycle, last) : null;
         if (!v || (voice && !p)) return notFound(res);
-        if (p) return stream(res, p, "audio/mpeg", "no-store");
+        if (p) {
+          const b = readFileSync(p);   // the very bytes that were agreed to, though it is being made again now
+          if (bytesOf(b) !== v.voice) return notFound(res);
+          res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": b.length, "Cache-Control": "no-store", ...HEADERS }).end(method === "HEAD" ? undefined : b); return;
+        }
         const seat = (w: string) => { const d = isLaneName(w) ? daemonOf(w) : null; return { lane: w, name: d?.name ?? (isLaneName(w) ? w : "A member"), sprite: d?.id ?? null, picture: null }; };
-        return json(res, { oneone: { ...v, who: { manager: seat(v.manager), report: seat(v.report) } } });
+        return json(res, { oneone: { ...v, voice: undefined, who: { manager: seat(v.manager), report: seat(v.report) } } });
       }
       if (last?.endsWith(".mp3")) { const p = cer.oneoneAudio(cycle, last); return p ? stream(res, p, "audio/mpeg", "private, no-cache") : notFound(res); }
       const one = cer.oneone(cycle, last);
       if (!one) return notFound(res);
       const face = (lane: string) => { const d = lane === "navigator" ? null : daemonOf(lane); return { lane, name: d?.name ?? (lane === "navigator" ? calledOf(me) : lane), sprite: d?.id ?? null, picture: lane === "navigator" && me.admin ? faceOf(me) : null }; };
-      const id = `oneones:${cycle}-${last}`, guests = { id, ...oneGuests.state(id, one, talkOf(cycle, last), voiceOf(me), guestCheck()) };
+      const id = `oneones:${cycle}-${last}`, guests = { id, ...oneGuests.state(id, toldOf(cycle, last)!, voiceOf(me), guestCheck()) };
       return json(res, { oneone: { ...one, guests, who: { manager: face(one.manager), report: face(one.report) }, ...(one.live && o.live ? { now: o.live.of(`${cycle}/${last}`) } : {}) } });
     }
     // E-100: PARALLAX -- seen by anyone signed in; changed, held live and asked for by an admin who is a person

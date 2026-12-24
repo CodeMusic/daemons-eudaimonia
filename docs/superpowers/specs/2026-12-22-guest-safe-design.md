@@ -95,17 +95,23 @@ at once: nothing a guest is given is cached.
 
 - **Both sides open it.** A 1:1 needs both daemons, or the daemon and the project lead. A letter needs its writer and whoever
   it was written to; one sent up the chain is its writer's alone, until it reaches the project lead, who must then agree too. Until the last of them agrees it is locked whole, and any of them can take their yes back.
-- **A yes is for the words as they stand**, kept as a hash in `agreed-guests.json`, never the words. A line more said in a live
-  1:1, or a letter reaching the project lead, locks it again. If the file can't be read, everything in it is locked.
+- **A yes is for all a guest is given, as it stands**: the words, the dates and headings, and a 1:1's recording. It is kept as a
+  hash in `agreed-guests.json`, never the words. A line more said in a live 1:1, a recording made again, or a letter reaching the
+  project lead, locks it again. If that file can't be read, everything in it is locked; a 1:1 whose own file is not as it should be is locked too.
+- **What was said as the project lead is opened only by whoever said it.** Any admin can speak as them. A live 1:1 keeps who spoke;
+  older ones and letters keep no name, so theirs can be opened only while there is one admin, and only what was said since there was
+  one. With two admins, or once the lead has changed, it stays locked.
+  The first time this runs with one admin, everything earlier counts as theirs. (DRAFT)
 - **A 1:1** gives a guest its words, what it was about and what was promised. What each was told beforehand is never sent. The
   project lead is shown as A member, and has no voice there: only a 1:1 between two daemons can be heard.
 - **A letter** gives who wrote it, to whom, its words, kind, tickets and time. A reply hangs from the letters before it. What was
   noted on it as it went up is never sent, nor its number. One that came or went by real email, or that asks for a rung, can't be opened.
 - What names a member, or fails the check otherwise, is refused and says why. A sum of pay is taken out of the words ("some
-  staters"), and a 1:1 that speaks one has no voice for a guest, since the recording says it aloud.
+  staters"), as is a number of ours (DOC-7 is "a doc"), and a 1:1 that speaks
+  one has no voice for a guest, since the recording says it aloud.
 - An admin may keep any of them for members, and lifts only that. An admin who is in one agrees for themselves alone.
 - `POST /api/ceremonies/guests {id: "oneones:R2C1F-art-game", read}` and `POST /api/dmail/guests {id: 12, read}`. The answer says who
-  is still to agree. Letters are read from D-Mail's own file, read only.
+  is still to agree. Anyone not in it is told only that there is none. Letters are read from D-Mail's own file, read only.
 - They have no ticks of their own: 1:1s come with CEREMONIES, letters with WORKSPACE. (DRAFT)
 
 ## Ways considered

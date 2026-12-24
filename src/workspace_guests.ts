@@ -32,16 +32,20 @@ const down = (rows: string[][]) => { const cols: string[][] = []; for (const r o
 const piped = (t: string) => down(t.split("\n").filter((l) => l.includes("|") && !/^[\s|:-]+$/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|")));
 const CELLS = [/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g, /("(?:[^"]|"")*"|[^;]*)(?:;|$)/g, /("(?:[^"]|"")*"|[^\t]*)(?:\t|$)/g];   // some write a CSV with ; or a tab
 const columns = (t: string) => { const rows = t.split("\n"); return CELLS.map((by) => down(rows.map((l) => [...l.matchAll(by)].map((m) => m[1])))); };
+const SHOWN = /\b(title|alt|label|placeholder)(\s*=\s*)("[^"]*"|'[^']*')/gi;   // what a tag shows, or a reader is told
 /** an HTML file reworded: its words and comments as any text, its code (tags, styles, scripts) only where a handle or pay is plainly meant */
 const rewordedPage = (html: string): string => {
-  const code = (t: string) => t.replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/g, (_, k: string) => CALLED[k]).replace(/\b\d[\d,.]*(\s*staters?\b)?/gi, (m, pay) => (pay ? "some staters" : m));
+  /** words with their codes undone, where one hid something: 240&nbsp;staters */
+  const plain = (t: string) => { const open = decoded(t), r = reworded(open); return open === t || r === open ? reworded(t) : r.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  const code = (t: string) => t.replace(SHOWN, (_, k: string, eq: string, v: string) => k + eq + v[0] + plain(v.slice(1, -1)).replaceAll(v[0], v[0] === '"' ? "&quot;" : "&#39;") + v[0])
+    .replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/g, (_, k: string) => CALLED[k]).replace(/\b\d[\d,.]*(\s*staters?\b)?/gi, (m, pay) => (pay ? "some staters" : m));
   const START = /<(?:(!--)|(script|style)\b|[a-z/!?])/gi;
   let out = "", from = 0;
   for (;;) {
     START.lastIndex = from;
     const m = START.exec(html);
-    if (!m) return out + reworded(html.slice(from));
-    out += reworded(html.slice(from, m.index));
+    if (!m) return out + plain(html.slice(from));
+    out += plain(html.slice(from, m.index));
     const close = m[1] ? /-->/g : m[2] ? new RegExp(`</${m[2]}`, "gi") : />/g;
     close.lastIndex = m.index + m[0].length;
     const e = close.exec(html), end = e ? e.index + (m[2] ? 0 : e[0].length) : html.length, part = html.slice(m.index, end);

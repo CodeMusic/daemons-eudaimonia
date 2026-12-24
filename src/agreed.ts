@@ -7,7 +7,9 @@ import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 import type { Check } from "./guest_safe.ts";
 
-type Kept = { opens: Record<string, Record<string, { at: string; of: string }>>; held: Record<string, string> };
+type Kept = { opens: Record<string, Record<string, { at: string; of: string }>>; held: Record<string, string>; alone?: { who: string; since: string } };
+/** the project lead now; `alone`: no other admin could have spoken as them */
+export type Lead = { who: string; alone: boolean };
 export const hashOf = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("base64url");
 
 export class Agreed {
@@ -30,6 +32,17 @@ export class Agreed {
     writeFileSync(this.file + ".new", JSON.stringify(this.v), { mode: 0o600 }); renameSync(this.file + ".new", this.file);
   }
   private whole() { if (this.broken) throw new Refused("What guests may read of this can't be read here, so it can't be changed.", 503); }
+
+  /** what was said as the project lead with no name kept is this one's only if it was said since they were alone to be them */
+  theirs(lead: Lead, at: string): boolean {
+    if (this.broken) return false;
+    const who = lead.alone ? lead.who : "";
+    if (this.v.alone?.who !== who) {
+      this.v.alone = { who, since: this.v.alone ? new Date().toISOString() : "" };
+      try { this.save(); } catch { /* noticed again next time, and later is stricter */ }
+    }
+    return lead.alone && (!this.v.alone.since || Date.parse(at) >= Date.parse(this.v.alone.since));
+  }
 
   held(id: string) { return this.broken || Object.hasOwn(this.v.held, id); }
   hold(id: string, on: boolean) {

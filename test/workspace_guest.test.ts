@@ -387,3 +387,9 @@ test("an HTML file's own code is left as it works, and still tells no number of 
   assert.equal((await see(`/drive/${at(h)}/open`)).text,
     '<style>.file-1{color:red}</style><p class="file-1" title="a doc">See a doc for some staters, if a < b.</p><script>const file_1 = document.querySelector(".file-1"), n = "some staters";</script><!-- a doc -->');
 });
+
+test("an HTML file's words are read with their codes undone, in the page and in what a tag shows (E-166)", async () => {
+  const h = await drive.put(lane("hub"), { name: "codes.html", mime: "text/html", share: ALL }, Buffer.from('<p id="doc-7" title="see doc-7">240&nbsp;staters for DOC&#45;7, 1 &lt; 2 &amp; so on.</p><p>Fish &amp; chips</p>'));
+  assert.equal((await say("key-hub", h, true)).status, 200);
+  assert.equal((await see(`/drive/${at(h)}/open`)).text, '<p id="doc-7" title="see a doc">some staters for a doc, 1 &lt; 2 &amp; so on.</p><p>Fish &amp; chips</p>');
+});
