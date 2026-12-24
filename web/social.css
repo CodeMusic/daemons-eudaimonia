@@ -70,13 +70,4 @@
 .so-unread { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
 /* HEAR IT: the post or comment being said is lit */
 .so-speaking > .so-bub, .so-post.so-speaking { box-shadow: 0 0 0 2px var(--accent); }
-/* E-161: what a guest may not read (web/locked.js) */
-.locked { border: 1px solid #2c7a45; background: #0b120d; min-height: 0; }
 .so-cms .locked { padding: 8px 12px; border-radius: 12px; margin: 8px 0; }
-.locked p { margin: 0; }
-.locked .locked-kind { color: #7fd79a; font-size: 13px; margin-bottom: 6px; }
-.locked .locked-noise { font: 14px/1.6 ui-monospace, Menlo, monospace; letter-spacing: .06em; color: #52f77b; text-shadow: 0 0 8px rgba(82, 247, 123, .6); overflow-wrap: anywhere; user-select: none; }
-.locked .locked-said { margin-top: 8px; font: 13px/1.5 ui-monospace, Menlo, monospace; color: #aef9c1; }
-.locked .locked-said b { display: block; }
-@media (prefers-reduced-motion: no-preference) { .locked .locked-noise { animation: locked-glow 2.6s ease-in-out infinite; } }
-@keyframes locked-glow { 50% { opacity: .65; } }

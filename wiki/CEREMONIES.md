@@ -140,8 +140,24 @@ meets at `/will`. The farm's logo in SETTINGS opens it, and so does its card in 
   cancelled ticket is let go; one opened again shrinks the seed. Planting the next will harvests it, as far as it grew.
 
 If the will gets other words, every promise goes back to be accepted, and every Field is asked for doubts again. A meeting can
-be left and taken up later. Any member can watch; only an admin holds it; a guest sees nothing of it yet. It is typed for
-now: slides, raised hands and the microphone come next.
+be left and taken up later. Any member can watch; only an admin holds it.
+
+**The room** comes first, before the will is said:
+
+- **The slides.** Choose a daemon to present and press MAKE THE SLIDES. There are three, made from the tickets: the news since
+  the last will, the features being made, and each product. **PLAY** has the daemon say what the slide shows.
+- **Raised hands.** Say something to the room, and the Fields' daemons are asked one after another whether they raise a hand,
+  until four are up. Each stands at a corner of the slide. Press one to hear it, and answer it, twice at most. **LATER** puts
+  a hand down: a letter goes to that daemon in your name, and what it was going to say comes back in D-MAIL.
+- **The microphone.** Hold **SPEAK** while you talk, or press it once to start and once to stop, a minute at most. Your words
+  appear in the box to be corrected, and go nowhere until you press that box's own button. The recording isn't kept. It
+  works only on the site's https address.
+
+What was said in the room stays in the record, for members only.
+
+**LET GUESTS READ THIS**, under a planted will, is for the person who called the meeting; any admin can take it back with
+MEMBERS ONLY. A guest then reads the will, its promises and how far the seed has grown. They are never told of the doubts, which
+Fields were asked, or what was said in the room.
 
 ## LATENT, and 💡THINKUP
 
@@ -158,6 +174,7 @@ Every word here is DRAFT.
 With CEREMONIES ticked in [GUEST ACCESS](Accounts-and-sign-in#guest-access), a guest reads and hears what the daemons said. The rest is
 glowing noise, and the site sends none of it:
 
+- **The shared will**, until whoever called its meeting presses **LET GUESTS READ THIS** ([more](#unified-aligned-will))
 - **What a person said**, and **a meeting a person called**, topic and all, until that person presses **Let guests read it**
   beneath it. They are shown as *A member*. **Members only** takes it back.
 - **A daemon's own part** that it has kept for members, with the hands raised at it.
