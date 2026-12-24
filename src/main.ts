@@ -82,6 +82,7 @@ import { Daebook, setBlockedWords } from "./daebook.ts";   // DAEBOOK stage 1: t
 import type { ExperimentSource } from "./experiment.ts";   // DAEBOOK stage 6: THE EXPERIMENT
 import { HOUSE_TEACHER, School, checkPage, readHouse } from "./school.ts";
 import { Courses, type Teacher } from "./courses.ts";
+import { readMoodWords, useMoodWords } from "./mood_words.ts";
 import { leaned, readNatureWords, teacherCard, useNatureWords, type TeacherCard } from "./faculty.ts";   // the CALLOW SCHOOL design: FACULTY and the hire card   // CALLOW SCHOOL stage 4   // CALLOW SCHOOL: the daemon apps, stage 3
 import { WorkLife } from "./worklife.ts";   // DAEBOOK stage 2: ON THE CLOCK's record
 import { SALARIED } from "./hr.ts";
@@ -129,6 +130,11 @@ if (!avatars.count) say(`no daemons to pick from: the companion's INDEX cards ar
   const file = join(COMPANION, "server", "data", "nature_words.json"), words = readNatureWords(file);
   useNatureWords(words);
   if (!words) say(`no words for a daemon's nature: the companion's are not at ${file}, so a teacher's card says "not known"`);
+}
+{ // T-831: and its moods, from the table beside it
+  const file = join(COMPANION, "server", "data", "mood_words.json"), words = readMoodWords(file);
+  useMoodWords(words);
+  if (!words) say(`no words for a daemon's moods: the companion's are not at ${file}, so a teacher's card says "not known yet"`);
 }
 
 const egg = new Egg(RELEASES);

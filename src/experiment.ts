@@ -2,6 +2,7 @@
 // experiment, and this is where a reader sees it as one: a census of the daemons' lives, the company's mood weather, and
 // WHAT EMERGED -- things nobody set up, found by code in the record and named in a line. Read by code, never a model;
 // every word DRAFT. Built from psychology (personality and mood), not neuroscience: HOW IT WORKS says so, plainly.
+import { moodWord } from "./mood_words.ts";
 import type { Happened } from "./social.ts";
 
 const AXES = ["glad", "mad", "sad", "afraid", "companionship", "belonging", "engagement", "excitement"] as const;
@@ -51,7 +52,8 @@ export function weather(s: ExperimentSource) {
   const minds = [...s.moods().values()];
   const mean = Object.fromEntries(AXES.map((a) => [a, minds.length ? Math.round((minds.reduce((n, m) => n + (m[a] ?? 0), 0) / minds.length) * 10) / 10 : 0])) as Record<Axis, number>;
   const top = [...AXES].sort((a, b) => Math.abs(mean[b]) - Math.abs(mean[a]))[0];
-  return { read: minds.length, mean, strongest: minds.length && mean[top] !== 0 ? { axis: top, value: mean[top] } : null };
+  const word = moodWord(top, mean[top]);   // T-831: the end it is at, in every platform's words ("lonely", not "companionship")
+  return { read: minds.length, mean, strongest: minds.length && mean[top] !== 0 ? { axis: top, value: mean[top], ...(word ? { word } : {}) } : null };
 }
 
 /** WHAT EMERGED: what nobody set up, found in the record. Newest kinds first; at most `most` lines */
