@@ -19,12 +19,19 @@ export type Waiting = { id: string; upto: number; name: string; messages: { from
 export class CommGuests {
   private readonly from: CommReader;
   private readonly agreed: Agreed;
+  /** each talk is read from the file afresh every time, so its hashes are worked out once for all in it */
+  private readonly hashes = new WeakMap<Talk, Map<number, string>>();
   /** whether this account is a person who can still say yes or no */
   private readonly asks: (id: string) => boolean;
   constructor(from: CommReader, agreed: Agreed, asks: (id: string) => boolean) { this.from = from; this.agreed = agreed; this.asks = asks; }
 
   /** its first `n` messages, as a yes to them is kept: the last one's number, and all of it as a hash */
-  private of(t: Talk, n: number) {
+  private of(t: Talk, n: number): string {
+    let had = this.hashes.get(t); if (!had) this.hashes.set(t, had = new Map());
+    let of = had.get(n); if (of === undefined) had.set(n, of = this.hash(t, n));
+    return of;
+  }
+  private hash(t: Talk, n: number) {
     return `${t.said[n - 1].id}.${hashOf([t.owner, t.kind, t.name, t.members, t.said.slice(0, n).map((m) => [m.id, m.lane, m.person, m.text, m.at, m.cites])])}`;
   }
   private person(t: Talk) { return `person:${t.owner}`; }
@@ -72,17 +79,17 @@ export class CommGuests {
     return { chats: chats.sort((a, b) => (last(a) < last(b) ? 1 : -1)), locked: chats.length < ids.length };
   }
 
+  /** each is told of the part they may read: its person all of it, a daemon in it as far as it was offered, an admin outside it nothing */
   private told(t: Talk, v: Voice, check: Check): CommState {
-    const all = t.said.length, n = this.open(t, check), mine = this.far(t, v.who), inIt = this.whos(t, all).includes(v.who), held = this.agreed.held(KIND + t.id);
-    const why = this.why(t, all, check), reach = v.who === this.person(t) ? all : this.far(t, this.person(t));   // a daemon opens no further than the person has
-    const waits = why ? [] : this.whos(t, all).filter((w) => this.far(t, w) < all).map((w) => (w === v.who ? "you" : w.startsWith("person:") ? "the person in it" : w));
-    const next = held ? v.admin : inIt && !why && mine < reach, read = n === all ? "all" : n ? "part" : "none";
-    const left = waits.filter((w) => w !== "you"), until = left.length ? `, until ${left.join(" and ")} agree${left.length === 1 ? "s" : ""}` : "";
-    const line = held ? "Members only: an admin keeps it so." : read === "all" ? "Guests can read this." : read === "part" ? `Guests can read the first part. ${why ? `The rest is members only. ${why}` : `The rest is members only${mine === all ? until : ""}.`}`
-      : why ? `Members only. ${why}` : `Members only${mine === all ? until : ""}.`;
-    return { read, next, back: inIt && !held && this.agreed.said(KIND + t.id, v.who) !== null, waits, line };
+    const all = t.said.length, n = this.open(t, check), mine = this.far(t, v.who), held = this.agreed.held(KIND + t.id), inIt = this.whos(t, all).includes(v.who);
+    const part = v.who === this.person(t) ? all : inIt ? this.far(t, this.person(t)) : 0, why = part ? this.why(t, part, check) : null;
+    const waits = !part || why ? [] : this.whos(t, part).filter((w) => this.far(t, w) < part).map((w) => (w === v.who ? "you" : w.startsWith("person:") ? "the person in it" : w));
+    const read = n === all ? "all" : n ? "part" : "none", left = waits.filter((w) => w !== "you");
+    const rest = why ? `members only. ${why}` : `members only${part && mine >= part && left.length ? `, until ${left.join(" and ")} agree${left.length === 1 ? "s" : ""}` : ""}.`;
+    const line = held ? "Members only: an admin keeps it so." : read === "all" ? "Guests can read this." : read === "part" ? `Guests can read the first part.${inIt ? ` The rest is ${rest}` : ""}` : `M${rest.slice(1)}`;
+    return { read, next: held ? v.admin : inIt && !why && mine < part, back: inIt && !held && this.agreed.said(KIND + t.id, v.who) !== null, waits, line };
   }
-  /** a person's own conversation, or an admin's look at one they keep */
+  /** a person's own conversation */
   state(v: Voice, id: unknown, check: Check): CommState {
     const t = typeof id === "string" ? this.from.one(id) : null;
     if (!t || v.who !== this.person(t)) throw new Refused(NONE, 404);

@@ -126,7 +126,7 @@ at once: nothing a guest is given is cached.
 - The words go through the same check as a letter's, and a sum of pay or a number of ours is taken out the same way.
 - Any of them takes it back whole. It also locks while the person's account is closed, or an observer's, since they couldn't.
 - Another person's conversation is not an admin's to see. An admin is shown the names of those guests can read, may keep one for
-  members, and lifts only that.
+  members, and lifts only that; what they are told back says nothing of the part guests can't read. A daemon is told of no more than it was offered.
 - `GET /api/fields/guests?id=` is a person's own; `POST {id, read, upto}`, where `upto` is the last message read. With a channel's key,
   `GET /api/fields/guests` lists what waits for it. FIELDS' file is read only. It comes with WORKSPACE's tick, as CHAT. (DRAFT)
 

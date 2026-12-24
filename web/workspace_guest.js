@@ -66,7 +66,7 @@ async function mail() {
 // E-167: the conversations in FIELDS that everyone in them opened, as far as they did
 async function chat() {
   const { chats, locked } = await api("GET", "/api/workspace/chat");
-  return [el("h2", {}, tabs.find((t) => t.id === "chat")?.name ?? "CHAT"), ...chats.map((c, i) => el("article", { class: "panel ws-letters" }, el("h3", {}, c.name), el("p", { class: "dim" }, `Between a member${c.with.slice(0, -1).map((w) => `, ${w}`).join("")} and ${c.with.at(-1)}`),
+  return [el("h2", {}, tabs.find((t) => t.id === "chat")?.name ?? "CHAT"), ...chats.map((c, i) => el("article", { class: "panel ws-letters" }, el("h3", {}, c.name), el("p", { class: "dim" }, c.with.length ? `Between a member${c.with.slice(0, -1).map((w) => `, ${w}`).join("")} and ${c.with.at(-1)}` : "From a member"),
       ...c.messages.map((m) => el("section", {}, el("p", { class: "dim" }, `${m.from} · ${ago(m.at)}`), el("p", { class: "ws-para" }, m.text),
         m.tickets.length > 0 && el("p", { class: "dim" }, `From ${m.tickets.join(", ")}`))), c.more && lockedCard("PART OF A CHAT", `chat ${i}`))),
     ...(locked ? noise("A CHAT") : chats.length ? [] : [el("p", { class: "dim" }, "Nothing said yet.")])];

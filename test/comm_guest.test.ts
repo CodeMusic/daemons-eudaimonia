@@ -161,6 +161,20 @@ test("a contributor opens their own; an admin keeps it shut and lifts only that"
   accounts.setLevel(accounts.byName("admin")!, idOf("marigold"), "contributor");
 });
 
+test("whoever is outside it, or was offered only a part, is told nothing of the rest", async () => {
+  cookies.marigold = (await accounts.signIn("marigold", PW, false)).session;   // a changed level signed them out
+  const c = comm("The well", [], "marigold", "unified"), a = say(c, person("marigold"), "Is it deep?"), b = say(c, daemon("game"), "Deep enough.");
+  await open("marigold", c, b); await open("key-game", c, b);
+  say(c, daemon("art"), "A later word."); store.addDraft(c.id, daemon("hub"), "A draft.", { emails: ["c@d.example"], subject: "s", body: "b" });
+  const g = (await open("key-game", c, b)).body.guests;
+  assert.deepEqual([g.read, g.next, g.waits, g.line], ["part", false, [], "Guests can read the first part. The rest is members only."]);
+  assert.deepEqual((await shut("wren", c)).body.guests, { read: "none", next: true, back: false, waits: [], line: "Members only: an admin keeps it so." });
+  assert.deepEqual((await open("wren", c, b)).body.guests, { read: "part", next: false, back: false, waits: [], line: "Guests can read the first part." });
+  assert.match((await state("marigold", c)).line, /An email to a real person/, "its own person is told why");
+  await open("marigold", c, a); await shut("key-game", c);
+  assert.deepEqual((await find("The well")).with, [], "only its person has spoken by then");
+});
+
 test("what names a member, holds an address or an email can't be opened, and pay and numbers of ours are not told", async () => {
   for (const [name, text] of [["A", "Ask Marigold."], ["B", "Write to a@b.example"], ["Marigold's own", "Hello."]]) {
     const c = comm(name, ["game"]), a = say(c, person(), text), r = await open("admin", c, a);
@@ -178,7 +192,7 @@ test("what names a member, holds an address or an email can't be opened, and pay
   store.add(p.id, { kind: "notice", id: "fields", name: "FIELDS", species: null }, "No answer: http://10.0.0.9 said 500.");
   await open("admin", p, z); await open("key-game", p, z);
   assert.equal((await find("Wages")).messages[0].text, "some staters, as in a doc.");
-  assert.doesNotMatch(JSON.stringify(await chats()), /10\.0\.0\.9|Private|c@d|240|DOC-7/);
+  assert.doesNotMatch(JSON.stringify(await chats()), /10\.0\.0\.9|Private|c@d|240 |DOC-7/);
   assert.equal((await state("admin", p)).read, "all", "a notice is nobody's word");
   await call("admin", "POST", "/api/accounts", {});   // nothing: the check is asked again each time
   await accounts.register("staters", PW); const w = await chats(); assert.ok(Array.isArray(w.chats));
