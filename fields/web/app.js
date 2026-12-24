@@ -3,6 +3,7 @@ import { $, api, el, eudaimonia, onDashboard } from "./ui.js";
 // each lane's colour, its own everywhere
 const COLOURS = ["#e9c46a", "#81b29a", "#e07a5f", "#b08be0", "#5bb8c9", "#d98cb3", "#a3c957", "#e8a05c", "#8fa6e8", "#c9b79c", "#6fcf97", "#f28b82"];
 let roster = [], comms = [], open = null, last = 0, timer = null;
+let account = null;
 let looks = false;   // an observer (E-78)
 const colour = (lane) => COLOURS[Math.max(0, roster.findIndex((e) => e.lane === lane)) % COLOURS.length];
 const sprite = (id, cls = "") => el("img", { src: `/sprite/${id}.png`, alt: "", class: cls });
@@ -25,10 +26,33 @@ async function talk(e) {
     await loadComms(); show(comm); $("text").focus();
   } catch (err) { $("app").classList.add("open"); $("error").textContent = err.message; }
 }
+// E-167: whether a guest of the site reads a comm: the site's to say, so only where it serves this page
+async function site(method, q = "", body) {
+  const r = await fetch(`/api/fields/guests${q}`, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body), credentials: "same-origin" }), v = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(v.error || `The server said ${r.status}.`);
+  return v;
+}
+const choice = (words, id, read, upto) => el("button", { type: "button", onclick: async () => {
+  try { await site("POST", "", { id, read, ...(upto ? { upto } : {}) }); $("error").textContent = ""; } catch (e) { $("error").textContent = e.message; }
+  drawGuests(); drawOthers();
+} }, words);
+async function drawGuests() {
+  const c = open, upto = last;
+  if (!onDashboard || looks || !c || !upto) { $("guests").hidden = true; return; }
+  const g = await site("GET", `?id=${c.id}`).then((r) => r.guests, () => null);   // none where only a notice was said
+  if (open?.id !== c.id) return;
+  $("guests").hidden = !g;
+  if (g) $("guests").replaceChildren(g.line, ...(g.next ? [" ", choice(g.back ? "Let guests read the rest" : "Let guests read all of it", c.id, true, upto)] : []), ...(g.back ? [" ", choice(g.read === "none" ? "Take it back" : "Make it members only", c.id, false)] : []));
+}
+/** for an admin: what guests read of other people's comms */
+async function drawOthers() {
+  const others = onDashboard && account?.admin ? await site("GET").then((r) => r.others, () => []) : [];
+  $("others").replaceChildren(...(others.length ? [el("h3", {}, "OTHERS' COMMS, AND GUESTS"), ...others.map((o) => el("p", {}, `${o.name} `, choice(o.held ? "Stop keeping it" : "Make it members only", o.id, o.held)))] : []));
+}
 async function loadComms() { comms = (await api("GET", "/api/comms")).comms; drawComms(); }
 
 function show(c) {
-  open = c; last = 0;
+  open = c; last = 0; $("guests").hidden = true;
   $("app").classList.add("open");
   $("log").replaceChildren(); $("error").textContent = ""; $("title").textContent = c.name; $("thinking").hidden = true;
   const members = c.kind === "unified" ? roster : roster.filter((e) => c.members.includes(e.lane));
@@ -76,7 +100,7 @@ async function poll() {
     if (open?.id !== c.id) return;                     // another comm was opened meanwhile
     const fresh = messages.filter((m) => m.id > last);   // two polls may overlap: each message drawn once
     for (const m of fresh) { $("log").append(row(m)); last = m.id; }
-    if (fresh.length) $("log").scrollTop = $("log").scrollHeight;
+    if (fresh.length) { $("log").scrollTop = $("log").scrollHeight; drawGuests(); }
     $("thinking").hidden = thinking === null;
     $("thinking").textContent = thinking ? `${thinking} is thinking…` : "…";
     $("say").querySelector("button").disabled = thinking !== null;
@@ -119,7 +143,8 @@ $("create").addEventListener("click", async () => {
 });
 
 try {
-  const { account, signIn } = await api("GET", "/api/me");
+  const me = await api("GET", "/api/me"), signIn = me.signIn;
+  account = me.account;
   if (!account) {
     $("gate").hidden = false;
     $("gate").replaceChildren("FIELDS uses your EUDAIMONIA sign-in. ", el("a", { href: eudaimonia(signIn) }, "Sign in there"), ", then reload this page.");
@@ -127,7 +152,7 @@ try {
     looks = account.level === "observer";
     for (const a of document.querySelectorAll(".site")) a.hidden = !onDashboard; $("dmail").hidden = !account.admin; $("new").hidden = $("say").hidden = looks;
     roster = (await api("GET", "/api/roster")).roster;
-    await loadComms();
+    await loadComms(); drawOthers();
     $("app").hidden = false;
     if (looks && !comms.length) { $("title").textContent = "FIELDS"; $("log").replaceChildren(el("p", { class: "notice" }, "You're an observer here: you can see the daemons, but not write to them. Ask an admin if you'd like to.")); }
     if (matchMedia("(min-width: 641px)").matches && comms.length) show(comms[0]);

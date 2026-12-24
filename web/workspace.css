@@ -110,4 +110,5 @@
 .ws-share select { width: auto; padding: 2px 6px; font-size: 12px; }
 .ws-dialog { width: min(480px, calc(100vw - 32px)); }
 @media (max-width: 420px) { .ws-dialog { min-width: 0; } }
+.ws-letters + .ws-letters { margin-top: 12px; }
 .ws-letters section + section { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }

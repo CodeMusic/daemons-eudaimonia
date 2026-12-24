@@ -184,6 +184,8 @@ import { Agreed, type Lead, type Voice } from "./agreed.ts";   // E-166
 import { LetterGuests } from "./letter_guests.ts";
 import { bytesOf, NO_SUCH, OneOneGuests, recording, type Told } from "./oneone_guests.ts";
 import type { LetterReader } from "../fields/src/dmail/reader.ts";
+import type { CommReader } from "../fields/src/reader.ts";
+import { CommGuests } from "./comm_guests.ts";   // E-167
 import { byText, mayByText } from "./bytext.ts";   // C-767
 import { moodWord } from "./mood_words.ts";
 import { askFields, fieldsCall, fieldsPage, workFeeling } from "./fields.ts";   // E-78
@@ -316,7 +318,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-83: LATER, and the microphone: a recording made into words */
                         later?: Later; hears?: (audioBase64: string, audioMime: string) => Promise<string | null>;
                         ceremonyGuests?: CeremonyGuests;   // E-164: what a guest reads of the ceremonies
-                        agreed?: Agreed; letters?: LetterReader;   // E-166: the 1:1s and the letters everyone in them opened to guests
+                        agreed?: Agreed; letters?: LetterReader; comms?: CommReader;   // E-166: the 1:1s and the letters everyone in them opened to guests
                         sight?: Sight;   // E-80: who sees what is inside
                         /** THE ROUTE: writes a ticket's band, Field and lane on the ticket (routing.ts; null: no key to write with) */
                         route?: Pick<Sends, "put"> | null;
@@ -696,6 +698,8 @@ export function makeServer(o: Options): Server {
   // E-166: a 1:1 and a letter, shut to a guest until everyone in it agrees (agreed.ts)
   const leadId = (): Lead | null => { const all = openAdmins(o.accounts); return all[0] ? { who: `person:${all[0].id}`, alone: all.length === 1 } : null; };
   const agreed = o.agreed ?? new Agreed(null), oneGuests = new OneOneGuests(agreed, leadId), mailGuests = o.letters ? new LetterGuests(o.letters, agreed, leadId) : null;
+  // E-167: a conversation in FIELDS, shut until whose it is and every daemon in it agree
+  const commGuests = o.comms ? new CommGuests(o.comms, agreed, (id) => o.accounts.list().some((a) => a.id === id && a.kind === "person" && !a.disabled && a.level !== "guest" && a.level !== "observer")) : null;
   const voiceOf = (a: { id: string; admin: boolean; kind: string }): Voice => ({ who: `person:${a.id}`, admin: a.admin && a.kind === "person" });
   /** a 1:1 as it stands: its file, what was said live, and its recording; null when there is none */
   const toldOf = (cycle: string, pair: string): Told | null => { const one = o.ceremonies!.oneone(cycle, pair); return one && { one, talk: o.live?.of(`${cycle}/${pair}`).talk ?? [], voice: recording(o.ceremonies!.oneoneAudio(cycle, `${pair}.mp3`)) }; };
@@ -1178,6 +1182,16 @@ export function makeServer(o: Options): Server {
       if (!lane) throw new Refused("That key is no channel's.", 403);
       const b = await read(req), guests = mailGuests.say({ who: lane, admin: false }, b.id, b.read, guestCheck());
       log(`${lane} ${b.read ? "opened" : "locked"} a letter for guests`);
+      return json(res, { ok: true, guests });
+    }
+    // E-167: and the conversations in FIELDS that wait for its yes
+    if (path === "/api/fields/guests" && (method === "GET" || method === "POST") && req.headers["x-redmine-key"] !== undefined) {
+      if (!commGuests || !o.laneOf) throw new Refused("This site keeps no FIELDS.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no channel's.", 403);
+      if (method === "GET") return json(res, { waiting: commGuests.waiting(lane, guestCheck()) });
+      const b = await read(req), guests = commGuests.say({ who: lane, admin: false }, b.id, b.read, b.upto, guestCheck());
+      log(`${lane} ${b.read ? "opened" : "locked"} a conversation for guests`);
       return json(res, { ok: true, guests });
     }
     // E-57: THE METRONOME reads its choices as a lane, and never writes them
@@ -2421,9 +2435,10 @@ export function makeServer(o: Options): Server {
       const ok = guestCheck(), rest = path.slice("/api/workspace".length), f = /^\/drive\/([0-9a-f-]{36})\/open$/.exec(rest);
       if (rest === "/home") {
         const docs = wsGuests.list("docs", ok);
-        return json(res, { tabs: tabsForGuest({ docs: true, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }, !!o.ceremonies && !!o.guest?.areas.includes("ceremonies"), !!mailGuests),
+        return json(res, { tabs: tabsForGuest({ docs: true, sheets: !!o.sheets, decks: !!o.decks, drive: !!o.drive, commons: !!o.commons, calendar: true }, !!o.ceremonies && !!o.guest?.areas.includes("ceremonies"), !!mailGuests, !!commGuests),
                            docs: docs.rows.slice(0, 8), locked: docs.locked });
       }
+      if (rest === "/chat") return commGuests ? json(res, commGuests.view(ok)) : notFound(res);
       if (rest === "/mail") return mailGuests ? json(res, mailGuests.view(ok)) : notFound(res);
       if (f) {
         const got = await wsGuests.file(f[1], ok);
@@ -2442,6 +2457,18 @@ export function makeServer(o: Options): Server {
       if (method !== "POST" || me.kind !== "person") return notFound(res);
       const guests = mailGuests.say(voiceOf(me), body.id, body.read, guestCheck());
       log(`${addr} ${me.name} ${body.read ? "opened" : "locked"} a letter for guests`);
+      return json(res, { guests });
+    }
+    if (path === "/api/fields/guests") {   // E-167
+      if (me.kind !== "person" || me.host || me.guest) throw new Refused("Sign in first.", 401);
+      if (!commGuests) throw new Refused("This site keeps no FIELDS.", 503);
+      if (method === "GET") {
+        const id = url.searchParams.get("id");
+        return json(res, id === null ? (me.admin ? { others: commGuests.others(voiceOf(me), guestCheck()) } : {}) : { guests: commGuests.state(voiceOf(me), id, guestCheck()) });
+      }
+      if (method !== "POST") return notFound(res);
+      const guests = commGuests.say(voiceOf(me), body.id, body.read, body.upto, guestCheck());
+      log(`${addr} ${me.name} ${body.read ? "opened" : "locked"} a conversation for guests`);
       return json(res, { guests });
     }
     if (path === "/api/workspace/guests" && method === "POST") {

@@ -6,7 +6,7 @@ import { face, present } from "./decks.js";
 import { chart, col, shown } from "./sheets.js";
 
 const SHELVES = { docs: ["DOCS", "A DOC", "📄 ", "doc"], sheets: ["SHEETS", "A SHEET", "📊 ", "sheet"], decks: ["DECKS", "A DECK", "🎞️ ", "deck"], drive: ["DRIVE", "A FILE", "🗂️ ", null] };
-const LOCKED = { chat: "A CHAT", meet: "A CEREMONY", calendar: "A DAY", commons: "A CULTURE'S LINE" };
+const LOCKED = { meet: "A CEREMONY", calendar: "A DAY", commons: "A CULTURE'S LINE" };
 const by = (maker) => (maker === "eudaimonia" ? "this site" : String(maker).replace(/^agent:/, ""));
 /** always three, so there is nothing to count */
 const noise = (kind) => [1, 2, 3].map((n) => lockedCard(kind, `workspace ${kind} ${n}`));
@@ -63,6 +63,15 @@ async function mail() {
     ...(locked ? noise("A LETTER") : threads.length ? [] : [el("p", { class: "dim" }, "No letters yet.")])];
 }
 
+// E-167: the conversations in FIELDS that everyone in them opened, as far as they did
+async function chat() {
+  const { chats, locked } = await api("GET", "/api/workspace/chat");
+  return [el("h2", {}, tabs.find((t) => t.id === "chat")?.name ?? "CHAT"), ...chats.map((c, i) => el("article", { class: "panel ws-letters" }, el("h3", {}, c.name), el("p", { class: "dim" }, c.with.length ? `Between a member${c.with.slice(0, -1).map((w) => `, ${w}`).join("")} and ${c.with.at(-1)}` : "From a member"),
+      ...c.messages.map((m) => el("section", {}, el("p", { class: "dim" }, `${m.from} · ${ago(m.at)}`), el("p", { class: "ws-para" }, m.text),
+        m.tickets.length > 0 && el("p", { class: "dim" }, `From ${m.tickets.join(", ")}`))), c.more && lockedCard("PART OF A CHAT", `chat ${i}`))),
+    ...(locked ? noise("A CHAT") : chats.length ? [] : [el("p", { class: "dim" }, "Nothing said yet.")])];
+}
+
 async function route() {
   const [, page = "home", what] = /^#(\w+)(?:=([\w-]+))?$/.exec(location.hash) ?? [], tab = { doc: "docs", sheet: "sheets", deck: "decks" }[page] ?? (page === "locked" ? what : page);
   for (const a of $("ws-tabs").querySelectorAll("a")) a.classList.toggle("on", a.dataset.tab === tab);
@@ -71,6 +80,7 @@ async function route() {
   if (page === "locked" && Object.hasOwn(LOCKED, what)) v = [el("h2", {}, tabs.find((t) => t.id === what)?.name ?? what.toUpperCase()), ...noise(LOCKED[what])];
   else if (Object.hasOwn(SHELVES, page)) v = await shelf(page);
   else if (page === "mail" && !tabs.find((t) => t.id === "mail")?.locked) v = await mail();
+  else if (page === "chat" && !tabs.find((t) => t.id === "chat")?.locked) v = await chat();
   else if (one) v = await one(what).catch((e) => { if (e.status !== 404) throw e; return [back(tab), lockedCard(SHELVES[tab][1], String(what))]; });
   else v = [el("p", {}, "You are looking round as a guest. What its makers opened to guests reads as it is; the rest shows as noise."), ...await shelf("docs")];
   $("ws-guest").replaceChildren(...v.filter(Boolean));
