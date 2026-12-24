@@ -520,6 +520,7 @@ const sheets = new Sheets(docs, { tables: {
 
 // E-145: YOUR CHARACTER, drawn by the Tiiny, whose address and key are read where the house keeps them
 const farmMarks = new FarmMarks(join(data, "farm-marks"));   // E-162
+if (farmMarks.broken) say("THE FARM: farm-marks/marks.json can't be read, so its logo and colours can't be changed until it is mended");
 const tiinyDraws = tiinyOf(process.env.EUDAIMONIA_TIINY_CONFIG || join(homedir(), "daemons-litellm-config.yaml"));
 say(tiinyDraws ? `YOUR CHARACTER: drawn by the Tiiny at ${tiinyDraws.url}` : "YOUR CHARACTER: the stock ones only (no Tiiny in ~/daemons-litellm-config.yaml)");
 // E-150: the harnesses' keys, outside the site's data and its backups: this account's own file, and nobody else's

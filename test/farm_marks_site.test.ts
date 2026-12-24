@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { Fields } from "../src/company.ts";
+import { CeremonyGuests } from "../src/ceremony_guests.ts";
 import { Farm } from "../src/farm.ts";
 import { FarmMarks } from "../src/farm_marks.ts";
 import { Frm } from "../src/frm.ts";
@@ -23,7 +24,8 @@ async function site(o: Record<string, unknown> = {}) {
   showcase("R1C1F");
   const accounts = new Accounts(null, 1 << 10), farmMarks = new FarmMarks(), farm = new Farm(null, (id) => farmMarks.has(id)), asks: string[] = [];
   const draws = async (w: string, as?: (w: string) => string) => { asks.push(as!(w)); if (w === "fail please") throw new Error("it said 500"); return writePng(barn()); };
-  const server = makeServer({ accounts, avatars: new Avatars("/nowhere", "/nowhere"), web: WEB, engine: "t", log: () => {}, fields: new Fields(), farm, farmMarks, frm: new Frm({ root }), draws, ...o } as any);
+  const frm = new Frm({ root, file: join(root, "frm.json") } as any);
+  const server = makeServer({ accounts, avatars: new Avatars("/nowhere", "/nowhere"), web: WEB, engine: "t", log: () => {}, fields: new Fields(), farm, farmMarks, frm, draws, ...o } as any);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, jar: Record<string, string> = {};
   const call = async (who: string, method: string, path: string, body?: unknown) => {
@@ -37,7 +39,7 @@ async function site(o: Record<string, unknown> = {}) {
   await call("wren", "POST", "/api/signin", { name: "wren", password: made.body.secret }); await call("wren", "POST", "/api/password", { old: made.body.secret, new: "another-long-one-here" });
   const draw = async (words: string) => { const s = await call("admin", "POST", "/api/farm-marks", { do: "draw", words }); assert.equal(s.status, 202); for (;;) { const j = (await call("admin", "GET", `/api/farm-marks/job/${s.body.job}`)).body; if (j.state !== "thinking") return j; await new Promise((r) => setTimeout(r, 5)); } };
   const use = (mark: string) => call("admin", "POST", "/api/company", { farm: { mark } });
-  return { call, draw, use, asks, showcase, farm, server };
+  return { call, draw, use, asks, showcase, farm, frm, server };
 }
 
 test("only an admin draws, chooses and discards; everyone is given the logo in use, and no other, nor its words", async () => {
@@ -84,6 +86,19 @@ test("a ShowCase keeps the logo and the colours it was made with, though nobody 
     assert.match((await call("admin", "POST", "/api/farm-marks", { do: "discard", id })).body.error, /ShowCase/);
     assert.equal((await use("nope")).status, 404); showcase("R1C6F");
     await call("admin", "POST", "/api/company", { farm: { name: "Orchard" } }); assert.match((await at("R1C6F")).text, /cycle=R1C6F/, "a name is no change of the logo");
+  } finally { server.close(); }
+});
+
+test("a visitor is not told that a ShowCase they can't open keeps a logo: it answers as a cycle with none does", async () => {
+  const ceremonyGuests = new CeremonyGuests(null), { call, use, showcase, frm, server } = await site({ ceremonyGuests }), blue = { farm: { colours: { accent: "#a8d8ff" } } };
+  const get = async (who: string, c: string, q = "") => { const r = await call(who, "GET", `/farm-mark${q}?cycle=${c}`); return [r.status, r.type, r.text]; };
+  try {
+    await use("sprout"); showcase("R1C2F"); await call("admin", "POST", "/api/company", blue);
+    const none = await get("nobody", "R9C9F"); assert.match(String(none[2]), /#a8d8ff/); assert.match(String((await get("nobody", "R1C2F"))[2]), /#e9c46a/, "open: its own");
+    const shutTo = async () => { for (const q of ["", "-quiet"]) for (const c of ["R1C1F", "R1C2F"]) assert.deepEqual(await get("nobody", c, q), await get("nobody", "R9C9F", q), c + q); assert.match(String((await get("wren", "R1C2F"))[2]), /#e9c46a/, "a member still sees its own"); };
+    ceremonyGuests.lock("showcases:R1C2F", "game", true); ceremonyGuests.lock("showcases:R1C1F", "game", true); await shutTo();
+    ceremonyGuests.lock("showcases:R1C2F", "game", false); assert.match(String((await get("nobody", "R1C2F"))[2]), /#e9c46a/);
+    frm.setPublic("demo", false); await shutTo();
   } finally { server.close(); }
 });
 

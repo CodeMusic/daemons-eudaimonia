@@ -6,14 +6,17 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { join } from "node:path";
 import { sprout, sproutQuiet } from "../web/farm_mark.js";
 import { Refused } from "./accounts.ts";
-import type { FarmView } from "./farm.ts";
+import { COLOURS, type FarmView } from "./farm.ts";
 import { emblem, quiet, readPng, smaller, writePng } from "./png.ts";
 
 /** ours: the seed that is also a note (web/farm_mark.js) */
 export const OURS = "sprout";
 export type FarmMark = { id: string; words: string; made: string };
 export type Worn = { mark: string; colours: FarmView["colours"] };
-const ID = /^[0-9a-f]{16}$/, KEPT_MOST = 100;
+const ID = /^[0-9a-f]{16}$/, HEX = /^#[0-9a-f]{6}$/i, KEPT_MOST = 100;
+const some = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const isMark = (m: unknown) => some(m) && ID.test(m.id) && typeof m.words === "string" && typeof m.made === "string";
+const isWorn = (w: unknown) => some(w) && typeof w.mark === "string" && some(w.colours) && (Object.keys(COLOURS) as (keyof typeof COLOURS)[]).every((k) => HEX.test(w.colours[k]));
 
 export const askedMark = (words: string) => `A simple flat logo of ${words.replace(/[.\s]+$/, "")}. One emblem, centred, bold and minimal like a stamp, thick smooth shapes, two or three flat colours, `
   + "no shading, no texture, on a plain flat mint green background. No writing, no letters, no numbers, no people.";
@@ -21,15 +24,24 @@ export const askedMark = (words: string) => `A simple flat logo of ${words.repla
 export class FarmMarks {
   private readonly dir: string | null; private readonly now: () => Date;
   private kept: FarmMark[] = []; private notes: Record<string, Worn> = {}; private readonly held = new Map<string, Buffer>();   // held: with no folder, a test's
+  /** a list that can't be read: nothing is written over it, and what is drawn stays on the disk */
+  readonly broken: boolean = false;
   constructor(dir: string | null = null, now: () => Date = () => new Date()) {
     this.dir = dir; this.now = now;
-    if (dir) try { const v = JSON.parse(readFileSync(join(dir, "marks.json"), "utf8")); this.kept = v.kept ?? []; this.notes = v.notes ?? {}; } catch { /* none drawn yet */ }
+    if (!dir || !existsSync(join(dir, "marks.json"))) return;   // none drawn yet
+    try {
+      const v = JSON.parse(readFileSync(join(dir, "marks.json"), "utf8"));
+      if (!some(v) || !Array.isArray(v.kept) || !v.kept.every(isMark) || !some(v.notes) || !Object.values(v.notes).every(isWorn)) throw new Error("not the logos");
+      this.kept = v.kept as FarmMark[]; this.notes = v.notes;
+    } catch { this.broken = true; }
   }
+  private whole() { if (this.broken) throw new Refused("The farm's logos can't be read here, so its logo and colours can't be changed.", 503); }
   /** ours first, then the drawn ones, the newest first */
   list(): FarmMark[] { return [{ id: OURS, words: "", made: "" }, ...this.kept.toReversed().map((m) => ({ ...m }))]; }
-  has(id: string): boolean { return id === OURS || (this.kept.some((m) => m.id === id) && this.read(id) !== null && this.read(`${id}-quiet`) !== null); }
+  has(id: string): boolean { return id === OURS || ((this.broken || this.kept.some((m) => m.id === id)) && this.read(id) !== null && this.read(`${id}-quiet`) !== null); }
 
   words(v: unknown): string {
+    this.whole();
     const s = String(v ?? "").replace(/\s+/g, " ").trim();
     if (s.length < 3) throw new Refused("Say what the logo looks like first.");
     if (s.length > 400 || /[<>\p{Cc}]/u.test(s)) throw new Refused("Describe it in plain words, 400 letters at most.");
@@ -37,6 +49,7 @@ export class FarmMarks {
     return s;
   }
   add(words: string, drawn: Buffer): string {
+    this.whole();
     const e = emblem(readPng(drawn)); if (!e) throw new Error("nothing could be told from its paper");
     const full = smaller(e, 480), id = randomBytes(8).toString("hex");
     this.write(id, writePng(full)); this.write(`${id}-quiet`, writePng(quiet(smaller(full, 240))));
@@ -44,6 +57,7 @@ export class FarmMarks {
     return id;
   }
   discard(id: unknown, inUse: string) {
+    this.whole();
     if (id === OURS) throw new Refused("The first one stays.");
     const m = this.kept.find((x) => x.id === id); if (!m) throw new Refused("The farm has no such logo.", 404);
     if (m.id === inUse) throw new Refused("That logo is in use. Choose another first.", 409);
@@ -60,10 +74,12 @@ export class FarmMarks {
   // ---- the ShowCases ----
   /** what these cycles' ShowCases were made with, for each that has no note yet */
   note(cycles: string[], worn: Worn) {
+    this.whole();
     const fresh = cycles.filter((c) => !Object.hasOwn(this.notes, c)); if (!fresh.length) return;
     this.notes = { ...this.notes, ...Object.fromEntries(fresh.map((c) => [c, { mark: worn.mark, colours: { ...worn.colours } }])) }; this.keep();
   }
-  noted(cycle: string): Worn | null { return Object.hasOwn(this.notes, cycle) ? this.notes[cycle] : null; }
+  /** with no list to read it from, none: better than the wrong one */
+  noted(cycle: string): Worn | null { if (this.broken) return { mark: "", colours: COLOURS }; return Object.hasOwn(this.notes, cycle) ? this.notes[cycle] : null; }
   keeps(id: string): boolean { return Object.values(this.notes).some((n) => n.mark === id); }
 
   private read(name: string): Buffer | null {

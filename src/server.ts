@@ -955,8 +955,10 @@ export function makeServer(o: Options): Server {
         res.writeHead(200, { "Content-Type": "image/png", "Content-Length": b.length, "Cache-Control": "private, max-age=86400", ...HEADERS }).end(method === "HEAD" ? undefined : b); return;
       }
       if (path === "/farm-mark" || path === "/farm-mark-quiet") {   // E-162
-        const cycle = url.searchParams.get("cycle"), id = url.searchParams.get("id"), who = id === null ? null : o.accounts.who(cookie(req, COOKIE), null);
-        const worn = id === null ? wornAt(cycle) : who && !who.limited && who.account.admin && who.account.kind === "person" && o.farm ? { mark: id, colours: o.farm.view().colours } : null;
+        const cycle = url.searchParams.get("cycle"), id = url.searchParams.get("id"), who = o.accounts.who(cookie(req, COOKIE), null);
+        // a ShowCase's own only to whoever may open its page; to anyone else it is as a cycle with none, or they would learn it is there
+        const mine = cycle !== null && ((!!who && !who.limited && !who.account.host) || (!!o.frm?.public().demo && !pageShut("demo", cycle)));
+        const worn = id === null ? wornAt(mine ? cycle : null) : who && !who.limited && who.account.admin && who.account.kind === "person" && o.farm ? { mark: id, colours: o.farm.view().colours } : null;
         const p = worn && o.farmMarks ? o.farmMarks.picture(worn.mark, path === "/farm-mark-quiet", worn.colours) : null;
         if (!p) return notFound(res);
         res.writeHead(200, { "Content-Type": p.type, "Content-Length": p.body.length, "Cache-Control": "no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : p.body); return;

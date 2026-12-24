@@ -78,3 +78,18 @@ test("which cycles have a ShowCase, and a page is given its logo with no word ad
   const f = frm.find("FRM/R1C1F Forward/demo.html")!, plain = frm.html(f).body, marked = frm.html(f, "/farm-mark-quiet?cycle=R1C1F").body;
   assert.doesNotMatch(plain, /farm-mark/); assert.equal(marked.replace(/<style>[^<]*farm-mark-quiet[^<]*<\/style>\n/, ""), plain);
 });
+
+test("logos that can't be read are never written over, and never cost the farm its name, colours or logo", () => {
+  const worn = { mark: OURS, colours: { ...COLOURS } };
+  for (const bad of ["{", "null", "[]", '{"kept":{},"notes":{}}', '{"kept":[{}],"notes":{}}', '{"kept":[],"notes":[]}', '{"kept":[],"notes":{"R1C1F":null}}', '{"kept":[],"notes":{"R1C1F":{"mark":"sprout","colours":{"accent":"\\"><script>"}}}}']) {
+    const root = mkdtempSync(join(tmpdir(), "marks-")), dir = join(root, "farm-marks"), list = join(dir, "marks.json"), file = join(root, "farm.json");
+    const id = new FarmMarks(dir).add("a barn", writePng(barn())); new Farm(file, () => true).set({ name: "Orchard", mark: id });
+    writeFileSync(list, bad);
+    const m = new FarmMarks(dir), farm = new Farm(file, (x) => m.has(x));
+    assert.equal(m.broken, true, bad); assert.deepEqual([farm.view().name, farm.view().mark], ["Orchard", id], bad); assert.ok(m.picture(id, false, COLOURS), "its picture is still there");
+    assert.equal(m.has("0123456789abcdef"), false); assert.equal(m.noted("R1C1F")?.mark, "", "a ShowCase shows none, rather than the wrong one");
+    for (const f of [() => m.note(["R1C2F"], worn), () => m.words("a fox"), () => m.add("a fox", writePng(barn())), () => m.discard(id, OURS)]) assert.throws(f, /can't be read/, bad);
+    assert.equal(readFileSync(list, "utf8"), bad); assert.equal(readdirSync(dir).length, 3, "no picture written or lost");
+  }
+  assert.equal(new FarmMarks(join(tmpdir(), "no-such-marks")).broken, false, "none drawn yet is not broken");
+});
