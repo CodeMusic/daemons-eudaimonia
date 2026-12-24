@@ -48,7 +48,7 @@ const c = {
     draw(); if (done) say(done);
     return true;
   },
-  go, draw,
+  go, draw, head,
   changed() { page.changed = true; },
   /** the page's own form, kept whole by its SAVE; `keep` sends it and throws what is wrong */
   form(keep, ...kids) {
@@ -85,10 +85,16 @@ async function go(to) {
 }
 async function shut() { if (await mayLeave()) { PAGES[at.tab].left?.(); d.close(); } }
 
+/** the farm's name, with its logo beside it */
+function head() {
+  const name = companyName(v.farm?.name);
+  title.textContent = v.farm?.name ? `${name} \u00B7 SETTINGS` : `${name} SETTINGS`;
+  if (v.farm?.mark) title.prepend(el("img", { class: v.farm.mark === "sprout" ? "cs-mark" : "cs-mark cs-drawn", src: `/farm-mark?v=${v.farm.mark}${v.farm.colours.accent.slice(1)}${v.farm.colours.ok.slice(1)}`, alt: "" }));   // E-162
+}
 function draw() {
   page = { changed: false, keep: null };
   const name = companyName(v.farm?.name), you = v.you?.first || v.you?.name, one = TABS.find((t) => t.id === at.tab);
-  title.textContent = v.farm?.name ? `${name} \u00B7 SETTINGS` : `${name} SETTINGS`;
+  head();
   tabs.replaceChildren(...TABS.map((t) => el("button", { type: "button", role: "tab", "aria-selected": String(t.id === at.tab), title: t.line, onclick: () => go({ tab: t.id }) }, t.name)));
   tabs.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   const nodes = PAGES[at.tab].draw(c), path = [[you ? `${name} (${you})` : name, { tab: "bands" }], ...(PAGES[at.tab].path?.(c) ?? [[one.name, null]])];
