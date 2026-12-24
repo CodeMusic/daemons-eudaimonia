@@ -2,7 +2,7 @@
 // editor a block: focusing a block holds it, typing renews the hold and saves, leaving it lets it go. Someone who may not
 // edit SUGGESTS instead; a suggestion is ACCEPTED or DECLINED side by side with the words it would replace. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
-import { known, shareBox, shelf, tabOf } from "./share.js";
+import { forGuests, known, shareBox, shelf, tabOf } from "./share.js";
 
 const TYPES = ["heading", "paragraph", "list", "quote", "table", "picture", "ticket", "daemon"];
 const who = (actor) => String(actor).replace(/^\w+:/, "");
@@ -84,6 +84,7 @@ function draw() {
       el("span", { class: "dim" }, `by ${who(doc.maker)}${doc.folder ? ", in " + doc.folder : ""}${doc.may.edit ? "" : ". You may suggest and comment."}`),
       doc.may.share ? el("button", { class: "link", onclick: share }, "SHARE") : "",
       el("button", { class: "link", onclick: history }, "HISTORY")),
+    forGuests(doc, load),
     ...doc.blocks.map(block),
     doc.may.edit ? el("p", {}, el("button", { onclick: () => act({ do: "add", type: "paragraph", text: "" }).then(load) }, "+ BLOCK")) : "");
 }

@@ -1,7 +1,7 @@
 // DECKS (d-Suite stage 7.4, src/decks.ts): the list, a deck's slides to change, and PRESENT, full screen, a slide at a
 // time (arrow keys, space, or a click; Escape to stop). A chart slide draws its sheet's chart as SHEETS does. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
-import { known, shareBox, shelf, tabOf } from "./share.js";
+import { forGuests, known, shareBox, shelf, tabOf } from "./share.js";
 import { chart } from "./sheets.js";
 
 const KINDS = { title: "TITLE", bullets: "BULLETS", quote: "QUOTE", speaker: "A DAEMON SPEAKING", picture: "PICTURE", chart: "CHART" };
@@ -17,7 +17,7 @@ async function list(tab = "yours") {
 }
 
 /** one slide, as it is shown */
-function face(s) {
+export function face(s) {
   const lines = (t) => t.split("\n").filter((x) => x.trim());
   switch (s.kind) {
     case "title": return el("div", { class: "deck-slide deck-title" }, el("h1", {}, s.title || "Untitled"), s.text ? el("p", {}, s.text) : "");
@@ -32,7 +32,7 @@ function face(s) {
   }
 }
 
-function present(deck) {
+export function present(deck) {
   let at = 0;
   const box = el("div", { class: "deck-show", tabindex: "0", role: "dialog", "aria-label": deck.title });
   const show = () => box.replaceChildren(face(deck.slides[at]), el("p", { class: "deck-count dim" }, `${at + 1} / ${deck.slides.length}`));
@@ -82,6 +82,7 @@ function draw(deck) {
         const r = await api("POST", `/api/workspace/decks/${deck.handle}`, { do: "share", share: next }); draw(r.deck); } }).catch((e) => alert(e.message)) }, "SHARE") : ""),
     el("p", { class: "ws-tools" }, el("button", { onclick: () => present(deck) }, "PRESENT"),
       deck.may.edit ? el("span", {}, kind, " ", el("button", { onclick: () => post({ do: "add", kind: kind.value }) }, "ADD SLIDE")) : ""),
+    forGuests(deck, () => open(deck.handle)),
     ...deck.slides.map(editor));
 }
 

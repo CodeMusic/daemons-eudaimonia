@@ -42,6 +42,15 @@ export function shelf(page, tab, rows, { icon = "", href }) {
       el("span", { class: "dim" }, `${x.handle}${x.folder ? ` · ${x.folder}` : ""} · ${whose(x)} · ${ago(x.made)}`)))) : el("p", { class: "dim" }, NONE[open])];
 }
 
+/** E-165: whether guests read it, and this member's say over it; `quiet` on a row: only where there is something to say */
+const READ = { all: "Guests can read this.", part: "Guests can read part of this.", none: "Members only." };
+export function forGuests(x, again, quiet = false) {
+  const g = x.guests, say = (read) => api("POST", "/api/workspace/guests", { id: x.handle, read }).then(again).catch((e) => alert(e.message));
+  if (!g || (quiet && g.read === "none" && !g.open)) return "";
+  return el(quiet ? "span" : "p", { class: "dim small" }, READ[g.read], " ",
+    g.open && el("button", { class: "link", onclick: () => say(true) }, g.words ? "Let guests read your words" : "Let guests read it"), " ", g.lock && el("button", { class: "link", onclick: () => say(false) }, g.words ? "Keep your words members only" : "Members only"));
+}
+
 const KEY = { field: "field:", band: "band:", employer: "employer:", actor: "", org: "everyone" };
 /** the SHARE box: a line for each it is shared with, READ or EDIT on each; `save` is given the new share. `edits` false: a
  *  file, which is only ever opened. */

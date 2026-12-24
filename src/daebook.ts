@@ -48,7 +48,7 @@ export function visible(side: Side, v: Viewer, t: Thing): boolean {
 }
 
 /** a price in words ("240 staters") as a visitor reads it: money as a figure is for members (card D) */
-export const unpriced = (w: string) => w.replace(/\b\d[\d,.]*\s*(staters?|st)\b/gi, "some staters");
+export const unpriced = (w: string) => w.replace(/\b\d[\d,.]*(\s*(?:staters?|st)\b)?/gi, (m, pay) => (pay ? "some staters" : m));   // each number is read once
 
 /** ON THE CLOCK's three marks (spec section 2, DRAFT): well played (belonging), learned from this (engagement), congratulations (glad) */
 export const WORK_MARKS = ["well-played", "learned", "congrats"] as const;

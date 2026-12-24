@@ -29,7 +29,7 @@ export const faceOf = (face, here) => (here === "eudaimonia" ? `/sprite/${face.i
 export function tiles(data, me, here) {
   const rank = rankOf(me), signIn = here === "eudaimonia" ? "/" : (data.sites?.eudaimonia ?? "") + "/";
   const all = (data.apps ?? []).map((row) => {
-    const locked = !row.soon && (RANK[row.who] ?? 0) > rank;
+    const locked = !row.soon && (RANK[row.who] ?? 0) > rank && !me?.guest?.includes(row.id);   // E-165: an area an admin opened
     const href = row.soon ? null : locked ? signIn : hrefOf(data, row, here);
     return { id: row.id, name: row.name, line: locked ? "sign in" : row.soon ? "soon" : row.line, face: faceOf(row.face, here),
              href, locked, soon: !!row.soon, orb: !!row.orb };

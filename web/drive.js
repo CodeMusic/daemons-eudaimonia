@@ -1,7 +1,7 @@
 // DRIVE (d-Suite stage 4.2, src/drive.ts): the folders, a folder's files and docs side by side, putting a file in, and
 // RECENTLY DELETED. The files themselves are on THE HOARD, as MANIFOLD's. Every word DRAFT.
 import { $, api, ago, el } from "./ui.js";
-import { known, shareBox, tabOf, TABS, tabs, whose } from "./share.js";
+import { forGuests, known, shareBox, tabOf, TABS, tabs, whose } from "./share.js";
 
 const size = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n >= 1e3 ? `${Math.round(n / 1e3)} KB` : `${n} B`);
 
@@ -44,6 +44,7 @@ async function contents(name) {
       el("span", { class: "dim" }, `${f.kept ? "MADE" : size(f.size)} · ${whose(f)} · ${ago(f.made)}`), " ",
       f.share && !deleted ? el("button", { class: "link", onclick: () => shareBox({ title: f.name, maker: f.maker, share: f.share, edits: false,
         save: async (next) => { await api("POST", `/api/workspace/drive/${f.handle}`, { do: "share", share: next }); route(); } }).catch((e) => alert(e.message)) }, "SHARE") : "", " ",
+      f.guests && !deleted ? forGuests(f, route, true) : "", " ",
       f.mine && !deleted ? el("button", { class: "link", onclick: () => confirm(`Put ${f.name} in RECENTLY DELETED?`) && api("POST", `/api/workspace/drive/${f.handle}`, { do: "remove" }).then(route).catch((e) => alert(e.message)) }, "REMOVE") : "",
       deleted ? el("button", { class: "link", onclick: () => api("POST", `/api/workspace/drive/${f.handle}`, { do: "restore" }).then(route).catch((e) => alert(e.message)) }, "RESTORE") : "")),
   ];
