@@ -1,4 +1,4 @@
-// E-166: what a guest may read only once everyone in it agrees: a 1:1, a letter in D-MAIL
+// E-166: what a guest may read only once everyone in it agrees: a 1:1, a letter in D-MAIL, a comm in FIELDS
 // (docs/superpowers/specs/2026-12-22-guest-safe-design.md). Kept here: who said yes, when, and to exactly which words (as a
 // hash, never the words); and an admin's lock over it. Shut is the first state of everything.
 import { createHash } from "node:crypto";
@@ -62,6 +62,12 @@ export class Agreed {
     if (!Object.keys(this.v.opens[id]).length) delete this.v.opens[id];
     this.save();
   }
+  /** the words `who` said yes to, as they were kept; null when they did not */
+  said(id: string, who: string): string | null {
+    return !this.broken && Object.hasOwn(this.v.opens, id) && Object.hasOwn(this.v.opens[id], who) ? this.v.opens[id][who].of : null;
+  }
+  /** everything of a kind that somebody opened or an admin keeps */
+  ids(kind: string): string[] { return this.broken ? [] : [...new Set([...Object.keys(this.v.opens), ...Object.keys(this.v.held)])].filter((k) => k.startsWith(kind)); }
   /** who has still to say yes to these words */
   missing(id: string, whos: readonly string[], of: string): string[] {
     return whos.filter((w) => this.broken || !Object.hasOwn(this.v.opens, id) || !Object.hasOwn(this.v.opens[id], w) || this.v.opens[id][w].of !== of);

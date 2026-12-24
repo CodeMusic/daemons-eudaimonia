@@ -114,6 +114,22 @@ at once: nothing a guest is given is cached.
   is still to agree. Anyone not in it is told only that there is none. Letters are read from D-Mail's own file, read only.
 - They have no ticks of their own: 1:1s come with CEREMONIES, letters with WORKSPACE. (DRAFT)
 
+## FIELDS (E-167)
+
+- **The person whose conversation it is opens it first, then every daemon in it.** In the Unified Field, every daemon that spoke.
+  A daemon is told of one, and can read what it is asked to open, only once its person has opened it, and opens no further than they did.
+- **A yes reaches as far as the last message its giver had read.** A guest reads as far as everyone who had spoken by then agreed.
+  What is said after stays locked, and what was open stays open. A guest is told that there is more, never how much. (DRAFT)
+- It is kept as a hash in `agreed-guests.json`: a changed word, name, time or member locks it.
+- A guest is given the conversation's name, the daemons in it, and each message's words, tickets and time. The person is shown as
+  a member. Its number, Fields' own notices and its summaries are never sent. One with an email drafted in it can't be opened past that.
+- The words go through the same check as a letter's, and a sum of pay or a number of ours is taken out the same way.
+- Any of them takes it back whole. It also locks while the person's account is closed, or an observer's, since they couldn't.
+- Another person's conversation is not an admin's to see. An admin is shown the names of those guests can read, may keep one for
+  members, and lifts only that; what they are told back says nothing of the part guests can't read. A daemon is told of no more than it was offered.
+- `GET /api/fields/guests?id=` is a person's own; `POST {id, read, upto}`, where `upto` is the last message read. With a channel's key,
+  `GET /api/fields/guests` lists what waits for it. FIELDS' file is read only. It comes with WORKSPACE's tick, as CHAT. (DRAFT)
+
 ## Ways considered
 
 1. **A flag on each thing, checked in one place** (chosen).
@@ -122,4 +138,4 @@ at once: nothing a guest is given is cached.
 
 ## Next
 
-FIELDS and what is in mind, each through the same check; then guests' reacts.
+What is in mind, through the same check; then guests' reacts.

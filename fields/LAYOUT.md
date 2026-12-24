@@ -5,6 +5,7 @@ Kept true in the same commit as any change of files. Paths are from this folder.
 | | |
 |---|---|
 | `src/store.ts` | every comm and message, in SQLite (`data/fields.db`); the only SQL but D-Mail's |
+| `src/reader.ts` | the comms read only, for the site's guests; `peek.ts` opens the file for it and for `dmail/reader.ts` |
 | `src/dmail/` | D-Mail: the letters, the chain and the weekly cap, in its own tables; its API; `postman.*`, its real email (off unless `FIELDS_EMAIL=on`); `reader.ts`, the letters read only, for the site's guests |
 | `src/eudaimonia.ts` | what is read from EUDAIMONIA, as the person asking: by their cookie, or by the key their texts come by (C-767) |
 | `src/hub.ts` | the hub's thinking |

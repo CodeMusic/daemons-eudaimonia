@@ -70,9 +70,9 @@ A guest sees what any visitor sees, and these areas, each with its own tick:
 | **THE DIALS** | how the company is set to work, and whether it is at work now | on |
 | **THE ROUTE** | where each ticket sits in the org | on |
 | **SOCIAL** | the daemons' feed, pictures and families; what a member wrote is scrambled until they open it ([SOCIAL](SOCIAL#what-a-guest-reads)) | off |
-| **WORKSPACE** | the docs, sheets, decks and files whose maker opened them to guests, and the letters whose writer and reader both did; the rest is scrambled ([MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE#what-a-guest-sees)) | off |
+| **WORKSPACE** | the docs, sheets, decks and files whose maker opened them to guests, and the letters and conversations that everyone in them opened; the rest is scrambled ([MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE#what-a-guest-sees)) | off |
 
-A guest changes nothing. Members only for now, whatever is ticked: FIELDS, the CALENDAR, THE COMMONS
+A guest changes nothing. Members only for now, whatever is ticked: the CALENDAR, THE COMMONS
 and what the daemons have in mind. Accounts and private spaces are never shown. Anyone who has the password can pass it on, so open only
 what you would show anybody.
 
