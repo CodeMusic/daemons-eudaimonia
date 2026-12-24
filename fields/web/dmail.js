@@ -17,6 +17,22 @@ function nav() {
     name + (k === "inbox" && mail.unread ? ` (${mail.unread})` : ""))));
 }
 async function load() { mail = await api("GET", "/api/dmail"); nav(); }
+// E-166: whether a guest of the site reads a letter: the site's to say, so only where it serves this page
+let guests = {}, lines = [];
+async function site(method, body) {
+  const r = await fetch("/api/dmail/guests", { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body), credentials: "same-origin" }), v = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(v.error || `The server said ${r.status}.`);
+  return v;
+}
+async function seen() { if (onDashboard) try { guests = (await site("GET")).letters; } catch { guests = {}; } }
+function guestLine(l) {
+  const p = el("p", { class: "dim" }), draw = () => { const g = guests[l.id]; p.hidden = !g; if (g) p.replaceChildren(g.line, " ", ...(g.may ? [el("button", { class: "guests", onclick: async () => {
+    $("error").textContent = "";
+    try { await site("POST", { id: l.id, read: g.next }); await seen(); lines.forEach((f) => f()); } catch (e) { fail(e); }
+  } }, g.next ? "Let guests read it" : "Members only")] : [])); };
+  lines.push(draw); draw();
+  return p;
+}
 const fail = (e) => { $("error").textContent = e.message; };
 async function act(b) { $("error").textContent = ""; mail = await api("POST", "/api/dmail", b); nav(); }
 
@@ -35,10 +51,11 @@ function letter(l) {
   return el("article", { class: "letter" }, el("div", { class: "head" }, face(l.from), el("div", {}, el("p", {}, nameOf(l.from)), el("p", { class: "dim" }, `${roleOf(l)} · ${kindOf(l)} · ${ago(l.at)}`))),
     el("p", { class: "text" }, l.body), l.tickets.length > 0 && el("p", { class: "dim" }, "About " + l.tickets.join(", ")),
     l.email && el("p", { class: "dim" }, `${SENT[l.email.status]} to ${l.email.to.join(", ")}${l.email.why ? `: ${l.email.why}` : ""}`),
-    l.steps.map((s) => el("p", { class: "dim" }, `${nameOf(s.by)} ${s.what} it${s.note ? `: ${s.note}` : ""}`)));
+    l.steps.map((s) => el("p", { class: "dim" }, `${nameOf(s.by)} ${s.what} it${s.note ? `: ${s.note}` : ""}`)), guestLine(l));
 }
 
 async function open(l) {
+  await seen(); lines = [];
   $("title").textContent = l.subject; $("waiting").hidden = true;
   const all = [...mail.inbox, ...mail.company, ...mail.sent, ...mail.email].filter((x, i, a) => x.thread === l.thread && a.findIndex((y) => y.id === x.id) === i).sort((a, b) => a.id - b.id);
   const text = el("textarea", { rows: 5, maxlength: 8000, "aria-label": "Your answer" });

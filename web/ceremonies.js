@@ -68,14 +68,14 @@ function row(r) {
 // E-164: beneath what is open: what a guest isn't given, as noise; and for a member, whether guests read it
 const PART = { all: "Guests can read this. ", part: "Guests can read part of this. ", none: "Members only. " };
 function foot(v = {}, kind = "") {
-  const err = el("p", { class: "error small", role: "alert" }), g = v.guests;
+  const err = el("p", { class: "error small", role: "alert" }), g = v.guests, next = g?.next ?? g?.read === "none";   // E-166: a 1:1 can wait for somebody's yes
   const say = async (read) => {
     err.textContent = "";
     try { foot({ guests: (await api("POST", "/api/ceremonies/guests", { id: g.id, read })).guests }); }
     catch (e) { err.textContent = e.message; }
   };
   $("ceremony-foot").replaceChildren(...[v.locked && lockedCard(kind, `ceremony ${kind}`),
-    g && el("p", { class: "dim small" }, PART[g.read], g.may && el("button", { class: "link", onclick: () => say(g.read === "none") }, g.read === "none" ? "Let guests read it" : "Members only")),
+    g && el("p", { class: "dim small" }, g.line ? `${g.line} ` : PART[g.read], g.may && el("button", { class: "link", onclick: () => say(next) }, next ? "Let guests read it" : "Members only")),
     g && err].filter(Boolean));
 }
 const none = (v, words) => (v.locked ? "" : el("p", { class: "dim" }, words));
@@ -131,11 +131,11 @@ async function openOneone(r) {
   seen([r.id]).then(load);
   const one = (await api("GET", `/api/oneone/${encodeURIComponent(cycle)}/${encodeURIComponent(pair)}`)).oneone;
   $("ceremony-title").textContent = `1:1: ${one.manager === "navigator" ? "YOU" : one.manager.toUpperCase()} ← ${one.report.toUpperCase()}`;
-  $("ceremony-line").textContent = one.live ? "Its opener was made ahead; the rest is yours, live." : "Made ahead, between two daemons. Click the small box to swap who fills the frame.";
+  $("ceremony-line").textContent = one.live ? "Its opener was made ahead; the rest is yours, live." : one.withPerson ? "Its opener was made ahead; the rest was held live." : "Made ahead, between two daemons. Click the small box to swap who fills the frame.";
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("oneones"));
-  foot();
+  foot(one);
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 

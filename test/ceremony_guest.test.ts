@@ -86,7 +86,7 @@ test("a guest's lists hold what they may open, and say something is locked, neve
   for (const k of ["syncups", "adhoc", "parallax", "showcases", "feedback"]) assert.doesNotMatch((await call("guest", "GET", `/api/ceremonies/${k}`)).text, /orchard|wren|marigold|navigator/i, k);
   assert.equal((await call("wren", "GET", "/api/ceremonies/syncups")).body.rows.length, 2);
   assert.equal((await call("wren", "GET", "/api/ceremonies/syncups")).body.locked, undefined);
-  assert.equal(of("oneones"), undefined);
+  assert.deepEqual([of("oneones").count, of("oneones").locked], [0, false]);   // none here; agreed_guest.test.ts has some
 });
 
 test("a daemon locks and frees its own part, and nobody else's; an admin locks the whole of it, and never frees a daemon's", async () => {

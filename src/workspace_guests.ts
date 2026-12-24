@@ -26,11 +26,65 @@ const hash = (v: unknown) => createHash("sha256").update(typeof v === "string" |
 
 /** a guest's words: no pay, and no numbers of ours, which would say how many there are */
 const CALLED: Record<string, string> = { DOC: "a doc", SHEET: "a sheet", DECK: "a deck", FILE: "a file", EVENT: "a day" };
-const reworded = (t: string) => unpriced(t).replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/gi, (_, k: string) => CALLED[k.toUpperCase()]);
+export const reworded = (t: string) => unpriced(t).replace(/\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/gi, (_, k: string) => CALLED[k.toUpperCase()]);
 /** a table read down its columns: a name can be split over two rows */
 const down = (rows: string[][]) => { const cols: string[][] = []; for (const r of rows) r.forEach((x, c) => (cols[c] ??= []).push(x)); return cols.map((c) => c.join("\n")).join("\n"); };
 const piped = (t: string) => down(t.split("\n").filter((l) => l.includes("|") && !/^[\s|:-]+$/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|")));
-const commas = (t: string) => down(t.split("\n").map((l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1])));
+const CELLS = [/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g, /("(?:[^"]|"")*"|[^;]*)(?:;|$)/g, /("(?:[^"]|"")*"|[^\t]*)(?:\t|$)/g];   // some write a CSV with ; or a tab
+const columns = (t: string) => { const rows = t.split("\n"); return CELLS.map((by) => down(rows.map((l) => [...l.matchAll(by)].map((m) => m[1])))); };
+const CODED = /&#x[0-9a-f]{1,6};?|&#\d{1,7};?|\\u[0-9a-f]{4}|&[a-z]+;/gi;
+/** what `find` finds once the codes in a text are undone, put in its place; every other character stays as it was written */
+const swapped = (t: string, find: RegExp, put: (m: RegExpMatchArray) => string | null): string => {
+  if (t.search(CODED) < 0) return t.replace(find, (...m) => put(m as unknown as RegExpMatchArray) ?? m[0]);
+  let open = "", from = 0;
+  const begins: number[] = [], ends: number[] = [];   // where in `t` each character of `open` was written
+  const asIs = (to: number) => { for (let i = from; i < to; i++) { begins.push(i); ends.push(i + 1); } open += t.slice(from, to); };
+  for (const m of t.matchAll(CODED)) {
+    asIs(m.index);
+    from = m.index + m[0].length;
+    const as = decoded(m[0]);
+    for (let i = 0; i < as.length; i++) { begins.push(m.index); ends.push(from); }
+    open += as;
+  }
+  asIs(t.length);
+  let out = "", at = 0;
+  for (const m of open.matchAll(find)) {
+    const as = put(m);
+    if (as !== null) { out += t.slice(at, begins[m.index]) + as; at = ends[m.index + m[0].length - 1]; }
+  }
+  return out + t.slice(at);
+};
+const PAY = /\b\d[\d,.]*(\s*(?:staters?|st)\b)?/gi, OURS = /\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/gi;
+const PLAIN_PAY = /\b\d[\d,.]*(\s*staters?\b)?/gi, PLAIN_OURS = /\b(DOC|SHEET|DECK|FILE|EVENT)-\d+\b/g;   // in code: "2 st" and "doc-7" may be its own
+const inWords = (t: string) => reworded(swapped(swapped(t, PAY, (m) => (m[1] ? "some staters" : null)), OURS, (m) => CALLED[m[1].toUpperCase()]));
+const inCode = (t: string, space = " ") => {
+  const put = (w: string) => w.replaceAll(" ", space);
+  return swapped(swapped(t, PLAIN_PAY, (m) => (m[1] ? put("some staters") : null)), PLAIN_OURS, (m) => put(CALLED[m[1]]));
+};
+/** whether a quoted value is one a tag shows, or a reader is told */
+const shown = (before: string) => { const b = before.trimEnd(); return b.endsWith("=") && /\b(?:title|alt|label|placeholder)$/i.test(b.slice(0, -1).trimEnd().slice(-20)); };
+/** a tag, a style or a script; a space in a tag's bare value is written as a code, or it would end the value there */
+const rewordedCode = (t: string, tag: boolean) => {
+  const parts = t.split(/("[^"]*"|'[^']*')/);
+  return parts.map((x, i) => (i % 2 === 0 ? inCode(x, tag ? "&#32;" : " ") : shown(parts[i - 1]) ? x[0] + inWords(x.slice(1, -1)) + x[0] : inCode(x))).join("");
+};
+/** an HTML file reworded: its words and comments as any text, its code (tags, styles, scripts) only where a handle or pay is plainly meant */
+const rewordedPage = (html: string): string => {
+  const START = /<(?:(!--)|(script|style)\b|[a-z/!?])/gi;
+  let out = "", from = 0;
+  for (;;) {
+    START.lastIndex = from;
+    const m = START.exec(html);
+    if (!m) return out + inWords(html.slice(from));
+    out += inWords(html.slice(from, m.index));
+    const close = m[1] ? /-->/g : m[2] ? new RegExp(`</${m[2]}`, "gi") : />/g;
+    close.lastIndex = m.index + m[0].length;
+    const e = close.exec(html), end = e ? e.index + (m[2] ? 0 : e[0].length) : html.length, part = html.slice(m.index, end);
+    out += m[1] ? inWords(part) : rewordedCode(part, !m[2]);
+    if (!e) return out;
+    from = end;
+  }
+};
 /** escapes undone as a page, a style or a script would */
 const unhidden = (t: string) => decoded(t.replace(/\\x([0-9a-f]{2})/gi, "\\u00$1")).replace(/\\([0-9a-f]{1,6})\s?/gi, (m, h: string) => { const n = parseInt(h, 16); return n > 0x10ffff ? m : String.fromCodePoint(n); });
 /** something carried inside a text as bytes */
@@ -188,8 +242,8 @@ export class WorkspaceGuests {
     const html = /^text\/html\b/i.test(got.mime) || /^text\/html\b/i.test(text(f.fields.mime)), mime = text(f.fields.mime), open = unhidden(words);
     if (CARRIED.test(words) || CARRIED.test(open)) return { why: "It carries something the site can't read to check." };
     let why: string | null = null;
-    for (const t of html ? [pageWords(words), pageWords(open)] : [words, open, piped(open), /^text\/csv/i.test(mime) ? commas(open) : ""]) why ??= check(t);
-    return why ? { why } : { mime: `${html ? "text/html" : mime.split(";")[0]}; charset=utf-8`, bytes: Buffer.from(reworded(words)) };
+    for (const t of html ? [pageWords(words), pageWords(open)] : [words, open, piped(open), ...(/^text\/csv/i.test(mime) ? columns(open) : [])]) why ??= check(t);
+    return why ? { why } : { mime: `${html ? "text/html" : mime.split(";")[0]}; charset=utf-8`, bytes: Buffer.from(html ? rewordedPage(words) : reworded(words)) };
   }
 
   private thing(i: Item): { maker: string; share: Share } { return { maker: i.maker, share: i.fields.share ? shareOf(json(i.fields.share, {})) : ONLY_ME }; }
