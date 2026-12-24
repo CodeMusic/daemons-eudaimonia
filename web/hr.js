@@ -163,10 +163,9 @@ function hireForm(error) {
 }
 // a candidate teacher: its face, its NATURE in words (a pip is two points), how it teaches, its MOOD (shown, never scored),
 // and its FACULTY. Every word DRAFT.
-const MOOD_WORD = { glad: "glad", love: "warm", proud: "proud", wow: "excited", sad: "low", mad: "cross", yikes: "uneasy" };
 const pips = (n, most) => "●".repeat(n) + "○".repeat(Math.max(0, most - n));
 function hireCard(c) {
-  const mood = !c.mood?.known ? "not known yet" : [c.mood.face ? MOOD_WORD[c.mood.face] ?? c.mood.face : null, c.mood.blend].filter(Boolean).join(", ") || "settled";
+  const mood = c.mood?.known ? c.mood.said : "not known yet";
   return [el("div", { class: "pull" }, el("img", { class: "sprite", src: `/sprite/${c.id}.png`, width: 48, height: 48, alt: "" }),
     el("span", { class: "pull-body" }, el("b", {}, `${c.name} `), el("span", { class: "dim" }, c.types.join(" / ")),
       el("small", {}, el("b", {}, "NATURE "), !c.natureKnown ? "not known" : c.nature.length ? c.nature.map((x) => `${x.word} ${pips(x.pips, 5)}`).join(" · ") : "even, without a strong lean"),

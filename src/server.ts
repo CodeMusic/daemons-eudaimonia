@@ -124,6 +124,8 @@
 //   POST /api/names {first?, last?}   E-144: (a person) their own two names, told to them and the admins alone
 //   GET  /api/characters            E-145: (an admin) their characters, the stock, and which is their face; POST {do: draw | wear | discard}
 //   GET  /face/<picture>.png         E-145: one of them, to anyone signed in
+//   GET  /farm-mark, /farm-mark-quiet  E-162: the farm's logo in use, or ?cycle= the one a ShowCase keeps, to anyone; ?id= any, to an admin
+//   GET  /api/farm-marks             E-162: (an admin) the farm's logos; POST {do: draw | discard}; choosing one is POST /api/company {farm: {mark}}
 //   GET  /farm.css                     E-144: the site's colours, where the farm has changed them (farm.ts)
 //   POST /api/alias {alias}         E-128: (a person) a second name of their own, or null for none: it signs in too, and is the one shown
 //   GET  /api/player                 E-8: which player WAITING ON YOU draws, and why   POST /api/player {player} (signed in)
@@ -179,7 +181,8 @@ import type { LetterReader } from "../fields/src/dmail/reader.ts";
 import type { CommReader } from "../fields/src/reader.ts";
 import { CommGuests } from "./comm_guests.ts";   // E-167
 import { byText, mayByText } from "./bytext.ts";   // C-767
-import { askFields, fieldsCall, fieldsPage, workFace } from "./fields.ts";   // E-78
+import { moodWord } from "./mood_words.ts";
+import { askFields, fieldsCall, fieldsPage, workFeeling } from "./fields.ts";   // E-78
 import { inward, outward, type Aliases } from "./alias.ts";
 import { type Account, type Accounts, isPlayer, LEVELS, levelOf, type Kind, Refused, calledOf, faceOf, namesOf, shown, shownToSelf } from "./accounts.ts";
 import { appList, appMay } from "./apps.ts";
@@ -246,6 +249,7 @@ import type { CodeReader } from "./code.ts";   // E-81
 import { askAbout, askHow, bestSuited, type Frm, type Kind as FrmKind, type Run } from "./frm.ts";   // E-27, E-28
 import type { Help } from "./help.ts";   // HELP
 import type { Farm } from "./farm.ts";   // E-144
+import { askedMark, type FarmMarks } from "./farm_marks.ts";   // E-162
 import type { Characters, Draws } from "./characters.ts";   // E-145
 import { home as workspaceHome, search, tabsFor, tabsForGuest, unread } from "./workspace.ts";
 import { guestAnswer, WorkspaceGuests } from "./workspace_guests.ts";   // E-165
@@ -287,7 +291,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         harnessKeys?: HarnessKeys | null; harnessFetch?: typeof fetch;   // E-150: the keys, apart from all else
                         addresses?: MemberAddresses | null;   // d-Suite stage 5: the members' addresses (addresses.ts)
                         /** E-88: the company's working hours, and FERMATA */
-                        hours?: WorkingHours | null; farm?: Farm | null; characters?: Characters | null; draws?: Draws | null;
+                        hours?: WorkingHours | null; farm?: Farm | null; farmMarks?: FarmMarks | null; characters?: Characters | null; draws?: Draws | null;
                         /** E-24: the private files in conflict (null: none kept here) */ merges?: PrivateMerges | null;
                         egg?: Egg; player?: number;
                         /** E-1: the tickets (null: no key to read them with) -- PRAXIS's replica once it holds them (E-9),
@@ -403,6 +407,10 @@ export function makeServer(o: Options): Server {
     return { name: f.name, held: o.commons ? o.commons.held(f.id) : {} };
   };
   const drawings = new Jobs({ keepMs: 10 * 60_000 });   // E-145
+  // E-162: the logo in use, the one a cycle's ShowCase keeps, and where a page finds its quiet one ("" where it has none)
+  const wornNow = () => { const f = o.farm?.view(); return f ? { mark: f.mark, colours: f.colours } : null; };
+  const wornAt = (cycle: string | null) => (cycle !== null && o.farmMarks?.noted(cycle)) || wornNow();
+  const quietFor = (cycle: string | null) => (o.farmMarks && wornAt(cycle)?.mark ? `/farm-mark-quiet${cycle ? `?cycle=${cycle}` : ""}` : "");
   const tiinyJobs = new Jobs();   // T-661
   const enhanceJobs = new Jobs();   // INITIATIVES: the sparkles' rewrites, each the asking account's alone
   const secure = (req: IncomingMessage) => (isPublic(req) ? "; Secure" : "");
@@ -876,10 +884,14 @@ export function makeServer(o: Options): Server {
         if (api) throw new Refused("Sign in first.", 401);
         res.writeHead(302, { Location: "/", "Cache-Control": "no-store", ...HEADERS }).end(); return;
       }
-      if (path === "/fields/api/faces" && method === "GET") {   // the site's own, beside Fields' calls (fields.ts workFace)
-        const faces: Record<string, string> = {};
-        for (const [lane, mood] of o.laneMoods?.() ?? []) { const f = workFace(mood); if (f) faces[lane] = f; }
-        return json(res, { faces });
+      if (path === "/fields/api/faces" && method === "GET") {   // the site's own, beside Fields' calls (fields.ts workFeeling); `feels` is the word for it (T-831), left out with no words read
+        const faces: Record<string, string> = {}, feels: Record<string, string> = {};
+        for (const [lane, mood] of o.laneMoods?.() ?? []) {
+          const f = workFeeling(mood), word = f && moodWord(f.axis, f.value);
+          if (f) faces[lane] = f.face;
+          if (word) feels[lane] = word;
+        }
+        return json(res, { faces, feels });
       }
       if (path === "/fields") { res.writeHead(302, { Location: "/fields/", "Cache-Control": "no-store", ...HEADERS }).end(); return; }
       const to = api ? fieldsCall(method, path, url.searchParams) : method === "GET" || method === "HEAD" ? fieldsPage(path) : null;
@@ -917,7 +929,7 @@ export function makeServer(o: Options): Server {
         }
       }
       if (!f.page) return ranged(req, res, f.path, f.type, cache);
-      const { body: html, csp } = o.frm.html(f);
+      const { body: html, csp } = o.frm.html(f, quietFor(f.kind === "demo" ? f.cycle : null));   // E-162
       res.writeHead(200, { "Content-Type": f.type, "Cache-Control": cache, ...HEADERS, "Content-Security-Policy": csp }).end(method === "HEAD" ? undefined : html);
       return;
     }
@@ -971,6 +983,15 @@ export function makeServer(o: Options): Server {
         const b = worn[1].startsWith("stock-") || o.accounts.who(cookie(req, COOKIE), null) ? o.characters?.picture(worn[1]) : null;
         if (!b) return notFound(res);
         res.writeHead(200, { "Content-Type": "image/png", "Content-Length": b.length, "Cache-Control": "private, max-age=86400", ...HEADERS }).end(method === "HEAD" ? undefined : b); return;
+      }
+      if (path === "/farm-mark" || path === "/farm-mark-quiet") {   // E-162
+        const cycle = url.searchParams.get("cycle"), id = url.searchParams.get("id"), who = o.accounts.who(cookie(req, COOKIE), null);
+        // a ShowCase's own only to whoever may open its page; to anyone else it is as a cycle with none, or they would learn it is there
+        const mine = cycle !== null && ((!!who && !who.limited && !who.account.host && !who.account.guest) || (!!o.frm?.public().demo && !pageShut("demo", cycle)));
+        const worn = id === null ? wornAt(mine ? cycle : null) : who && !who.limited && who.account.admin && who.account.kind === "person" && o.farm ? { mark: id, colours: o.farm.view().colours } : null;
+        const p = worn && o.farmMarks ? o.farmMarks.picture(worn.mark, path === "/farm-mark-quiet", worn.colours) : null;
+        if (!p) return notFound(res);
+        res.writeHead(200, { "Content-Type": p.type, "Content-Length": p.body.length, "Cache-Control": "no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : p.body); return;
       }
       if (path === "/farm.css") { res.writeHead(200, { "Content-Type": TYPES[".css"], "Cache-Control": "no-cache", ...HEADERS }).end(method === "HEAD" ? undefined : o.farm?.css() ?? ""); return; }   // E-144: the site's colours, as the farm has them
       if (/^\/[a-z0-9_-]+\.(js|css|svg|png|json|wav)$/.test(path)) return file(res, join(o.web, path.slice(1)), "no-cache");   // E-29: silence.wav
@@ -1922,6 +1943,25 @@ export function makeServer(o: Options): Server {
       return json(res, { account: shownToSelf(a) });
     }
     // E-145: YOUR CHARACTER. SETTINGS is an admin's, and so is asking the Tiiny to draw
+    const logos = /^\/api\/farm-marks(?:\/job\/([0-9a-f]{24}))?$/.exec(path);   // E-162
+    if (logos && o.farmMarks && o.farm && (method === "GET" || method === "POST")) {
+      const m = o.farmMarks, farm = o.farm, all = () => ({ marks: m.list().map((x) => ({ ...x, stays: x.id === "sprout" || m.keeps(x.id) })), now: farm.view().mark, draws: !!o.draws });
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (method === "GET") {
+        if (!logos[1]) return json(res, all());
+        const j = drawings.get(me.id, logos[1]); if (!j) throw new Refused("That drawing is not kept any more. Ask again.", 404);
+        return json(res, j);
+      }
+      if (body.do === "draw") {
+        const words = m.words(body.words), draws = o.draws; if (!draws) throw new Refused("This site cannot reach the Tiiny to draw.", 503);
+        log(`${addr} ${me.name} asked for a logo`);
+        return json(res, { job: drawings.start(me.id, async () => ({ id: m.add(words, await draws(words, askedMark)) })) }, 202);
+      }
+      if (body.do !== "discard") throw new Refused("Send {do: draw | discard}.");
+      m.discard(body.id, farm.view().mark);
+      log(`${addr} ${me.name} discarded a logo`);
+      return json(res, all());
+    }
     const drawn = /^\/api\/characters(?:\/job\/([0-9a-f]{24}))?$/.exec(path);
     if (drawn && o.characters && (method === "GET" || method === "POST")) {
       const ch = o.characters, all = () => ({ mine: ch.of(me.id), stock: ch.stock(), draws: !!o.draws, now: me.picture ?? null });
@@ -2108,6 +2148,9 @@ export function makeServer(o: Options): Server {
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       if (!o.farm) throw new Refused("This site keeps no farm.", 503);
       if (typeof body.farm !== "object" || body.farm === null) throw new Refused("Send {farm: {name?, about?, place?, since?, colours?}}.");
+      const was = o.farm.view(), would = o.farm.would(body.farm as Record<string, unknown>);
+      // E-162: before the logo or its colours change, every ShowCase made until now is noted as having had the old ones
+      if (o.farmMarks && o.frm && (was.mark !== would.mark || JSON.stringify(was.colours) !== JSON.stringify(would.colours))) o.farmMarks.note(o.frm.shown(), was);
       const farm = o.farm.set(body.farm as Record<string, unknown>);
       log(`${addr} ${me.name} changed the farm: ${farm.name || "no name"}, ${Object.values(farm.colours).join(" ")}`);
       return json(res, { farm });

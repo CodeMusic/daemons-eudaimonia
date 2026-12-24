@@ -1,6 +1,8 @@
 // The daemon apps, stage 6.2: the COMMS app reaches Fields only through the site's /fields/ relay, with its own token.
 // Fields is asked with a short cookie the site keeps for that token (never the token, never anything of the app's); a
 // contributor's COMMS token never opens D-MAIL; another app's token opens nothing here; signing out ends the relay cookie.
+import { useMoodWords } from "../src/mood_words.ts";
+import { MOODS } from "./mood_words_fixture.ts";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -99,7 +101,9 @@ test("COMMS's faces are the site's own: only a strong feeling shows through the 
   asked.length = 0;
   const r = await call("GET", "/fields/api/faces", t);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { faces: { game: "sad" } });
+  assert.deepEqual(r.body, { faces: { game: "sad" }, feels: {} });   // no words read: the face alone
+  useMoodWords(MOODS);
+  try { assert.deepEqual((await call("GET", "/fields/api/faces", t)).body, { faces: { game: "sad" }, feels: { game: "sad" } }); } finally { useMoodWords(null); }
   assert.equal(asked.length, 0);
   assert.equal((await call("GET", "/fields/api/faces")).status, 401);
   assert.equal(workFace({ glad: 7, sad: 2 }), "glad");

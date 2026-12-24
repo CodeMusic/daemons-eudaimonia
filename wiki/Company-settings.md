@@ -16,6 +16,10 @@ once, and anything that can't be undone asks before it does it.
 - **Its colours**: the accent, the colour for good and the colour for trouble. The whole site takes them, for everyone. You see
   them as you choose, and only SAVE keeps them. One that would be hard to read is refused. **AS THEY WERE** brings back the
   site's own.
+- **Its logo**: ours is a seed that is also a musical note. USE THIS ONE puts it beside the farm's name, and faintly at the
+  bottom right of the workspace, FIELDS, D-MAIL, the ceremonies and [ShowCases](SHOWCASES). Say what another should look like
+  and press DRAW ONE: the Tiiny draws it in about twenty seconds, and nothing is used until you choose it. NO LOGO takes it
+  off. Anyone can see the one in use, signed in or not. A ShowCase keeps the logo and colours it was made with.
 - **You**: your first and last name, which only you and the admins see; your user name, which everyone does; and your role.
 
 ### Your character

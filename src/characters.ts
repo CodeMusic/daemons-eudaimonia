@@ -77,7 +77,8 @@ export class Characters {
 // ---- the Tiiny's part ------------------------------------------------------------------------------------------------
 
 export const SHEETS = "YeiYeiArt/Z-Image-Turbo-CharacterDesignSheet";
-export type Draws = (words: string) => Promise<Buffer>;
+/** `as` makes the whole request of the words: a character sheet's, unless it is said (E-162: a logo's) */
+export type Draws = (words: string, as?: (words: string) => string) => Promise<Buffer>;
 type Tiiny = { url: string; key: string };
 
 /** where the Tiiny is and its key, as the house's own model list has them (its voice's entry): read, never copied */
@@ -97,15 +98,15 @@ export function drawer(at: Tiiny, o: { fetch?: typeof fetch; wait?: (ms: number)
     return await r.json() as any;
   };
   const up = async () => ((await call("GET", "/api/v1/models/running")).running ?? []).includes(model);
-  const one = async (words: string) => {
+  const one = async (words: string, as: (words: string) => string) => {
     const mine = !(await up());
     try {
       if (mine) { await call("POST", `/api/v1/models/${model}/start`, {}); for (let i = 0; !(await up()); i++) { if (i >= 45) throw new Error("its drawing model would not start"); await wait(2000); } }
-      const r = await call("POST", "/v1/images/generations", { model, prompt: asked(words), size: "512x512", n: 1, response_format: "b64_json" }, 120_000), b = r.data?.[0]?.b64_json;
+      const r = await call("POST", "/v1/images/generations", { model, prompt: as(words), size: "512x512", n: 1, response_format: "b64_json" }, 120_000), b = r.data?.[0]?.b64_json;
       if (!b) throw new Error("it drew nothing");
       return Buffer.from(String(b).split(",").at(-1)!, "base64");
     } finally { if (mine) await call("POST", `/api/v1/models/${model}/stop`, {}).catch(() => {}); }
   };
   let last: Promise<unknown> = Promise.resolve();
-  return (words) => { const p = last.then(() => one(words)); last = p.catch(() => {}); return p; };
+  return (words, as = asked) => { const p = last.then(() => one(words, as)); last = p.catch(() => {}); return p; };
 }

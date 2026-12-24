@@ -10,6 +10,7 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { Refused } from "./accounts.ts";
+import { quietRule } from "./farm.ts";
 import { pageWords } from "./ceremony_guests.ts";
 import { type Detail, LANES, PROJECTS, TICKET_ID } from "./redmine.ts";
 
@@ -117,13 +118,20 @@ export class Frm {
   }
 
   /** A page as it is sent, its own script allowed by its hash, and the feedback's script beside it on a demo. */
-  html(f: Found): { body: string; csp: string } {
+  html(f: Found, logo = ""): { body: string; csp: string } {
     let body = readFileSync(f.path, "utf8"), hashes = "";
     if (f.kind === "demo") {
       hashes = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => ` 'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join("");
     }
     if (f.page) body = body.replace(/<\/body>\s*<\/html>\s*$/, `<script type="module" src="/${f.kind === "demo" ? "frm" : "spot"}.js"></script>\n</body>\n</html>\n`).replace(/<\/head>/, `<link rel="stylesheet" href="/bar.css">\n</head>`);   // E-85: frm.js brings the egg too; E-139: and the bar
+    if (f.page && logo) body = body.replace(/<\/head>/, `<style>${quietRule(":root:root body", logo)}</style>\n</head>`);   // E-162: this page's own logo, and no word with it
     return { body, csp: `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'${hashes}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` };
+  }
+
+  /** E-162: the cycles that have a ShowCase */
+  shown(): string[] {
+    const at = join(this.root, "FRM");
+    return existsSync(at) ? readdirSync(at).map((d) => /^(R\d{1,3}C\d{1,2}[FH]) /.exec(d)?.[1]).filter((c): c is string => !!c && !!this.folder(c)) : [];
   }
 
   private folder(cycle: unknown): string | null {

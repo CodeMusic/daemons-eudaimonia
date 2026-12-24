@@ -6,7 +6,8 @@
 // or bring a new one in at 1, and it keeps its strongest three (a tie keeps its species' own). Mood is shown, never scored (card 3): the work face, and a
 // blend when one holds.
 import { readFileSync } from "node:fs";
-import { workFace, type WorkFace } from "./fields.ts";
+import { strongMood, workFace, type WorkFace } from "./fields.ts";
+import { cardMood, type Blend } from "./mood_words.ts";
 
 /** the twelve, as DAEMONS tools/faculty.py and the companion's teaching.ts have them */
 export const DISCIPLINES = ["LANGUAGE", "MIND", "NUMBER", "MAKING", "LIFE", "EARTH AND SKY", "HISTORY", "SYSTEMS", "ERROR",
@@ -94,15 +95,16 @@ export function teachingLine(n: Nature): string {
   return lines.join(" ") || "Teaches evenly, without a strong lean.";
 }
 
-/** the mood on the card: the work face, and a blend when one holds (read.ts's three, against the base its nature rests at) */
-export function moodOf(mood: Record<string, number> | null, n: Nature): { face: WorkFace | null; blend: string | null; known: boolean } {
-  if (!mood) return { face: null, blend: null, known: false };
+/** the mood on the card: the work face, `said` in the words every platform uses (the mood's, never the face's), and a blend when one holds (read.ts's three, against the base its nature rests at) */
+export function moodOf(mood: Record<string, number> | null, n: Nature): { face: WorkFace | null; blend: Blend | null; said: string | null; known: boolean } {
+  if (!mood) return { face: null, blend: null, said: null, known: false };
   const r = (x: number) => Math.sign(x) * Math.round(Math.abs(x)) || 0;
   const base: Record<string, number> = { glad: r(-n.N / 3), afraid: r(n.N / 3), companionship: r(n.A / 3), engagement: r(n.O / 3), excitement: r(n.E / 3) };
   const d = (a: string) => (mood[a] ?? 0) - (base[a] ?? 0), at = 4;
-  const blend = d("mad") >= at && d("sad") >= at ? "hurt" : d("sad") >= at && d("companionship") <= -at ? "homesick"
+  const blend: Blend | null = d("mad") >= at && d("sad") >= at ? "hurt" : d("sad") >= at && d("companionship") <= -at ? "homesick"
     : d("afraid") >= at && d("engagement") >= at ? "in awe" : null;
-  return { face: workFace(mood), blend, known: true };
+  const said = cardMood(strongMood(mood), blend);
+  return { face: workFace(mood), blend, said, known: said !== null };
 }
 
 export type TeacherCard = { id: number; name: string; types: string[]; nature: ReturnType<typeof natureWords>;
