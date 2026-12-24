@@ -3,6 +3,8 @@
 /** @typedef {{ id: string, symbol: string, name: string, line: string, list?: string, play?: string, page?: string, soon?: boolean }} Kind */
 /** @type {{ name: string, kinds: Kind[] }[]} */
 export const GROUPS = [
+  { name: "ONCE A QUARTERLY-HARVEST", kinds: [
+    { id: "will", symbol: "🌱", name: "UNIFIED & ALIGNED WILL", line: "The whole company: one shared will, a promise from each Field, and the doubts heard.", page: "will" }] },
   { name: "BEFORE A CYCLE", kinds: [
     { id: "refinement", symbol: "🔍", name: "REFINEMENT", line: "Pick what goes into the next cycle.", page: "refinement" },
     { id: "gameplan", symbol: "⛳️", name: "GamePlan", line: "Plan the cycle: how big is each ticket? Vote with cards.", play: "PLAY IT", page: "gameplan" },
@@ -34,6 +36,7 @@ export function groupsFor(v, canPlay) {
     const item = k.list && items.get(k.list), links = [];
     if (k.play && canPlay) links.push({ name: k.play, href: "/play" });
     if (item) links.push({ name: `${LISTS[k.list]} (${item.count})`, href: `/dashboard#ceremony=${k.list}`, fresh: item.fresh.length });
+    if (k.page === "will" && v?.will) links.push({ name: "THE WILL", href: "/will" });   // E-83
     if (k.page === "gameplan" && v?.gameplan) links.push({ name: "THE ESTIMATES", href: "/gameplan" });
     if (k.page === "refinement") for (const r of v?.refinement ?? []) links.push({ name: r.name, href: r.href });
     return { id: k.id, symbol: k.symbol, name: k.name, line: k.line, soon: !!k.soon, links };

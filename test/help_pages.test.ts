@@ -23,7 +23,7 @@ test("every place on the site has its own help, FIELDS and D-MAIL included", () 
     ["/dashboard", "#hr", "hr"], ["/dashboard", "#social-friends", "social"], ["/dashboard", "#resonance", "resonance"], ["/dashboard", "#praxis", "praxis"],
     ["/dashboard", "#space=T&view=board", "praxis"], ["/dashboard", "#company=hours", "company"], ["/dashboard", "#ceremony=syncups", "ceremonies"],
     ["/fields/", "", "fields"], ["/fields/dmail.html", "", "dmail"], ["/ceremonies", "", "ceremonies"], ["/refinement", "", "refinement"],
-    ["/gameplan", "", "gameplan"], ["/ready", "", "ready"], ["/dials", "#commands", "dials"], ["/workspace/", "", "workspace"], ["/workspace/", "#doc=3", "docs"],
+    ["/gameplan", "", "gameplan"], ["/will", "", "will"], ["/ready", "", "ready"], ["/dials", "#commands", "dials"], ["/workspace/", "", "workspace"], ["/workspace/", "#doc=3", "docs"],
     ["/workspace/", "#sheets", "sheets"], ["/workspace/", "#deck=1", "decks"], ["/workspace/", "#drive", "drive"], ["/workspace/", "#calendar", "calendar"],
     ["/workspace/", "#commons", "commons"], ["/frm/", "", "showcases"], ["/play", "", "play"], ["/play/ABCDEF", "", "play"], ["/privacy", "", "privacy"],
     ["/help", "", "help"], ["/glossary", "#word-arete", "glossary"]];
