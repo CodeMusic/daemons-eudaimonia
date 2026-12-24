@@ -10,8 +10,8 @@ export const GUEST = "guest";
 type Area = { id: string; name: string; line: string; first: boolean; reads: RegExp };
 /** Every word DRAFT. `first`: ticked until an admin chooses. */
 export const AREAS: readonly Area[] = [
-  { id: "ceremonies", name: "CEREMONIES", line: "The SyncUps, meetings and Parallax talks, with their voices. What a person said, and a meeting they called, is scrambled until they open it. A 1:1 is scrambled until both in it open it.", first: true,
-    reads: /^\/api\/(ceremonies(\/[a-z-]+)?|(syncup|adhoc|oneone)\/.+|parallax\/(?!changes$).+)$/ },
+  { id: "ceremonies", name: "CEREMONIES", line: "The SyncUps, meetings and Parallax talks, with their voices. What a person said, and a meeting they called, is scrambled until they open it. A 1:1 is scrambled until both in it open it, and the shared will until its caller does.", first: true,
+    reads: /^\/api\/(will|ceremonies(\/[a-z-]+)?|(syncup|adhoc|oneone)\/.+|parallax\/(?!changes$).+)$/ },
   { id: "resonance", name: "RESONANCE", line: "The numbers, the liner notes and each lane's solos.", first: true, reads: /^\/api\/resonance(\/solos)?$/ },
   { id: "dials", name: "THE DIALS", line: "How the company is set to work, and whether it is at work now.", first: true, reads: /^\/api\/(dials|latent|duty|stop)$/ },
   { id: "routes", name: "THE ROUTE", line: "Where each ticket sits in the org.", first: true, reads: /^\/api\/ticket\/[A-Z]-[0-9]+\/route$/ },

@@ -15,3 +15,10 @@
 .will-year .seed { width: 58px; }
 #home-will { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 0 16px 14px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; text-decoration: none; }
 #home-will[hidden] { display: none; } #home-will:hover { border-color: var(--accent); } #home-will .seed { width: 46px; } #home-will .will-words { font-size: 18px; margin: 0 0 2px; }
+/* THE ROOM: the slide, a hand at each corner of it */
+.will-stage { display: grid; grid-template: "a . b" auto "s s s" auto "c . d" auto / auto 1fr auto; gap: 8px; margin: 12px 0; } .will-slide { grid-area: s; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; min-width: 0; }
+.c0 { grid-area: a; } .c1 { grid-area: b; } .c2 { grid-area: c; } .c3 { grid-area: d; } .will-corner:empty { display: none; }
+.will-hand { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 84px; padding: 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; color: inherit; } .will-hand.open { border-color: var(--accent); }
+.will-slide h4 { margin: 12px 0 8px; font-size: 20px; } .will-slide ul { margin: 0; padding-left: 20px; } .will-slide li { margin: 4px 0; overflow-wrap: anywhere; } .will-caption { font-style: italic; margin: 12px 0 0; overflow-wrap: anywhere; }
+.will select { max-width: 100%; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; } .will button.mic { touch-action: none; } .will button.mic.on { border-color: var(--bad); color: var(--bad); }
+.will details > summary { cursor: pointer; }
