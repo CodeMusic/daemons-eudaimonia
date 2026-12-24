@@ -69,7 +69,9 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   works and has no pay, days off or reviews; a nickname is the daemon's, wherever it sits. **A channel's own settings** (E-149,
   `web/company_channel.js`): its hours, FERMATA, limit and Conductor are in `fields.json`, and `GET /api/company/available`
   tells THE METRONOME; a removed channel is retired, not deleted, and comes back whole. **THE FARM** (E-144, `src/farm.ts`): its name and what is said of it, and three colours every page takes from
-  `/farm.css`, each refused if words in it would be hard to read. **YOUR CHARACTER** (E-145, `src/characters.ts`): drawn by the Tiiny from
+  `/farm.css`, each refused if words in it would be hard to read. **ITS LOGO** (E-162,
+  `src/farm_marks.ts`): ours in `web/farm_mark.js`, or one the Tiiny draws; `/farm-mark` is the full one and `/farm-mark-quiet`
+  the faint one behind the pages; a ShowCase keeps its own. **YOUR CHARACTER** (E-145, `src/characters.ts`): drawn by the Tiiny from
   your words, cut into views by the site itself (`src/png.ts`), kept beside the accounts, and worn as your face; the Tiiny's
   address and key are read from `~/daemons-litellm-config.yaml` and never leave the server ([its wiki page](https://github.com/CodeMusic/daemons-eudaimonia/wiki/Company-settings)).
 - **HELP BY PAGE** (E-140, for anyone): the dim **?** beside the egg on every page, or the **?** key, opens the help of the

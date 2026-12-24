@@ -96,9 +96,10 @@
 #cs .cs-rep-words { min-width: 0; overflow-wrap: anywhere; } #cs .cs-rep-to { color: var(--c-dim); } #cs .cs-rep-who { font-weight: 600; }
 #cs .cs-rep-ones { margin: 4px 0 8px 36px; font-size: 14px; } #cs .cs-rep-ones p { margin: 0; } #cs .cs-rep-list { margin: 0; padding-left: 1.2em; } #cs .cs-rep-list a { color: var(--c-accent); }
 /* E-162: the farm's logo. A drawn one stands on a pale tile, since dark ink is lost on a dark page */
-#cs .cs-mark { width: 34px; height: 34px; margin: -6px 10px -8px 0; object-fit: contain; vertical-align: middle; }
+#cs #cs-title:has(.cs-mark) { display: flex; align-items: center; gap: 10px; } #cs .cs-mark { flex: none; width: 34px; height: 34px; margin: -6px 0; object-fit: contain; }
 #cs .cs-logo .cs-portrait { grid-template-columns: 132px 1fr; } #cs .cs-logo .cs-full { display: grid; place-items: center; width: 132px; height: 132px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg); }
 #cs .cs-logo .cs-full > * { width: 108px; height: 108px; object-fit: contain; } #cs .cs-logo .cs-tile { padding: 6px; } #cs .cs-logo .cs-tile > * { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 #cs .cs-logo .cs-drawn, #cs .cs-mark.cs-drawn { background: #f1ede2; } #cs .cs-mark.cs-drawn { padding: 3px; border-radius: 7px; box-sizing: border-box; }
 #cs .cs-logo .cs-page { position: relative; height: 104px; margin: 10px 0; padding: 12px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-bg); overflow: hidden; } #cs .cs-logo .cs-page img { position: absolute; right: 12px; bottom: 8px; width: 72px; height: 72px; object-fit: contain; }
 #cs .cs-logo .cs-page i { display: block; height: 7px; margin: 9px 0 0; width: 70%; border-radius: 4px; background: var(--c-line); }
+#cs .cs-logo .cs-gallery { margin-bottom: 12px; }
