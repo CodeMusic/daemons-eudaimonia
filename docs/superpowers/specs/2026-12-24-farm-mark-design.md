@@ -18,20 +18,24 @@ grows into.
 - **DRAW ONE**: an admin describes a logo in words, as with YOUR CHARACTER, and the Tiiny draws it. Every drawing is kept.
   USE THIS ONE puts it on the site; an older one can be chosen again; NO LOGO takes it off.
 - **The full logo**, in colour, stands beside the farm's name at the head of SETTINGS, and opens UNIFIED & ALIGNED WILL.
-- **The quiet logo**, one colour and faint, sits in the bottom corner of the WORKSPACE and its tools, FIELDS, D-MAIL, the
-  ceremonies and ShowCases. It is behind the words, cannot be pressed, and is left out on a narrow screen and in print.
+- **The quiet logo**, one colour and faint, sits at the bottom right of the WORKSPACE and its tools, FIELDS, D-MAIL, the
+  ceremonies and ShowCases, to the left of the ? and the egg and clear of them. It is behind the words, cannot be pressed, and is left out on a narrow screen and in print.
 - **With no logo chosen, every page looks as it does today.** The site starts that way.
 
 ## Rules
 
 - Only an admin, signed in, draws or chooses one, as with the farm's name.
-- Guests see the logo in use, so it must hold nothing private. **It never contains writing**: the request to the Tiiny says
+- Anyone can see the logo in use, and any a ShowCase keeps, signed in or not: the front page asks for the farm's look, and
+  ShowCases can be public. So a logo must hold nothing private. **It never contains writing**: the request to the Tiiny says
   so, and the admin sees the drawing before using it. The words that made it are shown to admins only.
 - Our own logo is a drawing in lines (SVG) that takes the farm's accent and good colours, so it changes with them. One the
   Tiiny draws keeps the colours it was drawn in.
-- **A ShowCase keeps the logo it was first shown with.** The site notes which logo was in use when a cycle's ShowCase first
-  appears, and puts that one on the page each time. ShowCases from before this has a logo have none. A logo a ShowCase uses
-  cannot be discarded.
+- **A ShowCase keeps the logo it was made with, in the colours it had then.** Before the logo or the farm's colours change,
+  the site notes the outgoing logo (or none) for every cycle that has a ShowCase and no note yet. A ShowCase with no note
+  shows the logo in use. Looking at a page never writes anything, and the first logo chosen marks today's ShowCases as
+  having none. A logo a ShowCase keeps cannot be discarded.
+- **A logo can never cost the farm its name or colours.** A `mark` that is badly written, or whose picture is gone, is read
+  as no logo and never refused while the file loads: today one refused value puts the whole farm back to its first state.
 
 ## Approaches
 
@@ -46,14 +50,18 @@ grows into.
 | Part | Today | New |
 |---|---|---|
 | The choice | `farm.json`: name, colours | `mark`: the id of the logo in use, or none |
-| Drawings | `src/characters.ts`, one person's own | `src/marks_farm.ts`: the farm's own, same limits and one-at-a-time queue |
-| Cutting out | `png.ts` `views()` | the largest view only; a quiet copy with every colour made white |
-| Serving | `/farm.css` to everyone | `/farm-mark.svg` or `.png`, and its quiet copy: the logo in use, to everyone; others to admins |
-| On pages | `bar.css` asks for `/farm.css` | the quiet logo is a background rule in `/farm.css`, on pages that ask for it by class |
-| ShowCases | `src/frm.ts` adds the bar as it sends a page | adds that cycle's logo in the same place; which one is kept beside the farm |
+| Drawings | `src/characters.ts`, one person's own | `src/farm_marks.ts`: the farm's own, 100 in all; a prompt of its own, not the character sheet's; the same one-at-a-time queue |
+| Cutting out | `png.ts` `views()` | the largest piece only, so the prompt asks for one joined shape; a quiet copy in one mid grey, its faintness in the picture itself |
+| Serving | `/farm.css` to everyone | `/farm-mark.svg` or `.png`, and its quiet copy: the logo in use and those ShowCases keep, to everyone; the rest to admins. Matched before the site's general file rule |
+| On pages | `bar.css` asks for `/farm.css` | the quiet logo is a background rule in `/farm.css`, for pages whose body has its class (FIELDS and D-MAIL gain one). It is sent even while the colours are the first ones, and with weight enough to stand over a page's own background |
+| ShowCases | `src/frm.ts` adds the bar as it sends a page | adds that cycle's own rule, not the shared class; no words are added. The notes are kept beside the farm |
 
 - The FRM's pages in the DAEMONS repository are not changed: the site adds the logo as it sends them.
-- An older copy of the site reads the new `farm.json` and ignores `mark`.
+- An older copy of the site reads the new `farm.json`, but drops `mark` if someone saves there. That is accepted.
+- `Farm` cannot tell which logos exist, so it is given a check for that.
+- A picture cannot read the page's colours, so the site writes the farm's colours into ours as it sends it, never cached.
+  In SETTINGS ours is drawn in the page itself, so it changes as a colour is tried.
+- The quiet copy is one mid grey because ShowCases have a light page as well as a dark one.
 - **First step: try the Tiiny.** Ask it for five logos from plain descriptions. If fewer than three are usable, DRAW ONE
   waits and ours ships alone; the user is shown the five either way.
 
@@ -64,9 +72,12 @@ UNIFIED & ALIGNED WILL is its own design (E-83): until it is built, the full log
 
 ## Checked by
 
-No logo: every page is the same as before. A guest gets the logo in use and no other, nor its words. A name that is not a
+No logo: every page is the same as before. A guest or a visitor gets the logo in use and those ShowCases
+keep, no other, and never the words that made one. A name that is not a
 logo's, a non-admin, writing in the farm's file by hand and a discarded logo are all refused safely. The quiet logo never
-covers or catches a press meant for the page, at phone and desk widths. A ShowCase keeps its logo after the farm changes.
+covers or catches a press meant for the page, at phone and desk widths. A ShowCase keeps its logo and
+its colours after the farm changes, even if nobody had opened it. A bad `mark` leaves the name and colours as they were.
+The quiet logo can be seen, faintly, on a dark page and a light one.
 
 ## The user's to decide
 
