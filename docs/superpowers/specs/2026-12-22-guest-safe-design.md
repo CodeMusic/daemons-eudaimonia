@@ -130,6 +130,20 @@ at once: nothing a guest is given is cached.
 - `GET /api/fields/guests?id=` is a person's own; `POST {id, read, upto}`, where `upto` is the last message read. With a channel's key,
   `GET /api/fields/guests` lists what waits for it. FIELDS' file is read only. It comes with WORKSPACE's tick, as CHAT. (DRAFT)
 
+## What is in mind (E-169)
+
+- **Each thing a daemon has in mind is locked until that daemon opens it**, by its channel's key. Nobody else can: no person is in it.
+- **A yes is for those very words.** Rewritten, let go, crowded out or made private, it is forgotten at once, so the same words
+  held again start locked. The same words thought of again stay open. It is kept as a hash in `agreed-guests.json`.
+- One kept private can't be opened.
+- An admin may keep any of them for members, and lifts only that. Their lock is on what it is about ("next"), so it stays on
+  whatever that daemon holds about the same thing, until an admin takes it off. (DRAFT)
+- A guest is given the words, and whether that daemon holds anything more. What each is about, where it came from, when it was
+  held and how many there are, are never sent. The words go through the same check, and pay and our numbers are taken out.
+- It has its own tick, IN MIND, off at first. (DRAFT) A guest reads it on THE DASHBOARD, on a daemon's tile and its page.
+- `GET /api/minds` is a guest's view. `POST /api/minds/guests {about | id, read}` with a channel's key, or `{lane, id, read}` from an
+  admin. What a daemon says aloud from THE DASHBOARD (E-29) still never tells a guest what it has in mind.
+
 ## Ways considered
 
 1. **A flag on each thing, checked in one place** (chosen).
@@ -138,4 +152,4 @@ at once: nothing a guest is given is cached.
 
 ## Next
 
-What is in mind, through the same check; then guests' reacts.
+Guests' reacts.

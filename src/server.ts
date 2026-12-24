@@ -160,6 +160,8 @@
 // WORKING MEMORY for the agents (E-12, mind.ts): what each lane's daemon has in mind now, written as the lane by
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
 //   GET  /api/mind/<lane>            what it holds        POST /api/mind/<lane> {hold, about?, from?, private?} or {letGo: about | true}
+//   GET  /api/minds                  what a guest reads of it (E-169, mind_guests.ts)
+//   POST /api/minds/guests {about | id, read}   the channel opens one of its own to guests, or locks it; an admin {lane, id, read} locks any, and lifts that
 //
 // PRESENCE (E-48, presence.ts): whether a lane's agent is at its keyboard, from the heartbeats its sessions post as they
 // work (DAEMONS' tools/presence_beat.py, a Claude Code hook), with the lane's own Redmine key; shown on THE DASHBOARD:
@@ -216,12 +218,13 @@ import type { Latent } from "./latent.ts";   // E-102
 import type { LiveOneOnes, RunOneOne } from "./oneones.ts";   // E-97, E-98
 import type { Seen } from "./seen.ts";   // E-90
 import { garbled } from "./mind.ts";
+import { MindGuests } from "./mind_guests.ts";   // E-169
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { LevelView, Tenancies } from "./tenancies.ts";
 import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion, doorSaid } from "./answers.ts";
 import type { Releases } from "./releases.ts";
-import { isLane, type Minds } from "./mind.ts";
+import { type Held as InMind, isLane, type Minds } from "./mind.ts";
 import { handleFrom, FACES, isAway, MARKS, type Social } from "./social.ts";   // SOCIAL (plan stage 2)
 import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
@@ -691,6 +694,8 @@ export function makeServer(o: Options): Server {
   const agreed = o.agreed ?? new Agreed(null), oneGuests = new OneOneGuests(agreed, leadId), mailGuests = o.letters ? new LetterGuests(o.letters, agreed, leadId) : null;
   // E-167: a conversation in FIELDS, shut until whose it is and every daemon in it agree
   const commGuests = o.comms ? new CommGuests(o.comms, agreed, (id) => o.accounts.list().some((a) => a.id === id && a.kind === "person" && !a.disabled && a.level !== "guest" && a.level !== "observer")) : null;
+  // E-169: a memory a daemon holds, shut until it opens it
+  const mindGuests = o.minds ? new MindGuests(o.minds, agreed) : null;
   const voiceOf = (a: { id: string; admin: boolean; kind: string }): Voice => ({ who: `person:${a.id}`, admin: a.admin && a.kind === "person" });
   /** a 1:1 as it stands: its file, what was said live, and its recording; null when there is none */
   const toldOf = (cycle: string, pair: string): Told | null => { const one = o.ceremonies!.oneone(cycle, pair); return one && { one, talk: o.live?.of(`${cycle}/${pair}`).talk ?? [], voice: recording(o.ceremonies!.oneoneAudio(cycle, `${pair}.mp3`)) }; };
@@ -1036,14 +1041,26 @@ export function makeServer(o: Options): Server {
       if (!o.minds || !o.laneOf) throw new Refused("This site keeps no working memory.", 503);
       const key = String(req.headers["x-redmine-key"] ?? ""), lane = key ? await o.laneOf(key) : null;
       if (!lane || lane !== mindAt[1]) throw new Refused("Only the channel itself, with its own Redmine key, keeps its working memory.", 403);
-      if (method === "GET") return json(res, { lane, held: o.minds.held(lane) });
+      const told = (now: InMind[]) => json(res, { lane, held: now.map((h) => ({ ...h, guests: mindGuests!.state(lane, h, { who: lane, admin: false }, guestCheck()) })) });
+      if (method === "GET") return told(o.minds.held(lane));
       const b = await read(req);
-      if (b.letGo !== undefined) return json(res, { lane, held: o.minds.letGo(lane, b.letGo === true ? undefined : String(b.letGo)) });
+      if (b.letGo !== undefined) { const left = o.minds.letGo(lane, b.letGo === true ? undefined : String(b.letGo)); mindGuests!.tidy(lane); return told(left); }
       if (typeof b.hold !== "string" || !b.hold.trim()) throw new Refused("Send {hold: words, about?, from?, private?} or {letGo: about | true}.", 400);
       log(`${lane} holds something in mind`);   // never the words: a handoff's are private
-      return json(res, { lane, held: o.minds.hold(lane, b.hold, { about: typeof b.about === "string" ? b.about : undefined,
-                                                                  from: typeof b.from === "string" ? b.from : undefined,
-                                                                  private: typeof b.private === "boolean" ? b.private : undefined }) });
+      const now = o.minds.hold(lane, b.hold, { about: typeof b.about === "string" ? b.about : undefined,
+                                               from: typeof b.from === "string" ? b.from : undefined,
+                                               private: typeof b.private === "boolean" ? b.private : undefined });
+      mindGuests!.tidy(lane);
+      return told(now);
+    }
+    // E-169: a channel opens a memory of its own to guests, or keeps it for members
+    if (path === "/api/minds/guests" && method === "POST" && req.headers["x-redmine-key"] !== undefined) {
+      if (!mindGuests || !o.laneOf) throw new Refused("This site keeps no working memory.", 503);
+      const lane = await o.laneOf(String(req.headers["x-redmine-key"]));
+      if (!lane) throw new Refused("That key is no channel's.", 403);
+      const b = await read(req), r = mindGuests.say({ who: lane, admin: false }, lane, { id: b.id, about: b.about }, b.read, guestCheck());
+      log(`${lane} ${b.read ? "opened" : "locked"} something in mind for guests`);
+      return json(res, { ok: true, ...r });
     }
     // T-875: the org as it stands, for DAEMONS' tools (tools/org.py), by a lane's key
     if (path === "/api/company/org" && method === "GET") {
@@ -1493,7 +1510,7 @@ export function makeServer(o: Options): Server {
     const changes = inside && !observer, mine = who ? actorOf(who.account) : "";
     // E-80: or everyone signed in, where an admin has let them; a private memory's words are only ever an admin's
     const sees = house || (inside && o.sight?.to === "observers");
-    const mindOf = (lane: string) => (sees && o.minds ? o.minds.held(lane).map((h) => (who!.account.admin ? h : garbled(h))) : null);
+    const mindOf = (lane: string) => (sees && o.minds ? o.minds.held(lane).map((h) => (who!.account.admin ? { ...h, guests: mindGuests!.state(lane, h, voiceOf(who!.account), guestCheck()) } : garbled(h))) : null);
     // E-48: where a lane is -- working, idle, away or offline, and when it was last seen (null: no presence kept here)
     const presenceOf = (lane: string) => o.presence?.of(lane) ?? null;
 
@@ -1604,6 +1621,23 @@ export function makeServer(o: Options): Server {
         return { ...l, account: agents.has(l.lane), daemon, daemonName: daemon == null ? null : o.avatars.daemon(daemon)?.name ?? null, ...(who && !who.limited ? { nickname: calls(daemon) } : {}),
                  mind: mindOf(l.lane), presence: presenceOf(l.lane) };
       }) } });
+    }
+    // E-169: what the daemons have in mind as a guest reads it, and an admin's say over that
+    if (path === "/api/minds" && method === "GET") {
+      if (!who || who.limited) throw new Refused("Sign in first.", 401);
+      if (!guest && !sees) throw new Refused("What the daemons have in mind isn't open to you.", 403);
+      if (!mindGuests) throw new Refused("This site keeps no working memory.", 503);
+      return json(res, { lanes: mindGuests.view(LANES.filter((l) => !retiredNow(l)), guestCheck()) });
+    }
+    if (path === "/api/minds/guests" && method === "POST") {
+      if (!who || who.limited) throw new Refused("Sign in first.", 401);
+      const me = who.account;
+      if (!me.admin || me.kind !== "person") throw new Refused("Only the channel itself opens what it has in mind, and only an admin keeps it from guests.", 403);
+      if (!mindGuests) throw new Refused("This site keeps no working memory.", 503);
+      if (typeof body.lane !== "string" || !isLane(body.lane)) throw new Refused("No such channel.", 404);
+      const { guests } = mindGuests.say(voiceOf(me), body.lane, { id: body.id }, body.read, guestCheck());
+      log(`${addr} ${me.name} ${body.read ? "unlocked" : "locked"} something ${body.lane} has in mind, for guests`);
+      return json(res, { guests });
     }
     // E-31: AGENTS TALKING -- the questions one lane's agent put to another in a ticket, and the answers (talk.ts)
     if (path === "/api/talk" && method === "GET") {

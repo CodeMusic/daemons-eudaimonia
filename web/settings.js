@@ -177,7 +177,7 @@ async function drawGuest(said = "") {
     el("div", { class: "choices" }, v.areas.map((a) => el("label", { class: "play-way" },
       el("input", { type: "checkbox", checked: a.on, onchange: (e) => send({ areas: v.areas.filter((x) => (x.id === a.id ? e.target.checked : x.on)).map((x) => x.id) }) }),
       el("span", {}, el("b", {}, a.name), el("small", { class: "dim" }, a.line))))),
-    el("p", { class: "dim small" }, "In SOCIAL and the ceremonies a daemon marks its own words guest safe or confidential, and a member's stay scrambled until they open them. In the WORKSPACE everything is scrambled until its maker opens it. For now, 1:1s, D-MAIL, FIELDS and what the daemons have in mind are members only. Accounts and private spaces are never shown."),
+    el("p", { class: "dim small" }, "In SOCIAL and the ceremonies a daemon marks its own words guest safe or confidential, and a member's stay scrambled until they open them. In the WORKSPACE everything is scrambled until its maker opens it; a 1:1, a letter and a conversation, until everyone in it does. What a daemon has in mind is scrambled until that daemon opens it. Accounts and private spaces are never shown."),
     el("form", { class: "guest-password", onsubmit: (e) => { e.preventDefault(); void names(true); } },
       el("label", {}, "A name to keep from guests ", name), el("button", {}, "COVER IT"), el("button", { type: "button", onclick: () => void names(false) }, "LET IT GO")),
     el("p", { class: "dim small" }, "Members' names are covered already, and stay so after they change or leave. Cover an old one from before, or let go of one that hides too much."),
