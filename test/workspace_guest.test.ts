@@ -393,3 +393,20 @@ test("an HTML file's words are read with their codes undone, in the page and in 
   assert.equal((await say("key-hub", h, true)).status, 200);
   assert.equal((await see(`/drive/${at(h)}/open`)).text, '<p id="doc-7" title="see a doc">some staters for a doc, 1 &lt; 2 &amp; so on.</p><p>Fish &amp; chips</p>');
 });
+
+test("rewording an HTML file changes only the words it means to, whatever codes stand round them (E-166)", async () => {
+  const cases: [string, string][] = [
+    ['<p title="x > DOC&#45;7 &quot; onmouseover=&quot;go()">z</p>', '<p title="x > a doc &quot; onmouseover=&quot;go()">z</p>'],
+    ["<p title='x > DOC&#45;7 &#39; onmouseover=&#39;go()'>z</p>", "<p title='x > a doc &#39; onmouseover=&#39;go()'>z</p>"],
+    ["<p>&copy; 2026 caf&eacute; &hearts; 240&nbsp;staters &lt;b&gt;</p>", "<p>&copy; 2026 caf&eacute; &hearts; some staters &lt;b&gt;</p>"],
+    ['<script>a = \'<i title="DOC&#45;7 <b>">\';</script>', '<script>a = \'<i title="a doc <b>">\';</script>'],
+    ['<input value="240&nbsp;staters"><p title=DOC&#45;7>z</p><!-- 240&nbsp;staters -->', '<input value="some staters"><p title=a&#32;doc>z</p><!-- some staters -->'],
+    ["<p>DOC-7&eacute; D&shy;OC-7 &#50;40 staters, &amp;#45;</p>", "<p>a doc&eacute; a doc some staters, &amp;#45;</p>"],
+    ['<p id="doc-7" class="file-1">plain</p>', '<p id="doc-7" class="file-1">plain</p>'],
+  ];
+  for (const [from, to] of cases) {
+    const h = await drive.put(lane("hub"), { name: "codes.html", mime: "text/html", share: ALL }, Buffer.from(from));
+    assert.equal((await say("key-hub", h, true)).status, 200, from);
+    assert.equal((await see(`/drive/${at(h)}/open`)).text, to);
+  }
+});
