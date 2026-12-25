@@ -28,7 +28,7 @@ const FRM_URL = "https://github.com/CodeMusic/DAEMONS/blob/main/FRM/";
 export const OPEN: Record<string, string> = {
   "Home": "/home", "The-dashboard": "/dashboard", "PLAY": "/play", "SHOWCASES": "/frm/", "CEREMONIES": "/ceremonies",
   "HR-and-the-Fields": "/dashboard#hr", "SOCIAL": "/dashboard#social", "Initiatives-and-ENHANCE": "/dashboard#praxis",
-  "THE-TOP-BAR": "/home", "THE-DIALS": "/dials", "THE-ALMANAC": "/almanac", "RESONANCE": "/dashboard#resonance", "ON-DUTY": "/dashboard", "READY-TO-MERGE": "/ready", "Accounts-and-sign-in": "/", "The-easter-egg": "/dashboard#egg", "HELP": "/help",
+  "THE-TOP-BAR": "/home", "THE-DIALS": "/dials", "THE-ALMANAC": "/almanac", "RESONANCE": "/dashboard#resonance", "ON-DUTY": "/dashboard", "READY-TO-MERGE": "/ready", "Accounts-and-sign-in": "/", "The-easter-egg": "/dashboard#egg", "HELP": "/help", "THEORIA": "/theoria",
   "THE-d-SUITE": "/home", "MANIFOLD-WORKSPACE": "/workspace/", "DOCS": "/workspace/#docs", "SHEETS": "/workspace/#sheets", "DECKS": "/workspace/#decks", "DRIVE": "/workspace/#drive", "CALENDAR": "/workspace/#calendar", "THE-COMMONS": "/workspace/#commons",
 };
 

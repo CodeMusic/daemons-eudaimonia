@@ -8,6 +8,7 @@
   "apps": [
     { "id": "game", "name": "THE GAME", "face": { "id": 1, "img": "rovercub" }, "line": "play it", "site": "front", "path": "/play/", "who": "anyone" },
     { "id": "eudaimonia", "name": "EUDAIMONIA", "face": { "id": 7, "img": "cluster" }, "line": "the house", "site": "eudaimonia", "path": "/home", "who": "anyone" },
+    { "id": "theoria", "name": "THEORIA", "face": { "id": 144, "img": "orpheus" }, "line": "learn by watching", "site": "eudaimonia", "path": "/theoria", "who": "anyone" },
     { "id": "daebook", "name": "DAEBOOK", "face": { "id": 120, "img": "beacon" }, "line": "their lives", "site": "front", "path": "/apps/#daebook", "who": "anyone" },
     { "id": "callow", "name": "CALLOW SCHOOL", "face": { "id": 58, "img": "sentry" }, "line": "take a course", "site": "front", "path": "/apps/#callow", "who": "anyone" },
     { "id": "companion", "name": "COMPANION", "face": { "id": 30, "img": "thread" }, "line": "your daemon, with you", "site": "front", "path": "/apps/#companion", "who": "anyone" },

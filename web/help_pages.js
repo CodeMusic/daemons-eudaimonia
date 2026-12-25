@@ -172,6 +172,15 @@ export const PAGES = {
     quests: [["Find our word for a sprint", "find", "Type the plain word: sprint finds Cycle."],
       ["See only the words for where a ticket stands", "kinds", "Each kind shows its own words."],
       ["Jump to the words that start with R", "letters", "Press the letter."]] },
+  theoria: { name: "THEORIA", at: "/theoria", read: ["theoria"], line: "Short shows about how the work gets done, played by the daemons. You mostly watch, and now and then it's your move.",
+    map: [BAR, ["quiz", "TO THE QUIZ", 1, 2, 4, 1], ["sound", "SOUND ON", 5, 2, 4, 1], ["all", "ALL EPISODES", 9, 2, 4, 1], ["stage", "The stage", 1, 3, 12, 2], ["move", "YOUR MOVE, and SHOW ME", 1, 5, 12, 1], ["play", "PLAY · NEXT LINE", 1, 6, 6, 1], ["skip", "BACK A SCENE · NEXT SCENE", 7, 6, 6, 1], ["dots", "The scenes, one dot each", 1, 7, 12, 1]],
+    quests: [["Start the show", "play", "PLAY starts it and stops it. NEXT LINE goes on without waiting."],
+      ["Get a hint when it is your move", "move", "SHOW ME lights the right place. A wrong press only plays out, and you try again."],
+      ["Skip a scene you know", "skip", "NEXT SCENE passes over anything, a move included."],
+      ["Watch one scene again", "dots", "Press its dot. You can go back to any of them."],
+      ["Watch without the voices", "sound", "Every word is on the screen as well."],
+      ["Earn the certificate", "quiz", "It is there once you have watched the show. Four right out of five passes, and a member who passes is given a certificate."],
+      ["Choose another show", "all", "Every episode, and the ones still to come."]] },
   front: { name: "EUDAIMONIA", at: "/", read: ["accounts-and-sign-in", "home"], line: "The house. Sign in to go inside, or look at THE DASHBOARD from here.",
     map: [["suite", "THE d-SUITE", 11, 1, 2, 1], ["name", "Name and password", 3, 2, 8, 2], ["register", "REGISTER", 3, 4, 4, 1], ["sign", "SIGN IN", 7, 4, 4, 1], ["dash", "See THE DASHBOARD", 3, 5, 8, 1]],
     quests: [["Ask for an account", "register", "An admin approves it before it works."],
@@ -181,6 +190,9 @@ export const PAGES = {
 
 /** a page's help by its name, as its title says it */
 export const helpTitle = (key) => (key === "help" ? "HELP" : `${PAGES[key].name} HELP`);
+/** the shows to watch on a page's help, out of THEORIA's seasons; on THEORIA's own, every one there is */
+export const toWatch = (seasons, key) => seasons.flatMap((s) => s.episodes).filter((e) => e.id && (key === "theoria" || e.helps?.includes(key)))
+  .map((e) => ({ words: `WATCH: ${e.title.toUpperCase()} · ${e.minutes} MIN`, href: `/theoria#${e.id}` }));
 /** is every question of a page answered? `known` is this browser's own record: the numbers answered, for each page */
 export const isKnown = (key, known) => PAGES[key].quests.every((_, i) => known[key]?.includes(i));
 /** the page after this one, for someone who has learned it: round the pages in the order they are written above */

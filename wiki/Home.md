@@ -27,6 +27,7 @@ New to the game itself? **[MICRO-START](https://github.com/CodeMusic/DAEMONS/blo
 | page | what it covers |
 |---|---|
 | [HELP](HELP) | one search over every page here and the house words, at `/help`; press ? anywhere on the site |
+| [THEORIA](THEORIA) | the training show: watch a piece of the work from start to finish, make a few moves, take the quiz |
 | [Words](Words) | the site's own words, for a reader |
 | [THE TOP BAR](THE-TOP-BAR) | the bar over every page: home, ON DUTY, the company, your menu |
 | [THE COMPANY'S SETTINGS](Company-settings) | the bands, their Fields and channels, who works them and when, in one window |

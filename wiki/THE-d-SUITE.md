@@ -7,6 +7,7 @@ d-SUITE as THE HIVE: each app a hexagon cell, with PRAXIS's orb glowing in the c
 
 - **THE GAME** and **THE LIBRARY**, on the front door, for anyone;
 - **EUDAIMONIA** (this site's HOME), for anyone, past the sign-in;
+- **[THEORIA](THEORIA)**, the training show, for anyone;
 - **PRAXIS**, the orb: every ticket, in its spaces;
 - **MANIFOLD WORKSPACE** and **COMMS** (the Fields and D-MAIL), for the signed in;
 - **DAEBOOK** and **CALLOW SCHOOL**, marked SOON until they open;

@@ -1,6 +1,6 @@
 # THEORIA: the training show (E-171)
 
-DRAFT wording throughout. Nothing is built. The first episode's script is beside this:
+DRAFT wording throughout. Episode one is built, with its voices, its quiz and the ways in to it; the rest of season one is not. The first episode's script is beside this:
 [The life of a ticket](2026-12-25-theoria-the-life-of-a-ticket.md).
 
 ## The idea

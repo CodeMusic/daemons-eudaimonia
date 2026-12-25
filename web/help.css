@@ -8,6 +8,8 @@ body.help { background: var(--bg) url(/help_paper.svg) 0 0 / 240px 240px; }
 .hp-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 0; }
 .hp-top .chip, .hp-then .chip, .hp-chips .chip { border: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .hp-top .chip:hover, .hp-then .chip:hover, .hp-chips .chip:hover { border-color: var(--accent); }
+.hp-watch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; } .hp-watch:empty { display: none; }
+.hp-watch .chip { border: 1px solid var(--accent); color: var(--text); text-decoration: none; } .hp-watch .chip:hover, .hp-watch .chip:focus-visible { background: var(--raised); }
 .hp-ways, .hp-chips, .hp-then { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hp-back, .help-main a.hp-back { display: inline-block; margin: 0 0 0 -8px; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font-weight: 700; letter-spacing: .06em; text-decoration: none; text-align: left; }
 .hp-back:hover, .hp-back:focus-visible { color: var(--accent); background: var(--panel); }

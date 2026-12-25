@@ -32,7 +32,7 @@ export type Episode = { id: string; season: number; number: number; title: strin
 /** A quiz as it was drawn: which questions, and the order each one's choices were given in. */
 type Sitting = { episode: string; at: number; drawn: { q: Question; order: number[] }[] };
 export type Marked = { mark: number; passed: boolean; answers: { id: string; yours: number | null; answer: number; right: boolean; why: string; scene: string; title: string }[] };
-export type Card = { number: number; title: string; line: string; id?: string; minutes?: number; cast?: { name: string; sprite: number }[] };
+export type Card = { number: number; title: string; line: string; id?: string; minutes?: number; helps?: string[]; cast?: { name: string; sprite: number }[] };
 export type Season = { season: number; title: string; episodes: Card[] };
 
 const words = (v: unknown): v is string => typeof v === "string" && !!v.trim();
@@ -183,7 +183,7 @@ export class Theoria {
   list(): Season[] {
     return this.seasons.map((s) => ({ season: s.season, title: s.title, episodes: list(s.episodes).flatMap((c): Card[] => {
       const e = c.id ? this.episodes.get(c.id) : null;
-      if (e) return [{ number: c.number, title: e.title, line: e.line, id: e.id, minutes: e.minutes, cast: Object.values(e.cast).map(({ name, sprite }) => ({ name, sprite })) }];
+      if (e) return [{ number: c.number, title: e.title, line: e.line, id: e.id, minutes: e.minutes, helps: list(e.helps), cast: Object.values(e.cast).map(({ name, sprite }) => ({ name, sprite })) }];
       return c.id ? [] : [{ number: c.number, title: c.title, line: c.line }];
     }) }));
   }

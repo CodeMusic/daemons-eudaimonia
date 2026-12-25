@@ -18,7 +18,7 @@ export function pageAt(path, hash = "") {
   if (path.startsWith("/fields")) return /dmail/.test(path) ? "dmail" : "fields";
   if (path.startsWith("/frm")) return "showcases";
   if (path.startsWith("/play")) return "play";
-  const own = /^\/(home|almanac|ceremonies|refinement|gameplan|will|ready|dials|privacy|help|glossary)\/?$/.exec(path)?.[1];
+  const own = /^\/(home|almanac|ceremonies|refinement|gameplan|will|ready|dials|privacy|help|glossary|theoria)\/?$/.exec(path)?.[1];
   return own ?? "front";
 }
 

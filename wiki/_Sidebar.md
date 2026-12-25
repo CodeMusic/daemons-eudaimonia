@@ -1,6 +1,7 @@
 **[daemons-eudaimonia](Home)**
 
 - [HELP](HELP) -- each page's own help, THE GLOSSARY, and a search of everything
+- [THEORIA](THEORIA) -- short shows to watch, about how the work gets done
 - [Words](Words)
 
 - [THE TOP BAR](THE-TOP-BAR)
