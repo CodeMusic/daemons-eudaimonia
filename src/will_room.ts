@@ -10,7 +10,7 @@ export type Show = Voice & { made: string; slides: Slide[] };
 /** `heard`: the Fields that have answered it, with a hand or without */
 export type Said = { text: string; at: string; heard: string[] };
 /** up: not heard yet. open: being talked over. down: done with. later: it writes to the CEO instead */
-export type Hand = Voice & { id: string; field: string; /** which thing said it is about, by its place */ to: number; said: string; at: string; state: "up" | "open" | "down" | "later"; rounds: { said: string; answer: string }[] };
+export type Hand = Voice & { id: string; field: string; /** which thing said it is about, by its place */ to: number; said: string; at: string; state: "up" | "open" | "down" | "later"; rounds: { said: string; answer: string }[]; /** put off, once tried: the newest letter there was before, so a letter that went is found and never sent twice */ after?: number };
 export type Room = { show: Show | null; said: Said[]; hands: Hand[] };
 
 export const HANDS_MOST = 4, ROUNDS_MOST = 2, TOLD_MOST = 600, HAND_MOST = 800, TOLDS_MOST = 40, POINTS_MOST = 5, NEWS_DAYS = 90;
@@ -20,7 +20,7 @@ const some = (v: unknown): v is Record<string, any> => !!v && typeof v === "obje
 const str = (...v: unknown[]) => v.every((x) => typeof x === "string"), all = (v: unknown, ok: (x: any) => boolean) => Array.isArray(v) && v.every((x) => some(x) && ok(x));
 export const isRoom = (r: unknown): r is Room => some(r) && (r.show === null || (some(r.show) && str(r.show.lane, r.show.by, r.show.made) && all(r.show.slides, (s) => str(s.title, s.said) && Array.isArray(s.points) && str(...s.points))))
   && all(r.said, (s) => str(s.text, s.at) && Array.isArray(s.heard) && str(...s.heard))
-  && all(r.hands, (h) => str(h.lane, h.by, h.id, h.field, h.said, h.at) && Number.isInteger(h.to) && ["up", "open", "down", "later"].includes(h.state) && all(h.rounds, (x) => str(x.said, x.answer)));
+  && all(r.hands, (h) => str(h.lane, h.by, h.id, h.field, h.said, h.at) && Number.isInteger(h.to) && (h.after === undefined || Number.isInteger(h.after)) && ["up", "open", "down", "later"].includes(h.state) && all(h.rounds, (x) => str(x.said, x.answer)));
 
 export const words = (v: unknown, most: number, what: string) => {
   const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
@@ -77,6 +77,8 @@ export function round(r: Room, id: unknown, n: number, said: string, answer: str
   h.rounds.push({ said, answer: words(answer.slice(0, HAND_MOST), HAND_MOST, "An answer") });
   if (h.rounds.length >= ROUNDS_MOST) h.state = "down";
 }
+/** its letter is about to be sent for the first time; `newest`: the newest one there is */
+export function trying(r: Room, id: unknown, newest: number) { const h = waiting(r, id); h.after ??= newest; return h.after; }
 export function later(r: Room, id: unknown) { waiting(r, id).state = "later"; }
 
 // ---- what a daemon is told of the room ----

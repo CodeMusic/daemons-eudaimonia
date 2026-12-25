@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Ticket } from "../src/redmine.ts";
 import { Speaker } from "../src/speak.ts";
-import { agreed, guestWill, heard, told, Wills } from "../src/will.ts";
+import { accepting, agreed, guestWill, heard, told, Wills } from "../src/will.ts";
 import { laterBy, SUBJECT } from "../src/will_later.ts";
 import * as room from "../src/will_room.ts";
 
@@ -73,14 +73,39 @@ test("words are voiced once for everyone who plays them; a meeting's own count i
   const q = { daemon: { species: 1, name: "X" }, how: "", about: "", ask: "?", history: [], voice: false, client: "c" }; for (let i = 0; i < 45; i++) await s.answer({ ...q, most: 80 }); assert.equal((await s.answer({ ...q, client: "other" })).text, "Yes."); t += 1;
 });
 
-test("LATER: the CEO's letter goes with their own cookie, its daemon answers with its own key, and nothing is lost if it can't", async () => {
-  const seen: any[] = []; let mode = "ok"; const server = createServer((req, res) => { let b = ""; req.on("data", (c) => (b += c)).on("end", () => {
-    const v = JSON.parse(b); seen.push({ ...v, cookie: req.headers.cookie, key: req.headers["x-redmine-key"] }); if (mode === "shut" || (mode === "noreply" && v.do === "reply")) { res.writeHead(500).end("{}"); return; }
-    res.end(JSON.stringify(v.do === "send" ? { sent: [{ id: 9, to: v.to, subject: v.subject, body: v.body }, { id: 3, to: v.to, subject: v.subject, body: v.body }, { id: 12, to: "hub", subject: v.subject, body: v.body }] } : { id: 10 })); }); });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+test("LATER: the CEO's letter goes with their own cookie, its daemon answers with its own key, and a letter whose answer was lost is never sent twice", async () => {
+  const seen: any[] = [], box: any[] = [{ id: 5, to: "hub", subject: "Hi", body: "x" }]; let mode = "ok"; const server = createServer((req, res) => { let b = ""; req.on("data", (c) => (b += c)).on("end", () => {
+    const v = b ? JSON.parse(b) : { do: "look" }, view = () => res.end(JSON.stringify({ sent: box })), no = () => res.writeHead(500).end("{}"); seen.push({ ...v, cookie: req.headers.cookie, key: req.headers["x-redmine-key"] });
+    if (mode === "shut") return no(); if (v.do === "reply") return mode === "noreply" ? no() : res.end(JSON.stringify({ id: 10 })); if (v.do === "send") { if (mode === "refused") return no(); box.push({ id: box.length + 5, to: v.to, subject: v.subject, body: v.body }); if (mode === "lost" || mode === "blind") { if (mode === "blind") mode = "shut"; req.socket.destroy(); return; } } view(); }); });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r())); const sends = () => seen.filter((x) => x.do === "send").length;
   try {
-    const later = laterBy(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, { game: "k-game" }); assert.equal(await later("s=1", "game", "We go north.", "But why?"), true);
-    assert.deepEqual([seen[0].cookie, seen[0].key, seen[0].to, seen[0].subject, /We go north/.test(seen[0].body)], ["s=1", undefined, "game", SUBJECT, true]); assert.deepEqual([seen[1].key, seen[1].cookie, seen[1].id, seen[1].body], ["k-game", undefined, 9, "But why?"]);
-    assert.equal(await later("s=1", "art", "x", "y"), false, "no key: it has the letter"); mode = "noreply"; assert.equal(await later("s=1", "game", "x", "y"), false); mode = "shut"; await assert.rejects(later("s=1", "game", "x", "y"), (e: any) => e.status === 502);
+    const later = laterBy(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, { game: "k-game" }), put = async (lane = "game", about = "We go north.", after?: number) => later.write("s=1", lane, about, "But why?", after ?? await later.newest("s=1"));
+    assert.equal(await put(), true); const s = seen.find((x) => x.do === "send"), r = seen.find((x) => x.do === "reply"); assert.deepEqual([s.cookie, s.key, s.to, s.subject, /We go north/.test(s.body)], ["s=1", undefined, "game", SUBJECT, true]); assert.deepEqual([r.key, r.cookie, r.id, r.body], ["k-game", undefined, 6, "But why?"]);
+    assert.equal(await put(), true); assert.equal(sends(), 2, "the same words at another meeting are another letter"); assert.equal(seen.at(-1).id, 7);
+    mode = "lost"; assert.equal(await put(), true); assert.equal(sends(), 3, "found, though its answer was lost"); mode = "blind"; const after = Math.max(...box.map((l) => l.id)); await assert.rejects(put("game", "We go north.", after), (e: any) => e.status === 502 && /never sends it twice/.test(e.message)); assert.equal(sends(), 4);
+    await assert.rejects(put("game", "We go north.", after), /isn't answering/); mode = "ok"; assert.equal(await put("game", "We go north.", after), true); assert.equal(sends(), 4, "pressed again, it is found"); assert.equal(seen.at(-1).id, 9);
+    assert.equal(await put("art"), false, "no key: it has the letter"); mode = "noreply"; assert.equal(await put(), false); mode = "refused"; await assert.rejects(put(), (e: any) => e.status === 502); mode = "shut"; await assert.rejects(later.newest("s=1"), (e: any) => e.status === 502);
   } finally { server.close(); }
+});
+
+test("a guest is given only the opener's own words and the daemons', and never how much is kept back", () => {
+  const T = [ticket("T-1"), ticket("T-2", { title: "A hidden thing", status: "Done", closed: "2026-12-20T00:00:00Z" })], ok = (t: string) => (/hidden/.test(t) ? "It is private." : null), A = { id: "p-1", name: "wren" }, B = { id: "p-2", name: "pip" };
+  const held = (sayer: typeof A, more: (w: Wills, id: string) => void) => { const w = new Wills(), id = w.call(A, F).id; w.say(sayer, id, "One."); more(w, id); w.plant(A, id, T); return { w, id }; };
+  const rest = (w: Wills, id: string) => { for (const f of F) if (!w.open()!.pledges.some((p) => p.field === f.id)) w.none(A, id, f.id); };
+  const other = held(B, rest); for (const x of [A, B]) no(() => other.w.guests(x, other.id, true, ok), 403, /Only wren|theirs to open/); assert.equal(guestWill({ ...other.w.growing()!, open: { who: "p-1", at: "x" } }, T, ok), null, "nor from an older record");
+  const m = held(A, (w, id) => { w.pledge(id, "One.", "f1", V(1), "We will greet.", ["T-1", "T-2"], T, B); w.pledge(id, "One.", "f2", { lane: "", by: "pip" }, "B-WROTE", [], T, B); w.pledge(id, "One.", "f3", { lane: "", by: "wren" }, "A wrote.", [], T, A); rest(w, id); });
+  m.w.guests(A, m.id, true, ok); const g = guestWill(m.w.growing()!, T, ok)!; assert.deepEqual(g.promises.map((p) => p.said), ["We will greet.", "A wrote."]); assert.equal(g.more, true); assert.deepEqual(Object.keys(g.growth!), ["stage"]); assert.ok(!/B-WROTE|W-\d/.test(JSON.stringify(g)));
+  const w = m.w, next = w.call(A, F).id; w.say(A, next, "Two."); for (const f of F) w.none(A, next, f.id); w.plant(A, next, T); assert.deepEqual(Object.keys(guestWill(w.list().find((x) => x.id === m.id)!, T, ok)!.growth!), ["stage"], "harvested too");
+  const whole = held(A, (w, id) => { w.pledge(id, "One.", "f1", V(1), "We will greet.", ["T-1"], T, A); rest(w, id); }); whole.w.guests(A, whole.id, true, ok); assert.equal((guestWill(whole.w.growing()!, T, ok)!.growth as any).total, 1);
+});
+
+test("a promise another person accepts stays its writer's only in its own words; any change is the accepter's, and never opens as the writer's", () => {
+  const T = [ticket("T-1")], ok = () => null, A = { id: "p-1", name: "wren" }, B = { id: "p-2", name: "pip" };
+  const take = (w: Wills, id: string, field: string, said: string, by: typeof A) => { const a = accepting(w.open(), field, said, by); w.pledge(id, "One.", field, a.voice, said, [], T, a.from); };
+  const meet = (more: (w: Wills, id: string) => void) => { const w = new Wills(), id = w.call(A, F).id; w.say(A, id, "One."); more(w, id); for (const f of F) if (!w.open()!.pledges.some((p) => p.field === f.id)) w.none(A, id, f.id); w.plant(A, id, T); w.guests(A, id, true, ok); return guestWill(w.growing()!, T, ok)!.promises.map((p) => p.said); };
+  assert.deepEqual(meet((w, id) => { take(w, id, "f1", "A wrote.", A); take(w, id, "f1", "B-REWROTE", B); }), [], "B's words, though A opens it");
+  assert.deepEqual(meet((w, id) => { take(w, id, "f1", "A wrote.", A); take(w, id, "f1", "  A   wrote. ", B); }), ["A wrote."], "the same words, spaced otherwise, stay A's");
+  assert.deepEqual(meet((w, id) => { take(w, id, "f1", "A wrote.", B); take(w, id, "f1", "A wrote.", A); }), [], "B's words A accepted unchanged stay B's");
+  const d = new Wills(), id = d.call(A, F).id; d.say(A, id, "One."); d.pledge(id, "One.", "f1", V(1), "We will greet.", [], T, { was: "null" });
+  assert.deepEqual(accepting(d.open(), "f1", "We will greet.", B), { voice: V(1), from: B }, "a daemon's words, accepted, are the daemon's voice and the accepter's act");
 });

@@ -21,7 +21,10 @@ slides a daemon presents, daemons raise their hands at what the CEO says, and gu
 - Only the words "No hand" count as none.
 - LATER: the CEO's own letter asks that daemon, and the daemon answers it, so it never uses the week's cap on letters or stops
   at a Conductor. If the answer can't be sent, the daemon still has the letter and answers it itself.
-- A meeting is opened to guests only once its seed is planted, by whoever called it. Any admin can shut it.
+- A meeting is opened to guests only once its seed is planted, by whoever called it, and only if they said its will too.
+  A promise another person wrote stays kept back: a person's words are only theirs to open (E-161). Any admin can shut it.
+- A guest is told that something is kept back, never how much: no ticket count, and no meeting's number.
+- LATER looks for its letter before it sends one, so an answer lost on the way never makes two.
 - What was said in the room stays with members, as doubts do: a raised hand is often a doubt.
 - A record kept by part 1 has no room; it is read as an empty one.
 - A Field asked for doubts again keeps its mark while its own doubt is open.

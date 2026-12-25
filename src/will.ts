@@ -12,12 +12,12 @@ export type { Voice };
 /** the person who did a thing: their account's id is kept with it from the first day, and never sent to a page */
 export type Who = { id: string; name: string };
 export type Offer = Voice & { said: string };
-export type Pledge = Voice & { field: string; said: string; tickets: string[]; state: "offered" | "accepted" | "none"; /** the account that accepted, wrote or declined it */ who: string };
+export type Pledge = Voice & { field: string; said: string; tickets: string[]; state: "offered" | "accepted" | "none"; /** the account that wrote it, or accepted a daemon's, or declined it */ who: string };
 export type Doubt = Voice & { id: string; field: string; said: string; at: string; settled: { said: string; at: string; by: string; who: string } | null };
 export type Growth = { total: number; finished: number; letGo: number; stage: number };
 export type Meeting = { id: string; called: string; by: string; /** the accounts that called it, last said the will, and planted it */ who: { called: string; said: string; planted: string }; fields: { id: string; name: string }[]; will: string; offers: Offer[];
                         pledges: Pledge[]; doubts: Doubt[]; /** each Field asked whether anything doesn't fit, and whether something did */ asked: Record<string, Voice & { doubt: boolean }>;
-                        planted: string | null; harvested: (Growth & { at: string }) | null; room: Room; /** let in to it: guests, by whoever called it */ open: { who: string; at: string } | null };
+                        planted: string | null; harvested: (Growth & { at: string }) | null; room: Room; /** let in to it: guests, by whoever called it and said its will */ open: { who: string; at: string } | null };
 export type FieldNow = { id: string; name: string; lanes: string[] };
 
 export const WILL_MOST = 160, SAID_MOST = 300, DOUBT_MOST = 800, TICKETS_MOST = 5, OFFERS_MOST = 3, SHOWN_MOST = 12;
@@ -52,6 +52,12 @@ export function growth(m: Pick<Meeting, "pledges">, tickets: readonly Ticket[]):
 /** a Field's promise as it stands, and the accepted promises as every Field is told them: kept when a daemon is asked, so what
  *  it answers can be told from an answer to something since changed */
 export const stands = (m: Meeting, field: string) => JSON.stringify(m.pledges.find((p) => p.field === field) ?? null);
+/** who a promise a person accepts belongs to: the words it stood with stay their writer's, any other words are the accepter's */
+export const accepting = (m: Meeting | null | undefined, field: string, said: unknown, by: Who): { voice: Voice; from: Who } => {
+  const s = typeof said === "string" ? said.replace(/\s+/g, " ").trim() : "", had = m?.pledges.find((p) => p.field === field && p.state !== "none" && p.said === s);
+  if (!had) return { voice: { lane: "", by: by.name }, from: by };
+  return { voice: { lane: had.lane, by: had.by }, from: had.lane || !had.who ? by : { ...by, id: had.who } };
+};
 export const agreed = (m: Meeting) => JSON.stringify(m.fields.map((f) => m.pledges.find((p) => p.field === f.id && p.state === "accepted")?.said ?? null));
 
 export class Wills {
@@ -112,7 +118,7 @@ export class Wills {
   }
   /** what happens in THE ROOM (will_room.ts), while the meeting is held */
   room<T>(id: unknown, make: (r: Room, m: Meeting, at: string) => T): T { return this.held(id, (m) => make(m.room, m, this.now().toISOString())); }
-  /** whoever called it lets guests in to it, once it is planted; any admin shuts it */
+  /** whoever called it and said its will lets guests in, once it is planted: a person's words are only theirs to open. Any admin shuts it */
   guests(who: Who, id: unknown, read: boolean, check: Check) {
     this.change((all) => {
       const m = all.find((x) => x.id === id);
@@ -120,6 +126,7 @@ export class Wills {
       if (!read) { m.open = null; return; }
       if (!m.planted) throw new Refused("Plant it first. Then guests can be let in.", 409);
       if (m.who.called !== who.id) throw new Refused(`Only ${m.by}, who called it, lets guests in.`, 403);
+      if (m.who.said !== who.id) throw new Refused("Another admin said this will, so only its members read it: a person's words are only theirs to open.", 403);
       const why = check(m.will); if (why) throw new Refused(`Guests can't be let in to this. ${why}`, 409);
       m.open = { who: who.id, at: this.now().toISOString() };
     });
@@ -191,14 +198,14 @@ export class Wills {
 
 /** what a guest is given of an open one, field by field: the will, the promises and how far it grew. Never the doubts, the Fields
  *  asked, what was said in the room, or a person's name. `more`: a promise or a ticket of it is kept back */
-export type GuestWill = { id: string; will: string; planted: string; harvested: boolean; growth: Growth | null; more: boolean; promises: { field: string; by: string; lane: string; said: string; tickets: { id: string; title: string; status: string }[] }[] };
+export type GuestWill = { will: string; planted: string; harvested: boolean; /** the numbers only when nothing is kept back */ growth: Growth | { stage: number } | null; more: boolean; promises: { field: string; by: string; lane: string; said: string; tickets: { id: string; title: string; status: string }[] }[] };
 export function guestWill(m: Meeting, tickets: readonly Ticket[] | null, check: Check): GuestWill | null {
-  if (!m.open || !m.planted || check(m.will)) return null;
+  if (!m.open || !m.planted || m.open.who !== m.who.said || check(m.will)) return null;
   const by = new Map((tickets ?? []).map((t) => [t.id, t])), name = new Map(m.fields.map((f) => [f.id, f.name])), its = m.pledges.filter((p) => p.state === "accepted");
-  const promises = its.map((p) => ({ field: name.get(p.field) ?? "A Field", by: p.lane ? p.by : "A member", lane: p.lane, said: p.said, tickets: p.tickets.map((id) => ({ id, title: by.get(id)?.title ?? "", status: by.get(id)?.status ?? "" })).filter((t) => !check(t.title)) }))
+  const promises = its.filter((p) => p.lane || p.who === m.open!.who).map((p) => ({ field: name.get(p.field) ?? "A Field", by: p.lane ? p.by : "A member", lane: p.lane, said: p.said, tickets: p.tickets.map((id) => ({ id, title: by.get(id)?.title ?? "", status: by.get(id)?.status ?? "" })).filter((t) => !check(t.title)) }))
     .filter((p) => ![p.field, p.by, p.said].some((w) => check(w)));
-  return { id: m.id, will: m.will, planted: m.planted, harvested: !!m.harvested, growth: m.harvested ? { total: m.harvested.total, finished: m.harvested.finished, letGo: m.harvested.letGo, stage: m.harvested.stage } : tickets && growth(m, tickets), promises,
-           more: promises.length < its.length || promises.reduce((n, p) => n + p.tickets.length, 0) < its.reduce((n, p) => n + p.tickets.length, 0) };
+  const g = m.harvested ? { total: m.harvested.total, finished: m.harvested.finished, letGo: m.harvested.letGo, stage: m.harvested.stage } : tickets && growth(m, tickets), more = promises.length < its.length || promises.reduce((n, p) => n + p.tickets.length, 0) < its.reduce((n, p) => n + p.tickets.length, 0);
+  return { will: m.will, planted: m.planted, harvested: !!m.harvested, growth: g && more ? { stage: g.stage } : g, promises, more };
 }
 
 // ---- what a daemon is told, and how its answer is read ----
