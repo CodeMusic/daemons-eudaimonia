@@ -133,7 +133,7 @@ const speech = () => s.now?.line ?? s.move;
 function speak() {
   const what = speech();
   if (!what || what === heard) return;
-  heard = what;
+  heard = what; over = null;   // a line can come round again
   sound.say(ep.id, what.clip, (was) => { if (heard !== what) return; if (was) over = what; draw(); tick(); });
 }
 
