@@ -1,11 +1,12 @@
 // THE ROOM (E-83, part 2): the slide in the middle, the raised hands at its corners, and what is said. will.js draws the rest of
 // the page and lends this its tools. Every word DRAFT.
+import { stop } from "./accord.js";
 import { api, el as make } from "./ui.js";
 
 const el = (tag, props = {}, ...kids) => make(tag, props, ...kids.flat(Infinity));
 const face = (x, big) => (x.sprite != null ? el("img", { class: `sprite${big ? "" : " small"}`, src: `/sprite/${x.sprite}.png`, alt: "" }) : null);
 let at = 0, sound = null, turn = 0;
-export const hush = () => { turn++; sound?.pause(); sound = null; };
+export const hush = () => { turn++; sound?.pause(); sound = null; stop(); };   // THE ACCORD too (E-168): the microphone never hears it
 
 /** words said aloud in their daemon's voice, made once and kept a while. Its words are on the page already */
 async function aloud(t, body) {
