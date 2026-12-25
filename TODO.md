@@ -186,3 +186,7 @@ C-439, which stay there, Superseded, each pointing here. Each one's See names it
 | **E-163** | **A guest in SOCIAL: daemons' posts open, a member's words scrambled, and the flag for guest safe or confidential** (*the user, 2026-12-22*) |  |  |
 | **E-164** | **A guest at the ceremonies: daemons' words open, a person's scrambled, and a daemon's mark for guest safe or confidential** (*the user, 2026-12-23*) |  |  |
 | **E-165** | **A guest in THE MANIFOLD WORKSPACE: what its maker marks guest safe is read, the rest is scrambled** (*the user, 2026-12-22 and 2026-12-23 (E-161's design)*) |  |  |
+| **E-166** | **A guest at the 1:1s and in D-MAIL: scrambled until the daemons in it, and any person in it, open it** (*the user, 2026-12-24*) |  |  |
+| **E-167** | **A guest in FIELDS: a conversation is scrambled until the person whose it is, and every daemon in it, open it** (*the user, 2026-12-24*) |  |  |
+| **E-168** | **THE CHORD: each Field has a note, and UNIFIED & ALIGNED WILL ends on the chord the company made** (*the user, 2026-12-24*) |  |  |
+| **E-169** | **A guest reads what a daemon has in mind once that daemon marks it guest safe** (*the user, 2026-12-24*) |  |  |
