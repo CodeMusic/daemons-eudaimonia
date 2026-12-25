@@ -20,7 +20,7 @@ const { SETS } = (await import("../web/theoria_sets.js")) as any, { el } = (awai
 // @ts-ignore
 const { begin, press, step } = (await import("../web/theoria_model.js")) as any;
 // @ts-ignore
-const { certificate, marked, question, wentWrong } = (await import("../web/theoria_quiz.js")) as any;
+const { certificate, finale, marked, question, wentWrong } = (await import("../web/theoria_quiz.js")) as any;
 const stage = join(import.meta.dirname, "..", "theoria"), written = readdirSync(stage).map((d) => join(stage, d, "episode.json")).filter(existsSync).map((f) => JSON.parse(readFileSync(f, "utf8")));
 
 const drawing = (ep: any, s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; }, face: (k: string) => { assert.ok(ep.cast[k], `${k} has no face`); return el("img", { alt: "" }); },
@@ -121,4 +121,14 @@ test("a lost connection is told in plain words, and what the site said is told a
 test("a certificate says whose it is and links to its public page", () => {
   const d = certificate({ number: "CS-0007", learner: "@rowan", course: "THEORIA: The life of a ticket", mark: 80, letter: "B-", teacher: "ORPHEUS", day: "2026-12-25" });
   assert.match(d.text, /CS-0007.*@rowan.*THEORIA: The life of a ticket.*80.*ORPHEUS/); assert.equal(by(d, "a")[0].attrs.href, "/cs/CS-0007");
+});
+
+for (const ep of written) test(`${ep.id}: the end says only its own words, whether or not a certificate can be earned or is held`, () => {
+  const held = { number: "CS-0007", learner: "@rowan", course: "THEORIA", mark: 80, letter: "B-", teacher: "ORPHEUS", day: "2026-12-25" };
+  for (const more of [{}, { certifies: false }, { certifies: true }, { certifies: true, certificate: held }]) for (const admin of [true, false]) {
+    const its = finale({ ...ep, ...more }, begin(ep), { admin, quiz: () => {}, again: () => {} }), d = el("div", {}, ...its);
+    assert.ok(its.every((x: unknown) => x instanceof Node_), JSON.stringify(more));
+    assert.ok(!/undefined|null|false|\[object/.test(d.text), d.text);
+    assert.equal(/A pass gives you a certificate/.test(d.text), !!(more as any).certifies && !(more as any).certificate);
+  }
 });

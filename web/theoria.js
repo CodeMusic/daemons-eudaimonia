@@ -1,9 +1,9 @@
 // E-171: THEORIA's page: the seasons, and the player. The show itself is theoria_model.js and what stands on the stage is
 // theoria_sets.js; this gives them time, keys and buttons. How far someone got is kept in this browser and nowhere else.
 import { $, api, el } from "./ui.js";
-import { begin, ending, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
+import { begin, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
 import { SETS } from "./theoria_sets.js";
-import { certificate, sit, wentWrong } from "./theoria_quiz.js";
+import { finale, sit, wentWrong } from "./theoria_quiz.js";
 import * as sound from "./theoria_sound.js";
 
 let ep = null, s = null, playing = false, timer = null, drawn = null, admin = false, asked = 0;
@@ -108,14 +108,7 @@ async function quiz(ev) {
 }
 
 function end() {
-  const real = admin ? ep.real.admin : ep.real.anyone;
-  $("th-end").replaceChildren(el("h2", {}, "THE END"), el("ul", {}, ending(ep, s).map((l) => el("li", {}, l))),
-    el("h3", {}, ep.certificate ? "YOUR CERTIFICATE" : "THE QUIZ"), ep.certificate ? certificate(ep.certificate) : el("p", {}, "A few questions about what you just watched. 80 passes."),
-    ep.certifies && !ep.certificate && el("p", { class: "dim" }, "A pass gives you a certificate. Its page is public, with your @name and your mark."),
-    el("p", {}, el("button", { type: "button", class: ep.certificate ? "" : "primary", onclick: quiz }, ep.certificate ? "TAKE THE QUIZ AGAIN" : "TAKE THE QUIZ")),
-    el("h3", {}, admin ? "NOW DO IT FOR REAL" : "SEE IT FOR REAL"), el("p", { class: "th-real" }, real.map(([words, href]) => el("a", { href }, words))),
-    el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")),
-    el("h3", { class: "th-star" }, "STARRING"), el("dl", { class: "th-credits" }, Object.values(ep.cast).map((c) => el("div", {}, el("dt", {}, c.name), el("dd", {}, c.part)))));
+  $("th-end").replaceChildren(...finale(ep, s, { admin, quiz, again: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }));
 }
 
 function draw() {
