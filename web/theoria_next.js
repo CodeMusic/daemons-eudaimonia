@@ -3,10 +3,13 @@
 import { api, el } from "./ui.js";
 
 const LATER = "theoria-later";
-/** the first episode not watched yet, and how to say so; null when there is none to watch at all. `later`: the one waved off */
+/** the first episode not watched yet, and how to say so; null when there is none to watch at all. `later`: the newest there was at NOT NOW,
+ *  so only a newer one asks again, and it is the one offered */
 export function nextUp(seasons, kept, guest, later) {
-  const all = seasons.flatMap((s) => s.episodes).filter((e) => e.id), episode = all.find((e) => !kept[e.id]?.watched) ?? null;
-  return all.length ? { episode, begun: !!(episode && kept[episode.id]?.scene), big: !!(guest && episode && later !== episode.id) } : null;
+  const all = seasons.flatMap((s) => s.episodes).filter((e) => e.id), newest = all.at(-1), left = all.filter((e) => !kept[e.id]?.watched);
+  if (!newest) return null;
+  const again = !!later && newest.id !== later && left.includes(newest), episode = (again ? newest : left[0]) ?? null;
+  return { episode, newest: newest.id, begun: !!(episode && kept[episode.id]?.scene), big: !!(guest && episode && (!later || again)) };
 }
 const read = (key, or) => { try { return JSON.parse(localStorage.getItem(key)) ?? or; } catch { return or; } };
 
@@ -22,7 +25,7 @@ export async function theoriaNext(box, guest) {
         el("p", {}, "THEORIA is a little show, with voices and music, about how a company of daemons works."),
         el("p", { class: "dim small" }, `Episode ${e.number}: ${e.title}. ${e.minutes ? `${e.minutes} minutes.` : ""}`)),
       el("span", { class: "tn-act" }, el("a", { class: "tn-go", href: `/theoria#${e.id}` }, n.begun ? "\u25B6 GO ON WATCHING" : `\u25B6 WATCH EPISODE ${e.number}`),
-        el("button", { type: "button", onclick: () => { try { localStorage.setItem(LATER, JSON.stringify(e.id)); } catch { /* it asks again next time */ } draw(true); } }, "NOT NOW"))]
+        el("button", { type: "button", onclick: () => { try { localStorage.setItem(LATER, JSON.stringify(n.newest)); } catch { /* it asks again next time */ } draw(true); } }, "NOT NOW"))]
       : [el("a", { href: "/theoria" }, el("b", {}, "THEORIA"), " ", e ? `Episode ${e.number}: ${e.title}` : "Every episode, to watch again")]));
     if (moved) box.querySelector("a").focus();
   };
