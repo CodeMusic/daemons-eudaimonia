@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Ticket } from "../src/redmine.ts";
 import { Speaker } from "../src/speak.ts";
-import { agreed, guestWill, heard, told, Wills } from "../src/will.ts";
+import { accepting, agreed, guestWill, heard, told, Wills } from "../src/will.ts";
 import { laterBy, SUBJECT } from "../src/will_later.ts";
 import * as room from "../src/will_room.ts";
 
@@ -97,4 +97,15 @@ test("a guest is given only the opener's own words and the daemons', and never h
   m.w.guests(A, m.id, true, ok); const g = guestWill(m.w.growing()!, T, ok)!; assert.deepEqual(g.promises.map((p) => p.said), ["We will greet.", "A wrote."]); assert.equal(g.more, true); assert.deepEqual(Object.keys(g.growth!), ["stage"]); assert.ok(!/B-WROTE|W-\d/.test(JSON.stringify(g)));
   const w = m.w, next = w.call(A, F).id; w.say(A, next, "Two."); for (const f of F) w.none(A, next, f.id); w.plant(A, next, T); assert.deepEqual(Object.keys(guestWill(w.list().find((x) => x.id === m.id)!, T, ok)!.growth!), ["stage"], "harvested too");
   const whole = held(A, (w, id) => { w.pledge(id, "One.", "f1", V(1), "We will greet.", ["T-1"], T, A); rest(w, id); }); whole.w.guests(A, whole.id, true, ok); assert.equal((guestWill(whole.w.growing()!, T, ok)!.growth as any).total, 1);
+});
+
+test("a promise another person accepts stays its writer's only in its own words; any change is the accepter's, and never opens as the writer's", () => {
+  const T = [ticket("T-1")], ok = () => null, A = { id: "p-1", name: "wren" }, B = { id: "p-2", name: "pip" };
+  const take = (w: Wills, id: string, field: string, said: string, by: typeof A) => { const a = accepting(w.open(), field, said, by); w.pledge(id, "One.", field, a.voice, said, [], T, a.from); };
+  const meet = (more: (w: Wills, id: string) => void) => { const w = new Wills(), id = w.call(A, F).id; w.say(A, id, "One."); more(w, id); for (const f of F) if (!w.open()!.pledges.some((p) => p.field === f.id)) w.none(A, id, f.id); w.plant(A, id, T); w.guests(A, id, true, ok); return guestWill(w.growing()!, T, ok)!.promises.map((p) => p.said); };
+  assert.deepEqual(meet((w, id) => { take(w, id, "f1", "A wrote.", A); take(w, id, "f1", "B-REWROTE", B); }), [], "B's words, though A opens it");
+  assert.deepEqual(meet((w, id) => { take(w, id, "f1", "A wrote.", A); take(w, id, "f1", "  A   wrote. ", B); }), ["A wrote."], "the same words, spaced otherwise, stay A's");
+  assert.deepEqual(meet((w, id) => { take(w, id, "f1", "A wrote.", B); take(w, id, "f1", "A wrote.", A); }), [], "B's words A accepted unchanged stay B's");
+  const d = new Wills(), id = d.call(A, F).id; d.say(A, id, "One."); d.pledge(id, "One.", "f1", V(1), "We will greet.", [], T, { was: "null" });
+  assert.deepEqual(accepting(d.open(), "f1", "We will greet.", B), { voice: V(1), from: B }, "a daemon's words, accepted, are the daemon's voice and the accepter's act");
 });

@@ -244,7 +244,7 @@ import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
-import { agreed as agreedNow, could, growth, guestWill, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
+import { accepting, agreed as agreedNow, could, growth, guestWill, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
 import type { Later } from "./will_later.ts";
 import * as theRoom from "./will_room.ts";
 import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
@@ -2996,8 +2996,8 @@ export function makeServer(o: Options): Server {
           w.plant(by, body.id, its);
         }
         else if (body.do === "pledge") {
-          const f = fieldOf(body.field), had = w.open()?.pledges.find((p) => p.field === f.id && p.said === body.said);
-          w.pledge(body.id, String(body.on ?? ""), f.id, had ? { lane: had.lane, by: had.by } : { lane: "", by: by.name }, body.said, body.tickets, could(f, await tickets()), had && !had.lane ? { ...by, id: had.who } : by);   // another person's words stay theirs
+          const f = fieldOf(body.field), a = accepting(w.open(), f.id, body.said, by);
+          w.pledge(body.id, String(body.on ?? ""), f.id, a.voice, body.said, body.tickets, could(f, await tickets()), a.from);
         } else throw new Refused("Say what to do.");
         log(`${addr} ${me.name} ${String(body.do)} at UNIFIED & ALIGNED WILL`);
       } else if (method !== "GET") return notFound(res);

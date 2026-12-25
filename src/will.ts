@@ -52,6 +52,12 @@ export function growth(m: Pick<Meeting, "pledges">, tickets: readonly Ticket[]):
 /** a Field's promise as it stands, and the accepted promises as every Field is told them: kept when a daemon is asked, so what
  *  it answers can be told from an answer to something since changed */
 export const stands = (m: Meeting, field: string) => JSON.stringify(m.pledges.find((p) => p.field === field) ?? null);
+/** who a promise a person accepts belongs to: the words it stood with stay their writer's, any other words are the accepter's */
+export const accepting = (m: Meeting | null | undefined, field: string, said: unknown, by: Who): { voice: Voice; from: Who } => {
+  const s = typeof said === "string" ? said.replace(/\s+/g, " ").trim() : "", had = m?.pledges.find((p) => p.field === field && p.state !== "none" && p.said === s);
+  if (!had) return { voice: { lane: "", by: by.name }, from: by };
+  return { voice: { lane: had.lane, by: had.by }, from: had.lane || !had.who ? by : { ...by, id: had.who } };
+};
 export const agreed = (m: Meeting) => JSON.stringify(m.fields.map((f) => m.pledges.find((p) => p.field === f.id && p.state === "accepted")?.said ?? null));
 
 export class Wills {
