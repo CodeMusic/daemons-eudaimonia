@@ -138,9 +138,11 @@ meets at `/will`. The farm's logo in SETTINGS opens it, and so does its card in 
   so is one whose *no doubts* came before a promise changed. Only the words *No doubts* alone count as none.
 - **THE ACCORD** (E-168). Each Field has a note of its own, which it keeps: C for the first to come to a meeting, then E, then G, then the
   same an octave up. While a doubt of its own is open its note is one step higher, so the chord leans; settle the doubt and
-  you hear it come home. A Field with no promise and no doubt is silent. **HEAR IT** plays it, for the meeting being held and every will
-  kept, and it plays when you plant the seed. Nothing plays unless you press, SOUND OFF is remembered in that browser, and the words beside it say the
-  same. A guest who may read a will hears one plain chord, the same for every will. (CHORD on RESONANCE is something else: work in progress.)
+  you hear it come home. A Field with no promise and no doubt is silent. Once planted, a note begins as a soft hum and grows
+  fuller as that Field finishes the tickets it promised; when everything is finished and nobody doubts, one more note joins above. A
+  harvested will keeps its chord as it was. **HEAR IT** plays it, for the meeting being held, on HOME and for every will kept, and it plays when
+  you plant the seed. **PLAY THE YEAR** plays the last twelve months' wills in order, once there are two. Nothing plays unless you press, SOUND OFF is remembered in that browser, and the words beside it say the
+  same. A guest who may read a will hears one plain chord, as full as the whole seed has grown, and nothing of who doubts. (CHORD on RESONANCE is something else: work in progress.)
 - **A seed.** Once planted, the will can't be changed. It stands on HOME and grows as promised tickets are finished. A
   cancelled ticket is let go; one opened again shrinks the seed. Planting the next will harvests it, as far as it grew.
 
