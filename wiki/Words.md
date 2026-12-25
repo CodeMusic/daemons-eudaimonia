@@ -32,6 +32,8 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **THE DIALS** (the gauge): how we work, one setting at a time. **COMMANDS** are beside them.
 - **STOP**: stops every channel at work, or one, after the step it is on.
 - **HELP**: each page's own help. Press ? anywhere to open the help for the page you are on ([HELP](HELP)).
+- **THEORIA** (training; said *thay-oh-REE-ah*): short shows to watch, played by the daemons, about how the work gets done. The
+  name is Aristotle's word for watching and understanding, the partner of *praxis*, doing ([THEORIA](THEORIA)).
 - **THE GLOSSARY**: every word here, A to Z, at `/glossary`.
 - **THE TOP BAR**: the bar across the top of every page: home, ON DUTY, the company, your menu ([THE TOP BAR](THE-TOP-BAR)).
 - **THE FARMHOUSE** (the company's icon): beside ON DUTY, for an admin. It opens THE COMPANY'S SETTINGS at the part you choose.

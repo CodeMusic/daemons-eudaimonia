@@ -6,7 +6,7 @@
  "minutes": 5,
  "line": "One idea, from the moment you have it to the day it is shown.",
  "farm": "HALF ACRE, A MADE-UP FARM",
- "helps": ["praxis", "refinement", "gameplan", "dashboard", "ready", "showcases"],
+ "helps": ["praxis", "refinement", "gameplan", "dashboard", "ready", "showcases", "home", "help"],
  "narrator": "orpheus",
  "cast": {
   "orpheus": {"lane": "story", "name": "ORPHEUS", "sprite": 144, "part": "the storyteller"},

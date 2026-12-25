@@ -5,7 +5,7 @@
 // help_pages.js's; what is read beneath them is the wiki's own (src/help.ts). Every word DRAFT.
 import { api, el, plural } from "./ui.js";
 import { md } from "./md.js";
-import { PAGES, helpTitle, isKnown, nextPage } from "./help_pages.js";
+import { PAGES, helpTitle, isKnown, nextPage, toWatch } from "./help_pages.js";
 import { back } from "./help_where.js";
 
 const KNOWN = "help.known", still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -45,6 +45,13 @@ function carry(stage, done) {
     home.onfinish = home.oncancel = () => { w.remove(); walking = false; };
   };
   go.oncancel = () => { w.remove(); walking = false; };
+}
+
+/** THEORIA's shows about this page, a link each; nothing where there is none, or the site has no THEORIA */
+let seasons = null;
+async function shows(key, box) {
+  seasons ??= await api("GET", "/api/theoria").then((v) => v.seasons, () => null);
+  box.replaceChildren(...toWatch(seasons ?? [], key).map((w) => el("a", { class: "chip", href: w.href }, w.words)));
 }
 
 let drawn = null;   // the page standing now: the same one is not drawn again
@@ -137,9 +144,11 @@ export function drawPage(box, key, entries, link) {
         img(isKnown(x, k) ? "/help_open.svg" : "/help_shut.svg", ""), PAGES[x].name, isKnown(x, k) ? el("span", { class: "visually-hidden" }, " (yours)") : "")))));
   }
 
+  const watch = el("p", { class: "hp-watch" });
+  void shows(key, watch);
   box.replaceChildren(
-    el("p", { class: "hp-top" }, out, el("span", { class: "hp-ways" }, el("a", { class: "chip", href: "/glossary" }, "THE GLOSSARY"), el("a", { class: "chip", href: "/help?all" }, "EVERYTHING, WITH A SEARCH"))),
-    el("h1", {}, helpTitle(key)), el("p", { class: "hp-line" }, p.line),
+    el("p", { class: "hp-top" }, out, el("span", { class: "hp-ways" }, el("a", { class: "chip", href: "/theoria" }, "THEORIA"), el("a", { class: "chip", href: "/glossary" }, "THE GLOSSARY"), el("a", { class: "chip", href: "/help?all" }, "EVERYTHING, WITH A SEARCH"))),
+    el("h1", {}, helpTitle(key)), el("p", { class: "hp-line" }, p.line), watch,
     el("section", { class: "hp-game", "aria-label": "Find your way" },
       el("div", { class: "hp-reader" }, says, el("div", { class: "hp-seat" }, el("div", { class: "hp-body" }, face, img("/help_open.svg", "hp-open")), pile)),
       map, stage),

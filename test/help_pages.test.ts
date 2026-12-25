@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Help } from "../src/help.ts";
+import { Theoria } from "../src/theoria.ts";
 // @ts-ignore -- the page's own modules, plain JavaScript
-import { PAGES, helpTitle, isKnown, nextPage } from "../web/help_pages.js";
+import { PAGES, helpTitle, isKnown, nextPage, toWatch } from "../web/help_pages.js";
 // @ts-ignore
 import { back, helpFor, leave, pageAt } from "../web/help_where.js";
 // @ts-ignore
@@ -26,7 +27,7 @@ test("every place on the site has its own help, FIELDS and D-MAIL included", () 
     ["/gameplan", "", "gameplan"], ["/will", "", "will"], ["/ready", "", "ready"], ["/dials", "#commands", "dials"], ["/workspace/", "", "workspace"], ["/workspace/", "#doc=3", "docs"],
     ["/workspace/", "#sheets", "sheets"], ["/workspace/", "#deck=1", "decks"], ["/workspace/", "#drive", "drive"], ["/workspace/", "#calendar", "calendar"],
     ["/workspace/", "#commons", "commons"], ["/frm/", "", "showcases"], ["/play", "", "play"], ["/play/ABCDEF", "", "play"], ["/privacy", "", "privacy"],
-    ["/help", "", "help"], ["/glossary", "#word-arete", "glossary"]];
+    ["/help", "", "help"], ["/glossary", "#word-arete", "glossary"], ["/theoria", "", "theoria"], ["/theoria", "#the-life-of-a-ticket", "theoria"]];
   for (const [path, hash, key] of at) { assert.equal(pageAt(path, hash), key, path + hash); assert.ok(PAGES[key], key); }
   assert.deepEqual([...new Set(at.map((a) => a[2]))].sort(), Object.keys(PAGES).sort(), "and no page's help is one nothing opens");
   assert.equal(helpFor("/dashboard", "#hr"), "/help?page=hr");
@@ -104,4 +105,20 @@ test("the full search is still a page of its own, one link from every page's hel
   const html = readFileSync(join(root, "web", "help.html"), "utf8"), js = readFileSync(join(root, "web", "help_page.js"), "utf8");
   for (const id of ["help-page", "help-all", "help-q", "help-results", "help-browse", "help-entry"]) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(js, /href: "\/help\?all"/); assert.match(js, /href: "\/glossary"/);
+});
+
+test("a page's help offers the episodes that show it, and THEORIA is one link from HELP's top", () => {
+  const seasons = new Theoria(join(root, "theoria")).list();
+  const life = { words: "WATCH: THE LIFE OF A TICKET · 5 MIN", href: "/theoria#the-life-of-a-ticket" };
+  for (const key of ["praxis", "refinement", "gameplan", "dashboard", "ready", "showcases", "home", "help", "theoria"]) assert.deepEqual(toWatch(seasons, key), [life], key);
+  assert.deepEqual(toWatch(seasons, "sheets"), []);
+  assert.deepEqual(toWatch([], "praxis"), [], "a site with no THEORIA, or one that can't be reached, offers nothing");
+  for (const s of seasons) for (const e of s.episodes) for (const key of e.helps ?? []) assert.ok(PAGES[key], `${e.title} says it helps ${key}, which has no help page`);
+  assert.match(readFileSync(join(root, "web", "help_page.js"), "utf8"), /href: "\/theoria"/);
+  assert.match(readFileSync(join(root, "web", "help.html"), "utf8"), /href="\/theoria"/);
+});
+
+test("THEORIA is a word in THE GLOSSARY, and its wiki page opens it", () => {
+  assert.match(wiki.find((e) => e.group === "WORDS" && e.title === "THEORIA")!.text, /watch/);
+  assert.equal(wiki.find((e) => e.id === "theoria")!.open, "/theoria");
 });

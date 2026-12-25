@@ -20,6 +20,11 @@ Each thing found brings another book to the pile, and once everything is found, 
 **THE SHELF** holds a book for every page, yours once you have found everything on it. That is kept in this browser and
 nowhere else. It earns nothing: it is for finding your way.
 
+## Watch it
+
+Where [THEORIA](THEORIA) has a show about the page, its help has a **WATCH** button that opens it. **THEORIA**, at the top of
+every page's help, opens the list of them all.
+
 ## Read about it
 
 Under the game are the wiki's own words about the page, then the house words it uses, each a link into THE GLOSSARY.

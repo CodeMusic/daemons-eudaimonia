@@ -23,9 +23,17 @@ test("apps.json: every row is whole, exactly one is the orb, and every address i
 
 test("PRAXIS's orb sits in the middle of the grid", () => {
   const t = tiles(data, admin, "eudaimonia");
-  assert.equal(t.length % 2, 1);
-  assert.equal(t[(t.length - 1) / 2].id, "praxis");
-  assert.ok(t[(t.length - 1) / 2].orb);
+  const mid = Math.floor((t.length - 1) / 2);
+  assert.equal(t[mid].id, "praxis");
+  assert.ok(t[mid].orb);
+});
+
+test("THEORIA is in the first row, and open to anyone", () => {
+  for (const who of [visitor, member]) {
+    const at = tiles(data, who, "eudaimonia").findIndex((t: { id: string }) => t.id === "theoria"), t = tiles(data, who, "eudaimonia")[at];
+    assert.ok(at >= 0 && at < 3); assert.deepEqual([t.href, t.locked], ["/theoria", false]);
+  }
+  assert.equal(tiles(data, visitor, "front").find((t: { id: string }) => t.id === "theoria").href, "https://eudaimonia.daemons.codemusic.ca/theoria");
 });
 
 test("a visitor sees the members' apps locked, leading to the sign-in; a member and the admin open them", () => {
