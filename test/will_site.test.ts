@@ -140,3 +140,21 @@ test("THE FEELING: a hand heard moves its daemon once, and the planting moves ev
     await x.do({ do: "plant", id }); assert.equal(felt.length, 2);
   } finally { x.server.close(); }
 });
+
+test("THE ACCORD: a member is sent each Field's note, through a doubt, a settling and a harvest; a guest is sent nothing of it", async () => {
+  const guests = new Guest(null); guests.set({ on: true }); const x = await site({ guest: guests });
+  try {
+    await x.call("admin", "POST", "/api/guest", { on: true }); await x.call("guest", "POST", "/api/signin", { name: "guest", password: "guest" });
+    const id = (await x.do({ do: "call" })).body.held.id, on = "We make guests at home."; await x.do({ do: "say", id, will: on });
+    const see = async () => (await x.call("wren", "GET", "/api/will")).body, game = x.f("game");
+    assert.equal((await see()).held.accord.words, "Worlds, Companions and Platform have made no promise.");
+    await x.do({ do: "pledge", id, on, field: game, said: "We will begin.", tickets: ["T-1"] }); x.s.answer = async () => "It is too soon."; await x.ask({ id, what: "doubt", field: game });
+    let v = await see(); assert.deepEqual(v.held.accord.notes[0], { field: game, name: "Worlds", midi: 62, colour: 0, lean: true, state: "doubts" });
+    await x.do({ do: "plant", id }); await x.do({ do: "guests", id, read: true }); assert.equal((await see()).growing.accord.notes[0].midi, 62);
+    const doubted = await x.call("guest", "GET", "/api/will"); assert.equal(doubted.body.growing.will, on); for (const w of ["accord", "lean", "midi", "colour"]) assert.ok(!doubted.text.includes(w), w);
+    v = (await x.do({ do: "settle", doubt: v.held.doubts[0].id, said: "It waits." })).body; assert.equal(v.growing.accord.notes[0].midi, 60); assert.equal(v.growing.accord.words, "Worlds agrees. Companions and Platform have made no promise.");
+    assert.equal((await x.call("guest", "GET", "/api/will")).text, doubted.text, "the same with and without a doubt open");
+    const two = (await x.do({ do: "call" })).body.held.id; await x.do({ do: "say", id: two, will: "Another." }); await x.do({ do: "plant", id: two });
+    assert.equal((await see()).past[0].accord.notes[0].midi, 60);
+  } finally { x.server.close(); }
+});
