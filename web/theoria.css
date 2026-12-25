@@ -99,6 +99,33 @@ a.th-episode:hover { background: var(--raised); }
 .th-way li { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; letter-spacing: .04em; color: var(--dim); }
 .th-way .past { border-style: dashed; }
 .th-way .now { border-color: var(--accent); color: var(--text); font-weight: 700; background: var(--raised); }
+.th-table { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 20px; align-items: center; }
+.th-ring { position: relative; width: 100%; max-width: 330px; aspect-ratio: 1; margin: 0 auto; }
+.th-ring::before { content: ""; position: absolute; inset: 25%; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); }
+.th-seat { position: absolute; transform: translate(-50%, -50%); width: 96px; display: grid; justify-items: center; font-size: 11px; letter-spacing: .04em; color: var(--dim); }
+.th-seat:nth-child(1) { left: 50%; top: 11%; }
+.th-seat:nth-child(2) { left: 85%; top: 39%; }
+.th-seat:nth-child(3) { left: 72%; top: 82%; }
+.th-seat:nth-child(4) { left: 28%; top: 82%; }
+.th-seat:nth-child(5) { left: 15%; top: 39%; }
+.th-seat img { width: 56px; height: 56px; border-radius: 10px; border: 2px solid transparent; background: var(--bg); }
+.th-seat small { font-size: 9px; letter-spacing: .1em; }
+.th-seat.turn, .th-seat.speaking { color: var(--text); }
+.th-seat.turn img { border-color: var(--dim); }
+.th-seat.speaking img { border-color: var(--accent); background: var(--raised); }
+.th-seat.talking img { animation: th-talk .36s steps(2, jump-none) infinite alternate; }
+.th-hand { position: absolute; top: -12px; right: 6px; font-size: 24px; }
+.th-mid { position: absolute; inset: 32%; display: grid; place-content: center; text-align: center; }
+.th-buttons { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.th-table h4 { margin-top: 12px; }
+.th-hands { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.th-table .parked { color: #1c1230; font-weight: 700; padding: 1px 7px; }
+.th-set .th-choir { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 250px; margin: 0; font-size: 30px; line-height: 1.2; }
+.th-choir span { animation: th-hop .44s ease-in-out infinite alternate; }
+.th-choir span:nth-child(even) { animation-delay: .22s; }
+.th-page { display: grid; justify-items: center; gap: 6px; padding: 10px 20px; background: #f3ead6; color: #2b2419; border-radius: 6px; }
+.th-sitting { display: grid; justify-items: center; font-size: 44px; line-height: 1; }
+.th-sitting .th-egg { margin-top: -14px; background: #d9b98a; }
 .th-set .th-day { font-size: 20px; letter-spacing: .08em; }
 
 .th-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
@@ -136,13 +163,27 @@ a.th-episode:hover { background: var(--raised); }
 
 .th-new { animation: th-in .45s ease-out; }
 @keyframes th-in { from { opacity: 0; transform: translateY(-14px); } }
-@media (prefers-reduced-motion: reduce) { .th-new, .th-title, .th-parade img, .th-cast .talking img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .th-new, .th-title, .th-parade img, .th-cast .talking img, .th-seat.talking img, .th-choir span { animation: none; } }
 @media (max-width: 640px) {
   #th-show .go-nav { gap: 8px; letter-spacing: .04em; font-size: 12px; }
   #th-sound, #th-quiz { padding: 8px 10px; }
   .th-set { min-height: 300px; padding: 14px 12px; }
   .th-places { margin-left: 0; flex-basis: 100%; }
   .th-places .th-spot { flex: 1; padding: 6px 4px; font-size: 11px; }
+  .th-table { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .th-ring { max-width: 320px; aspect-ratio: 4 / 3; }
+  .th-ring::before { inset: 26% 30%; }
+  .th-seat img { width: 44px; height: 44px; }
+  .th-seat { width: 80px; font-size: 10px; }
+  .th-buttons { gap: 6px 8px; margin-bottom: 4px; }
+  .th-buttons .th-spot { font-size: 12px; padding: 6px 9px; letter-spacing: 0; }
+  .th-buttons .th-spot.link { padding: 4px 0; }
+  .th-table h4 { margin: 4px 0; }
+  .th-hands { gap: 3px; font-size: 12px; }
+  .asking .th-ring { aspect-ratio: auto; max-width: none; display: flex; justify-content: space-between; }
+  .asking .th-ring::before, .asking .th-mid, .asking .th-seat small { display: none; }
+  .asking .th-seat { position: static; transform: none; width: auto; font-size: 9px; letter-spacing: 0; }
+  .th-table .th-inside { margin-top: 0; padding: 8px 12px; }
   .th-cast { gap: 4px; padding: 8px 4px; }
   .th-cast figure { width: 60px; font-size: 10px; letter-spacing: 0; }
   .th-cast img { width: 48px; height: 48px; }

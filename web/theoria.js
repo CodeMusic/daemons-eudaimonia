@@ -1,9 +1,9 @@
 // E-171: THEORIA's page: the seasons, and the player. The show itself is theoria_model.js and what stands on the stage is
 // theoria_sets.js; this gives them time, keys and buttons. How far someone got is kept in this browser and nowhere else.
 import { $, api, el } from "./ui.js";
-import { begin, ending, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
+import { begin, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
 import { SETS } from "./theoria_sets.js";
-import { certificate, sit, wentWrong } from "./theoria_quiz.js";
+import { finale, sit, wentWrong } from "./theoria_quiz.js";
 import * as sound from "./theoria_sound.js";
 
 let ep = null, s = null, playing = false, timer = null, drawn = null, admin = false, asked = 0;
@@ -35,6 +35,7 @@ async function seasons() {
 // ---- the stage -----------------------------------------------------------------------------------------------------
 
 const name = (key) => ep.cast[key]?.name ?? key;
+const face = (key) => el("img", { class: "sprite", src: `/sprite/${ep.cast[key].sprite}.png`, width: 64, height: 64, alt: "" });
 
 function stage() {
   if (drawn && drawn.on === s.on && drawn.move === s.move && drawn.lit === s.lit) return;
@@ -44,7 +45,7 @@ function stage() {
     return el("button", { type: "button", ...props, class: `th-spot ${props.class ?? ""}${lit.includes(id) ? " lit" : ""}`, "data-spot": id, disabled: !live, onclick: () => pressed(id) }, ...kids);
   };
   const was = new Set([...box.querySelectorAll("[data-k]")].map((e) => e.dataset.k)), same = drawn?.on.set === s.on.set;
-  box.replaceChildren(SETS[s.on.set](s.on.state, { spot, name }));
+  box.replaceChildren(SETS[s.on.set](s.on.state, { spot, name, face }));
   if (same) for (const e of box.querySelectorAll("[data-k]")) if (!was.has(e.dataset.k)) e.classList.add("th-new");
   box.dataset.set = s.on.set;
   if (held) box.focus();   // what was pressed has been drawn again
@@ -59,11 +60,12 @@ function pressed(id) {
 
 function cast(scene) {
   const speaking = s.now?.line?.speaker;
-  if ($("th-cast").dataset.scene !== scene.id) {
-    $("th-cast").dataset.scene = scene.id;
-    $("th-cast").replaceChildren(...scene.cast.map((k) => el("figure", { "data-who": k, title: ep.cast[k].part }, el("img", { class: "sprite", src: `/sprite/${ep.cast[k].sprite}.png`, width: 64, height: 64, alt: "" }), el("figcaption", {}, name(k)))));
+  const beside = scene.cast.filter((k) => !s.on.state.seats?.includes(k)), key = `${scene.id}:${beside}`;   // whoever has a seat on the set is not drawn twice
+  if ($("th-cast").dataset.scene !== key) {
+    $("th-cast").dataset.scene = key;
+    $("th-cast").replaceChildren(...beside.map((k) => el("figure", { "data-who": k, title: ep.cast[k].part }, face(k), el("figcaption", {}, name(k)))));
   }
-  for (const f of $("th-cast").children) {
+  for (const f of $("th-stage").querySelectorAll("[data-who]")) {
     f.classList.toggle("speaking", f.dataset.who === speaking);
     f.classList.toggle("talking", f.dataset.who === speaking && playing && sound.midLine());
   }
@@ -106,14 +108,7 @@ async function quiz(ev) {
 }
 
 function end() {
-  const real = admin ? ep.real.admin : ep.real.anyone;
-  $("th-end").replaceChildren(el("h2", {}, "THE END"), el("ul", {}, ending(ep, s).map((l) => el("li", {}, l))),
-    el("h3", {}, ep.certificate ? "YOUR CERTIFICATE" : "THE QUIZ"), ep.certificate ? certificate(ep.certificate) : el("p", {}, "A few questions about what you just watched. 80 passes."),
-    ep.certifies && !ep.certificate && el("p", { class: "dim" }, "A pass gives you a certificate. Its page is public, with your @name and your mark."),
-    el("p", {}, el("button", { type: "button", class: ep.certificate ? "" : "primary", onclick: quiz }, ep.certificate ? "TAKE THE QUIZ AGAIN" : "TAKE THE QUIZ")),
-    el("h3", {}, admin ? "NOW DO IT FOR REAL" : "SEE IT FOR REAL"), el("p", { class: "th-real" }, real.map(([words, href]) => el("a", { href }, words))),
-    el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")),
-    el("h3", { class: "th-star" }, "STARRING"), el("dl", { class: "th-credits" }, Object.values(ep.cast).map((c) => el("div", {}, el("dt", {}, c.name), el("dd", {}, c.part)))));
+  $("th-end").replaceChildren(...finale(ep, s, { admin, quiz, again: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }));
 }
 
 function draw() {

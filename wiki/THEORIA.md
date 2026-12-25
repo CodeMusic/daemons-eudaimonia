@@ -18,6 +18,7 @@ in THEORIA, then you do in PRAXIS.
 | | | |
 |---|---|---|
 | 1 | **The life of a ticket** | One idea, from the moment you have it to the day it is shown. 5 minutes |
+| 2 | **Round the table** | A SyncUp: who speaks, whose hand goes up, and what happens to a talk that is PARKED. 5 minutes |
 
 The rest of season one says **COMING** in the list.
 

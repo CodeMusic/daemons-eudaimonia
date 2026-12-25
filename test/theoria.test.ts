@@ -1,7 +1,7 @@
 // E-171: THEORIA's episodes: each is sound, stays true to the pages it shows, and is sent without its answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,12 +16,15 @@ import { Spaces } from "../src/spaces.ts";
 import { PASS, SOUND_NAMES, Theoria, clipName, problems, type Beat, type Episode } from "../src/theoria.ts";
 
 const root = join(import.meta.dirname, ".."), stage = join(root, "theoria"), ID = "the-life-of-a-ticket";
-const whole = () => JSON.parse(readFileSync(join(stage, ID, "episode.json"), "utf8")) as Episode;
+const whole = (id = ID) => JSON.parse(readFileSync(join(stage, id, "episode.json"), "utf8")) as Episode;
+const WRITTEN = [ID, "round-the-table"];
 const broken = (change: (e: any) => void) => { const e = whole(); change(e); return problems(e).join("\n"); };
 
-test("the episode is sound, and nothing in it has an em dash", () => {
-  assert.deepEqual(problems(whole()), []);
-  assert.ok(!/—/.test(readFileSync(join(stage, ID, "episode.json"), "utf8") + readFileSync(join(stage, "seasons.json"), "utf8")));
+test("every episode there is is one of these", () => assert.deepEqual(readdirSync(stage).filter((d) => existsSync(join(stage, d, "episode.json"))).sort(), [...WRITTEN].sort()));
+
+for (const id of WRITTEN) test(`${id}: it is sound, and nothing in it has an em dash`, () => {
+  assert.deepEqual(problems(whole(id)), []); assert.equal(whole(id).id, id);
+  assert.ok(!/—/.test(readFileSync(join(stage, id, "episode.json"), "utf8") + readFileSync(join(stage, "seasons.json"), "utf8")));
 });
 
 test("each way an episode can be broken is named", () => {
@@ -49,9 +52,9 @@ test("each way an episode can be broken is named", () => {
   assert.ok(problems(null as unknown as Episode).length, "and one that is no episode at all is a problem, not a crash");
 });
 
-test("every scene says only what the site really says", () => {
-  for (const s of whole().scenes) for (const t of s.truths)
-    assert.ok(readFileSync(join(root, t.file), "utf8").includes(t.says), `${ID}, scene ${s.id}: ${t.file} no longer says ${t.says}. Mend the scene in the same change.`);
+for (const id of WRITTEN) test(`${id}: every scene says only what the site really says`, () => {
+  for (const s of whole(id).scenes) for (const t of s.truths)
+    assert.ok(readFileSync(join(root, t.file), "utf8").includes(t.says), `${id}, scene ${s.id}: ${t.file} no longer says ${t.says}. Mend the scene in the same change.`);
 });
 
 test("a broken episode is left out and logged, and the rest still play", () => {
@@ -74,10 +77,11 @@ test("the list says what is written and what is coming, and an episode is sent w
   const t = new Theoria(stage), [one] = t.list();
   assert.equal(one.episodes.length, 6);
   assert.equal(one.episodes[0].id, ID); assert.equal(one.episodes[0].minutes, 5); assert.equal(one.episodes[0].cast?.length, 6);
-  assert.ok(one.episodes.slice(1).every((e) => !e.id && e.title && e.line));
-  const sent = JSON.stringify([t.list(), t.episode(ID)]);
+  assert.deepEqual(one.episodes.filter((e) => e.id).map((e) => [e.number, e.id]), WRITTEN.map((id, i) => [i + 1, id]));
+  assert.ok(one.episodes.filter((e) => !e.id).every((e) => e.title && e.line));
+  const sent = JSON.stringify([t.list(), ...WRITTEN.map((id) => t.episode(id))]);
   assert.ok(!/"answer"|"why"|"quiz"|"truths"/.test(sent));
-  for (const q of whole().quiz.questions) assert.ok(!sent.includes(q.text));
+  for (const id of WRITTEN) for (const q of whole(id).quiz.questions) assert.ok(!sent.includes(q.text));
 });
 
 test("a visitor may open the page and read the show, and there is nothing to change", async () => {
@@ -102,7 +106,7 @@ test("the stage's tickets are numbered HA-, which no real space may be", () => {
   const s = new Spaces(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }));
   assert.throws(() => s.makeSpace("person:wren", { title: "Hay", prefix: "HA" }), /HA is taken/);
   assert.ok(s.makeSpace("person:wren", { title: "Hay", prefix: "HAY" }));
-  for (const t of JSON.stringify(whole()).match(/\b[A-Z]{1,6}-\d+\b/g) ?? []) assert.match(t, /^HA-/);
+  for (const id of WRITTEN) for (const t of JSON.stringify(whole(id)).match(/\b[A-Z]{1,6}-\d+\b/g) ?? []) assert.match(t, /^HA-/);
 });
 
 /** everything an episode as sent has to say aloud: [words, clip] */
@@ -112,12 +116,13 @@ function aloud(ep: any): [string, string | undefined][] {
   return ep.scenes.flatMap((x: any) => go(x.beats));
 }
 
-test("every line and every prompt has been recorded, and nothing is kept that nobody says", () => {
-  assert.equal(clipName("orpheus", "This is Half Acre. It's a small farm, and it's yours."), "b5c26fc18ceaa532", "DAEMONS tools/theoria.py names a clip the same way");
-  const said: string[] = [], ep = new Theoria(stage, (l) => said.push(l)).episode(ID), all = aloud(ep);
+test("a clip is named as the recorder names it", () => assert.equal(clipName("orpheus", "This is Half Acre. It's a small farm, and it's yours."), "b5c26fc18ceaa532", "DAEMONS tools/theoria.py"));
+
+for (const id of WRITTEN) test(`${id}: every line and every prompt has been recorded, and nothing is kept that nobody says`, () => {
+  const said: string[] = [], ep = new Theoria(stage, (l) => said.push(l)).episode(id), all = aloud(ep);
   assert.ok(all.length > 50); assert.deepEqual(all.filter(([, c]) => !c).map(([w]) => w), [], "record these: DAEMONS tools/theoria.py --record"); assert.deepEqual(said, []);
   const clips = new Set(all.map(([, c]) => `${c}.mp3`));
-  assert.deepEqual(readdirSync(join(stage, ID, "voice")).filter((f) => !clips.has(f)), []);
+  assert.deepEqual(readdirSync(join(stage, id, "voice")).filter((f) => !clips.has(f)), []);
   for (const n of SOUND_NAMES) assert.ok(statSync(join(stage, "sound", `${n}.mp3`)).size > 300, n);
 });
 
@@ -157,8 +162,8 @@ test("a quiz is five of the eight, its choices shuffled, and says nothing of the
   assert.equal(t.draw("not-one"), null);
 });
 
-test("how long a choice is says nothing: always the longest, the shortest or the middle one passes no oftener than guessing", () => {
-  const qs = whole().quiz.questions, draw = whole().quiz.draw;
+for (const id of WRITTEN) test(`${id}: how long a choice is says nothing: always the longest, the shortest or the middle one passes no oftener than guessing`, () => {
+  const { questions: qs, draw } = whole(id).quiz;
   // the chance of choosing right by length alone, split evenly between choices as long as each other
   const chance = (rank: (n: number) => number) => qs.map((q) => {
     const sizes = q.choices.map((c) => c.length).sort((a, b) => a - b), want = sizes[rank(sizes.length)], alike = q.choices.filter((c) => c.length === want);

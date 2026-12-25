@@ -1,4 +1,5 @@
 // E-171: THEORIA's quiz: drawn and marked by the site, which keeps the answers until it is handed in (src/theoria.ts). Every word DRAFT.
+import { ending } from "./theoria_model.js";
 import { el } from "./ui.js";
 
 const button = (words, onclick, props = {}) => el("button", { type: "button", onclick, ...props }, words);
@@ -63,4 +64,16 @@ export async function sit(box, { ask, live, watch, done, told }) {
     (box.querySelector("input:checked") ?? box.querySelector("input")).focus();
   };
   show(0);
+}
+
+/** THE END: what they did, the quiz or the certificate they hold, the real pages, and the cast */
+export function finale(ep, s, { admin, quiz, again }) {
+  const real = admin ? ep.real.admin : ep.real.anyone;
+  return [el("h2", {}, "THE END"), el("ul", {}, ending(ep, s).map((l) => el("li", {}, l))),
+    el("h3", {}, ep.certificate ? "YOUR CERTIFICATE" : "THE QUIZ"), ep.certificate ? certificate(ep.certificate) : el("p", {}, "A few questions about what you just watched. 80 passes."),
+    ep.certifies && !ep.certificate && el("p", { class: "dim" }, "A pass gives you a certificate. Its page is public, with your @name and your mark."),
+    el("p", {}, el("button", { type: "button", class: ep.certificate ? "" : "primary", onclick: quiz }, ep.certificate ? "TAKE THE QUIZ AGAIN" : "TAKE THE QUIZ")),
+    el("h3", {}, admin ? "NOW DO IT FOR REAL" : "SEE IT FOR REAL"), el("p", { class: "th-real" }, real.map(([words, href]) => el("a", { href }, words))),
+    el("div", { class: "actions" }, el("button", { type: "button", onclick: again }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")),
+    el("h3", { class: "th-star" }, "STARRING"), el("dl", { class: "th-credits" }, Object.values(ep.cast).map((c) => el("div", {}, el("dt", {}, c.name), el("dd", {}, c.part))))].filter(Boolean);
 }
