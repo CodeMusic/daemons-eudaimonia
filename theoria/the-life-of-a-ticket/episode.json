@@ -467,7 +467,7 @@
     "text": "In Refinement, what does REVOLUTION mean?",
     "choices": ["A cycle after this one", "This cycle, if there is time", "The cycle that just ended"],
     "answer": 0,
-    "why": "THIS CYCLE is what is worked on next.",
+    "why": "REVOLUTION is for a cycle after this one. THIS CYCLE is what is worked on next.",
     "scene": "your-pick"
    },
    {
