@@ -41,7 +41,7 @@ a.th-episode:hover { background: var(--raised); }
 @keyframes th-hop { from { transform: none; } to { transform: translateY(-10px); } }
 @keyframes th-lift { from { opacity: 0; } }
 #th-sound { min-height: 40px; font-size: 12px; margin-right: 14px; }
-.th-credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 18px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.th-credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 18px; margin: 10px 0 0; font-size: 13px; }
 .th-credits dt { letter-spacing: .08em; } .th-credits dd { margin: 0; color: var(--dim); }
 .th-words { min-height: 112px; padding: 6px 20px; display: grid; place-items: center; text-align: center; }
 #th-line { margin: 0; font-size: 18px; max-width: 34em; }
