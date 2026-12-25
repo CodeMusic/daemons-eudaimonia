@@ -76,9 +76,9 @@ function dashboard(s, { spot, name }) {
 const and = (names) => names.join(" and ");
 function ready(s, { spot, name }) {
   if (s.open === "fault") return el("div", { class: "th-fault" }, shop({ counter: 0 }),
-    el("div", { class: "th-two", role: "img", "aria-label": "Two customers at the counter, holding one egg between them" },
+    el("div", { class: "th-counter" }, el("div", { class: "th-two", role: "img", "aria-label": "Two customers at the counter, holding one egg between them" },
       el("img", { src: "/art/player/reason.png", alt: "", width: 64, height: 64, class: "sprite" }), el("span", { class: "th-egg", "data-k": "shared" }),
-      el("img", { src: "/art/player/instinct.png", alt: "", width: 64, height: 64, class: "sprite" })), slip("1 EGG, PAID"), slip("THE SAME EGG, PAID"));
+      el("img", { src: "/art/player/instinct.png", alt: "", width: 64, height: 64, class: "sprite" })), slip("1 EGG, PAID"), slip("THE SAME EGG, PAID")));
   if (s.open) {
     const t = s.ready[s.open], merged = !!s.merged[s.open];
     return el("div", { class: "th-github", "data-k": "github" }, el("h3", {}, "GITHUB"), el("p", {}, el("b", {}, t.title), ` #${t.pull}`), el("p", { class: "small" }, `${t.approved.length} approvals, by ${and(t.approved.map(name))}`),
