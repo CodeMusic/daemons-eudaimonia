@@ -158,6 +158,9 @@ If a move was skipped, the show takes the right one for you (for move 2, SOLD OU
 
 ## Words written while it was built
 
+**When moves were skipped**, nobody is thanked for them. ROVERCUB says "And at zero it says Sold Out.", and if any of the three was
+skipped ORPHEUS ends with "One idea. It was picked, it was answered, and it was let out of the gate. The rest of the way, it was carried."
+
 The prompts of the small presses, and what stands on the sets:
 
 - *After WAITING ON YOU or THE CHANNELS*: "It's your shop. Answer Rovercub."

@@ -35,6 +35,11 @@ test("each way an episode can be broken is named", () => {
   assert.match(broken((e) => { beats(e, "three-eggs").push({ sing: "la" }); }), /three-eggs.*nothing/);
   assert.match(broken((e) => { e.scenes[1].id = e.scenes[0].id; }), /three-eggs.*twice/);
   assert.match(broken((e) => { e.end[0].move = "gone"; }), /end.*gone/);
+  assert.match(broken((e) => { beats(e, "three-eggs")[1].hold = -1; }), /three-eggs.*held/);
+  assert.match(broken((e) => { beats(e, "your-pick")[1].spots["HA-12:later"].then = ""; }), /your-pick.*pick.*list/);
+  assert.match(broken((e) => { beats(e, "the-showcase").push({ by: { gone: "you" }, show: {} }); }), /the-showcase.*gone/);
+  assert.match(broken((e) => { beats(e, "the-showcase").push({ by: { pick: "nobody" }, show: {} }); }), /the-showcase.*nobody/);
+  assert.match(broken((e) => { beats(e, "the-showcase").push({ by: { pick: "you" }, show: {}, else: [{ move: "late", prompt: "x", spots: { a: { right: true } } }] }); }), /the-showcase.*late/);
   assert.match(problems({} as Episode).join("\n"), /title/);
   assert.ok(problems(null as unknown as Episode).length, "and one that is no episode at all is a problem, not a crash");
 });
@@ -52,6 +57,11 @@ test("a broken episode is left out and logged, and the rest still play", () => {
   assert.ok(t.episode(ID));
   assert.equal(t.episode("torn"), null); assert.equal(t.episode("hollow"), null); assert.equal(t.episode("../theoria"), null);
   assert.ok(said.some((s) => /torn/.test(s)) && said.some((s) => /hollow/.test(s)));
+  for (const odd of ["[null]", '[{"season":1,"title":"x","episodes":[null,{"number":2}]}]', "{", "7"]) {
+    writeFileSync(join(at, "seasons.json"), odd);
+    const heard: string[] = [], v = new Theoria(at, (s) => heard.push(s)).list();
+    assert.ok(v.every((s) => s.episodes.every((e) => e.title)), odd); assert.ok(heard.some((s) => /season/.test(s)), odd);
+  }
   assert.deepEqual(new Theoria(join(at, "nowhere")).list(), [], "and a site with none has none");
 });
 

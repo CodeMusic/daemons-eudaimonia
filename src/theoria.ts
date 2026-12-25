@@ -10,7 +10,7 @@ export const SET_NAMES = ["farm", "backlog", "refinement", "gameplan", "board", 
 
 export type Line = { speaker: string; text: string };
 export type Spot = { right?: boolean; choice?: Record<string, string>; then?: Beat[] };
-export type Beat = { when?: Record<string, string>; say?: Line[]; show?: Record<string, unknown>; hold?: number; set?: string; state?: Record<string, unknown>;
+export type Beat = { when?: Record<string, string>; by?: Record<string, string>; else?: Beat[]; say?: Line[]; show?: Record<string, unknown>; hold?: number; set?: string; state?: Record<string, unknown>;
                      move?: string; prompt?: string; spots?: Record<string, Spot> };
 export type Scene = { id: string; title: string; set: string; cast: string[]; state: Record<string, unknown>; beats: Beat[]; truths: { file: string; says: string }[] };
 export type Question = { id: string; text: string; choices: string[]; answer: number; why: string; scene: string };
@@ -28,7 +28,7 @@ const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 /** What is wrong with an episode, a line each, naming the scene; nothing when it is sound. */
 export function problems(ep: Episode): string[] {
   if (!thing(ep)) return ["it is not an episode"];
-  const out: string[] = [], cast = thing(ep.cast) ? ep.cast : {}, moves = new Set<string>(), choices = new Map<string, Set<string>>(), asked: [string, Record<string, string>][] = [];
+  const out: string[] = [], cast = thing(ep.cast) ? ep.cast : {}, moves = new Set<string>(), choices = new Map<string, Set<string>>(), asked: [string, Record<string, string>][] = [], whose: [string, Record<string, string>][] = [];
   for (const k of ["id", "title", "line", "farm"] as const) if (!words(ep[k])) out.push(`it has no ${k}`);
   for (const k of ["season", "number", "minutes"] as const) if (!Number.isInteger(ep[k])) out.push(`its ${k} is no number`);
   for (const [k, c] of Object.entries(cast)) if (!words(c?.name) || !Number.isInteger(c?.sprite)) out.push(`cast ${k} has no name or no sprite`);
@@ -36,6 +36,10 @@ export function problems(ep: Episode): string[] {
   const beat = (at: string, here: string[], b: Beat): void => {
     if (!thing(b)) return void out.push(`${at}: a beat that is nothing`);
     if (b.when) asked.push([at, b.when]);
+    if (b.by) whose.push([at, b.by]);
+    if (b.hold !== undefined && !(Number.isInteger(b.hold) && b.hold > 0 && b.hold <= 10_000)) out.push(`${at}: a beat held for ${b.hold}`);
+    if (b.else !== undefined && !Array.isArray(b.else)) out.push(`${at}: an else that is no list of beats`);
+    for (const x of list(b.else)) if (x?.move) out.push(`${at}: the move ${x.move} is in an else, where it may never be offered`); else beat(at, here, x);
     if (b.say) {
       if (!list(b.say).length) out.push(`${at}: it says nothing`);
       for (const l of list(b.say)) {
@@ -51,6 +55,7 @@ export function problems(ep: Episode): string[] {
       if (!spots.some((s) => s.right)) out.push(`${at}: the move ${b.move} has no right spot`);
       for (const s of spots) {
         for (const [k, v] of Object.entries(s.choice ?? {})) choices.set(k, (choices.get(k) ?? new Set()).add(v));
+        if (s.then !== undefined && !Array.isArray(s.then)) out.push(`${at}: the move ${b.move} has an outcome that is no list of beats`);
         for (const x of list(s.then)) beat(at, here, x);
       }
     } else if (b.set) {
@@ -73,6 +78,10 @@ export function problems(ep: Episode): string[] {
     for (const b of list(s?.beats)) beat(at, list(s.cast), b);
   }
   for (const [at, w] of asked) for (const [k, v] of Object.entries(w)) if (!choices.get(k)?.has(v)) out.push(`${at}: it waits for ${k} to be ${v}, which no move sets`);
+  for (const [at, w] of whose) for (const [k, v] of Object.entries(w)) {
+    if (!moves.has(k)) out.push(`${at}: it asks who made ${k}, which is no move`);
+    if (v !== "you" && v !== "farm") out.push(`${at}: it asks if ${k} was made by ${v}`);
+  }
   for (const e of list(ep.end)) if (!moves.has(e?.move)) out.push(`the end speaks of ${e?.move}, which is no move`);
   for (const k of ["admin", "anyone"] as const) for (const r of list(ep.real?.[k])) if (!words(r?.[0]) || !/^\/(?![/\\])/.test(r?.[1])) out.push(`its way to the real ${r?.[0]} is not a page of this site`);
 
@@ -103,7 +112,15 @@ export class Theoria {
         else this.episodes.set(ep.id, ep);
       } catch (e) { log(`THEORIA: ${d.name} is left out: ${(e as Error).message}`); }
     }
-    try { this.seasons = list(read(join(root, "seasons.json"))); } catch (e) { log(`THEORIA: its seasons can't be read: ${(e as Error).message}`); }
+    try {
+      const all = read(join(root, "seasons.json"));
+      if (!Array.isArray(all)) throw new Error("it is no list");
+      for (const s of all) {
+        const cards = list(s?.episodes).filter((c) => thing(c) && (words(c.id) || (words(c.title) && words(c.line))));
+        if (!thing(s) || cards.length !== list(s.episodes).length) log(`THEORIA: season ${s?.season} has an episode with no title, or is no season; what can be read of it is shown`);
+        if (thing(s)) this.seasons.push({ ...s, episodes: cards });
+      }
+    } catch (e) { log(`THEORIA: its seasons can't be read: ${(e as Error).message}`); }
   }
 
   /** Every season's episodes: a written one whole enough for its card, an unwritten one by its title. */

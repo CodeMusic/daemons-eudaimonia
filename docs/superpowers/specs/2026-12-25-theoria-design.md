@@ -80,6 +80,9 @@ A scene is a set, its opening state, and **beats**, played in order:
 | `show` | A change to the set's state: a ticket moves, a row appears, a daemon walks in |
 | `move` | Stops for you. A prompt, the `spots` you may press, which are `right`, and what each wrong one plays |
 
+A beat may ask what was chosen (`"when": { "zero": "hide" }`) and who made a move (`"by": { "zero": "you" }`, or `"farm"` for one that was
+skipped); if either is not so, its `else` beats play instead. So the show never credits you with what you passed over.
+
 **A move.** Its prompt says what you want, never which button. Every spot is a real control on that page.
 - **Right**: its `then` beats play and the show goes on. More than one spot may be right, and each may set a **choice**
   (`"zero": "sold-out"`) that later beats read, so the ending shows what you decided.
@@ -121,6 +124,7 @@ draw each time, and the better mark stands.
 
 - The certificate is the school's own (`school.certifyCourse`), its course **THEORIA: The life of a ticket**, its teacher the
   episode's storyteller, in the one CS- series with its public check page. It earns no ARETE.
+- The choices are shuffled as they are drawn: the file lists the right one first, and it is in a public repository.
 - **A sitting** is held by the server in memory for an hour, with what was drawn: the answers never reach the browser before
   they are marked. A sitting is marked once. A restart forgets it, and the page draws another.
 - At most 2,000 sittings are held at once, the oldest going first, and one address may start 30 an hour.

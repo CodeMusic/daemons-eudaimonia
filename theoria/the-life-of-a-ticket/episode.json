@@ -355,12 +355,28 @@
     {"when": {"zero": "sold-out"}, "show": {"zero": "sold-out"}, "hold": 900},
     {"when": {"zero": "hide"}, "show": {"zero": "hide"}, "hold": 900},
     {"when": {"zero": "order"}, "show": {"zero": "order"}, "hold": 900},
-    {"when": {"zero": "sold-out"}, "say": [{"speaker": "rovercub", "text": "And at zero it says Sold Out, because you said so."}]},
+    {
+     "when": {"zero": "sold-out"},
+     "say": [{"speaker": "rovercub", "text": "And at zero it says Sold Out, because you said so."}],
+     "by": {"zero": "you"}
+    },
+    {"by": {"zero": "farm"}, "say": [{"speaker": "rovercub", "text": "And at zero it says Sold Out."}]},
     {"when": {"zero": "hide"}, "say": [{"speaker": "rovercub", "text": "And at zero the eggs slip away until there are more, because you said so."}]},
     {"when": {"zero": "order"}, "say": [{"speaker": "rovercub", "text": "And at zero it takes the order and says when, because you said so."}]},
     {
+     "by": {"pick": "you", "zero": "you", "let-out-press": "you"},
      "say": [
       {"speaker": "orpheus", "text": "One idea. You picked it, you answered it, and you let it out of the gate. The rest of the way, it was carried."}
+     ],
+     "else": [
+      {
+       "say": [
+        {
+         "speaker": "orpheus",
+         "text": "One idea. It was picked, it was answered, and it was let out of the gate. The rest of the way, it was carried."
+        }
+       ]
+      }
      ]
     }
    ],

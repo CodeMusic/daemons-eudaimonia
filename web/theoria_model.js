@@ -15,14 +15,18 @@ const TRIES = 2;   // this many wrong ones, and the right spot is lit
 const movesIn = (beats) => beats.flatMap((b) => (b.move ? [b, ...Object.values(b.spots).flatMap((s) => movesIn(s.then ?? []))] : []));
 const rightOf = (move) => Object.values(move.spots).filter((s) => s.right);
 
-/** a scene as it opens, with every move before it made: by you where that is known, else by the farm */
+/** A scene as it opens. What you did anywhere stays yours, with what you chose; a move before this scene that nobody made is the farm's. */
 function open(ep, n, by = {}, choices = {}) {
   const who = {}, chosen = {};
-  for (const m of ep.scenes.slice(0, n).flatMap((s) => movesIn(s.beats))) {
-    who[m.move] = by[m.move] === "you" ? "you" : "farm";
-    const right = rightOf(m).map((s) => s.choice).filter(Boolean);
-    if (right.length) Object.assign(chosen, right.find((c) => Object.entries(c).every(([k, v]) => choices[k] === v)) ?? right[0]);
-  }
+  ep.scenes.forEach((scene, at) => {
+    for (const m of movesIn(scene.beats)) {
+      const mine = by[m.move] === "you";
+      if (!mine && at >= n && by[m.move] !== "farm") continue;
+      who[m.move] = mine ? "you" : "farm";
+      const right = rightOf(m).map((x) => x.choice).filter(Boolean);
+      if (right.length) Object.assign(chosen, (mine && right.find((c) => Object.entries(c).every(([k, v]) => choices[k] === v))) || right[0]);
+    }
+  });
   const s = ep.scenes[n];
   return { scene: n, on: s ? { set: s.set, state: s.state } : null, queue: s ? s.beats : [], now: null, move: null, back: null, tries: 0, lit: false,
            by: who, choices: chosen, done: !s };
@@ -37,7 +41,7 @@ export function begin(ep, kept = null) {
 /** What a browser keeps of it: enough to open the same scene again. */
 export const keep = (ep, s) => ({ scene: ep?.scenes[s.scene]?.id ?? null, by: s.by, choices: s.choices, done: s.done });
 
-/** To the start of another scene; past the last is the end. Moves passed over are the farm's, and moves still to come are open again. */
+/** To the start of another scene; past the last is the end. Its moves are open again, and one made before stands until it is made again. */
 export const goTo = (ep, s, n) => open(ep, Math.min(Math.max(0, n), ep.scenes.length), s.by, s.choices);
 
 function patched(state, path, value) {
@@ -45,12 +49,15 @@ function patched(state, path, value) {
   return { ...state, [k]: rest.length ? patched(state?.[k] ?? {}, rest, value) : value };
 }
 
-/** One beat on. At an open move, and at the end, it stays where it is. */
+const holds = (asked, are) => Object.entries(asked ?? {}).every(([k, v]) => are[k] === v);
+
+/** One beat on; at an open move, and at the end, it stays where it is. A beat may ask what was chosen (`when`) and who made a move (`by`):
+ *  if either is not so, its `else` plays instead. */
 export function step(ep, s) {
   if (s.done || s.move) return s;
   const [b, ...queue] = s.queue;
   if (!b) return s.back ? { ...s, ...s.back, now: null, back: null, lit: s.tries >= TRIES } : open(ep, s.scene + 1, s.by, s.choices);
-  if (b.when && !Object.entries(b.when).every(([k, v]) => s.choices[k] === v)) return step(ep, { ...s, queue });
+  if (!holds(b.when, s.choices) || !holds(b.by, s.by)) return step(ep, { ...s, queue: [...(b.else ?? []), ...queue] });
   if (b.say) return { ...s, now: { line: b.say[0] }, queue: b.say.length > 1 ? [{ say: b.say.slice(1) }, ...queue] : queue };
   if (b.move) return { ...s, now: null, move: b, queue, tries: 0, lit: false };
   if (b.set) return { ...s, now: b, queue, on: { set: b.set, state: b.state } };

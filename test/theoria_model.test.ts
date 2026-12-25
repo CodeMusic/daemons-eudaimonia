@@ -90,11 +90,26 @@ test("NEXT SCENE in the middle of a consequence leaves nothing of it behind", ()
   assert.ok(on(next).move);
 });
 
-test("going back lets you choose again", () => {
-  const s = goTo(ep, through({ ...RIGHT, zero: "hide" }), at("the-quiet-question"));
-  assert.equal(s.done, false); assert.equal(s.by.pick, "you"); assert.equal(s.by.zero, undefined); assert.equal(s.choices.zero, undefined);
-  const again = on(press(ep, on(press(ep, on(s), "waiting")), "order"));
-  assert.equal(again.choices.zero, "order");
+test("going back opens a move again, and what you answered stays yours until you answer otherwise", () => {
+  const s = goTo(ep, through({ ...RIGHT, zero: "order" }), at("the-quiet-question"));
+  assert.equal(s.done, false); assert.equal(s.by.zero, "you");
+  const skipped = goTo(ep, s, at("the-showcase")), said: string[] = [];
+  assert.equal(skipped.choices.zero, "order"); on(skipped, said);
+  assert.ok(said.includes("And at zero it takes the order and says when, because you said so."));
+  const again = on(press(ep, on(press(ep, on(s), "waiting")), "hide"));
+  assert.equal(again.choices.zero, "hide");
+  const farms = goTo(ep, goTo(ep, begin(ep), LAST), at("the-quiet-question"));
+  assert.equal(farms.by.zero, "farm");
+  assert.equal(on(press(ep, on(press(ep, on(farms), "waiting")), "hide")).by.zero, "you", "and one the farm made can still be yours");
+});
+
+test("nothing said gives you a move you skipped", () => {
+  const last = (s: any) => { const said: string[] = []; on(goTo(ep, s, at("the-showcase")), said); return said.join(" "); };
+  const none = last(begin(ep)), all = last(through());
+  assert.match(none, /at zero it says Sold Out\./); assert.ok(!/\byou\b/i.test(none), none);
+  assert.match(all, /because you said so/); assert.match(all, /You picked it, you answered it, and you let it out/);
+  const some = last(on(press(ep, on(begin(ep)), "HA-12:cycle")));
+  assert.ok(!/you answered|you let|you said/i.test(some), some);
 });
 
 test("what a browser kept opens where it was, and anything else kept opens at the start", () => {

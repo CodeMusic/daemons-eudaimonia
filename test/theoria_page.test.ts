@@ -1,7 +1,7 @@
 // E-171: every state the show can reach is drawn, and at every move each spot its beat names is a button on the set.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { SET_NAMES } from "../src/theoria.ts";
 
@@ -19,21 +19,21 @@ class Node_ {
 const { SETS } = (await import("../web/theoria_sets.js")) as any, { el } = (await import("../web/ui.js")) as any;
 // @ts-ignore
 const { begin, press, step } = (await import("../web/theoria_model.js")) as any;
-const ep = JSON.parse(readFileSync(join(import.meta.dirname, "..", "theoria", "the-life-of-a-ticket", "episode.json"), "utf8"));
+const stage = join(import.meta.dirname, "..", "theoria"), written = readdirSync(stage).map((d) => join(stage, d, "episode.json")).filter(existsSync).map((f) => JSON.parse(readFileSync(f, "utf8")));
 
-const drawing = (s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; },
+const drawing = (ep: any, s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; },
   spot: (id: string, props: object = {}, ...kids: any[]) => el("button", { ...props, "data-spot": id }, ...kids) });
 
 test("the sets drawn are the sets an episode may name", () => assert.deepEqual(Object.keys(SETS).sort(), [...SET_NAMES].sort()));
 
-test("every state of every way through is drawn, with a button for each spot", () => {
+for (const ep of written) test(`${ep.id}: every state of every way through is drawn, with a button for each spot`, () => {
   const seen = new Set<string>(), queue: any[] = [begin(ep)], names = new Set<string>();
   let moves = 0;
   while (queue.length) {
     let s = queue.pop();
     for (;;) {
       if (s.done) break;
-      const d = drawing(s), words = d.text;
+      const d = drawing(ep, s), words = d.text;
       assert.ok(!/undefined|null|NaN|\[object/.test(words + JSON.stringify(d.all().map((e) => e.attrs))), `scene ${s.scene}: ${words}`);
       const keys = d.all().map((e) => e.attrs["data-k"]).filter(Boolean);
       assert.equal(new Set(keys).size, keys.length, `scene ${s.scene}: two parts are marked alike: ${keys}`);
@@ -49,5 +49,5 @@ test("every state of every way through is drawn, with a button for each spot", (
       s = step(ep, s);
     }
   }
-  assert.ok(moves > 7); assert.deepEqual([...names].sort(), [...SET_NAMES].sort());
+  assert.ok(moves > 0); assert.deepEqual([...names].filter((n) => !SET_NAMES.includes(n)), []);
 });
