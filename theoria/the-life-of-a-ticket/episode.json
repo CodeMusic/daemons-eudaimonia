@@ -464,7 +464,7 @@
    },
    {
     "id": "revolution",
-    "text": "What does REVOLUTION mean there?",
+    "text": "In Refinement, what does REVOLUTION mean?",
     "choices": ["One of the cycles after this one", "This cycle", "Never"],
     "answer": 0,
     "why": "THIS CYCLE is what is worked on next.",

@@ -23,7 +23,7 @@ export const AREAS: readonly Area[] = [
 ];
 const OWN = /^\/(api\/(me|signout))?$/;   // who they are, signing out, and the front door's way on to HOME
 const REACTS = /^\/api\/react$/;   // E-170: a face on what an area opens; server.ts asks which area each thing is in
-const VISITOR_POSTS = /^\/api\/(signin|register|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
+const VISITOR_POSTS = /^\/api\/(signin|register|speak|frm\/ask|egg\/(open|rom)|play\/.+|theoria\/[a-z0-9-]{1,60}\/quiz)$/;
 
 type Kept = { on: boolean; areas: string[]; password?: "own" };
 export class Guest {

@@ -19,6 +19,8 @@ class Node_ {
 const { SETS } = (await import("../web/theoria_sets.js")) as any, { el } = (await import("../web/ui.js")) as any;
 // @ts-ignore
 const { begin, press, step } = (await import("../web/theoria_model.js")) as any;
+// @ts-ignore
+const { certificate, marked, question } = (await import("../web/theoria_quiz.js")) as any;
 const stage = join(import.meta.dirname, "..", "theoria"), written = readdirSync(stage).map((d) => join(stage, d, "episode.json")).filter(existsSync).map((f) => JSON.parse(readFileSync(f, "utf8")));
 
 const drawing = (ep: any, s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; },
@@ -50,4 +52,29 @@ for (const ep of written) test(`${ep.id}: every state of every way through is dr
     }
   }
   assert.ok(moves > 0); assert.deepEqual([...names].filter((n) => !SET_NAMES.includes(n)), []);
+});
+
+const drawn = { sitting: "x", questions: [{ id: "a", text: "What first?", choices: ["This", "That", "Neither"] }, { id: "b", text: "And then?", choices: ["Up", "Down"] }] };
+const by = (d: Node_, tag: string) => d.all().filter((e) => e.tag === tag);
+
+test("a question is asked by name, one at a time, and can't be left until it is answered", () => {
+  const first = question(drawn, 0, {}, {}), last = question(drawn, 1, { a: 2, b: 1 }, {});
+  assert.match(first.text, /QUESTION 1 OF 2/); assert.equal(by(first, "legend")[0].text, "What first?"); assert.deepEqual(by(first, "label").map((l) => l.text), ["This", "That", "Neither"]);
+  assert.ok(!/And then/.test(first.text)); assert.deepEqual(by(first, "button").map((b) => [b.text, "disabled" in b.attrs]), [["NEXT", true]]);
+  assert.deepEqual(by(last, "input").map((i) => "checked" in i.attrs), [false, true]); assert.deepEqual(by(last, "button").map((b) => [b.text, "disabled" in b.attrs]), [["BACK", false], ["HAND IT IN", false]]);
+});
+
+test("a marked quiz says which were right in words, what the answer was, why, and which scene to watch", () => {
+  const m = { mark: 50, passed: false, certificate: null, answers: [{ id: "a", yours: 1, answer: 0, right: false, why: "Because.", scene: "one", title: "The first" }, { id: "b", yours: 1, answer: 1, right: true, why: "So it is.", scene: "two", title: "The second" }] };
+  const d = marked(drawn, m, {}), [a, b] = by(d, "li");
+  assert.match(d.text, /NOT YET/); assert.match(d.text, /1 of 2 right/);
+  assert.match(a.text, /What first\?.*You said: That.*The answer: This.*Because\./); assert.deepEqual(by(a, "button").map((x) => x.text), ["WATCH: THE FIRST"]);
+  assert.match(b.text, /RIGHT.*Down.*So it is\./); assert.ok(!/You said/.test(b.text)); assert.equal(by(b, "button").length, 0);
+  const none = marked(drawn, { ...m, answers: [{ ...m.answers[0], yours: null }, m.answers[1]] }, {}); assert.ok(!/undefined|You said/.test(none.text));
+  const pass = marked(drawn, { ...m, passed: true, mark: 100, note: "A certificate needs a member's sign-in." }, {}); assert.match(pass.text, /PASSED/); assert.match(pass.text, /needs a member's sign-in/);
+});
+
+test("a certificate says whose it is and links to its public page", () => {
+  const d = certificate({ number: "CS-0007", learner: "@rowan", course: "THEORIA: The life of a ticket", mark: 80, letter: "B-", teacher: "ORPHEUS", day: "2026-12-25" });
+  assert.match(d.text, /CS-0007.*@rowan.*THEORIA: The life of a ticket.*80.*ORPHEUS/); assert.equal(by(d, "a")[0].attrs.href, "/cs/CS-0007");
 });
