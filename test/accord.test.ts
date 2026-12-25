@@ -58,3 +58,15 @@ test("the words always say what is heard, in the same order", () => {
   assert.equal(says("doubts", "doubts", "silent"), "Worlds and Companions still have doubts. Platform has made no promise.");
   assert.equal(says("unasked", "unasked", "silent"), "Worlds and Companions haven't been asked for doubts. Platform has made no promise.");
 });
+
+test("a Field is never said to agree to promises it wasn't asked about, whenever its doubt is settled", () => {
+  const begin = () => { const w = new Wills(), id = called(w); for (const f of F) promise(w, id, f.id); for (const f of F) ask(w, id, f.id, f.id === "field-2" ? "Too soon." : null); return { w, id }; };
+  const settle = (w: Wills, k = 0) => w.settle(CEO, now(w).doubts[k].id, "It waits.");
+  const rewrite = (w: Wills, id: string) => w.pledge(id, now(w).will, "field-2", V, "Something else.", [], [], CEO);
+  const none = ["unasked", "unasked", "unasked"];
+  { const { w, id } = begin(); settle(w); rewrite(w, id); assert.deepEqual(states(w), none, "settled, then rewritten"); w.plant(CEO, id, []); assert.deepEqual(states(w), none); }
+  { const { w, id } = begin(); rewrite(w, id); assert.deepEqual(states(w), ["unasked", "doubts", "unasked"]); settle(w); assert.deepEqual(states(w), none, "rewritten, then settled"); }
+  { const { w, id } = begin(); rewrite(w, id); w.plant(CEO, id, []); settle(w); assert.deepEqual(states(w), none, "settled once planted"); }
+  { const { w, id } = begin(), of = agreed(now(w)); rewrite(w, id); w.answered(id, now(w).will, "field-2", V, "And this.", of); settle(w); assert.equal(states(w)[1], "doubts"); settle(w, 1); assert.equal(states(w)[1], "unasked", "it doubted what stood before"); }
+  { const { w, id } = begin(); rewrite(w, id); ask(w, id, "field-2", null); settle(w); assert.equal(states(w)[1], "agrees", "asked again since"); }
+});

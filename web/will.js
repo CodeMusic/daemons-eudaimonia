@@ -1,6 +1,6 @@
 // UNIFIED & ALIGNED WILL (E-83). A member watches; the CEO calls it, holds THE ROOM (will_room.js), says the will, takes each Field's
 // promise, hears the doubts and plants the seed. Its rules are the site's (src/will.ts). Every word DRAFT.
-import { play, prime, row as accordRow } from "./accord.js";
+import { manners, play, prime, row as accordRow } from "./accord.js";
 import { home, score } from "./accord_model.js";
 import { sure } from "./ask.js";
 import { grown, seed, STAGES } from "./seed.js";
@@ -33,6 +33,7 @@ async function doing(words, work) {
 }
 /** the microphone beside a box: what it hears is written there to be corrected, and nothing is sent until its own button is pressed */
 const mic = new Mic(() => draw());
+manners.listening = () => mic.state !== "off"; manners.before = hush;   // THE ACCORD (E-168) is never heard by the microphone, nor over a daemon's voice
 const micFor = (key) => {
   if (!v.hears) return null;
   const why = noMic(), here = mic.for === key, press = () => {
@@ -125,6 +126,7 @@ function held(m) {
           prime();
           const no = m.fields.filter((f) => !m.asked[f.id]).map((f) => f.name), old = v.growing, up = m.room.hands.filter((h) => h.state === "up").map((h) => h.by);
           if (!(await sure("Plant this will?", [`\u201C${m.will}\u201D`, no.length ? `Not asked for doubts: ${no.join(", ")}.` : "", up.length ? `Hands still up: ${up.join(", ")}.` : "", old ? `\u201C${old.will}\u201D is harvested as far as it grew.` : "", "A planted will can't be changed."].filter(Boolean).join("\n"), "PLANT IT", { no: "NOT YET" }))) return;
+          mic.drop();   // its button goes with the meeting, so it never listens on unseen
           await once("Planting\u2026", { do: "plant", id: m.id }, () => { scrollTo({ top: 0 }); if (v.growing) play(score(v.growing.accord.notes), v.growing.id); });
         }, { class: "go", disabled: !!busy || !!waiting.length }))]]);
 }
@@ -137,8 +139,9 @@ const record = (m) => [m.pledges.filter((p) => p.state === "accepted").map((p) =
   m.guests.can && el("div", { class: "will-act" }, button(m.guests.read ? "MEMBERS ONLY" : "LET GUESTS READ THIS", () => once("\u2026", { do: "guests", id: m.id, read: !m.guests.read })), el("span", { class: "dim small" }, m.guests.read ? "Guests can read the will and its promises." : "They would read the will and its promises. Never the doubts, or what was said in the room."))];
 
 function draw() {
-  if (v.guest) return $("w-page").replaceChildren(...guestPage(v, draw));   // first: a guest is sent no doubts to count
-  const at = document.activeElement, id = at?.id, sel = [at?.selectionStart, at?.selectionEnd], open = new Set([...document.querySelectorAll("#w-page details[open]")].map((d) => d.id));
+  const at = document.activeElement, id = at?.id;
+  if (v.guest) { $("w-page").replaceChildren(...guestPage(v, draw)); if (id) $(id)?.focus(); return; }   // first: a guest is sent no doubts to count
+  const sel = [at?.selectionStart, at?.selectionEnd], open = new Set([...document.querySelectorAll("#w-page details[open]")].map((d) => d.id));
   const g = v.growing, older = v.past.flatMap((m) => m.doubts.filter((d) => !d.settled).map((d) => [m, d]));
   $("w-page").replaceChildren(...[
     v.broken && el("p", { class: "error" }, "The record of these meetings can't be read, so nothing can be added until it is mended."),

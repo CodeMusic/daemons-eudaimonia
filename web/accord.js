@@ -6,6 +6,8 @@ import { el } from "./ui.js";
 const KEY = "accord-sound", FADE = .04, LETTERS = ["C", "C\u266F", "D", "D\u266F", "E", "F", "F\u266F", "G", "G\u266F", "A", "A\u266F", "B"];
 const Sound = window.AudioContext ?? window.webkitAudioContext;
 let ctx = null, tone = null, out = null, on = true, turn = 0, timers = [], lit = { id: "", fields: new Set() };
+/** the page's own say (will.js): when somebody is speaking to the microphone, so nothing may sound, and what to quiet before a chord */
+export const manners = { listening: () => false, before: () => {} };
 /** a browser that can't, or won't, make a sound: the row and its words still stand */
 let can = !!Sound;
 try { on = localStorage.getItem(KEY) !== "off"; } catch { /* no store: it is on */ }
@@ -41,11 +43,11 @@ function strike(n, start, share) {
 /** plays a score, one at a time. `id` is the meeting whose row lights as its notes come in */
 export async function play(notes, id = "") {
   stop();
-  if (!on || !can || !ctx || !notes.length || document.hidden) return;
+  if (!on || !can || !ctx || !notes.length || document.hidden || manners.listening()) return;
+  manners.before();
   const mine = turn;
   if (ctx.state !== "running") await Promise.race([ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
-  if (mine !== turn) return;
-  if (ctx.state !== "running") return;
+  if (mine !== turn || ctx.state !== "running" || manners.listening()) return;
   out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination);
   const start = ctx.currentTime + .03, share = 1 / Math.max(...notes.map((n) => notes.filter((x) => x.at <= n.at && x.at + x.long > n.at).length));   // as loud with nine as with three
   for (const n of notes) strike(n, start, share);
@@ -60,7 +62,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) stop(
 
 /** HEAR IT and the sound's own switch */
 export const keys = (notes, id, redraw) => can && el("span", { class: "accord-keys" },
-  el("button", { type: "button", id: `w-hear-${id}`, disabled: !on || !score(notes).length, onclick: () => { prime(); play(score(notes), id); } }, "HEAR IT"),
+  el("button", { type: "button", id: `w-hear-${id}`, disabled: !on || manners.listening() || !score(notes).length, onclick: () => { prime(); play(score(notes), id); } }, "HEAR IT"),
   el("button", { type: "button", id: `w-sound-${id}`, onclick: () => { setOn(!on); redraw(); } }, on ? "SOUND ON" : "SOUND OFF"));
 
 const SAYS = { agrees: "promised", doubts: "a doubt open, so it leans", unasked: "promised, not asked yet", silent: "no promise" };
