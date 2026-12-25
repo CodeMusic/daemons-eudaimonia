@@ -124,6 +124,7 @@ export class Frm {
       hashes = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => ` 'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join("");
     }
     if (f.page) body = body.replace(/<\/body>\s*<\/html>\s*$/, `<script type="module" src="/${f.kind === "demo" ? "frm" : "spot"}.js"></script>\n</body>\n</html>\n`).replace(/<\/head>/, `<link rel="stylesheet" href="/bar.css">\n</head>`);   // E-85: frm.js brings the egg too; E-139: and the bar
+    if (f.page && f.cycle) body = body.replace(/<\/body>\s*<\/html>\s*$/, `<script type="module" src="/watched.js"></script>\n</body>\n</html>\n`).replace(/<\/head>/, `<link rel="stylesheet" href="/reacts.css">\n</head>`);   // E-170
     if (f.page && logo) body = body.replace(/<\/head>/, `<style>${quietRule(":root:root body", logo)}</style>\n</head>`);   // E-162: this page's own logo, and no word with it
     return { body, csp: `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'${hashes}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` };
   }

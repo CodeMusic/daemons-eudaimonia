@@ -7,6 +7,8 @@ import { call, list as oneoneList } from "./oneone.js";   // E-96
 import { list as parallaxList } from "./parallax.js";   // E-100
 import { list as adhocList } from "./adhoc.js";   // E-101
 import { lockedCard } from "./locked.js";   // E-164
+import { reacts } from "./reacts.js";   // E-170
+import { whoami } from "./app.js";
 
 let items = null, latent = null, refinement = [], gameplan = false;
 const flies = [["comms-open", "comms-menu"], ["ceremonies-open", "ceremonies-menu"]];
@@ -67,14 +69,15 @@ function row(r) {
 
 // E-164: beneath what is open: what a guest isn't given, as noise; and for a member, whether guests read it
 const PART = { all: "Guests can read this. ", part: "Guests can read part of this. ", none: "Members only. " };
-function foot(v = {}, kind = "") {
+/** `on`: the one ceremony that is open, to react to */
+function foot(v = {}, kind = "", on = null) {
   const err = el("p", { class: "error small", role: "alert" }), g = v.guests, next = g?.next ?? g?.read === "none";   // E-166: a 1:1 can wait for somebody's yes
   const say = async (read) => {
     err.textContent = "";
-    try { foot({ guests: (await api("POST", "/api/ceremonies/guests", { id: g.id, read })).guests }); }
+    try { foot({ guests: (await api("POST", "/api/ceremonies/guests", { id: g.id, read })).guests }, "", on); }
     catch (e) { err.textContent = e.message; }
   };
-  $("ceremony-foot").replaceChildren(...[v.locked && lockedCard(kind, `ceremony ${kind}`),
+  $("ceremony-foot").replaceChildren(...[on && reacts(on, whoami()?.level === "guest"), v.locked && lockedCard(kind, `ceremony ${kind}`),
     g && el("p", { class: "dim small" }, g.line ? `${g.line} ` : PART[g.read], g.may && el("button", { class: "link", onclick: () => say(next) }, next ? "Let guests read it" : "Members only")),
     g && err].filter(Boolean));
 }
@@ -106,7 +109,7 @@ async function openSyncup(r) {
   $("ceremony").dataset.kind = "";   // a redraw does not take the player away
   stopping?.();
   stopping = player($("ceremony-body"), s, { cycle, field: f, wd }, () => show("syncups"));
-  foot(s, "A REPORT");
+  foot(s, "A REPORT", r.id);
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 $("ceremony").addEventListener("close", () => { stopping?.(); stopping = null; });
@@ -121,7 +124,7 @@ async function openAdhoc(r) {
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = player($("ceremony-body"), s, { cycle, field: "AD-HOC", adhoc: id }, () => show("adhoc"));
-  foot(s, "A REPORT");
+  foot(s, "A REPORT", r.id);
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 
@@ -135,7 +138,7 @@ async function openOneone(r) {
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("oneones"));
-  foot(one);
+  foot(one, "", r.id);
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 
@@ -149,7 +152,7 @@ async function openParallax(r) {
   $("ceremony").dataset.kind = "";
   stopping?.();
   stopping = call($("ceremony-body"), one, { cycle, pair }, () => show("parallax"), "parallax");
-  foot(one);
+  foot(one, "", r.id);
   if (!$("ceremony").open) $("ceremony").showModal();
 }
 

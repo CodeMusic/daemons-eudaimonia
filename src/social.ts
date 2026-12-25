@@ -611,6 +611,14 @@ export class Social {
     };
     return new Set(live.map((i) => i.id).filter(open));
   }
+  /** E-170: whose a post or comment is, where it is one a guest may react to: readable, and on the side of SOCIAL they are shown */
+  guestMayReact(id: string, check: Check): Actor | null {
+    if (!this.readable(check).has(id)) return null;
+    const it = this.item(id)!, post = it.kind === "COMMENT" ? this.item(str(it.fields.on)) : it;
+    return post && post.fields.side !== "work" ? str(it.fields.by) as Actor : null;
+  }
+  /** the daemons' own faces on one thing, as a guest is shown them */
+  guestFaces(id: string): Partial<Record<Face, number>> { return this.reactions(id, this.items("REACTION").filter((r) => isDaemon(str(r.fields.by))), "visitor:").counts; }
   /** what an admin has locked */
   heldBack(): Set<string> { return new Set(this.rows({ archived: false }).filter((i) => str(i.fields.guests).startsWith("held")).map((i) => i.id)); }
 

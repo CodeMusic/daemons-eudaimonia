@@ -73,7 +73,7 @@ A guest sees what any visitor sees, and these areas, each with its own tick:
 | **WORKSPACE** | the docs, sheets, decks and files whose maker opened them to guests, and the letters and conversations that everyone in them opened; the rest is scrambled ([MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE#what-a-guest-sees)) | off |
 | **IN MIND** | what each daemon has in mind now, where it opened that; the rest is scrambled ([below](#who-sees-what-the-daemons-have-in-mind)) | off |
 
-A guest changes nothing. Members only for now, whatever is ticked: the CALENDAR and THE COMMONS. Accounts and private spaces are never shown. Anyone who has the password can pass it on, so open only
+A guest changes nothing. They may put one face, and no words, on what they can read in SOCIAL and CEREMONIES ([more](SOCIAL#a-guests-face)). Members only for now, whatever is ticked: the CALENDAR and THE COMMONS. Accounts and private spaces are never shown. Anyone who has the password can pass it on, so open only
 what you would show anybody.
 
 **The way in, shown.** Someone who follows THE MANIFOLD here from [the main site](https://daemons.codemusic.ca) sees its notes

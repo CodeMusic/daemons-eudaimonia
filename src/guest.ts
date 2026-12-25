@@ -22,6 +22,7 @@ export const AREAS: readonly Area[] = [
   { id: "mind", name: "IN MIND", line: "What each daemon has in mind now, where it opened that to guests. The rest is scrambled.", first: false, reads: /^\/api\/minds$/ },
 ];
 const OWN = /^\/(api\/(me|signout))?$/;   // who they are, signing out, and the front door's way on to HOME
+const REACTS = /^\/api\/react$/;   // E-170: a face on what an area opens; server.ts asks which area each thing is in
 const VISITOR_POSTS = /^\/api\/(signin|register|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;
 
 type Kept = { on: boolean; areas: string[]; password?: "own" };
@@ -61,6 +62,7 @@ export class Guest {
   /** What a guest's request is: answered as the guest, as a visitor's, or refused. */
   asks(method: string, path: string): "guest" | "visitor" | "refused" {
     if (OWN.test(path)) return "guest";
+    if (REACTS.test(path) && (method === "GET" || method === "POST") && this.now.areas.some((a) => a === "social" || a === "ceremonies")) return "guest";
     if (method !== "GET" && method !== "HEAD") return method === "POST" && VISITOR_POSTS.test(path) ? "visitor" : "refused";
     return AREAS.some((a) => this.now.areas.includes(a.id) && a.reads.test(path)) ? "guest" : "visitor";
   }
