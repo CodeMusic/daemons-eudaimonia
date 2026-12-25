@@ -1,7 +1,7 @@
 # THEORIA: the training show (E-171)
 
-DRAFT wording throughout. Episode one is built, with its voices, its quiz and the ways in to it; the rest of season one is not. The first episode's script is beside this:
-[The life of a ticket](2026-12-25-theoria-the-life-of-a-ticket.md).
+DRAFT wording throughout. Episodes one and two are built, with their voices, their quizzes and the ways in to them; the rest of season one is not. Their scripts are beside this:
+[The life of a ticket](2026-12-25-theoria-the-life-of-a-ticket.md) and [Round the table](2026-12-25-theoria-round-the-table.md).
 
 ## The idea
 
@@ -107,7 +107,7 @@ real pages that person may open.
 **Sets**, one function each in `web/theoria_sets.js`, `(state, press) => element`, drawn with the site's own classes and
 colours. Episode one needs seven: `farm` (the shop's counter), `backlog`, `refinement`, `gameplan`, `board` (a ticket and
 where it stands), `dashboard` (four of its parts) and `ready`. The ShowCase at the end is
-`farm` again, and `ready` also draws GitHub's page with its one button, because that is where the merging is done.
+`farm` again, and `ready` also draws GitHub's page with its one button, because that is where the merging is done. Episode two adds one, `table`: a SyncUp's seats, its hands and your question.
 
 **Voices.** Each clip is recorded beforehand, once the user has said the words are right. Every member of the cast has one
 sample, `theoria/voices/<speaker>.mp3`, designed once from that daemon's own recipe, and every line is spoken from it, so a

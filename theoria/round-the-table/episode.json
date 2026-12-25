@@ -1,0 +1,1364 @@
+{
+ "id": "round-the-table",
+ "season": 1,
+ "number": 2,
+ "title": "Round the table",
+ "minutes": 5,
+ "line": "A SyncUp, a raised hand, and what PARKED means.",
+ "farm": "HALF ACRE, A MADE-UP FARM",
+ "helps": [
+  "ceremonies",
+  "dashboard"
+ ],
+ "narrator": "orpheus",
+ "cast": {
+  "orpheus": {
+   "lane": "story",
+   "name": "ORPHEUS",
+   "sprite": 144,
+   "part": "the storyteller"
+  },
+  "bootrom": {
+   "lane": "game",
+   "name": "BOOTROM",
+   "sprite": 382,
+   "part": "the Conductor, who goes first"
+  },
+  "uptime": {
+   "lane": "ops",
+   "name": "UPTIME",
+   "sprite": 113,
+   "part": "who keeps it short"
+  },
+  "rovercub": {
+   "lane": "app",
+   "name": "ROVERCUB",
+   "sprite": 1,
+   "part": "who is stuck"
+  },
+  "songmusai": {
+   "lane": "audio",
+   "name": "SONGMUSAI",
+   "sprite": 264,
+   "part": "who is writing a tune"
+  },
+  "pixelbyte": {
+   "lane": "art",
+   "name": "PIXELBYTE",
+   "sprite": 339,
+   "part": "who draws the hens"
+  }
+ },
+ "scenes": [
+  {
+   "id": "nine-oclock",
+   "title": "Nine o'clock",
+   "set": "table",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "seats": [
+     "bootrom",
+     "uptime",
+     "rovercub",
+     "songmusai",
+     "pixelbyte"
+    ],
+    "speaking": null,
+    "day": "TUESDAY",
+    "hands": [],
+    "asking": null,
+    "paused": false,
+    "left": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "Good morning. It's Tuesday at Half Acre, and everybody's sitting down."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "This is the SyncUp. It happens every working day, and it's meant to be short."
+      },
+      {
+       "speaker": "rovercub",
+       "text": "Meant to be."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "show": {
+      "speaking": "bootrom"
+     },
+     "hold": 700,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "I'm the Conductor, so I go first. I'm on the plans for the hen house. Yesterday I signed the egg counter. Nothing's in my way."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "What I'm on, what I finished, and what's in my way. That's all anybody has to say."
+      }
+     ]
+    },
+    {
+     "show": {
+      "speaking": "uptime"
+     },
+     "hold": 700,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "Pass."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "That counts. When there's nothing to say, nobody has to say it."
+      }
+     ]
+    }
+   ],
+   "truths": [
+    {
+     "file": "wiki/CEREMONIES.md",
+     "says": "clockwise from the Field's Resolution"
+    },
+    {
+     "file": "wiki/CEREMONIES.md",
+     "says": "A channel with nothing to say passes."
+    },
+    {
+     "file": "wiki/CEREMONIES.md",
+     "says": "Each Field meets every working day."
+    }
+   ]
+  },
+  {
+   "id": "the-oil-can",
+   "title": "The oil can",
+   "set": "table",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "seats": [
+     "bootrom",
+     "uptime",
+     "rovercub",
+     "songmusai",
+     "pixelbyte"
+    ],
+    "speaking": "rovercub",
+    "day": "TUESDAY",
+    "hands": [],
+    "asking": null,
+    "paused": false,
+    "left": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "I'm on HA-3, the squeaky gate. I finished the egg counter. And I'm stuck."
+      }
+     ]
+    },
+    {
+     "sound": "squeak",
+     "hold": 1300
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "I can't find the oil can. I've looked everywhere. Twice."
+      }
+     ]
+    },
+    {
+     "show": {
+      "hands": [
+       {
+        "by": "songmusai",
+        "at": "rovercub",
+        "kind": "unblock"
+       }
+      ]
+     },
+     "hold": 1100,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "I have the oil can."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "You have the oil can?"
+      },
+      {
+       "speaker": "songmusai",
+       "text": "I hid it. That squeak is a perfect D, and I need it for my tune."
+      },
+      {
+       "speaker": "rovercub",
+       "text": "Then record it today, and I'll oil it tomorrow."
+      },
+      {
+       "speaker": "songmusai",
+       "text": "It's a deal."
+      }
+     ]
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "Everywhere, twice, and then one raised hand. That's what the table is for."
+      }
+     ]
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/syncup.js",
+     "says": "'s hand: "
+    },
+    {
+     "file": "wiki/CEREMONIES.md",
+     "says": "to unblock someone"
+    }
+   ]
+  },
+  {
+   "id": "eleven-hens",
+   "title": "Eleven hens",
+   "set": "table",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "seats": [
+     "bootrom",
+     "uptime",
+     "rovercub",
+     "songmusai",
+     "pixelbyte"
+    ],
+    "speaking": "songmusai",
+    "day": "TUESDAY",
+    "hands": [
+     {
+      "by": "songmusai",
+      "at": "rovercub",
+      "kind": "unblock"
+     }
+    ],
+    "asking": null,
+    "paused": false,
+    "left": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "I'm on HA-15, a tune for when the shop opens. It's nearly finished. It only needs eleven hens."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "It's your farm, and this is the first you've heard of eleven hens."
+      }
+     ]
+    },
+    {
+     "move": "hand",
+     "prompt": "Stop the SyncUp there, and let Songmusai know you have a question.",
+     "spots": {
+      "hand": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "hands": [
+           {
+            "by": "songmusai",
+            "at": "rovercub",
+            "kind": "unblock"
+           },
+           {
+            "by": "you",
+            "at": "songmusai",
+            "kind": "your question"
+           }
+          ],
+          "asking": {
+           "choices": [
+            [
+             "all-eleven",
+             "Does it need all eleven?"
+            ],
+            [
+             "where",
+             "Where will eleven hens stand?"
+            ],
+            [
+             "gate",
+             "When will the gate be oiled?"
+            ]
+           ],
+           "round": 0,
+           "said": null
+          },
+          "paused": true
+         },
+         "hold": 900,
+         "sound": "pop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "A question? Go ahead, I like questions."
+          }
+         ]
+        }
+       ]
+      },
+      "play": {
+       "then": [
+        {
+         "show": {
+          "paused": true
+         },
+         "hold": 1200,
+         "sound": "tock"
+        },
+        {
+         "say": [
+          {
+           "speaker": "orpheus",
+           "text": "Everything has stopped, and nobody knows why. They can't tell you have a question."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "all": {
+       "then": [
+        {
+         "show": {
+          "left": true
+         },
+         "hold": 1400,
+         "sound": "gate"
+        },
+        {
+         "say": [
+          {
+           "speaker": "rovercub",
+           "text": "Did the farmer just leave?"
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    },
+    {
+     "move": "ask",
+     "prompt": "Find out more about the hens.",
+     "spots": {
+      "all-eleven": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "asking": {
+           "choices": [],
+           "round": 1,
+           "said": [
+            "Does it need all eleven?",
+            "All eleven. One of them only comes in at the end."
+           ]
+          }
+         },
+         "hold": 300
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "All eleven. One of them only comes in at the end."
+          }
+         ]
+        }
+       ]
+      },
+      "where": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "asking": {
+           "choices": [],
+           "round": 1,
+           "said": [
+            "Where will eleven hens stand?",
+            "On the counter. We've measured."
+           ]
+          }
+         },
+         "hold": 300
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "On the counter. We've measured."
+          }
+         ]
+        }
+       ]
+      },
+      "gate": {
+       "then": [
+        {
+         "show": {
+          "asking": {
+           "choices": [
+            [
+             "all-eleven",
+             "Does it need all eleven?"
+            ],
+            [
+             "where",
+             "Where will eleven hens stand?"
+            ],
+            [
+             "gate",
+             "When will the gate be oiled?"
+            ]
+           ],
+           "round": 1,
+           "said": [
+            "When will the gate be oiled?",
+            "That's Rovercub's. I only know my own work."
+           ]
+          }
+         },
+         "hold": 300
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "That's Rovercub's. I only know my own work."
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "You ask if ten would do."
+      }
+     ]
+    },
+    {
+     "show": {
+      "asking": {
+       "choices": [],
+       "round": 2,
+       "said": [
+        "Would ten do?",
+        "Ten isn't a chord."
+       ]
+      }
+     },
+     "hold": 300
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "Ten isn't a chord."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "You ask about nine."
+      }
+     ]
+    },
+    {
+     "show": {
+      "asking": {
+       "choices": [],
+       "round": 3,
+       "said": [
+        "What about nine?",
+        "Now you're just taking hens away."
+       ]
+      }
+     },
+     "hold": 300
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "Now you're just taking hens away."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "show": {
+      "hands": [
+       {
+        "by": "songmusai",
+        "at": "rovercub",
+        "kind": "unblock"
+       },
+       {
+        "by": "you",
+        "at": "songmusai",
+        "kind": "your question",
+        "parked": true
+       }
+      ]
+     },
+     "hold": 1100,
+     "sound": "stamp"
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "Let's park this one, and finish it after."
+      }
+     ]
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "Three rounds, and it isn't settled, so it's parked. It'll wait for you, and the SyncUp goes on."
+      }
+     ]
+    },
+    {
+     "show": {
+      "asking": null,
+      "paused": false
+     },
+     "hold": 500
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/syncup.js",
+     "says": "✋ RAISE HAND"
+    },
+    {
+     "file": "web/syncup.js",
+     "says": "← ALL SYNCUPS"
+    },
+    {
+     "file": "web/syncup.js",
+     "says": "\"PAUSE\""
+    },
+    {
+     "file": "web/syncup.js",
+     "says": "ROUNDS = 3"
+    },
+    {
+     "file": "web/syncup.js",
+     "says": "it waits for you in WAITING ON YOU"
+    },
+    {
+     "file": "wiki/CEREMONIES.md",
+     "says": "from its own report"
+    }
+   ]
+  },
+  {
+   "id": "hen-or-egg",
+   "title": "Hen or egg",
+   "set": "table",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "seats": [
+     "bootrom",
+     "uptime",
+     "rovercub",
+     "songmusai",
+     "pixelbyte"
+    ],
+    "speaking": "pixelbyte",
+    "day": "TUESDAY",
+    "hands": [
+     {
+      "by": "songmusai",
+      "at": "rovercub",
+      "kind": "unblock"
+     },
+     {
+      "by": "you",
+      "at": "songmusai",
+      "kind": "your question",
+      "parked": true
+     }
+    ],
+    "asking": null,
+    "paused": false,
+    "left": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "pixelbyte",
+       "text": "I'm on HA-7, the page about the hens. I've drawn a hen, and I've drawn an egg. The hen goes first."
+      }
+     ]
+    },
+    {
+     "show": {
+      "hands": [
+       {
+        "by": "songmusai",
+        "at": "rovercub",
+        "kind": "unblock"
+       },
+       {
+        "by": "you",
+        "at": "songmusai",
+        "kind": "your question",
+        "parked": true
+       },
+       {
+        "by": "bootrom",
+        "at": "pixelbyte",
+        "kind": "interest"
+       }
+      ]
+     },
+     "hold": 1100,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "The egg goes first."
+      },
+      {
+       "speaker": "pixelbyte",
+       "text": "And who laid it?"
+      },
+      {
+       "speaker": "bootrom",
+       "text": "A hen."
+      },
+      {
+       "speaker": "pixelbyte",
+       "text": "And where did she come from?"
+      },
+      {
+       "speaker": "bootrom",
+       "text": "An egg."
+      },
+      {
+       "speaker": "pixelbyte",
+       "text": "Which somebody laid."
+      }
+     ]
+    },
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "Pass."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "show": {
+      "hands": [
+       {
+        "by": "songmusai",
+        "at": "rovercub",
+        "kind": "unblock"
+       },
+       {
+        "by": "you",
+        "at": "songmusai",
+        "kind": "your question",
+        "parked": true
+       },
+       {
+        "by": "bootrom",
+        "at": "pixelbyte",
+        "kind": "interest",
+        "parked": true,
+        "consult": "HA-7"
+       }
+      ]
+     },
+     "hold": 1100,
+     "sound": "stamp"
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "Three rounds again, so that's parked too. It's between the two of them, so they carry on in the ticket."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "Parked doesn't mean lost. It means it isn't everybody's morning."
+      }
+     ]
+    },
+    {
+     "show": {
+      "speaking": null
+     },
+     "hold": 500
+    },
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "That's the SyncUp."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "And if you ever miss one, it keeps. You can play it whenever you like."
+      }
+     ]
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/syncup.js",
+     "says": "PARKED → CONSULT"
+    },
+    {
+     "file": "web/syncup.js",
+     "says": "HANDS"
+    },
+    {
+     "file": "wiki/CEREMONIES.md",
+     "says": "in the ticket it was about"
+    }
+   ]
+  },
+  {
+   "id": "after-the-table",
+   "title": "After the table",
+   "set": "dashboard",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "open": null,
+    "rule": {
+     "who": "songmusai",
+     "ended": null
+    },
+    "desks": [
+     [
+      "bootrom",
+      "the plans for the hen house"
+     ],
+     [
+      "rovercub",
+      "the squeaky gate"
+     ],
+     [
+      "pixelbyte",
+      "a hen, and an egg"
+     ]
+    ],
+    "talking": [
+     [
+      "bootrom",
+      "I still say the egg."
+     ],
+     [
+      "pixelbyte",
+      "I've drawn them both again."
+     ]
+    ],
+    "releases": [
+     "The egg counter",
+     "The new barn sign"
+    ]
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "The table's empty, and your question about the hens is still parked."
+      }
+     ]
+    },
+    {
+     "move": "find",
+     "prompt": "Find the talk that was parked for you.",
+     "spots": {
+      "waiting": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "open": "waiting"
+         }
+        }
+       ]
+      },
+      "channels": {
+       "then": [
+        {
+         "show": {
+          "open": "channels"
+         }
+        },
+        {
+         "say": [
+          {
+           "speaker": "rovercub",
+           "text": "This is where you can see us working. Your talk isn't here."
+          }
+         ]
+        }
+       ]
+      },
+      "talking": {
+       "then": [
+        {
+         "show": {
+          "open": "talking"
+         }
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "This one's ours. We're still on the egg."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "releases": {
+       "then": [
+        {
+         "show": {
+          "open": "releases"
+         }
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "That's what's finished. You and Songmusai aren't."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "I've thought about it. Seven hens, and one of them sings twice."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "If that answers it, it's settled. If you've stopped minding, drop it."
+      }
+     ]
+    },
+    {
+     "move": "rule",
+     "prompt": "Close the talk, whichever way you like.",
+     "spots": {
+      "settled": {
+       "right": true,
+       "choice": {
+        "hens": "seven"
+       },
+       "then": [
+        {
+         "show": {
+          "rule.ended": "settled"
+         },
+         "hold": 900,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "Seven it is."
+          }
+         ]
+        }
+       ]
+      },
+      "dropped": {
+       "right": true,
+       "choice": {
+        "hens": "eleven"
+       },
+       "then": [
+        {
+         "show": {
+          "rule.ended": "dropped"
+         },
+         "hold": 900,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "Then it's back to eleven."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/index.html",
+     "says": "THE CHANNELS"
+    },
+    {
+     "file": "web/index.html",
+     "says": "WAITING ON YOU"
+    },
+    {
+     "file": "web/index.html",
+     "says": "AGENTS TALKING"
+    },
+    {
+     "file": "web/index.html",
+     "says": "THE RELEASES"
+    },
+    {
+     "file": "src/notices.ts",
+     "says": "SETTLED"
+    },
+    {
+     "file": "src/notices.ts",
+     "says": "DROP IT"
+    },
+    {
+     "file": "src/notices.ts",
+     "says": "parked your talk at"
+    },
+    {
+     "file": "web/dashboard.js",
+     "says": "TO RULE ON"
+    }
+   ]
+  },
+  {
+   "id": "opening-time",
+   "title": "Opening time",
+   "set": "farm",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "eggs": 3,
+    "slips": [],
+    "idea": false,
+    "card": null,
+    "counter": 3,
+    "zero": null,
+    "lights": true,
+    "hens": 0,
+    "page": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "The next morning, the shop opens."
+      }
+     ]
+    },
+    {
+     "sound": "gate",
+     "hold": 1300
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "Hear that?"
+      }
+     ]
+    },
+    {
+     "sound": "hush",
+     "hold": 1300
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "Neither do I."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "I kept the squeak. It's the first note."
+      }
+     ]
+    },
+    {
+     "when": {
+      "hens": "seven"
+     },
+     "show": {
+      "hens": 7
+     },
+     "hold": 6600,
+     "sound": "choir"
+    },
+    {
+     "when": {
+      "hens": "eleven"
+     },
+     "show": {
+      "hens": 11
+     },
+     "hold": 6600,
+     "sound": "choir"
+    },
+    {
+     "show": {
+      "page": true
+     },
+     "hold": 1200,
+     "sound": "ding"
+    },
+    {
+     "say": [
+      {
+       "speaker": "pixelbyte",
+       "text": "We settled the page, too. The hen is sitting on the egg."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "So nobody can see who was first."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "by": {
+      "hand": "you",
+      "rule": "you"
+     },
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "One gate, one tune, and one egg, all moving again. And when you had a question, you put your hand up."
+      }
+     ],
+     "else": [
+      {
+       "say": [
+        {
+         "speaker": "orpheus",
+         "text": "One gate, one tune, and one egg, all moving again. All it took was somebody putting a hand up."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "sound": "cheer",
+     "hold": 2000
+    }
+   ],
+   "truths": []
+  }
+ ],
+ "end": [
+  {
+   "move": "hand",
+   "you": "You raised your hand.",
+   "farm": "The farm raised a hand."
+  },
+  {
+   "move": "ask",
+   "you": "You asked about the hens.",
+   "farm": "The farm asked about the hens."
+  },
+  {
+   "move": "rule",
+   "you": "You closed the talk that was parked.",
+   "farm": "The farm closed the talk that was parked."
+  }
+ ],
+ "real": {
+  "admin": [
+   [
+    "CEREMONIES",
+    "/ceremonies"
+   ],
+   [
+    "WAITING ON YOU",
+    "/dashboard"
+   ]
+  ],
+  "anyone": [
+   [
+    "THE DASHBOARD",
+    "/dashboard"
+   ],
+   [
+    "CEREMONIES, ONCE YOU'RE SIGNED IN",
+    "/ceremonies"
+   ]
+  ]
+ },
+ "quiz": {
+  "draw": 5,
+  "questions": [
+   {
+    "id": "three-things",
+    "text": "At a SyncUp, what does each daemon say?",
+    "choices": [
+     "What it's on, has finished, and is stuck on",
+     "What everybody else ought to be doing today",
+     "What it did, hour by hour, since the last one"
+    ],
+    "answer": 0,
+    "why": "What I'm on, what I finished, and what's in my way.",
+    "scene": "nine-oclock"
+   },
+   {
+    "id": "nothing-to-say",
+    "text": "A daemon has nothing to say. What happens?",
+    "choices": [
+     "It passes",
+     "It waits until last",
+     "It is left out"
+    ],
+    "answer": 0,
+    "why": "Pass is a whole turn. Nobody has to fill it.",
+    "scene": "nine-oclock"
+   },
+   {
+    "id": "who-first",
+    "text": "Who speaks first?",
+    "choices": [
+     "The Field's Conductor",
+     "You",
+     "Whoever is most behind"
+    ],
+    "answer": 0,
+    "why": "It goes round the table from the Conductor.",
+    "scene": "nine-oclock"
+   },
+   {
+    "id": "the-can",
+    "text": "Rovercub is stuck without the oil can. Whose hand should go up?",
+    "choices": [
+     "Whoever has it",
+     "The Conductor's",
+     "Nobody's, till the end"
+    ],
+    "answer": 0,
+    "why": "A hand goes up from whoever can unblock it.",
+    "scene": "the-oil-can"
+   },
+   {
+    "id": "who-answers",
+    "text": "You raise your hand while Songmusai is speaking. Who answers you?",
+    "choices": [
+     "Songmusai",
+     "The Conductor",
+     "Everybody at once"
+    ],
+    "answer": 0,
+    "why": "The one speaking answers, about its own work.",
+    "scene": "eleven-hens"
+   },
+   {
+    "id": "three-rounds",
+    "text": "A talk has gone three rounds and isn't settled. What now?",
+    "choices": [
+     "It is parked for after",
+     "Everybody votes on it",
+     "It goes on until it is"
+    ],
+    "answer": 0,
+    "why": "Three rounds is the most. Then it's parked, and the SyncUp goes on.",
+    "scene": "eleven-hens"
+   },
+   {
+    "id": "theirs",
+    "text": "Two daemons' talk is parked. Where do they carry on?",
+    "choices": [
+     "In the ticket it's about",
+     "At the next SyncUp",
+     "In WAITING ON YOU"
+    ],
+    "answer": 0,
+    "why": "Theirs goes into the ticket. Yours waits for you.",
+    "scene": "hen-or-egg"
+   },
+   {
+    "id": "yours",
+    "text": "Your own talk was parked. Where do you find it?",
+    "choices": [
+     "WAITING ON YOU",
+     "AGENTS TALKING",
+     "THE RELEASES"
+    ],
+    "answer": 0,
+    "why": "It waits there until you say it's settled, or drop it.",
+    "scene": "after-the-table"
+   }
+  ]
+ }
+}

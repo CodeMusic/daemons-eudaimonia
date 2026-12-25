@@ -1,5 +1,5 @@
 // E-171: THEORIA's sets, each a small drawing of a page of the site, or of the farm: (state, tools) => element.
-// tools: `spot(id, props, ...kids)`, a button that is live only while a move offers it, and `name(key)`, one of the cast.
+// tools: `spot(id, props, ...kids)`, a button that is live only while a move offers it, `name(key)`, one of the cast, and `face(key)`, its picture.
 // data-k marks a part by what it says, so theoria.js can tell a new one from one that was already there. Every word DRAFT.
 import { el } from "./ui.js";
 
@@ -21,7 +21,28 @@ function farm(s) {
   return el("div", { class: `th-farm${s.lights ? " lights" : ""}` }, shop(s),
     el("div", { class: "th-counter" }, eggs(s.eggs), s.slips.map(slip),
       s.idea && el("p", { class: "th-idea", "data-k": "idea" }, "How many are left?"),
-      s.card && el("p", { class: "th-card", "data-k": "card" }, what(s.card.id, s.card.title))));
+      s.card && el("p", { class: "th-card", "data-k": "card" }, what(s.card.id, s.card.title)),
+      s.hens > 0 && el("p", { class: "th-choir", "data-k": "hens", role: "img", "aria-label": `${s.hens} hens on the counter, singing` }, Array.from({ length: s.hens }, () => el("span", {}, "🐔"))),
+      s.page && el("div", { class: "th-page", "data-k": "page" }, el("b", {}, "ABOUT THE HENS"), el("span", { class: "th-sitting", role: "img", "aria-label": "A drawing of a hen, sitting on an egg" }, el("span", {}, "🐔"), el("span", { class: "th-egg" })))));
+}
+
+/** A SyncUp: whose turn it is, the hands that went up, and your question while it is being talked over. */
+function table(s, { spot, name, face }) {
+  if (s.left) return el("div", {}, el("h3", {}, "THE SYNCUPS"), el("p", { class: "th-slip", "data-k": "left" }, `${s.day}, still going on without you`));
+  const who = (k) => (k === "you" ? "YOU" : name(k)), a = s.asking;
+  const hand = (h) => el("li", { "data-k": `hand:${h.by}:${!!h.parked}` }, el("b", {}, who(h.by)), ` at ${name(h.at)} `, el("span", { class: "chip-small" }, h.kind),
+    h.parked && " ", h.parked && el("span", { class: "parked" }, h.consult ? `PARKED → CONSULT ${h.consult}` : "PARKED"));
+  return el("div", { class: `th-table${a ? " asking" : ""}` },
+    el("div", { class: "th-ring", role: "list", "aria-label": "The seats, clockwise" }, s.seats.map((k, i) => el("div", { role: "listitem", class: `th-seat${k === s.speaking ? " turn" : ""}`, "data-who": k },
+      face(k), el("b", {}, name(k)), i === 0 && el("small", {}, "CONDUCTOR"),
+      s.hands.some((h) => h.by === k && h.at === s.speaking) && el("span", { class: "th-hand", role: "img", "aria-label": "hand raised", "data-k": `up:${k}` }, "✋"))),
+      el("div", { class: "th-mid" }, el("b", {}, s.day), s.speaking && el("small", { class: "dim" }, `${name(s.speaking)} reports`))),
+    el("div", {}, el("div", { class: "th-buttons" }, spot("play", {}, s.paused ? "PLAY" : "PAUSE"), spot("hand", {}, "✋ RAISE HAND"), spot("all", { class: "link" }, "← ALL SYNCUPS")),
+      a && el("div", { class: "th-inside", "data-k": "asking" }, el("h4", {}, "Your question"),
+        a.said && el("div", { "data-k": `round${a.round}` }, el("p", {}, el("b", {}, "YOU: "), a.said[0]), el("p", {}, el("b", {}, `${name(s.speaking)}: `), a.said[1])),
+        a.round > 0 && el("p", { class: "dim small" }, `ROUND ${a.round} OF 3`),
+        a.choices.length > 0 && el("div", { class: "th-answers" }, a.choices.map(([id, words]) => spot(id, {}, words)))),
+      el("h4", {}, "HANDS"), el("ol", { class: "th-hands" }, s.hands.length ? s.hands.map(hand) : el("li", { class: "dim" }, "No hands raised."))));
 }
 
 const backlog = (s) => el("div", {}, el("h3", {}, `BACKLOG (${Object.keys(s.rows).length})`),
@@ -62,9 +83,11 @@ const PANELS = [["channels", "THE CHANNELS"], ["waiting", "WAITING ON YOU"], ["t
 function dashboard(s, { spot, name }) {
   const ask = () => el("div", { class: "th-ask", "data-k": "ask" }, el("p", { class: "dim small" }, `${name(s.asks)} asks, on ${s.ticket.id}`), el("p", {}, s.question),
     el("div", { class: "th-answers" }, s.answers.map(([id, words]) => spot(id, { class: s.answered === id ? "primary" : "", "aria-pressed": String(s.answered === id) }, words))));
+  const rule = () => (s.rule.ended ? el("p", { "data-k": s.rule.ended }, tag(s.rule.ended.toUpperCase()), " Nothing waits on you.") : el("div", { class: "th-ask" }, el("h4", {}, "TO RULE ON"),
+    el("p", {}, el("b", {}, name(s.rule.who)), " parked your talk at Tuesday's SyncUp"), el("div", { class: "th-answers" }, spot("settled", {}, "SETTLED"), spot("dropped", {}, "DROP IT"))));
   const inside = {
-    waiting: ask,
-    channels: () => el("div", {}, el("p", {}, el("b", {}, name(s.asks)), el("span", { class: "dim" }, " · a cup of coffee, going cold")), el("h4", {}, "WAITING"), ask()),
+    waiting: s.rule ? rule : ask,
+    channels: () => (s.desks ? s.desks.map(([who, on]) => el("p", {}, el("b", {}, name(who)), el("span", { class: "dim" }, ` · ${on}`))) : el("div", {}, el("p", {}, el("b", {}, name(s.asks)), el("span", { class: "dim" }, " · a cup of coffee, going cold")), el("h4", {}, "WAITING"), ask())),
     talking: () => s.talking.map(([who, words]) => el("p", {}, el("b", {}, name(who)), " ", words)),
     releases: () => el("ul", {}, s.releases.map((r) => el("li", {}, r))),
   };
@@ -91,4 +114,4 @@ function ready(s, { spot, name }) {
   return el("div", {}, part("READY TO MERGE", Object.entries(s.ready).filter(([id]) => !s.merged[id])), part("ON THE WAY", Object.entries(s.way)));
 }
 
-export const SETS = { farm, backlog, refinement, gameplan, board, dashboard, ready };
+export const SETS = { farm, backlog, refinement, gameplan, board, dashboard, ready, table };

@@ -23,7 +23,7 @@ const { begin, press, step } = (await import("../web/theoria_model.js")) as any;
 const { certificate, marked, question, wentWrong } = (await import("../web/theoria_quiz.js")) as any;
 const stage = join(import.meta.dirname, "..", "theoria"), written = readdirSync(stage).map((d) => join(stage, d, "episode.json")).filter(existsSync).map((f) => JSON.parse(readFileSync(f, "utf8")));
 
-const drawing = (ep: any, s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; },
+const drawing = (ep: any, s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; }, face: (k: string) => { assert.ok(ep.cast[k], `${k} has no face`); return el("img", { alt: "" }); },
   spot: (id: string, props: object = {}, ...kids: any[]) => el("button", { ...props, "data-spot": id }, ...kids) });
 
 test("the sets drawn are the sets an episode may name", () => assert.deepEqual(Object.keys(SETS).sort(), [...SET_NAMES].sort()));
@@ -54,8 +54,47 @@ for (const ep of written) test(`${ep.id}: every state of every way through is dr
   assert.ok(moves > 0); assert.deepEqual([...names].filter((n) => !SET_NAMES.includes(n)), []);
 });
 
-const drawn = { sitting: "x", questions: [{ id: "a", text: "What first?", choices: ["This", "That", "Neither"] }, { id: "b", text: "And then?", choices: ["Up", "Down"] }] };
 const by = (d: Node_, tag: string) => d.all().filter((e) => e.tag === tag);
+const daemons: Record<string, string> = { bootrom: "BOOTROM", songmusai: "SONGMUSAI", rovercub: "ROVERCUB" };
+const tools = { name: (k: string) => daemons[k], face: (k: string) => el("img", { alt: "", "data-face": k }), spot: (id: string, props: object = {}, ...kids: any[]) => el("button", { ...props, "data-spot": id }, ...kids) };
+const pressable = (d: Node_) => Object.fromEntries(by(d, "button").map((b) => [b.attrs["data-spot"], b.text]));
+
+test("the table says who is speaking, whose hand is up, and what became of each talk", () => {
+  const s = { seats: ["bootrom", "rovercub", "songmusai"], day: "TUESDAY", speaking: "songmusai", asking: null, paused: false, left: false,
+              hands: [{ by: "songmusai", at: "rovercub", kind: "unblock" }, { by: "you", at: "songmusai", kind: "your question", parked: true }, { by: "bootrom", at: "songmusai", kind: "interest", parked: true, consult: "HA-7" }] };
+  const d: Node_ = SETS.table(s, tools), seats = d.all().filter((e) => /\bth-seat\b/.test(e.className)), rows = by(d, "li").map((l) => l.text);
+  assert.deepEqual(seats.map((x) => [/turn/.test(x.className), /✋/.test(x.text)]), [[false, true], [false, false], [true, false]], "a hand is up at the one speaking");
+  assert.match(seats[0].text, /BOOTROM.*CONDUCTOR/); assert.ok(!/CONDUCTOR/.test(seats[1].text));
+  assert.deepEqual(rows, ["SONGMUSAI at ROVERCUB unblock", "YOU at SONGMUSAI your question PARKED", "BOOTROM at SONGMUSAI interest PARKED → CONSULT HA-7"]);
+  assert.deepEqual(pressable(d), { all: "← ALL SYNCUPS", play: "PAUSE", hand: "✋ RAISE HAND" });
+  assert.equal(pressable(SETS.table({ ...s, paused: true }, tools)).play, "PLAY");
+  assert.match(SETS.table({ ...s, hands: [] }, tools).text, /No hands raised\./);
+});
+
+test("your question at the table is asked and answered, and counts its rounds", () => {
+  const s = { seats: ["bootrom", "songmusai"], day: "TUESDAY", speaking: "songmusai", hands: [], paused: true, left: false };
+  const open = SETS.table({ ...s, asking: { choices: [["why", "Why hens?"]], round: 0, said: null } }, tools), told = SETS.table({ ...s, asking: { choices: [], round: 2, said: ["Why hens?", "They were free."] } }, tools);
+  assert.equal(pressable(open).why, "Why hens?"); assert.match(open.text, /Your question/); assert.ok(!/ROUND/.test(open.text));
+  assert.match(told.text, /YOU: Why hens\?.*SONGMUSAI: They were free\..*ROUND 2 OF 3/);
+});
+
+test("a talk parked for you is on the dashboard, to settle or to drop", () => {
+  const s = { open: "waiting", rule: { who: "songmusai", ended: null }, desks: [["rovercub", "the squeaky gate"]], talking: [], releases: [] };
+  const d = SETS.dashboard(s, tools);
+  assert.match(d.text, /TO RULE ON.*SONGMUSAI.*parked your talk at/); assert.equal(pressable(d).settled, "SETTLED"); assert.equal(pressable(d).dropped, "DROP IT");
+  const done = SETS.dashboard({ ...s, rule: { who: "songmusai", ended: "settled" } }, tools); assert.match(done.text, /Nothing waits on you\./);
+  assert.match(SETS.dashboard({ ...s, open: "channels" }, tools).text, /ROVERCUB.*the squeaky gate/);
+});
+
+test("the hens on the counter are as many as were settled, and are counted aloud", () => {
+  const shop = { eggs: 3, slips: [], idea: false, card: null, counter: 3, zero: null, lights: true };
+  const row = (d: Node_) => d.all().find((e) => / hens /.test(e.attrs["aria-label"] ?? ""));
+  assert.equal(row(SETS.farm({ ...shop, hens: 11 }, tools))!.kids.length, 11); assert.match(row(SETS.farm({ ...shop, hens: 7 }, tools))!.attrs["aria-label"], /^7 hens/);
+  assert.equal(row(SETS.farm(shop, tools)), undefined);
+  assert.match(SETS.farm({ ...shop, page: true }, tools).text, /ABOUT THE HENS/);
+});
+
+const drawn = { sitting: "x", questions: [{ id: "a", text: "What first?", choices: ["This", "That", "Neither"] }, { id: "b", text: "And then?", choices: ["Up", "Down"] }] };
 
 test("a question is asked by name, one at a time, and can't be left until it is answered", () => {
   const first = question(drawn, 0, {}, {}), last = question(drawn, 1, { a: 2, b: 1 }, {});

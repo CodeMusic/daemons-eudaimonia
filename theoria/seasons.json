@@ -1,7 +1,7 @@
 [
   { "season": 1, "title": "Half Acre", "episodes": [
     { "number": 1, "id": "the-life-of-a-ticket" },
-    { "number": 2, "title": "Round the table", "line": "A SyncUp, a raised hand, and what PARKED means." },
+    { "number": 2, "id": "round-the-table" },
     { "number": 3, "title": "The Monday before", "line": "Refinement and GamePlan, when there is too much to do." },
     { "number": 4, "title": "Say it to a daemon", "line": "Fields, D-Mail or a 1:1, and which is for what." },
     { "number": 5, "title": "The open gate", "line": "What a guest sees, and opening or locking one thing." },
