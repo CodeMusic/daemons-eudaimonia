@@ -13,7 +13,8 @@
 .will-could { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; } .will-could label { display: flex; gap: 8px; margin: 5px 0; font-size: 14px; } .will-could input { flex: none; width: auto; }
 .will button.go { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
 .will-year .seed { width: 58px; }
-#home-will { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 0 16px 14px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; text-decoration: none; }
+#home-will { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; justify-content: center; margin: 0 16px 14px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+#home-will-is { display: flex; gap: 14px; align-items: center; color: inherit; text-decoration: none; } #home-accord { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; } #home-accord > .small { max-width: 34em; }
 #home-will[hidden] { display: none; } #home-will:hover { border-color: var(--accent); } #home-will .seed { width: 46px; } #home-will .will-words { font-size: 18px; margin: 0 0 2px; }
 /* THE ROOM: the slide, a hand at each corner of it */
 .will-stage { display: grid; grid-template: "a . b" auto "s s s" auto "c . d" auto / auto 1fr auto; gap: 8px; margin: 12px 0; } .will-slide { grid-area: s; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; min-width: 0; }
@@ -28,3 +29,7 @@
 .accord li.lit { background: var(--raised); border-left-color: var(--accent); }
 .accord i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--note); background: var(--note); } .accord .doubts i { background: linear-gradient(90deg, var(--note) 50%, transparent 50%); } .accord .silent i { background: none; opacity: .5; }
 .accord .n0 { --note: #B8443E; } .accord .n1 { --note: #CFAE34; } .accord .n2 { --note: #3474B0; }
+/* it grows: the dot is as big as the note is full; the year lights each will as it sounds */
+.accord i { transition: none; } .accord .s0 i { transform: scale(.6); } .accord .s1 i { transform: scale(.75); } .accord .s2 i { transform: scale(.9); } .accord .s3 i { transform: scale(1.05); } .accord .s4 i { transform: scale(1.25); }
+.will section.lit, .will details.lit { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+#w-year { min-height: 40px; }
