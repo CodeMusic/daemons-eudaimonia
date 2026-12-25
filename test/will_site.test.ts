@@ -149,12 +149,13 @@ test("THE ACCORD: a member is sent each Field's note, through a doubt, a settlin
     const see = async () => (await x.call("wren", "GET", "/api/will")).body, game = x.f("game");
     assert.equal((await see()).held.accord.words, "Worlds, Companions and Platform have made no promise.");
     await x.do({ do: "pledge", id, on, field: game, said: "We will begin.", tickets: ["T-1"] }); x.s.answer = async () => "It is too soon."; await x.ask({ id, what: "doubt", field: game });
-    let v = await see(); assert.deepEqual(v.held.accord.notes[0], { field: game, name: "Worlds", midi: 62, colour: 0, lean: true, state: "doubts" });
+    let v = await see(); assert.deepEqual(v.held.accord.notes[0], { field: game, name: "Worlds", midi: 62, colour: 0, lean: true, state: "doubts", stage: 2 });
     await x.do({ do: "plant", id }); await x.do({ do: "guests", id, read: true }); assert.equal((await see()).growing.accord.notes[0].midi, 62);
-    const doubted = await x.call("guest", "GET", "/api/will"); assert.equal(doubted.body.growing.will, on); for (const w of ["accord", "lean", "midi", "colour"]) assert.ok(!doubted.text.includes(w), w);
+    const doubted = await x.call("guest", "GET", "/api/will"); assert.equal(doubted.body.growing.will, on); for (const w of ["accord", "lean", "midi", "colour", "flowers"]) assert.ok(!doubted.text.includes(w), w);
     v = (await x.do({ do: "settle", doubt: v.held.doubts[0].id, said: "It waits." })).body; assert.equal(v.growing.accord.notes[0].midi, 60); assert.equal(v.growing.accord.words, "Worlds agrees. Companions and Platform have made no promise.");
     assert.equal((await x.call("guest", "GET", "/api/will")).text, doubted.text, "the same with and without a doubt open");
     const two = (await x.do({ do: "call" })).body.held.id; await x.do({ do: "say", id: two, will: "Another." }); await x.do({ do: "plant", id: two });
-    assert.equal((await see()).past[0].accord.notes[0].midi, 60);
+    v = await see(); assert.equal(v.past[0].accord.notes[0].midi, 60); assert.equal(v.past[0].accord.flowers, false); assert.equal(typeof v.past[0].growth.fields[game], "number");
+    const kept = (await x.call("guest", "GET", "/api/will")).body.past[0]; assert.deepEqual(Object.keys(kept.growth).sort(), ["finished", "letGo", "stage", "total"], "no Field's own stage");
   } finally { x.server.close(); }
 });

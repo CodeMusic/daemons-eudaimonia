@@ -17,7 +17,7 @@ export type Doubt = Voice & { id: string; field: string; said: string; at: strin
 export type Growth = { total: number; finished: number; letGo: number; stage: number };
 export type Meeting = { id: string; called: string; by: string; /** the accounts that called it, last said the will, and planted it */ who: { called: string; said: string; planted: string }; fields: { id: string; name: string }[]; will: string; offers: Offer[];
                         pledges: Pledge[]; doubts: Doubt[]; /** each Field asked whether anything doesn't fit, and whether something did */ asked: Record<string, Voice & { doubt: boolean; /** the promises have changed since */ old?: boolean }>;
-                        planted: string | null; harvested: (Growth & { at: string }) | null; room: Room; /** let in to it: guests, by whoever called it and said its will */ open: { who: string; at: string } | null };
+                        planted: string | null; harvested: (Growth & { at: string; /** each Field's own stage, for its note (E-168); one kept before that has none */ fields?: Record<string, number> }) | null; room: Room; /** let in to it: guests, by whoever called it and said its will */ open: { who: string; at: string } | null };
 export type FieldNow = { id: string; name: string; lanes: string[] };
 
 export const WILL_MOST = 160, SAID_MOST = 300, DOUBT_MOST = 800, TICKETS_MOST = 5, OFFERS_MOST = 3, SHOWN_MOST = 12;
@@ -29,7 +29,8 @@ const isMeeting = (m: unknown): m is Meeting => some(m) && /^W-\d+$/.test(m.id) 
   && Array.isArray(m.pledges) && m.pledges.every((p: any) => isVoice(p) && str(p.field, p.said, p.who) && ["offered", "accepted", "none"].includes(p.state) && Array.isArray(p.tickets) && str(...p.tickets))
   && Array.isArray(m.doubts) && m.doubts.every((x: any) => isVoice(x) && str(x.id, x.field, x.said) && day(x.at) && (x.settled === null || (some(x.settled) && str(x.settled.said, x.settled.by, x.settled.who) && day(x.settled.at))))
   && some(m.asked) && Object.values(m.asked).every((x: any) => isVoice(x) && typeof x.doubt === "boolean") && (m.planted === null || day(m.planted))
-  && (m.harvested === null || (some(m.harvested) && day(m.harvested.at) && [m.harvested.total, m.harvested.finished, m.harvested.letGo, m.harvested.stage].every(Number.isInteger)))
+  && (m.harvested === null || (some(m.harvested) && day(m.harvested.at) && [m.harvested.total, m.harvested.finished, m.harvested.letGo, m.harvested.stage].every(Number.isInteger)
+    && (m.harvested.fields === undefined || (some(m.harvested.fields) && Object.values(m.harvested.fields).every((x) => Number.isInteger(x) && x >= 0 && x <= 4)))))
   && isRoom(m.room) && (m.open === null || (some(m.open) && str(m.open.who) && day(m.open.at)));
 
 /** whether a ticket is a Field's: one of its lanes holds it, or it waits in the Field with no lane yet */
@@ -48,6 +49,9 @@ export function growth(m: Pick<Meeting, "pledges">, tickets: readonly Ticket[]):
   const letGo = its.filter((s) => isSetAside(s)).length, finished = its.filter((s) => isDone(s)).length, total = its.length - letGo;
   return { total, finished, letGo, stage: !finished ? 0 : finished === total ? 4 : Math.min(3, Math.ceil((finished / total) * 3)) };
 }
+
+/** how far each Field's own promise has grown, counted the same way (E-168) */
+export const fieldStages = (m: Pick<Meeting, "pledges" | "fields">, tickets: readonly Ticket[]): Record<string, number> => Object.fromEntries(m.fields.map((f) => [f.id, growth({ pledges: m.pledges.filter((p) => p.field === f.id) }, tickets).stage]));
 
 /** a Field's promise as it stands, and the accepted promises as every Field is told them: kept when a daemon is asked, so what
  *  it answers can be told from an answer to something since changed */
@@ -190,7 +194,7 @@ export class Wills {
       const p = m.pledges.find((x) => x.state === "offered");
       if (p) throw new Refused(`${this.field(m, p.field).name}'s promise still waits for you.`, 409);
       const at = this.now().toISOString();
-      for (const x of all) if (x.planted && !x.harvested) x.harvested = { ...growth(x, tickets), at };
+      for (const x of all) if (x.planted && !x.harvested) x.harvested = { ...growth(x, tickets), at, fields: fieldStages(x, tickets) };
       m.planted = at; m.who.planted = who.id; m.offers = [];
       return m;
     });

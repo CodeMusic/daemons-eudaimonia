@@ -3,6 +3,9 @@ import { $, api, el, plural } from "./ui.js";
 import { grown, seed } from "./seed.js";   // E-83
 import { lockedLine } from "./locked.js";
 import { growing } from "./will_guest.js";
+import { keys } from "./accord.js";   // E-168
+import { plain, score } from "./accord_model.js";
+import { theoriaNext } from "./theoria_next.js";   // E-171
 import { middle } from "./bar.js";   // E-139: the bar says who is here
 
 if (location.hash) location.replace("/dashboard" + location.hash);   // a link from before THE DASHBOARD had a page of its own: /#ticket=T-1
@@ -32,10 +35,18 @@ async function load() {
 async function will() {
   const v = await api("GET", "/api/will").catch(() => null), g = v?.growing;
   $("home-will").hidden = !g && !v?.locked;
-  if (!g && v?.locked) $("home-will").replaceChildren(lockedLine("will"));
-  if (g) $("home-will").replaceChildren(seed(g.growth?.stage), el("span", {}, el("p", { class: "will-words" }, `\u201C${g.will}\u201D`), el("span", { class: "dim small" }, v.guest ? growing(g) : grown(g))));
+  if (!g && v?.locked) $("home-will-is").replaceChildren(lockedLine("will"));
+  if (g) $("home-will-is").replaceChildren(seed(g.growth?.stage), el("span", {}, el("p", { class: "will-words" }, `\u201C${g.will}\u201D`), el("span", { class: "dim small" }, v.guest ? growing(g) : grown(g))));
+  // THE ACCORD: how it sounds, and the same in words
+  const chord = () => {
+    const id = document.activeElement?.id;
+    $("home-accord").replaceChildren(...[keys(v.guest ? plain(g.growth?.stage) : score(g.accord.notes, g.accord.flowers), "home", chord), el("span", { class: "small dim" }, v.guest ? "The will, as a chord." : g.accord.words)].filter(Boolean));
+    if (id) $(id)?.focus();
+  };
+  if (g) chord();
 }
 if (!$("frame").hidden) {
+  void theoriaNext($("home-theoria"), me.level === "guest");
   if (me.level !== "guest" || r.guest?.includes("ceremonies")) will();
   await load();
   setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);

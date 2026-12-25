@@ -37,6 +37,7 @@ const menu = el("div", { id: "menu", class: "bar-menu", role: "menu", hidden: tr
   item("account-item", "YOUR ACCOUNT", "/dashboard#account", { "data-open": "account" }),
   item("admin-item", "ACCOUNTS", "/dashboard#accounts", { "data-open": "admin", hidden: true }),
   el("a", { role: "menuitem", id: "company-open", href: companyHref("farm"), "data-company": "farm", hidden: true }, "THE COMPANY'S SETTINGS"),
+  el("a", { role: "menuitem", href: "/theoria" }, "THEORIA, THE SHOW"),
   el("a", { role: "menuitem", class: "narrow", href: "/dials" }, "THE DIALS"), el("a", { role: "menuitem", class: "narrow", href: "/dashboard#settings" }, "SETTINGS"),
   item("signout", "SIGN OUT"));
 const face = el("img", { id: "me-avatar", alt: "", hidden: true }), who = el("span", { id: "me-name" });
