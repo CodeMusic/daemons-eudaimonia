@@ -2,7 +2,7 @@
 body.theoria main { max-width: 860px; padding-top: 16px; }
 #th-show > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 18px; }
 #th-show h1 { font-size: 22px; letter-spacing: .06em; }
-#th-show .go-nav { margin: 0; }
+#th-show .go-nav { margin: 0; display: flex; align-items: center; }
 .th-episodes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
 .th-episodes li { display: grid; }
 .th-episode { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-height: 0; color: inherit; text-decoration: none; }
@@ -28,6 +28,21 @@ a.th-episode:hover { background: var(--raised); }
 .th-cast img { display: block; margin: 0 auto 2px; border-radius: 10px; border: 2px solid transparent; }
 .th-cast .speaking { color: var(--text); font-weight: 700; }
 .th-cast .speaking img { border-color: var(--accent); background: var(--raised); }
+.th-cast .talking img { animation: th-talk .36s steps(2, jump-none) infinite alternate; }
+@keyframes th-talk { from { transform: none; } to { transform: translateY(-5px) scale(1.06); } }
+.th-house { position: relative; }
+.th-title { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; text-align: center; background: radial-gradient(circle at 50% 45%, var(--raised), var(--bg) 75%); animation: th-lift .3s ease-out; }
+.th-title[hidden] { display: none; }
+.th-title b { font-size: clamp(26px, 6vw, 44px); letter-spacing: .03em; line-height: 1.15; }
+.th-title small { font-size: 13px; letter-spacing: .24em; color: var(--accent); }
+.th-parade { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.th-parade img { animation: th-hop .44s ease-in-out infinite alternate; }
+.th-parade img:nth-child(even) { animation-delay: .22s; }
+@keyframes th-hop { from { transform: none; } to { transform: translateY(-10px); } }
+@keyframes th-lift { from { opacity: 0; } }
+#th-sound { min-height: 40px; font-size: 12px; margin-right: 14px; }
+.th-credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 18px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.th-credits dt { letter-spacing: .08em; } .th-credits dd { margin: 0; color: var(--dim); }
 .th-words { min-height: 112px; padding: 6px 20px; display: grid; place-items: center; text-align: center; }
 #th-line { margin: 0; font-size: 18px; max-width: 34em; }
 #th-line b { display: block; font-size: 12px; letter-spacing: .1em; color: var(--accent); }
@@ -104,7 +119,7 @@ a.th-episode:hover { background: var(--raised); }
 
 .th-new { animation: th-in .45s ease-out; }
 @keyframes th-in { from { opacity: 0; transform: translateY(-14px); } }
-@media (prefers-reduced-motion: reduce) { .th-new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .th-new, .th-title, .th-parade img, .th-cast .talking img { animation: none; } }
 @media (max-width: 640px) {
   .th-set { min-height: 300px; padding: 14px 12px; }
   .th-places { margin-left: 0; flex-basis: 100%; }

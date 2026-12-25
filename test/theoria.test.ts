@@ -1,7 +1,7 @@
 // E-171: THEORIA's episodes: each is sound, stays true to the pages it shows, and is sent without its answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { Avatars } from "../src/avatars.ts";
 import { px, type Db } from "../src/praxis.ts";
 import { makeServer } from "../src/server.ts";
 import { Spaces } from "../src/spaces.ts";
-import { Theoria, problems, type Episode } from "../src/theoria.ts";
+import { SOUND_NAMES, Theoria, clipName, problems, type Beat, type Episode } from "../src/theoria.ts";
 
 const root = join(import.meta.dirname, ".."), stage = join(root, "theoria"), ID = "the-life-of-a-ticket";
 const whole = () => JSON.parse(readFileSync(join(stage, ID, "episode.json"), "utf8")) as Episode;
@@ -40,6 +40,9 @@ test("each way an episode can be broken is named", () => {
   assert.match(broken((e) => { beats(e, "the-showcase").push({ by: { gone: "you" }, show: {} }); }), /the-showcase.*gone/);
   assert.match(broken((e) => { beats(e, "the-showcase").push({ by: { pick: "nobody" }, show: {} }); }), /the-showcase.*nobody/);
   assert.match(broken((e) => { beats(e, "the-showcase").push({ by: { pick: "you" }, show: {}, else: [{ move: "late", prompt: "x", spots: { a: { right: true } } }] }); }), /the-showcase.*late/);
+  assert.match(broken((e) => { beats(e, "three-eggs").push({ sound: "moo" }); }), /three-eggs.*moo/);
+  assert.match(broken((e) => { e.narrator = "nobody"; }), /narrator nobody/);
+  for (const none of [undefined, null, 0, []]) assert.match(broken((e) => { e.end = none; }), /no end/);
   assert.match(problems({} as Episode).join("\n"), /title/);
   assert.ok(problems(null as unknown as Episode).length, "and one that is no episode at all is a problem, not a crash");
 });
@@ -86,6 +89,9 @@ test("a visitor may open the page and read the show, and there is nothing to cha
     const one = await get(`/api/theoria/${ID}`); assert.equal(one.status, 200);
     assert.ok(!/"quiz"|"why"/.test(await one.text()));
     assert.equal((await get("/api/theoria/not-one")).status, 404);
+    const tune = await get("/api/theoria/sound/theme.mp3"), part = await get("/api/theoria/sound/theme.mp3", { headers: { Range: "bytes=0-99" } });
+    assert.equal(tune.status, 200); assert.equal(tune.headers.get("content-type"), "audio/mpeg"); assert.equal(part.status, 206); assert.equal((await part.arrayBuffer()).byteLength, 100);
+    for (const p of ["sound/moo.mp3", `${ID}/episode.mp3`, `${ID}/episode.json`, "..%2Fsound/theme.mp3", `${ID}/..%2F..%2Fsound%2Ftheme.mp3`]) assert.notEqual((await get(`/api/theoria/${p}`)).status, 200, p);
     assert.notEqual((await get(`/api/theoria/${ID}`, { method: "POST", headers: { Origin: base, "Content-Type": "application/json" }, body: "{}" })).status, 200);
   } finally { site.close(); }
 });
@@ -95,4 +101,32 @@ test("the stage's tickets are numbered HA-, which no real space may be", () => {
   assert.throws(() => s.makeSpace("person:wren", { title: "Hay", prefix: "HA" }), /HA is taken/);
   assert.ok(s.makeSpace("person:wren", { title: "Hay", prefix: "HAY" }));
   for (const t of JSON.stringify(whole()).match(/\b[A-Z]{1,6}-\d+\b/g) ?? []) assert.match(t, /^HA-/);
+});
+
+/** everything an episode as sent has to say aloud: [words, clip] */
+function aloud(ep: any): [string, string | undefined][] {
+  const go = (bs: Beat[]): [string, string | undefined][] => bs.flatMap((b) => [...(b.say ?? []).map((l): [string, string | undefined] => [l.text, l.clip]), ...(b.move ? [[b.prompt!, b.clip] as [string, string | undefined]] : []),
+    ...Object.values(b.spots ?? {}).flatMap((x) => go(x.then ?? [])), ...go(b.else ?? [])]);
+  return ep.scenes.flatMap((x: any) => go(x.beats));
+}
+
+test("every line and every prompt has been recorded, and nothing is kept that nobody says", () => {
+  assert.equal(clipName("orpheus", "This is Half Acre. It's a small farm, and it's yours."), "b5c26fc18ceaa532", "DAEMONS tools/theoria.py names a clip the same way");
+  const said: string[] = [], ep = new Theoria(stage, (l) => said.push(l)).episode(ID), all = aloud(ep);
+  assert.ok(all.length > 50); assert.deepEqual(all.filter(([, c]) => !c).map(([w]) => w), [], "record these: DAEMONS tools/theoria.py --record"); assert.deepEqual(said, []);
+  const clips = new Set(all.map(([, c]) => `${c}.mp3`));
+  assert.deepEqual(readdirSync(join(stage, ID, "voice")).filter((f) => !clips.has(f)), []);
+  for (const n of SOUND_NAMES) assert.ok(statSync(join(stage, "sound", `${n}.mp3`)).size > 300, n);
+});
+
+test("a line whose words changed is shown and not heard, and only an episode's own clips are given out", () => {
+  const at = mkdtempSync(join(tmpdir(), "theoria-voice-")), said: string[] = [];
+  cpSync(stage, at, { recursive: true });
+  const e = whole(); e.scenes[0].beats[0].say![0].text = "This is Whole Acre."; writeFileSync(join(at, ID, "episode.json"), JSON.stringify(e));
+  writeFileSync(join(at, ID, "voice", "0123456789abcdef.mp3"), "x");
+  const t = new Theoria(at, (l) => said.push(l)), [first, second] = aloud(t.episode(ID));
+  assert.equal(first[1], undefined); assert.ok(second[1]); assert.match(said.join(), /1 line nobody has recorded/);
+  assert.ok(t.sound(ID, second[1]!)); assert.ok(t.sound("sound", "theme"));
+  for (const [a, b] of [[ID, "0123456789abcdef"], [ID, "episode"], ["sound", "moo"], ["sound", "../seasons"], ["..", second[1]!], ["gone", second[1]!]]) assert.equal(t.sound(a, b), null, `${a}/${b}`);
+  rmSync(join(at, "sound", "theme.mp3")); assert.equal(t.sound("sound", "theme"), null);
 });

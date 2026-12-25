@@ -3,8 +3,11 @@
 import { $, api, el } from "./ui.js";
 import { begin, ending, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
 import { SETS } from "./theoria_sets.js";
+import * as sound from "./theoria_sound.js";
 
 let ep = null, s = null, playing = false, timer = null, drawn = null, admin = false, asked = 0;
+let heard = null, over = null;    // the line or prompt given to the voice, and the last one it finished
+let card_ = null;    // the card standing over the stage: { ms }
 
 const KEY = "theoria";
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
@@ -36,7 +39,7 @@ function stage() {
   const lit = s.lit ? rightSpots(s) : [], box = $("th-set"), held = box.contains(document.activeElement);
   const spot = (id, props = {}, ...kids) => {
     const live = !!s.move && Object.hasOwn(s.move.spots, id);
-    return el("button", { type: "button", ...props, class: `th-spot ${props.class ?? ""}${lit.includes(id) ? " lit" : ""}`, "data-spot": id, disabled: !live, onclick: () => go(press(ep, s, id), true) }, ...kids);
+    return el("button", { type: "button", ...props, class: `th-spot ${props.class ?? ""}${lit.includes(id) ? " lit" : ""}`, "data-spot": id, disabled: !live, onclick: () => pressed(id) }, ...kids);
   };
   const was = new Set([...box.querySelectorAll("[data-k]")].map((e) => e.dataset.k)), same = drawn?.on.set === s.on.set;
   box.replaceChildren(SETS[s.on.set](s.on.state, { spot, name }));
@@ -46,13 +49,22 @@ function stage() {
   drawn = { on: s.on, move: s.move, lit: s.lit };
 }
 
+function pressed(id) {
+  sound.prime();
+  sound.play(rightSpots(s).includes(id) ? "right" : "wrong");
+  go(press(ep, s, id), true);
+}
+
 function cast(scene) {
   const speaking = s.now?.line?.speaker;
   if ($("th-cast").dataset.scene !== scene.id) {
     $("th-cast").dataset.scene = scene.id;
     $("th-cast").replaceChildren(...scene.cast.map((k) => el("figure", { "data-who": k, title: ep.cast[k].part }, el("img", { class: "sprite", src: `/sprite/${ep.cast[k].sprite}.png`, width: 64, height: 64, alt: "" }), el("figcaption", {}, name(k)))));
   }
-  for (const f of $("th-cast").children) f.classList.toggle("speaking", f.dataset.who === speaking);
+  for (const f of $("th-cast").children) {
+    f.classList.toggle("speaking", f.dataset.who === speaking);
+    f.classList.toggle("talking", f.dataset.who === speaking && playing && sound.midLine());
+  }
 }
 
 let said = null;
@@ -81,7 +93,8 @@ function end() {
   const real = admin ? ep.real.admin : ep.real.anyone;
   $("th-end").replaceChildren(el("h2", {}, "THE END"), el("ul", {}, ending(ep, s).map((l) => el("li", {}, l))),
     el("h3", {}, admin ? "NOW DO IT FOR REAL" : "SEE IT FOR REAL"), el("p", { class: "th-real" }, real.map(([words, href]) => el("a", { href }, words))),
-    el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { go(begin(ep), true); $("th-set").focus(); } }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")));
+    el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")),
+    el("dl", { class: "th-credits" }, Object.values(ep.cast).map((c) => el("div", {}, el("dt", {}, c.name), el("dd", {}, c.part)))));
 }
 
 function draw() {
@@ -99,42 +112,102 @@ function draw() {
   $("th-back").disabled = s.scene === 0;
 }
 
-/** one beat at a time, for as long as each is held; nothing moves while nobody is looking */
+// ---- time and sound -------------------------------------------------------------------------------------------------
+
+/** The opening titles, or a scene's own card, over the stage while its tune plays. */
+function curtain() {
+  const opening = s.scene === 0, scene = ep.scenes[s.scene];
+  card_ = { ms: opening ? 7300 : 1700 };
+  $("th-card").replaceChildren(...(opening
+    ? [el("small", {}, "THEORIA"), el("b", {}, ep.title), el("span", { class: "th-parade" }, Object.values(ep.cast).map((c) => el("img", { class: "sprite", src: `/sprite/${c.sprite}.png`, width: 64, height: 64, alt: "" }))), el("small", {}, `SEASON ${ep.season} · EPISODE ${ep.number}`)]
+    : [el("small", {}, `SCENE ${s.scene + 1}`), el("b", {}, scene.title)]));
+  $("th-card").hidden = false;
+  sound.play(opening ? "theme" : "scene");
+}
+function uncover() { card_ = null; $("th-card").hidden = true; }
+
+/** what is said now, or asked: the line, or the open move */
+const speech = () => s.now?.line ?? s.move;
+
+/** Gives the voice what is said now, once. The show goes on when it has been said, or at a reading pace when it can't be heard. */
+function speak() {
+  const what = speech();
+  if (!what || what === heard) return;
+  heard = what;
+  sound.say(ep.id, what.clip, (was) => { if (heard !== what) return; if (was) over = what; draw(); tick(); });
+}
+
+const TURN = 380;   // between one line and the next, when they are heard
+/** One beat at a time, for as long as each is held; nothing moves while nobody is looking. */
 function tick() {
   clearTimeout(timer);
-  if (ep && playing && !s.move && !s.done && !document.hidden) timer = setTimeout(() => go(step(ep, s)), pace(s.now));
+  if (!ep || s.done || document.hidden) return;
+  if (card_) { if (playing) timer = setTimeout(() => { uncover(); speak(); draw(); tick(); }, card_.ms); return; }
+  if (!playing || s.move || sound.midLine()) return;
+  const ms = over && over === s.now?.line ? TURN : s.now?.sound && !s.now.show && !sound.isOn() ? 0 : pace(s.now);
+  timer = setTimeout(() => go(step(ep, s)), ms);
 }
 
 function go(next, play = playing) {
   if (next === s && play === playing) return;
+  const was = s, went = was.scene !== next.scene || (was.done && !next.done);
   playing = play; s = next;
+  if (next !== was) {
+    if (card_) sound.hushed();
+    uncover();
+    if (speech() !== heard) { sound.quiet(); heard = null; }
+    if (s.done) sound.play("end");
+    else if (went && playing) curtain();
+    else if (s.now !== was.now && s.now?.sound) sound.play(s.now.sound);
+    if (went && !s.done) sound.ready(ep.id, clips(ep.scenes[s.scene].beats));
+  }
+  if (!card_ && !s.done) speak();
   draw(); store(); tick();
+}
+
+const clips = (beats) => beats.flatMap((b) => [...(b.say ?? []).map((l) => l.clip), b.clip, ...Object.values(b.spots ?? {}).flatMap((x) => clips(x.then ?? [])), ...clips(b.else ?? [])]).filter(Boolean);
+
+function playPause() {
+  if (playing) { playing = false; clearTimeout(timer); sound.hold(); draw(); return; }
+  sound.prime();
+  playing = true;
+  if (s.scene === 0 && !s.now && !s.move && !card_) curtain();
+  else sound.resume();
+  sound.ready(ep.id, clips(ep.scenes[s.scene].beats));
+  draw(); tick();
 }
 
 /** what is said or asked next, without waiting for it */
 function nextLine() {
+  sound.prime();
   let n = s;
   do n = step(ep, n); while (!n.now?.line && !n.move && !n.done);
   go(n);
 }
 
-$("th-play").addEventListener("click", () => go(s, !playing));
+$("th-play").addEventListener("click", playPause);
+const soundButton = () => { $("th-sound").textContent = sound.isOn() ? "SOUND ON" : "SOUND OFF"; $("th-sound").setAttribute("aria-pressed", String(sound.isOn())); };
+$("th-sound").addEventListener("click", () => {
+  sound.setOn(!sound.isOn()); sound.prime(); soundButton();
+  if (ep) { heard = sound.isOn() ? speech() : null; tick(); }
+});
+soundButton();
 $("th-on").addEventListener("click", nextLine);
 $("th-back").addEventListener("click", () => go(goTo(ep, s, s.scene - 1)));
 $("th-next").addEventListener("click", () => go(goTo(ep, s, s.scene + 1)));
 $("th-show-me").addEventListener("click", () => go(showMe(s)));
-document.addEventListener("visibilitychange", tick);
+document.addEventListener("visibilitychange", () => { if (!ep) return; if (document.hidden) sound.hold(); else if (playing) sound.resume(); tick(); });
 document.addEventListener("keydown", (ev) => {
   if (!ep || s.done || s.move || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.target.closest?.("a, button, input, select, textarea, dialog, [role=menu], [role=dialog]")) return;
-  if (ev.key === " ") { ev.preventDefault(); go(s, !playing); } else if (ev.key === "ArrowRight") { ev.preventDefault(); nextLine(); }
+  if (ev.key === " ") { ev.preventDefault(); playPause(); } else if (ev.key === "ArrowRight") { ev.preventDefault(); nextLine(); }
 });
 
 // ---- which of the two is open --------------------------------------------------------------------------------------
 
 async function open() {
   const id = decodeURIComponent(location.hash.slice(1)), mine = ++asked;
-  clearTimeout(timer); playing = false; ep = null; drawn = null; said = null;
+  clearTimeout(timer); sound.quiet(); sound.hushed(); uncover(); playing = false; ep = null; drawn = null; said = null; heard = null;
   $("th-error").textContent = ""; $("th-list").hidden = $("th-show").hidden = true;
   try {
     if (!id) { await seasons(); if (mine === asked) { $("th-list").hidden = false; document.title = "THEORIA"; } return; }

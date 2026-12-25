@@ -109,8 +109,18 @@ colours. Episode one needs seven: `farm` (the shop's counter), `backlog`, `refin
 where it stands), `dashboard` (four of its parts) and `ready`. The ShowCase at the end is
 `farm` again, and `ready` also draws GitHub's page with its one button, because that is where the merging is done.
 
-**Voices.** Each clip is recorded beforehand in the cast's own voices, by the same door the SyncUps use. With no clip, or no
-sound allowed, the words play alone at a speaking pace, as a SyncUp does.
+**Voices.** Each clip is recorded beforehand, once the user has said the words are right. Every member of the cast has one
+sample, `theoria/voices/<speaker>.mp3`, designed once from that daemon's own recipe, and every line is spoken from it, so a
+voice stays the same through an episode and from one episode to the next (DAEMONS `tools/theoria.py`). A clip is named by who
+says it and what is said, so a line whose words change is shown and not heard until it is recorded again. The episode's
+`narrator` says each move's prompt. With no clip, or no sound allowed, the words play alone at a speaking pace, as a SyncUp does.
+
+**It plays like a television show.** PLAY at the start raises the titles over the stage, with the theme and the cast. Each new
+scene has a card of its own and a sting. A beat may have a `sound`: a stamp, a bell, a gate. **The laughing audience is the
+hens**, a beat of its own after a joke. Whoever is speaking moves. A press answers with a chord, or with a hen. The end has its
+tune and its credits. All of it is made by the same tool from numbers alone, so nothing in it is anybody else's recording.
+SOUND ON is a button beside ALL EPISODES, on until you say otherwise and remembered on that device; with it off, the beats that
+are only a sound take no time.
 
 **For everyone.** The words are always on screen. The whole show works by keyboard: Space plays and pauses outside a
 control, and focus moves to the stage, named by the prompt, when a move opens, so Tab goes on to the choices. A screen reader hears each line once. With reduced motion things change place

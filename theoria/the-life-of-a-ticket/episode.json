@@ -7,6 +7,7 @@
  "line": "One idea, from the moment you have it to the day it is shown.",
  "farm": "HALF ACRE, A MADE-UP FARM",
  "helps": ["praxis", "refinement", "gameplan", "dashboard", "ready", "showcases"],
+ "narrator": "orpheus",
  "cast": {
   "orpheus": {"lane": "story", "name": "ORPHEUS", "sprite": 144, "part": "the storyteller"},
   "rovercub": {"lane": "app", "name": "ROVERCUB", "sprite": 1, "part": "the maker"},
@@ -24,16 +25,17 @@
    "state": {"eggs": 3, "slips": [], "idea": false, "card": null, "counter": null, "zero": null, "lights": false},
    "beats": [
     {"say": [{"speaker": "orpheus", "text": "This is Half Acre. It's a small farm, and it's yours."}]},
-    {"show": {"slips": ["12 EGGS, PAID"]}},
+    {"show": {"slips": ["12 EGGS, PAID"]}, "sound": "ding"},
     {"say": [{"speaker": "orpheus", "text": "This morning somebody bought twelve eggs."}, {"speaker": "rovercub", "text": "We have three."}]},
-    {"show": {"idea": true}},
+    {"sound": "laugh", "hold": 1500},
+    {"show": {"idea": true}, "sound": "right"},
     {
      "say": [
       {"speaker": "orpheus", "text": "So you have an idea. The shop should say how many eggs are left."},
       {"speaker": "orpheus", "text": "It's a good idea, and right now it lives in your head, where nobody can build it."}
      ]
     },
-    {"show": {"idea": false, "card": {"id": "HA-12", "title": "Show how many eggs are left"}}, "hold": 1600},
+    {"show": {"idea": false, "card": {"id": "HA-12", "title": "Show how many eggs are left"}}, "hold": 1600, "sound": "stamp"},
     {"say": [{"speaker": "orpheus", "text": "Written down, it has a number. Now it's a ticket."}]}
    ],
    "truths": []
@@ -45,11 +47,16 @@
    "cast": ["orpheus", "pixelbyte"],
    "state": {"rows": {"HA-3": {"title": "Fix the squeaky gate"}, "HA-7": {"title": "A page about the hens"}, "HA-9": {"title": "Repaint the barn sign"}}},
    "beats": [
-    {"show": {"rows.HA-12": {"title": "Show how many eggs are left"}}, "hold": 1400},
+    {"show": {"rows.HA-12": {"title": "Show how many eggs are left"}}, "hold": 1400, "sound": "stamp"},
     {
      "say": [
       {"speaker": "orpheus", "text": "Every ticket starts here, in the Backlog. It means wanted. It doesn't mean soon."},
-      {"speaker": "pixelbyte", "text": "Mine's been here since spring."},
+      {"speaker": "pixelbyte", "text": "Mine's been here since spring."}
+     ]
+    },
+    {"sound": "laugh", "hold": 1500},
+    {
+     "say": [
       {
        "speaker": "orpheus",
        "text": "Before each cycle, the waiting tickets are sorted. That's Refinement, and it's the first place the farm needs you."
@@ -86,31 +93,67 @@
      "spots": {
       "HA-12:cycle": {
        "right": true,
-       "then": [{"show": {"rows.HA-12.place": "cycle"}}, {"say": [{"speaker": "uptime", "text": "Got it. Your pick beats my proposal, every time."}]}]
+       "then": [
+        {"show": {"rows.HA-12.place": "cycle"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "Got it. Your pick beats my proposal, every time."}]}
+       ]
       },
       "HA-12:revolution": {
        "then": [
-        {"show": {"rows.HA-12.place": "revolution"}},
-        {"show": {"weeks": 3, "slip": "12 EGGS, PAID"}, "hold": 1600},
+        {"show": {"rows.HA-12.place": "revolution"}, "sound": "stamp"},
+        {"show": {"weeks": 3, "slip": "12 EGGS, PAID"}, "hold": 1600, "sound": "ding"},
         {"say": [{"speaker": "rovercub", "text": "Revolution means one of the cycles after this one. We just sold twelve more."}]}
        ]
       },
       "HA-12:later": {
        "then": [
-        {"show": {"slip": "12 EGGS, PAID", "weeks": 6}, "hold": 1600},
-        {"say": [{"speaker": "rovercub", "text": "Later leaves it in the Backlog. We just sold twelve more."}]}
+        {"show": {"slip": "12 EGGS, PAID", "weeks": 6}, "hold": 1600, "sound": "ding"},
+        {"say": [{"speaker": "rovercub", "text": "Later leaves it in the Backlog. We just sold twelve more."}]},
+        {"sound": "laugh", "hold": 1500}
        ]
       },
-      "HA-9:cycle": {"then": [{"show": {"rows.HA-9.place": "cycle"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]},
+      "HA-9:cycle": {
+       "then": [
+        {"show": {"rows.HA-9.place": "cycle"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
+      },
       "HA-9:revolution": {
-       "then": [{"show": {"rows.HA-9.place": "revolution"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]
+       "then": [
+        {"show": {"rows.HA-9.place": "revolution"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
       },
-      "HA-9:later": {"then": [{"show": {"rows.HA-9.place": "later"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]},
-      "HA-7:cycle": {"then": [{"show": {"rows.HA-7.place": "cycle"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]},
+      "HA-9:later": {
+       "then": [
+        {"show": {"rows.HA-9.place": "later"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
+      },
+      "HA-7:cycle": {
+       "then": [
+        {"show": {"rows.HA-7.place": "cycle"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
+      },
       "HA-7:revolution": {
-       "then": [{"show": {"rows.HA-7.place": "revolution"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]
+       "then": [
+        {"show": {"rows.HA-7.place": "revolution"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
       },
-      "HA-7:later": {"then": [{"show": {"rows.HA-7.place": "later"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]}
+      "HA-7:later": {
+       "then": [
+        {"show": {"rows.HA-7.place": "later"}, "sound": "stamp"},
+        {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
+      }
      }
     }
    ],
@@ -136,14 +179,14 @@
    },
    "beats": [
     {"say": [{"speaker": "orpheus", "text": "Next, the daemons each guess how big it is. That's GamePlan."}]},
-    {"show": {"turned": 1}, "hold": 500},
-    {"show": {"turned": 2}, "hold": 500},
-    {"show": {"turned": 3}, "hold": 700},
+    {"show": {"turned": 1}, "hold": 500, "sound": "pop"},
+    {"show": {"turned": 2}, "hold": 500, "sound": "pop"},
+    {"show": {"turned": 3}, "hold": 700, "sound": "pop"},
     {"say": [{"speaker": "songmusai", "text": "Five. Counting is never as simple as it sounds."}]},
-    {"show": {"turned": 4}, "hold": 700},
-    {"show": {"card": 3}, "hold": 700},
+    {"show": {"turned": 4}, "hold": 700, "sound": "pop"},
+    {"show": {"card": 3}, "hold": 700, "sound": "stamp"},
     {"say": [{"speaker": "bootrom", "text": "Most of us say three, so three it is. And the Field has room for three."}]},
-    {"show": {"status": "Ready for Development"}, "hold": 1200},
+    {"show": {"status": "Ready for Development"}, "hold": 1200, "sound": "stamp"},
     {
      "say": [{"speaker": "orpheus", "text": "It has a channel, a size, and room. So it's Ready for Development. You don't have to do anything here."}]
     }
@@ -161,18 +204,18 @@
    "cast": ["orpheus", "rovercub", "songmusai", "pixelbyte", "bootrom"],
    "state": {"ticket": {"id": "HA-12", "title": "Show how many eggs are left"}, "status": "Ready for Development", "at": null, "counter": null, "day": null},
    "beats": [
-    {"show": {"status": "In progress", "at": "rovercub"}, "hold": 1200},
-    {"show": {"counter": 3}},
+    {"show": {"status": "In progress", "at": "rovercub"}, "hold": 1200, "sound": "stamp"},
+    {"show": {"counter": 3}, "sound": "pop"},
     {"say": [{"speaker": "rovercub", "text": "Three left."}]},
-    {"show": {"counter": 2}, "hold": 400},
+    {"show": {"counter": 2}, "hold": 400, "sound": "pop"},
     {"say": [{"speaker": "rovercub", "text": "Two left."}]},
-    {"show": {"counter": 1}, "hold": 400},
+    {"show": {"counter": 1}, "hold": 400, "sound": "pop"},
     {"say": [{"speaker": "rovercub", "text": "One left."}]},
-    {"show": {"counter": 0}, "hold": 700},
+    {"show": {"counter": 0}, "hold": 700, "sound": "pop"},
     {"say": [{"speaker": "rovercub", "text": "And at zero, what does the shop say?"}]},
-    {"show": {"status": "Awaiting Feedback", "day": "MONDAY"}, "hold": 1000},
-    {"show": {"day": "TUESDAY"}, "hold": 900},
-    {"show": {"day": "WEDNESDAY"}, "hold": 900},
+    {"show": {"status": "Awaiting Feedback", "day": "MONDAY"}, "hold": 1000, "sound": "tock"},
+    {"show": {"day": "TUESDAY"}, "hold": 900, "sound": "tock"},
+    {"show": {"day": "WEDNESDAY"}, "hold": 900, "sound": "tock"},
     {
      "say": [
       {"speaker": "orpheus", "text": "Rovercub could guess. But it's your shop, so there's a question for you, and the work stops."},
@@ -240,7 +283,7 @@
    "state": {"ticket": {"id": "HA-12", "title": "Show how many eggs are left"}, "status": "In progress", "at": "rovercub", "counter": 3, "day": null},
    "beats": [
     {"say": [{"speaker": "rovercub", "text": "Finished!"}]},
-    {"show": {"status": "Code Review", "at": null}, "hold": 1000},
+    {"show": {"status": "Code Review", "at": null}, "hold": 1000, "sound": "stamp"},
     {
      "say": [
       {"speaker": "orpheus", "text": "Nearly. Two daemons from other channels read it first."},
@@ -268,14 +311,20 @@
         {
          "move": "press",
          "prompt": "Its change is on GitHub, where the merging is done. Merge it.",
-         "spots": {"merge": {"right": true, "then": [{"show": {"merged.HA-9": true}, "hold": 1000}]}}
+         "spots": {"merge": {"right": true, "then": [{"show": {"merged.HA-9": true}, "hold": 1000, "sound": "gate"}]}}
         },
         {
          "say": [{"speaker": "bootrom", "text": "Two approvals and my signature. That's what ready looks like. The merging itself is over on GitHub."}]
         }
        ]
       },
-      "HA-12": {"then": [{"show": {"open": "fault"}, "hold": 1600}, {"say": [{"speaker": "songmusai", "text": "I was still counting."}]}]}
+      "HA-12": {
+       "then": [
+        {"show": {"open": "fault"}, "hold": 1600},
+        {"say": [{"speaker": "songmusai", "text": "I was still counting."}]},
+        {"sound": "laugh", "hold": 1500}
+       ]
+      }
      }
     },
     {
@@ -290,10 +339,11 @@
      }
     },
     {"say": [{"speaker": "songmusai", "text": "Two people bought the last egg at the same moment. It sold them both the same one. Changes needed."}]},
-    {"show": {"status": "In progress", "at": "rovercub"}, "hold": 1000},
+    {"show": {"status": "In progress", "at": "rovercub"}, "hold": 1000, "sound": "stamp"},
     {"say": [{"speaker": "rovercub", "text": "Oh. That's a very popular egg."}]},
+    {"sound": "laugh", "hold": 1500},
     {"show": {"twice": false}, "hold": 900},
-    {"show": {"status": "Code Review", "at": null}, "hold": 900},
+    {"show": {"status": "Code Review", "at": null}, "hold": 900, "sound": "stamp"},
     {
      "say": [{"speaker": "pixelbyte", "text": "It changed, so we both looked again."}, {"speaker": "songmusai", "text": "One egg, one person. Approve."}]
     },
@@ -318,7 +368,7 @@
         {
          "move": "let-out-press",
          "prompt": "Merge it.",
-         "spots": {"merge": {"right": true, "then": [{"show": {"merged.HA-12": true}, "hold": 1200}]}}
+         "spots": {"merge": {"right": true, "then": [{"show": {"merged.HA-12": true}, "hold": 1200, "sound": "gate"}]}}
         }
        ]
       }
@@ -348,13 +398,13 @@
       {"speaker": "rovercub", "text": "Hi, I'm Rovercub. The shop now says how many eggs are left."}
      ]
     },
-    {"show": {"slips": ["3 EGGS, PAID"]}, "hold": 900},
-    {"show": {"eggs": 2, "counter": 2}, "hold": 500},
-    {"show": {"eggs": 1, "counter": 1}, "hold": 500},
-    {"show": {"eggs": 0, "counter": 0}, "hold": 700},
-    {"when": {"zero": "sold-out"}, "show": {"zero": "sold-out"}, "hold": 900},
-    {"when": {"zero": "hide"}, "show": {"zero": "hide"}, "hold": 900},
-    {"when": {"zero": "order"}, "show": {"zero": "order"}, "hold": 900},
+    {"show": {"slips": ["3 EGGS, PAID"]}, "hold": 900, "sound": "ding"},
+    {"show": {"eggs": 2, "counter": 2}, "hold": 500, "sound": "pop"},
+    {"show": {"eggs": 1, "counter": 1}, "hold": 500, "sound": "pop"},
+    {"show": {"eggs": 0, "counter": 0}, "hold": 700, "sound": "pop"},
+    {"when": {"zero": "sold-out"}, "show": {"zero": "sold-out"}, "hold": 900, "sound": "ding"},
+    {"when": {"zero": "hide"}, "show": {"zero": "hide"}, "hold": 900, "sound": "ding"},
+    {"when": {"zero": "order"}, "show": {"zero": "order"}, "hold": 900, "sound": "ding"},
     {
      "when": {"zero": "sold-out"},
      "say": [{"speaker": "rovercub", "text": "And at zero it says Sold Out, because you said so."}],
@@ -363,6 +413,7 @@
     {"by": {"zero": "farm"}, "say": [{"speaker": "rovercub", "text": "And at zero it says Sold Out."}]},
     {"when": {"zero": "hide"}, "say": [{"speaker": "rovercub", "text": "And at zero the eggs slip away until there are more, because you said so."}]},
     {"when": {"zero": "order"}, "say": [{"speaker": "rovercub", "text": "And at zero it takes the order and says when, because you said so."}]},
+    {"sound": "cheer", "hold": 2000},
     {
      "by": {"pick": "you", "zero": "you", "let-out-press": "you"},
      "say": [

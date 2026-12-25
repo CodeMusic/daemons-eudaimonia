@@ -62,7 +62,7 @@
 //   POST /api/workspace/guests {id, read}   E-165: whether a guest reads a doc, sheet, deck or file: its maker's say, a person's for their own words in it
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: each page's own, and every page of the wiki and the house words searched, for anyone (help.ts)
-//   GET  /theoria, /api/theoria[/<id>]  E-171: THEORIA, the training show, for anyone (theoria.ts)
+//   GET  /theoria, /api/theoria[/<id>[/<clip>.mp3]]  E-171: THEORIA, the training show, for anyone (theoria.ts)
 //   GET  /glossary              E-141: THE GLOSSARY, every house word A to Z, for anyone
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
@@ -1858,6 +1858,8 @@ export function makeServer(o: Options): Server {
       return json(res, o.help ? { entries: o.help.entries() } : { entries: [], why: "This site keeps no help." });
     // THEORIA (E-171): the show, for anyone, as HELP is
     if (path === "/api/theoria" && method === "GET") return json(res, { seasons: o.theoria?.list() ?? [] });
+    const clip = (method === "GET" || method === "HEAD") && /^\/api\/theoria\/([a-z0-9-]{1,60})\/([a-z0-9]{1,40})\.mp3$/.exec(path);
+    if (clip) { const p = o.theoria?.sound(clip[1], clip[2]); return p ? ranged(req, res, p, "audio/mpeg", "public, max-age=3600") : notFound(res); }
     const show = method === "GET" && /^\/api\/theoria\/([a-z0-9-]{1,60})$/.exec(path);
     if (show) {
       const ep = o.theoria?.episode(show[1]);

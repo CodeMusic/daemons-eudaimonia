@@ -21,11 +21,14 @@
     <div id="th-seasons"></div>
   </section>
   <section id="th-show" aria-labelledby="th-title" hidden>
-    <header><h1 id="th-title"></h1><nav class="go-nav"><a href="/theoria#">ALL EPISODES</a></nav></header>
+    <header><h1 id="th-title"></h1><nav class="go-nav"><button id="th-sound" type="button">SOUND ON</button><a href="/theoria#">ALL EPISODES</a></nav></header>
     <div id="th-stage" class="th-stage">
       <p class="th-strip"><span id="th-farm"></span><span id="th-scene"></span></p>
-      <div id="th-set" class="th-set" role="group" aria-label="The stage" tabindex="-1"></div>
-      <div id="th-cast" class="th-cast"></div>
+      <div class="th-house">
+        <div id="th-set" class="th-set" role="group" aria-label="The stage" tabindex="-1"></div>
+        <div id="th-cast" class="th-cast"></div>
+        <div id="th-card" class="th-title" aria-hidden="true" hidden></div>
+      </div>
       <div class="th-foot">
       <div id="th-words" class="th-words">
         <p id="th-line" aria-live="polite" aria-atomic="true"></p>

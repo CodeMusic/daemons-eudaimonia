@@ -4,7 +4,7 @@
 //   scene    which scene, as a number; past the last one, `done` is true
 //   on       { set, state }: what is on the stage
 //   queue    the beats still to play before the next move, or the scene's end
-//   now      the beat being played: { line }, { show, hold }, or null
+//   now      the beat being played: { line }, { show, hold, sound }, or null
 //   move     the move that is open, waiting for a press; else null
 //   back     while a wrong press plays out: what to go back to
 //   by       who made each move: "you" or "farm"
@@ -61,7 +61,7 @@ export function step(ep, s) {
   if (b.say) return { ...s, now: { line: b.say[0] }, queue: b.say.length > 1 ? [{ say: b.say.slice(1) }, ...queue] : queue };
   if (b.move) return { ...s, now: null, move: b, queue, tries: 0, lit: false };
   if (b.set) return { ...s, now: b, queue, on: { set: b.set, state: b.state } };
-  return { ...s, now: b, queue, on: { ...s.on, state: Object.entries(b.show).reduce((at, [p, v]) => patched(at, p.split("."), v), s.on.state) } };
+  return { ...s, now: b, queue, on: !b.show ? s.on : { ...s.on, state: Object.entries(b.show).reduce((at, [p, v]) => patched(at, p.split("."), v), s.on.state) } };
 }
 
 /** A press on the stage. Only a spot of the move that is open does anything. */
