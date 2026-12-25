@@ -23,6 +23,7 @@
 //   GET  /api/company/org  (a lane by its key) T-875: the bands, Fields, lanes, Conductors and workers, for DAEMONS' tools
 //   GET  /api/routing  POST /api/routing {ticket, band | field | lane | back, sure?}   (an admin; a lane by its key) E-119
 //   GET  /api/ticket/<id>/route  (signed in) E-119: where a ticket is in the org, and where it can go
+//   GET  /api/react?on=<id>  POST /api/react {on, face}   E-170: a guest's face on what they can read; a member reads a ceremony's count
 //   POST /api/ceremonies/guests {id, read}   E-164: whether a guest reads a ceremony: a lane its own part, a person their own meeting, an admin the whole
 //   POST /api/social {do: guests, id, read}   E-163: whether a guest reads a post or comment, its writer's say; a guest's GET is guestView (social.ts)
 //   GET  /api/social/picture/<id>.png  (signed in)   a post's picture, painted by the hub (social_clock.ts)
@@ -232,7 +233,7 @@ import { handleFrom, FACES, isAway, MARKS, type Social } from "./social.ts";   /
 import { forAnyone, type Resonance } from "./resonance.ts";   // E-106: RESONANCE
 import { pictureBytes } from "./social_clock.ts";   // SOCIAL stage 4
 import { saidIn, type Said, type SocialVoices } from "./social_voice.ts";   // HEAR IT
-import { unpriced, type Daebook, type Viewer } from "./daebook.ts";
+import { GUEST_FACES_AN_HOUR, unpriced, type Daebook, type Viewer } from "./daebook.ts";
 import { Held, isName, sameName, tells, type Check } from "./guest_safe.ts";
 import { experiment, type ExperimentSource } from "./experiment.ts";
 import { checkPage, type School } from "./school.ts";
@@ -405,7 +406,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** T-786: THE DIALS */ dials?: Dials | null; /** E-129 */ refinement?: Refinement | null; /** T-894 */ gameplan?: GamePlan | null; /** E-83 */ wills?: Wills | null; /** T-896 */ ready?: Ready | null; /** T-880 */ goals?: Goals | null;
                         /** E-134: writes a ticket's Quest and cycle on it (null: no key to write with); and DAEMONS' tickets.py, which opens one */ marks?: Pick<Marks, "put" | "move" | "testing" | "estimate" | "approval" | "stepOf" | "link" | "qa"> | null; tickets?: Run | null; /** E-87: its COMMANDS */ commands?: Commands | null };
 
-type Who = { account: Account; limited: boolean; app?: string } | null;
+type Who = { account: Account; limited: boolean; session?: string | null; app?: string } | null;
 
 export function makeServer(o: Options): Server {
   const say = o.log ?? ((l: string) => console.log("eudaimonia: " + l)), log = (l: string) => say(l.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, " "));   // one line, whatever is in it
@@ -786,9 +787,10 @@ export function makeServer(o: Options): Server {
     if (me.admin && was) forGuests.lockAll(id, false);
     if (mine) forGuests.open(id, m!, me.name, true, guestCheck());
   };
-  const socialGuest = (url: URL) => {
+  const socialGuest = (url: URL, session: string | null) => {
     const v = o.social!.guestView(guestCheck(), { before: url.searchParams.get("before") ?? undefined, by: url.searchParams.get("by") ?? undefined });
-    return { ...v, posts: v.posts.map((p) => ({ ...p, words: unpriced(p.words), comments: p.comments.map((c) => ({ ...c, words: unpriced(c.words) })) })),
+    const faces = <T extends { id: string; reactions: object }>(x: T): T => (o.daebook ? { ...x, reactions: facesFor(session, x.id, (x.reactions as { counts: Record<string, number> }).counts) } : x);
+    return { ...v, reacts: !!o.daebook, posts: v.posts.map((p) => ({ ...faces(p), words: unpriced(p.words), comments: p.comments.map((c) => ({ ...faces(c), words: unpriced(c.words) })) })),
              people: [...laneCards(), ...awayCards(v.profiles)], faces: FACES, marks: MARKS };
   };
   // E-125: a daemon with no lane now is still who wrote its posts
@@ -801,8 +803,33 @@ export function makeServer(o: Options): Server {
     const people = o.accounts.list().filter((a) => a.kind === "person" && !a.disabled && a.level !== "guest")
       .map((a) => ({ who: `person:${a.name}`, kind: "person", name: a.alias ?? a.name, daemon: a.avatar, picture: a.picture }));
     const open = o.social!.readable(guestCheck()), heldBack = o.social!.heldBack(), shown = v.posts.flatMap((p) => [p.id, ...p.comments.map((c) => c.id)]);
-    return { ...v, people: [...lanes, ...awayCards(v.profiles), ...people], faces: FACES, marks: MARKS,
+    const outside = <T extends { id: string }>(x: T) => ({ ...x, outside: o.daebook?.outside(x.id).counts ?? {} });   // E-170
+    return { ...v, posts: v.posts.map((p) => ({ ...outside(p), comments: p.comments.map(outside) })), people: [...lanes, ...awayCards(v.profiles), ...people], faces: FACES, marks: MARKS,
              guestsRead: shown.filter((id) => open.has(id)), guestsHeld: shown.filter((id) => heldBack.has(id)) };
+  };
+  // E-170: a guest's face. Every guest is the one account, so a face is a sign-in's, known by a one-way mark of its session
+  const guestMark = (session: string | null) => `guest:${createHash("sha256").update(`a guest's face ${session}`).digest("base64url").slice(0, 22)}`;
+  const facesGiven = new Map<string, number[]>();
+  const gaveTooMany = (addr: string) => {
+    const t = now(), mine = (facesGiven.get(addr) ?? []).filter((x) => t - x < 3_600_000);
+    if (facesGiven.size > 5000) facesGiven.clear();
+    if (mine.length < GUEST_FACES_AN_HOUR) mine.push(t); else { facesGiven.set(addr, mine); return true; }
+    facesGiven.set(addr, mine);
+    return false;
+  };
+  /** whose a thing is, where this guest can open it; "house" for a ceremony, which is nobody's alone */
+  const reactable = (id: unknown): string | null => {
+    if (typeof id !== "string") return null;
+    const areas = o.guest?.areas ?? [], at = ceremonyAt(id);
+    if (!at) return o.social && areas.includes("social") ? o.social.guestMayReact(id, guestCheck()) : null;
+    const r = o.ceremonies && areas.includes("ceremonies") ? o.ceremonies.rows(at.kind).find((x) => x.id === id) : null;
+    return r && guestRow(r) ? "house" : null;
+  };
+  /** the faces on a thing as a guest is shown them: the daemons' own and those from outside, never a member's */
+  const facesFor = (session: string | null, id: string, theirs: Record<string, number> = {}) => {
+    const { counts, mine } = o.daebook!.outside(id, guestMark(session)), all = { ...theirs };
+    for (const [f, n] of Object.entries(counts)) all[f] = (all[f] ?? 0) + n;
+    return { counts: all, mine };
   };
   // DAEBOOK: visitors made from one address in an hour (the app's first open; a crowd shares the proxy, so it is generous)
   const visitorsMade = new Map<string, number[]>();
@@ -1634,6 +1661,24 @@ export function makeServer(o: Options): Server {
                  mind: mindOf(l.lane), presence: presenceOf(l.lane) };
       }) } });
     }
+    // E-170: a guest's face on what they can read, and how many a ceremony has. What is locked answers as what isn't there
+    if (path === "/api/react" && (method === "GET" || method === "POST")) {
+      if (!who || who.limited) throw new Refused("Sign in first.", 401);
+      const db = o.daebook, id = method === "GET" ? url.searchParams.get("on") : body.on, nothing = () => new Refused("Nothing like that to react to.", 404);
+      if (!db) throw new Refused("This site keeps no DAEBOOK.", 503);
+      if (guest) {
+        if (method === "POST" && body.face !== null && body.face !== "" && gaveTooMany(client)) throw new Refused("A lot of faces from here. Try again in an hour.", 429);
+        const owner = reactable(id), mark = guestMark(signed?.session ?? null);
+        if (!owner) throw nothing();
+        if (method === "POST") db.guestReact(mark, String(id), body.face, owner);
+        const post = ceremonyAt(id) ? null : o.social!.guestFaces(String(id));
+        return json(res, { reactions: facesFor(signed?.session ?? null, String(id), post ?? {}) });
+      }
+      if (method === "POST") throw new Refused("This is a guest's: a member reacts on SOCIAL.", 403);
+      const at = ceremonyAt(id);
+      if (!at || (ADMIN_ONLY.includes(at.kind) && !who.account.admin) || !o.ceremonies?.rows(at.kind).some((r) => r.id === id)) throw nothing();
+      return json(res, { reactions: { counts: db.outside(String(id)).counts, mine: null } });
+    }
     // E-169: what the daemons have in mind as a guest reads it, and an admin's say over that
     if (path === "/api/minds" && method === "GET") {
       if (!who || who.limited) throw new Refused("Sign in first.", 401);
@@ -1973,7 +2018,7 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/social") {
       if (!o.social) throw new Refused("This site keeps no SOCIAL.", 503);
-      if (method === "GET" && guest) return json(res, { social: socialGuest(url) });
+      if (method === "GET" && guest) return json(res, { social: socialGuest(url, who?.session ?? null) });
       if (method === "GET") return json(res, { social: socialView(me.kind === "person" ? `person:${me.name}` : `lane:${me.name}`, url) });
       if (method !== "POST") return notFound(res);
       if (me.kind !== "person") throw new Refused("A daemon writes on SOCIAL with its channel's key.", 403);

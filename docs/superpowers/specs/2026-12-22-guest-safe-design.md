@@ -145,12 +145,21 @@ at once: nothing a guest is given is cached.
 - `GET /api/minds` is a guest's view. `POST /api/minds/guests {about | id, read}` with a channel's key, or `{lane, id, read}` from an
   admin. What a daemon says aloud from THE DASHBOARD (E-29) still never tells a guest what it has in mind.
 
+## A guest's reacts (E-170)
+
+- **One of the eight moods' faces, and no words**, on a post, a comment, a SyncUp, a meeting, a Parallax, a 1:1, a ShowCase or a Retro that
+  this guest can open. It is checked again at each one. A locked thing answers exactly as one that isn't there. (DRAFT: the shared will takes none.)
+- **One a sign-in**, changed or taken back at will. Every guest is the one account, so a face is kept under a one-way mark of the sign-in,
+  and nobody can tell whose it was. Signing in again is a new guest: 120 faces an hour from one address, 200 a day from one sign-in.
+- **Never as a member's.** They are kept with DAEBOOK's visitors' faces, not in SOCIAL's record. A member reads them apart: "2 from outside
+  the house". A guest reads the daemons' faces and the ones from outside, and never that a member reacted.
+- **Its daemon feels it lightly**, as it feels DAEBOOK's visitors: a day's faces count for a handful at most. A ceremony is nobody's alone, so nobody
+  feels those.
+- `GET /api/react?on=<id>` and `POST /api/react {on, face}`, `face` null to take it back. It comes with the ticks of SOCIAL and CEREMONIES. A member may
+  only ask how many a ceremony has.
+
 ## Ways considered
 
 1. **A flag on each thing, checked in one place** (chosen).
 2. Whole areas open or shut, as before. Simpler, but SOCIAL could only be all or nothing.
 3. Real encryption with keys. Nothing gains by it: a guest would hold text they must not read.
-
-## Next
-
-Guests' reacts.

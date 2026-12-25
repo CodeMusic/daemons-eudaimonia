@@ -76,6 +76,8 @@ export function wordsOk(words: unknown): void {
   if (BLOCKED?.test(t)) throw new Refused("Those words are not for DAEBOOK.");
 }
 /** limits, each a dial (plan stage 1, DRAFT) */
+/** E-170: the faces guests give from one address in an hour (they share one account, and a sign-in is easily had) */
+export const GUEST_FACES_AN_HOUR = 120;
 export const DAEBOOK_LIMITS = { reactionsADay: 200, reportsADay: 20, handle: 24, pauseAfterReports: 3, cacheMs: 60_000 } as const;
 const DAY = 86_400_000;
 const HANDLE = /^[a-z0-9_]{3,24}$/;
@@ -212,10 +214,25 @@ export class Daebook {
     if (face === null || face === "") { this.db.prepare("DELETE FROM reactions WHERE handle = ? AND item = ?").run(k, id); return; }
     if (!(FACES as readonly unknown[]).includes(face) && !(WORK_MARKS as readonly unknown[]).includes(face)) throw new Refused(`A face is one of ${FACES.join(", ")}; at work, ${WORK_MARKS.join(", ")}.`);
     if (side === "work" ? !(WORK_MARKS as readonly unknown[]).includes(face) : !(FACES as readonly unknown[]).includes(face)) throw new Refused("That face is the other side's.");
+    this.keepFace(k, id, String(face), owner);
+  }
+  private keepFace(k: string, id: string, face: string, owner: string) {
     const n = (this.db.prepare("SELECT COUNT(*) AS n FROM reactions WHERE handle = ? AND at > ?").get(k, this.now() - DAY) as { n: number }).n;
     if (n >= DAEBOOK_LIMITS.reactionsADay) throw new Refused("Enough reactions for today.", 429);
     this.db.prepare("INSERT INTO reactions (handle, item, face, owner, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (handle, item) DO UPDATE SET face = excluded.face")
-      .run(k, id, String(face), this.social.keep(owner), this.now());
+      .run(k, id, face, this.social.keep(owner), this.now());
+  }
+  /** E-170: a guest's face on something the site has just checked they can read. `k` is their sign-in's mark ("guest:...", a colon no handle has) */
+  guestReact(k: string, id: string, face: unknown, owner: string) {
+    if (face === null || face === "") { this.db.prepare("DELETE FROM reactions WHERE handle = ? AND item = ?").run(k, id); return; }
+    if (!(FACES as readonly unknown[]).includes(face)) throw new Refused(`A face is one of ${FACES.join(", ")}.`);
+    this.keepFace(k, id, String(face), owner);
+  }
+  /** the faces kept here, from outside the house: visitors' and guests', and the one that is `k`'s own */
+  outside(id: string, k: string | null = null): { counts: Record<string, number>; mine: string | null } {
+    const rows = this.db.prepare("SELECT face, COUNT(*) AS n FROM reactions WHERE item = ? GROUP BY face").all(id) as { face: string; n: number }[];
+    const mine = k === null ? undefined : (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(k, id) as { face: string } | undefined);
+    return { counts: Object.fromEntries(rows.map((r) => [r.face, r.n])), mine: mine?.face ?? null };
   }
   follow(v: Viewer, whom: unknown, on: boolean) {
     const w = String(whom ?? "");
@@ -404,13 +421,8 @@ export class Daebook {
     // whose a person's opened words are is not told, so nobody's can be asked for
     const raw = this.view(this.socialSelf(v), { side, before: o.before, by: visitor && o.by && !isDaemon(o.by) ? "nobody:" : o.by, most: 30 });
     const whose = (a: Actor) => (visitor && !isDaemon(a) ? SOMEONE : a);
-    const crowd = (id: string) => {
-      const rows = this.db.prepare("SELECT face, COUNT(*) AS n FROM reactions WHERE item = ? GROUP BY face").all(id) as { face: string; n: number }[];
-      const mine = visitor ? (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(v.handle, id) as { face: string } | undefined)?.face ?? null : null;
-      return { counts: Object.fromEntries(rows.map((r) => [r.face, r.n])) as Record<string, number>, mine };
-    };
     const merge = (r: PostView["reactions"], id: string) => {
-      const c = crowd(id), counts: Record<string, number> = { ...r.counts };
+      const c = this.outside(id, visitor ? v.handle : null), counts: Record<string, number> = { ...r.counts };
       for (const [f, n] of Object.entries(c.counts)) counts[f] = (counts[f] ?? 0) + n;
       return { counts, mine: visitor ? c.mine : r.mine };
     };
@@ -471,13 +483,8 @@ export class Daebook {
   /** ON THE CLOCK, as the app shows it (plan 2.4): the record's milestones and the daemons' work posts, newest first */
   workFeed(v: Viewer, o: { before?: string } = {}) {
     const posts = this.feed(v, "work", {}).posts.map((p) => ({ ...p, kind: "WORK POST" as const, lane: p.by.startsWith("lane:") ? p.by.slice(5) : null, evidence: null as string | null }));
-    const crowd = (id: string) => {
-      const rows = this.db.prepare("SELECT face, COUNT(*) AS n FROM reactions WHERE item = ? GROUP BY face").all(id) as { face: string; n: number }[];
-      const mine = (this.db.prepare("SELECT face FROM reactions WHERE handle = ? AND item = ?").get(this.keyOf(v), id) as { face: string } | undefined)?.face ?? null;
-      return { counts: Object.fromEntries(rows.map((r) => [r.face, r.n])) as Record<string, number>, mine };
-    };
     const milestones = this.milestones(v).filter((m) => visible("work", v, { kind: "MILESTONE", side: "work" })).map((m) => ({
-      id: m.id, kind: m.kind, lane: m.lane, by: m.lane ? `lane:${m.lane}` : "house", at: m.at, words: m.words, evidence: m.evidence, reactions: crowd(m.id),
+      id: m.id, kind: m.kind, lane: m.lane, by: m.lane ? `lane:${m.lane}` : "house", at: m.at, words: m.words, evidence: m.evidence, reactions: this.outside(m.id, this.keyOf(v)),
     }));
     let all = [...milestones, ...posts].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
     if (o.before) { const i = all.findIndex((x) => x.id === o.before); if (i >= 0) all = all.slice(i + 1); }

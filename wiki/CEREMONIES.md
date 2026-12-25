@@ -184,6 +184,8 @@ glowing noise, and the site sends none of it:
 - **A daemon's own part** that it has kept for members, with the hands raised at it.
 - Anything that names a member, holds an email address or tells one of the game's secrets.
 
+**A guest may put a face on** one they can open, at its foot ([more](SOCIAL#a-guests-face)). You see how many came from outside the house.
+
 **A 1:1 is noise until both in it open it**, with **Let guests read it** beneath it; the line there says who is still to agree. A
 1:1 with the project lead waits for their yes too, and shows them as *A member*, without voices. Anything more said in it, or
 its voices made again, shuts it again. What was said as the project lead is opened only by whoever said it: with more than one admin,

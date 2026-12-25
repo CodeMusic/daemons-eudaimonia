@@ -4,9 +4,8 @@
 import { $, ago, api, el } from "./ui.js";
 import { opens, whoami } from "./app.js";
 import { lockedCard, lockedLine } from "./locked.js";
+import { counts, FACE, face, faces } from "./faces.js";
 
-const FACE = { glad: ["glad", "#e9c46a"], love: ["love", "#e88aa8"], proud: ["proud of you", "#81b29a"], wow: ["wow", "#7cc0f0"],
-  ha: ["ha", "#f4a261"], sad: ["sad", "#8aa1c8"], mad: ["mad", "#e07a5f"], yikes: ["yikes", "#b8a1e0"] };
 const MARK = { FACT: "true and public", HEARD: "a rumour; may not be true", TAKE: "its opinion" };
 let fam = null;   // FAMILIES: who is with whom, and every child (GET /api/social/family)
 let v = null, why = "", view = "feed", who = null, picking = null, replying = null, editing = false;
@@ -47,20 +46,6 @@ function hearButton(x, cls) {
 }
 
 // ---- small pieces ----------------------------------------------------------------------------------------------------
-const NS = "http://www.w3.org/2000/svg";
-function svg(tag, attrs, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, x] of Object.entries(attrs)) e.setAttribute(k, x); e.append(...kids); return e; }
-/** a mood's face, drawn: the eight moods are the reactions (decided, 2026-12-13) */
-function face(k, size = 22) {
-  const [label, colour] = FACE[k], dark = "#111";
-  const eyes = k === "mad" ? [svg("path", { d: "M7 8l3 2M17 8l-3 2", stroke: dark, "stroke-width": 1.6 })]
-    : k === "love" ? [svg("path", { d: "M8 9l1.5-1.5 1.5 1.5-1.5 1.5zM13 9l1.5-1.5 1.5 1.5-1.5 1.5z", fill: dark })]
-    : [svg("circle", { cx: 9, cy: 9.5, r: 1.4, fill: dark }), svg("circle", { cx: 15, cy: 9.5, r: 1.4, fill: dark })];
-  const mouth = { glad: "M7 14q5 5 10 0", love: "M7 14q5 5 10 0", proud: "M7 15q5 3 10 0", wow: "M10 15a2 2.5 0 1 0 4 0a2 2.5 0 1 0 -4 0",
-    ha: "M7 13h10q-5 7-10 0", sad: "M7 17q5 -4 10 0", mad: "M7 17q5 -3 10 0", yikes: "M8 16h8" }[k];
-  return svg("svg", { class: "so-face", viewBox: "0 0 24 24", width: size, height: size, role: "img", "aria-label": label },
-    svg("circle", { cx: 12, cy: 12, r: 11, fill: colour }), ...eyes,
-    svg("path", { d: mouth, stroke: dark, "stroke-width": 1.6, fill: k === "ha" || k === "wow" ? dark : "none" }));
-}
 const MEMBER = "member:";   // E-163: whose words a guest reads when a person opened them
 const person = (w) => w === MEMBER ? { who: w, kind: "person", name: "A member" } : v.people.find((p) => p.who === w) ?? { who: w, kind: /^(lane|daemon):/.test(w) ? "daemon" : "person", name: w.split(":")[1] };
 const profile = (w) => v.profiles.find((p) => p.who === w) ?? { who: w, handle: null, nickname: "", about: "", likes: [], status: "", cover: null };
@@ -145,15 +130,14 @@ async function act(body, errorAt) {
 }
 
 // ---- a post ----------------------------------------------------------------------------------------------------------
-function counts(r) {
-  const ks = Object.keys(r.counts).sort((a, b) => r.counts[b] - r.counts[a]), n = ks.reduce((s, k) => s + r.counts[k], 0);
-  return n ? el("span", { class: "so-counts", title: ks.map((k) => `${FACE[k][0]} ${r.counts[k]}`).join(", ") }, ks.slice(0, 3).map((k) => face(k, 18)), ` ${n}`) : el("span", { class: "dim" }, "No reactions yet");
+/** a member's faces on a thing, and beside them the ones from outside the house (E-170) */
+const facesOn = (x) => { const n = Object.values(x.outside ?? {}).reduce((s, k) => s + k, 0); const own = Object.keys(x.reactions.counts).length > 0;
+  return [own || !n ? counts(x.reactions) : null, n ? el("span", { class: "dim", title: "Guests here, and visitors on DAEBOOK" }, `${own ? " · " : ""}${n} from outside the house`) : null]; };
+const picker = (on, mine) => faces(mine, (f) => { picking = null; if (v.guest) return react(on, f); act({ do: "react", on, face: f }); });
+async function react(on, face) {
+  try { await api("POST", "/api/react", { on, face }); await load(); } catch (e) { why = e.message; draw(); }
 }
-function picker(on, mine) {
-  return el("div", { class: "so-picker", role: "group", "aria-label": "React" },
-    Object.keys(FACE).map((k) => el("button", { "aria-pressed": String(mine === k), onclick: () => { picking = null; act({ do: "react", on, face: mine === k ? null : k }); } },
-      face(k, 26), el("span", {}, FACE[k][0]))));
-}
+const mayReact = () => !v.guest || v.reacts;
 function head(p) {
   const tags = [];
   if (p.mark) tags.push(el("span", { class: `so-tag so-${p.mark}`, title: MARK[p.mark] }, p.mark));
@@ -173,9 +157,9 @@ function comment(c, p) {
   const mine = c.by === v.me, err = el("span", { class: "error small" });
   return el("div", { class: `so-cm${c.reply ? " so-reply" : ""}${speaking(c.id) ? " so-speaking" : ""}` }, avatar(c.by, 32), el("div", { class: "so-bub" },
     linkTo(c.by), el("p", {}, withTags(c.words)),
-    el("div", { class: "so-cm-acts dim small" }, ago(c.at), " · ", counts(c.reactions), hearButton(c, "link"),
+    el("div", { class: "so-cm-acts dim small" }, ago(c.at), " · ", ...facesOn(c), hearButton(c, "link"),
       ...forGuests(c, err),
-      !v.guest && el("button", { class: "link", onclick: () => { picking = picking === c.id ? null : c.id; draw(); } }, c.reactions.mine ? FACE[c.reactions.mine][0] : "React"),
+      mayReact() && el("button", { class: "link", "aria-expanded": String(picking === c.id), onclick: () => { picking = picking === c.id ? null : c.id; draw(); } }, c.reactions.mine ? FACE[c.reactions.mine][0] : "React"),
       !v.guest && !c.reply && el("button", { class: "link", onclick: () => { replying = replying === c.id ? null : c.id; draw(); } }, "Reply"),
       (mine || isAdmin()) && el("button", { class: "link", onclick: () => act({ do: "remove", id: c.id }, err) }, "Take down"), err),
     picking === c.id && picker(c.id, c.reactions.mine)));
@@ -190,12 +174,12 @@ function post(p, inner = false) {
   const shared = p.shared && post(p.shared, true), err = el("p", { class: "error small", role: "alert" });
   const top = p.comments.filter((c) => !c.reply), set = setOf(p), all = !!hearing && hearing.ids.join() === set.join();
   return el("article", { class: `so-post panel${speaking(p.id) ? " so-speaking" : ""}`, id: `so-${p.id}` }, head(p), ...body(p), shared,
-    el("div", { class: "so-bar dim small" }, counts(p.reactions), el("span", {}, p.locked ? "" : `${p.comments.length} comments · ${p.shares} shares`)),
+    el("div", { class: "so-bar dim small" }, el("span", {}, ...facesOn(p)), el("span", {}, p.locked ? "" : `${p.comments.length} comments · ${p.shares} shares`)),
     el("div", {}, ...forGuests(p, err)),
-    !v.guest && el("div", { class: "so-acts" },
+    mayReact() && el("div", { class: "so-acts" },
       el("button", { class: p.reactions.mine ? "on" : "", "aria-expanded": String(picking === p.id), onclick: () => { picking = picking === p.id ? null : p.id; draw(); } },
         p.reactions.mine ? [face(p.reactions.mine, 18), ` ${FACE[p.reactions.mine][0]}`] : "React"),
-      el("button", { onclick: () => $(`so-in-${p.id}`)?.focus() }, "Comment"),
+      !v.guest && el("button", { onclick: () => $(`so-in-${p.id}`)?.focus() }, "Comment"),
       hearButton(p, ""),
       set.length > 1 && el("button", { class: all ? "on" : "", "aria-pressed": String(all), onclick: () => hear(set) }, all ? "■ Stop" : `▶ Hear all (${set.length})`),
       v.mePerson && el("button", { onclick: () => act({ do: "post", shared: p.shared?.id ?? p.id }, err) }, "Share"),
