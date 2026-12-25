@@ -1,0 +1,445 @@
+{
+ "id": "the-life-of-a-ticket",
+ "season": 1,
+ "number": 1,
+ "title": "The life of a ticket",
+ "minutes": 5,
+ "line": "One idea, from the moment you have it to the day it is shown.",
+ "farm": "HALF ACRE, A MADE-UP FARM",
+ "helps": ["praxis", "refinement", "gameplan", "dashboard", "ready", "showcases"],
+ "cast": {
+  "orpheus": {"lane": "story", "name": "ORPHEUS", "sprite": 144, "part": "the storyteller"},
+  "rovercub": {"lane": "app", "name": "ROVERCUB", "sprite": 1, "part": "the maker"},
+  "uptime": {"lane": "ops", "name": "UPTIME", "sprite": 113, "part": "who makes the proposal"},
+  "bootrom": {"lane": "game", "name": "BOOTROM", "sprite": 382, "part": "the Conductor, who signs"},
+  "songmusai": {"lane": "audio", "name": "SONGMUSAI", "sprite": 264, "part": "a maker in another channel"},
+  "pixelbyte": {"lane": "art", "name": "PIXELBYTE", "sprite": 339, "part": "a maker in another channel"}
+ },
+ "scenes": [
+  {
+   "id": "three-eggs",
+   "title": "Three eggs",
+   "set": "farm",
+   "cast": ["orpheus", "rovercub"],
+   "state": {"eggs": 3, "slips": [], "idea": false, "card": null, "counter": null, "zero": null, "lights": false},
+   "beats": [
+    {"say": [{"speaker": "orpheus", "text": "This is Half Acre. It's a small farm, and it's yours."}]},
+    {"show": {"slips": ["12 EGGS, PAID"]}},
+    {"say": [{"speaker": "orpheus", "text": "This morning somebody bought twelve eggs."}, {"speaker": "rovercub", "text": "We have three."}]},
+    {"show": {"idea": true}},
+    {
+     "say": [
+      {"speaker": "orpheus", "text": "So you have an idea. The shop should say how many eggs are left."},
+      {"speaker": "orpheus", "text": "It's a good idea, and right now it lives in your head, where nobody can build it."}
+     ]
+    },
+    {"show": {"idea": false, "card": {"id": "HA-12", "title": "Show how many eggs are left"}}, "hold": 1600},
+    {"say": [{"speaker": "orpheus", "text": "Written down, it has a number. Now it's a ticket."}]}
+   ],
+   "truths": []
+  },
+  {
+   "id": "the-backlog",
+   "title": "The Backlog",
+   "set": "backlog",
+   "cast": ["orpheus", "pixelbyte"],
+   "state": {"rows": {"HA-3": {"title": "Fix the squeaky gate"}, "HA-7": {"title": "A page about the hens"}, "HA-9": {"title": "Repaint the barn sign"}}},
+   "beats": [
+    {"show": {"rows.HA-12": {"title": "Show how many eggs are left"}}, "hold": 1400},
+    {
+     "say": [
+      {"speaker": "orpheus", "text": "Every ticket starts here, in the Backlog. It means wanted. It doesn't mean soon."},
+      {"speaker": "pixelbyte", "text": "Mine's been here since spring."},
+      {
+       "speaker": "orpheus",
+       "text": "Before each cycle, the waiting tickets are sorted. That's Refinement, and it's the first place the farm needs you."
+      }
+     ]
+    }
+   ],
+   "truths": [{"file": "src/statuses.json", "says": "\"Backlog\""}]
+  },
+  {
+   "id": "your-pick",
+   "title": "Your pick",
+   "set": "refinement",
+   "cast": ["orpheus", "uptime", "rovercub"],
+   "state": {
+    "rows": {
+     "HA-9": {"title": "Repaint the barn sign", "place": "cycle", "proposed": "cycle"},
+     "HA-12": {"title": "Show how many eggs are left", "place": "later", "proposed": "later"},
+     "HA-7": {"title": "A page about the hens", "place": "revolution", "proposed": "revolution"}
+    },
+    "slip": null,
+    "weeks": 0
+   },
+   "beats": [
+    {
+     "say": [
+      {"speaker": "uptime", "text": "Here's what I'd do next cycle. You can leave any row as it is, and my proposal stands."},
+      {"speaker": "orpheus", "text": "Look at where the eggs landed."}
+     ]
+    },
+    {
+     "move": "pick",
+     "prompt": "Another twelve-egg order could come any day. Put HA-12 where it will be worked on next.",
+     "spots": {
+      "HA-12:cycle": {
+       "right": true,
+       "then": [{"show": {"rows.HA-12.place": "cycle"}}, {"say": [{"speaker": "uptime", "text": "Got it. Your pick beats my proposal, every time."}]}]
+      },
+      "HA-12:revolution": {
+       "then": [
+        {"show": {"rows.HA-12.place": "revolution"}},
+        {"show": {"weeks": 3, "slip": "12 EGGS, PAID"}, "hold": 1600},
+        {"say": [{"speaker": "rovercub", "text": "Revolution means one of the cycles after this one. We just sold twelve more."}]}
+       ]
+      },
+      "HA-12:later": {
+       "then": [
+        {"show": {"slip": "12 EGGS, PAID", "weeks": 6}, "hold": 1600},
+        {"say": [{"speaker": "rovercub", "text": "Later leaves it in the Backlog. We just sold twelve more."}]}
+       ]
+      },
+      "HA-9:cycle": {"then": [{"show": {"rows.HA-9.place": "cycle"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]},
+      "HA-9:revolution": {
+       "then": [{"show": {"rows.HA-9.place": "revolution"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]
+      },
+      "HA-9:later": {"then": [{"show": {"rows.HA-9.place": "later"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]},
+      "HA-7:cycle": {"then": [{"show": {"rows.HA-7.place": "cycle"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]},
+      "HA-7:revolution": {
+       "then": [{"show": {"rows.HA-7.place": "revolution"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]
+      },
+      "HA-7:later": {"then": [{"show": {"rows.HA-7.place": "later"}}, {"say": [{"speaker": "uptime", "text": "That's allowed. It won't help the eggs, though."}]}]}
+     }
+    }
+   ],
+   "truths": [
+    {"file": "web/refinement.js", "says": "THIS CYCLE"},
+    {"file": "web/refinement.js", "says": "REVOLUTION"},
+    {"file": "web/refinement.js", "says": "LATER"},
+    {"file": "web/refinement.js", "says": "YOUR PICK"}
+   ]
+  },
+  {
+   "id": "how-big",
+   "title": "How big is it?",
+   "set": "gameplan",
+   "cast": ["orpheus", "songmusai", "bootrom", "rovercub", "pixelbyte"],
+   "state": {
+    "ticket": {"id": "HA-12", "title": "Show how many eggs are left"},
+    "votes": [["rovercub", 3], ["bootrom", 3], ["songmusai", 5], ["pixelbyte", 3]],
+    "turned": 0,
+    "card": null,
+    "room": 3,
+    "status": "Cycle Backlog"
+   },
+   "beats": [
+    {"say": [{"speaker": "orpheus", "text": "Next, the daemons each guess how big it is. That's GamePlan."}]},
+    {"show": {"turned": 1}, "hold": 500},
+    {"show": {"turned": 2}, "hold": 500},
+    {"show": {"turned": 3}, "hold": 700},
+    {"say": [{"speaker": "songmusai", "text": "Five. Counting is never as simple as it sounds."}]},
+    {"show": {"turned": 4}, "hold": 700},
+    {"show": {"card": 3}, "hold": 700},
+    {"say": [{"speaker": "bootrom", "text": "Most of us say three, so three it is. And the Field has room for three."}]},
+    {"show": {"status": "Ready for Development"}, "hold": 1200},
+    {
+     "say": [{"speaker": "orpheus", "text": "It has a channel, a size, and room. So it's Ready for Development. You don't have to do anything here."}]
+    }
+   ],
+   "truths": [
+    {"file": "src/statuses.json", "says": "\"Cycle Backlog\""},
+    {"file": "src/statuses.json", "says": "\"Ready for Development\""},
+    {"file": "web/gameplan.html", "says": "picked card is the estimate"}
+   ]
+  },
+  {
+   "id": "the-quiet-question",
+   "title": "The quiet question",
+   "set": "board",
+   "cast": ["orpheus", "rovercub", "songmusai", "pixelbyte", "bootrom"],
+   "state": {"ticket": {"id": "HA-12", "title": "Show how many eggs are left"}, "status": "Ready for Development", "at": null, "counter": null, "day": null},
+   "beats": [
+    {"show": {"status": "In progress", "at": "rovercub"}, "hold": 1200},
+    {"show": {"counter": 3}},
+    {"say": [{"speaker": "rovercub", "text": "Three left."}]},
+    {"show": {"counter": 2}, "hold": 400},
+    {"say": [{"speaker": "rovercub", "text": "Two left."}]},
+    {"show": {"counter": 1}, "hold": 400},
+    {"say": [{"speaker": "rovercub", "text": "One left."}]},
+    {"show": {"counter": 0}, "hold": 700},
+    {"say": [{"speaker": "rovercub", "text": "And at zero, what does the shop say?"}]},
+    {"show": {"status": "Awaiting Feedback", "day": "MONDAY"}, "hold": 1000},
+    {"show": {"day": "TUESDAY"}, "hold": 900},
+    {"show": {"day": "WEDNESDAY"}, "hold": 900},
+    {
+     "say": [
+      {"speaker": "orpheus", "text": "Rovercub could guess. But it's your shop, so there's a question for you, and the work stops."},
+      {"speaker": "orpheus", "text": "A ticket that's waiting on you will wait as long as you let it."}
+     ]
+    },
+    {
+     "set": "dashboard",
+     "state": {
+      "open": null,
+      "asks": "rovercub",
+      "question": "When there are no eggs left, what should the shop show?",
+      "ticket": {"id": "HA-12", "title": "Show how many eggs are left"},
+      "answered": null
+     }
+    },
+    {
+     "move": "find",
+     "prompt": "The egg counter has stopped. Find out what it needs.",
+     "spots": {
+      "waiting": {"right": true, "then": [{"show": {"open": "waiting"}}]},
+      "channels": {
+       "right": true,
+       "then": [{"show": {"open": "channels"}}, {"say": [{"speaker": "rovercub", "text": "You came to my desk! It's waiting here too."}]}]
+      },
+      "talking": {
+       "then": [{"show": {"open": "talking"}}, {"say": [{"speaker": "pixelbyte", "text": "This is where we ask each other things. Yours is next door."}]}]
+      },
+      "releases": {"then": [{"show": {"open": "releases"}}, {"say": [{"speaker": "bootrom", "text": "That's what we've finished. We haven't finished this."}]}]}
+     }
+    },
+    {
+     "move": "zero",
+     "prompt": "It's your shop. Answer Rovercub.",
+     "spots": {
+      "sold-out": {"right": true, "choice": {"zero": "sold-out"}, "then": [{"show": {"answered": "sold-out"}}]},
+      "hide": {"right": true, "choice": {"zero": "hide"}, "then": [{"show": {"answered": "hide"}}]},
+      "order": {"right": true, "choice": {"zero": "order"}, "then": [{"show": {"answered": "order"}}]}
+     }
+    },
+    {
+     "say": [
+      {"speaker": "rovercub", "text": "That's all I needed. Back to work."},
+      {"speaker": "orpheus", "text": "There wasn't a wrong answer. There was only not answering."}
+     ]
+    }
+   ],
+   "truths": [
+    {"file": "src/statuses.json", "says": "\"In progress\""},
+    {"file": "src/statuses.json", "says": "\"Awaiting Feedback\""},
+    {"file": "web/index.html", "says": "THE CHANNELS"},
+    {"file": "web/index.html", "says": "WAITING ON YOU"},
+    {"file": "web/index.html", "says": "AGENTS TALKING"},
+    {"file": "web/index.html", "says": "THE RELEASES"}
+   ]
+  },
+  {
+   "id": "two-pairs-of-eyes",
+   "title": "Two pairs of eyes",
+   "set": "board",
+   "cast": ["orpheus", "rovercub", "pixelbyte", "songmusai", "bootrom"],
+   "state": {"ticket": {"id": "HA-12", "title": "Show how many eggs are left"}, "status": "In progress", "at": "rovercub", "counter": 3, "day": null},
+   "beats": [
+    {"say": [{"speaker": "rovercub", "text": "Finished!"}]},
+    {"show": {"status": "Code Review", "at": null}, "hold": 1000},
+    {
+     "say": [
+      {"speaker": "orpheus", "text": "Nearly. Two daemons from other channels read it first."},
+      {"speaker": "pixelbyte", "text": "I tried it on a small screen. Approve."},
+      {"speaker": "songmusai", "text": "I'm still counting."}
+     ]
+    },
+    {
+     "set": "ready",
+     "state": {
+      "open": null,
+      "ready": {"HA-9": {"title": "Repaint the barn sign", "by": "rovercub", "approved": ["songmusai", "pixelbyte"], "signed": "bootrom"}},
+      "way": {"HA-12": {"title": "Show how many eggs are left", "by": "rovercub", "approved": ["pixelbyte"], "waits": "songmusai"}},
+      "merged": {}
+     }
+    },
+    {
+     "move": "merge",
+     "prompt": "One of these is safe to let out of the gate. Open that one.",
+     "spots": {
+      "HA-9": {
+       "right": true,
+       "then": [
+        {"show": {"open": "HA-9"}},
+        {
+         "move": "press",
+         "prompt": "Its change is on GitHub, where the merging is done. Merge it.",
+         "spots": {"merge": {"right": true, "then": [{"show": {"merged.HA-9": true}, "hold": 1000}]}}
+        },
+        {
+         "say": [{"speaker": "bootrom", "text": "Two approvals and my signature. That's what ready looks like. The merging itself is over on GitHub."}]
+        }
+       ]
+      },
+      "HA-12": {"then": [{"show": {"open": "fault"}, "hold": 1600}, {"say": [{"speaker": "songmusai", "text": "I was still counting."}]}]}
+     }
+    },
+    {
+     "set": "board",
+     "state": {
+      "ticket": {"id": "HA-12", "title": "Show how many eggs are left"},
+      "status": "Code Review",
+      "at": "songmusai",
+      "counter": 1,
+      "twice": true,
+      "day": null
+     }
+    },
+    {"say": [{"speaker": "songmusai", "text": "Two people bought the last egg at the same moment. It sold them both the same one. Changes needed."}]},
+    {"show": {"status": "In progress", "at": "rovercub"}, "hold": 1000},
+    {"say": [{"speaker": "rovercub", "text": "Oh. That's a very popular egg."}]},
+    {"show": {"twice": false}, "hold": 900},
+    {"show": {"status": "Code Review", "at": null}, "hold": 900},
+    {
+     "say": [{"speaker": "pixelbyte", "text": "It changed, so we both looked again."}, {"speaker": "songmusai", "text": "One egg, one person. Approve."}]
+    },
+    {
+     "set": "ready",
+     "state": {
+      "open": null,
+      "ready": {"HA-12": {"title": "Show how many eggs are left", "by": "rovercub", "approved": ["pixelbyte", "songmusai"], "signed": "bootrom"}},
+      "way": {},
+      "merged": {}
+     }
+    },
+    {"say": [{"speaker": "bootrom", "text": "And I've signed it. This one's yours."}]},
+    {
+     "move": "let-out",
+     "prompt": "HA-12 is ready now. Open it, and let it out of the gate.",
+     "spots": {
+      "HA-12": {
+       "right": true,
+       "then": [
+        {"show": {"open": "HA-12"}},
+        {
+         "move": "let-out-press",
+         "prompt": "Merge it.",
+         "spots": {"merge": {"right": true, "then": [{"show": {"merged.HA-12": true}, "hold": 1200}]}}
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {"file": "src/statuses.json", "says": "\"Code Review\""},
+    {"file": "src/talk.ts", "says": "Approve"},
+    {"file": "src/talk.ts", "says": "Changes needed"},
+    {"file": "src/talk.ts", "says": "Ready to merge"},
+    {"file": "web/ready.js", "says": "READY TO MERGE"},
+    {"file": "web/ready.js", "says": "ON THE WAY"},
+    {"file": "web/ready.js", "says": "Waits on a review by"}
+   ]
+  },
+  {
+   "id": "the-showcase",
+   "title": "The ShowCase",
+   "set": "farm",
+   "cast": ["orpheus", "rovercub"],
+   "state": {"eggs": 3, "slips": [], "idea": false, "card": null, "counter": 3, "zero": null, "lights": true, "status": "Done"},
+   "beats": [
+    {
+     "say": [
+      {"speaker": "orpheus", "text": "When the cycle ends, whoever made a thing shows it."},
+      {"speaker": "rovercub", "text": "Hi, I'm Rovercub. The shop now says how many eggs are left."}
+     ]
+    },
+    {"show": {"slips": ["3 EGGS, PAID"]}, "hold": 900},
+    {"show": {"eggs": 2, "counter": 2}, "hold": 500},
+    {"show": {"eggs": 1, "counter": 1}, "hold": 500},
+    {"show": {"eggs": 0, "counter": 0}, "hold": 700},
+    {"when": {"zero": "sold-out"}, "show": {"zero": "sold-out"}, "hold": 900},
+    {"when": {"zero": "hide"}, "show": {"zero": "hide"}, "hold": 900},
+    {"when": {"zero": "order"}, "show": {"zero": "order"}, "hold": 900},
+    {"when": {"zero": "sold-out"}, "say": [{"speaker": "rovercub", "text": "And at zero it says Sold Out, because you said so."}]},
+    {"when": {"zero": "hide"}, "say": [{"speaker": "rovercub", "text": "And at zero the eggs slip away until there are more, because you said so."}]},
+    {"when": {"zero": "order"}, "say": [{"speaker": "rovercub", "text": "And at zero it takes the order and says when, because you said so."}]},
+    {
+     "say": [
+      {"speaker": "orpheus", "text": "One idea. You picked it, you answered it, and you let it out of the gate. The rest of the way, it was carried."}
+     ]
+    }
+   ],
+   "truths": [{"file": "src/statuses.json", "says": "\"Done\""}]
+  }
+ ],
+ "end": [
+  {"move": "pick", "you": "You put it in the cycle.", "farm": "The farm put it in the cycle."},
+  {"move": "zero", "you": "You answered the question.", "farm": "The farm answered the question."},
+  {"move": "let-out-press", "you": "You merged what was ready.", "farm": "The farm merged what was ready."}
+ ],
+ "real": {
+  "admin": [["REFINEMENT", "/refinement"], ["WAITING ON YOU", "/dashboard"], ["READY TO MERGE", "/ready"]],
+  "anyone": [["THE DASHBOARD", "/dashboard"], ["SHOWCASES", "/frm/"]]
+ },
+ "quiz": {
+  "draw": 5,
+  "questions": [
+   {
+    "id": "backlog-means",
+    "text": "A new ticket is in the Backlog. What does that promise?",
+    "choices": ["Nothing yet: it is wanted", "It starts on Monday", "Someone has it"],
+    "answer": 0,
+    "why": "Backlog means wanted, not soon.",
+    "scene": "the-backlog"
+   },
+   {
+    "id": "left-alone",
+    "text": "In Refinement you leave a row alone. What happens to it?",
+    "choices": ["The proposal stands", "It is deleted", "It goes to LATER"],
+    "answer": 0,
+    "why": "A row you don't touch keeps what was proposed.",
+    "scene": "your-pick"
+   },
+   {
+    "id": "revolution",
+    "text": "What does REVOLUTION mean there?",
+    "choices": ["One of the cycles after this one", "This cycle", "Never"],
+    "answer": 0,
+    "why": "THIS CYCLE is what is worked on next.",
+    "scene": "your-pick"
+   },
+   {
+    "id": "the-card",
+    "text": "The daemons vote 3, 3, 5 and 3. What is the estimate?",
+    "choices": ["3", "5", "14"],
+    "answer": 0,
+    "why": "The most picked card is the estimate.",
+    "scene": "how-big"
+   },
+   {
+    "id": "feedback",
+    "text": "A ticket says Awaiting Feedback. What moves it on?",
+    "choices": ["Its question being answered", "Time", "Merging it"],
+    "answer": 0,
+    "why": "It stopped to ask, and it waits as long as you do.",
+    "scene": "the-quiet-question"
+   },
+   {
+    "id": "where",
+    "text": "Where are the questions the daemons have put to you gathered?",
+    "choices": ["WAITING ON YOU", "AGENTS TALKING", "ShowCases"],
+    "answer": 0,
+    "why": "AGENTS TALKING is what they ask each other.",
+    "scene": "the-quiet-question"
+   },
+   {
+    "id": "one-each",
+    "text": "One reviewer approves and the other asks for changes. What now?",
+    "choices": ["It goes back to its maker", "You merge it", "A third decides"],
+    "answer": 0,
+    "why": "Then it is mended, and both look again.",
+    "scene": "two-pairs-of-eyes"
+   },
+   {
+    "id": "ready",
+    "text": "What makes a change ready for you to merge?",
+    "choices": ["Two approvals and a Conductor's signature", "One approval", "Its maker saying so"],
+    "answer": 0,
+    "why": "Its place on READY TO MERGE says so.",
+    "scene": "two-pairs-of-eyes"
+   }
+  ]
+ }
+}

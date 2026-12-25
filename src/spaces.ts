@@ -7,6 +7,7 @@ import { px, type Item, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRROR } from "./mirror.ts";
 import { MIRRORED, QUEUE } from "./redmine.ts";
+import { STAGE_PREFIX } from "./theoria.ts";
 import { closedStates, FORM_NAME, INITIATIVE, INITIATIVE_CLOSED, INITIATIVE_FIELDS, initiativePrefix, kindName, stateName, withInitiatives,
          workForm } from "./work.ts";
 
@@ -249,7 +250,7 @@ export class Spaces {
     const title = text(o.title).trim(), prefix = text(o.prefix).trim().toUpperCase();
     if (!title || title.length > 60) throw new Refused("A space needs a title, at most sixty letters.");
     if (!/^[A-Z][A-Z0-9]{1,5}$/.test(prefix)) throw new Refused("A prefix is two to six capitals or digits, starting with a capital (WORK, LIFE, H2).");
-    const taken = (p: string) => MIRRORED_PREFIXES.has(p) || this.px.spaces().some((s) => s.prefix === p);
+    const taken = (p: string) => MIRRORED_PREFIXES.has(p) || p === STAGE_PREFIX || this.px.spaces().some((s) => s.prefix === p);
     // INITIATIVES: HOME's are HOMEI-1, so neither HOMEI nor (beside HOMEI) HOME may be another space's prefix
     if (taken(prefix) || taken(initiativePrefix(prefix)) || (prefix.endsWith("I") && taken(prefix.slice(0, -1))))
       throw new Refused(`${prefix} is taken.`, 409);

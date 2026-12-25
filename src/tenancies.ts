@@ -8,6 +8,7 @@
 import { px, type Form, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRRORED_PREFIXES } from "./spaces.ts";
+import { STAGE_PREFIX } from "./theoria.ts";
 
 export const SHELF_PREFIX = "TYPE";
 const TITLE_MOST = 120, TYPES_MOST = 20;
@@ -131,7 +132,7 @@ export class Tenancies {
   private prefix(p: unknown, title: string): string {
     const prefix = (typeof p === "string" && p.trim() ? p : title).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
     if (!/^[A-Z][A-Z0-9]{0,9}$/.test(prefix)) throw new Refused("A prefix is a capital letter and up to nine more letters or digits.");
-    if (MIRRORED_PREFIXES.has(prefix) || prefix === SHELF_PREFIX || this.px.spaces().some((s) => s.prefix === prefix))
+    if (MIRRORED_PREFIXES.has(prefix) || prefix === SHELF_PREFIX || prefix === STAGE_PREFIX || this.px.spaces().some((s) => s.prefix === prefix))
       throw new Refused(`${prefix}- is taken already.`);
     return prefix;
   }
