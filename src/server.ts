@@ -62,6 +62,7 @@
 //   POST /api/workspace/guests {id, read}   E-165: whether a guest reads a doc, sheet, deck or file: its maker's say, a person's for their own words in it
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: each page's own, and every page of the wiki and the house words searched, for anyone (help.ts)
+//   GET  /theoria, /api/theoria[/<id>]  E-171: THEORIA, the training show, for anyone (theoria.ts)
 //   GET  /glossary              E-141: THE GLOSSARY, every house word A to Z, for anyone
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
@@ -225,6 +226,7 @@ import { garbled } from "./mind.ts";
 import { MindGuests } from "./mind_guests.ts";   // E-169
 import { actorOf, type Spaces } from "./spaces.ts";
 import type { LevelView, Tenancies } from "./tenancies.ts";
+import type { Theoria } from "./theoria.ts";
 import { px } from "./praxis.ts";
 import { type Answers, ticketChoices, ticketQuestion, doorSaid } from "./answers.ts";
 import type { Releases } from "./releases.ts";
@@ -381,6 +383,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         adhocPy?: RunOneOne | null;   // E-101
                         latent?: Latent | null;   // E-102
                         /** HELP (the user, 2026-12-13): the index /help searches (help.ts) */ help?: Help | null;
+                        /** E-171: THEORIA, the training show (theoria.ts) */ theoria?: Theoria | null;
                         /** DOCS (d-Suite stage 3, docs.ts) */ docs?: Docs | null;
                         /** SHEETS (d-Suite stage 7, sheets.ts) */ sheets?: Sheets | null;
                         /** THE COMMONS (d-Suite stage 6, commons.ts) */ commons?: Commons | null;
@@ -1009,6 +1012,7 @@ export function makeServer(o: Options): Server {
       }
       if (path === "/help") return o.help ? file(res, join(o.web, "help.html"), "no-cache") : notFound(res);   // HELP, for anyone
       if (path === "/glossary") return o.help ? file(res, join(o.web, "glossary.html"), "no-cache") : notFound(res);   // E-141: THE GLOSSARY, for anyone
+      if (path === "/theoria") return o.theoria ? file(res, join(o.web, "theoria.html"), "no-cache") : notFound(res);   // E-171: for anyone
       if (path === "/almanac") return o.goals ? file(res, join(o.web, "almanac.html"), "no-cache") : notFound(res);   // T-890: THE ALMANAC
       if (path === "/goals") { res.writeHead(308, { Location: "/almanac", ...HEADERS }).end(); return; }   // T-880's page lives in it
       if (path === "/ceremonies") return file(res, join(o.web, "ceremonies.html"), "no-cache");   // E-84
@@ -1852,6 +1856,14 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/help" && method === "GET")   // HELP: every entry, for anyone (help.ts)
       return json(res, o.help ? { entries: o.help.entries() } : { entries: [], why: "This site keeps no help." });
+    // THEORIA (E-171): the show, for anyone, as HELP is
+    if (path === "/api/theoria" && method === "GET") return json(res, { seasons: o.theoria?.list() ?? [] });
+    const show = method === "GET" && /^\/api\/theoria\/([a-z0-9-]{1,60})$/.exec(path);
+    if (show) {
+      const ep = o.theoria?.episode(show[1]);
+      if (!ep) throw new Refused("There is no such episode.", 404);
+      return json(res, ep);
+    }
     if (path === "/api/tests" && method === "GET")
       return json(res, o.tests ? { tests: await o.tests.view() } : { tests: null, why: "This site reads no tests." });
     if (path === "/api/changes" && method === "GET") {

@@ -1,0 +1,120 @@
+/* E-171: THEORIA, the training show: the seasons, the stage and its sets. The colours are the site's own (style.css). */
+body.theoria main { max-width: 860px; padding-top: 16px; }
+#th-show > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 18px; }
+#th-show h1 { font-size: 22px; letter-spacing: .06em; }
+#th-show .go-nav { margin: 0; }
+.th-episodes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
+.th-episodes li { display: grid; }
+.th-episode { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-height: 0; color: inherit; text-decoration: none; }
+a.th-episode { border-color: var(--accent); }
+a.th-episode:hover { background: var(--raised); }
+.th-episode.soon { color: var(--dim); }
+.th-episode .tag { margin-left: 0; }
+.th-faces { display: flex; flex-wrap: wrap; gap: 2px; }
+
+.th-stage { margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
+.th-strip { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0; padding: 8px 16px; background: var(--raised); color: var(--dim); font-size: 12px; letter-spacing: .08em; }
+.th-set { min-height: 328px; padding: 14px 16px; display: grid; align-items: center; background: var(--bg); }
+.th-set > * { min-width: 0; }
+.th-set:focus, .th-set:focus-visible, .th-end:focus { outline: none; }
+.th-set h3, .th-set h4 { margin: 0 0 10px; }
+.th-set h4 { font-size: 12px; letter-spacing: .1em; color: var(--dim); }
+.th-set p { margin: 8px 0; }
+.th-set .tid { color: var(--accent); font-variant-numeric: tabular-nums; }
+.th-set .tag { margin-left: 6px; white-space: nowrap; }
+
+.th-cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 8px 16px 0; }
+.th-cast figure { margin: 0; width: 84px; text-align: center; font-size: 11px; letter-spacing: .04em; color: var(--dim); }
+.th-cast img { display: block; margin: 0 auto 2px; border-radius: 10px; border: 2px solid transparent; }
+.th-cast .speaking { color: var(--text); font-weight: 700; }
+.th-cast .speaking img { border-color: var(--accent); background: var(--raised); }
+.th-words { min-height: 112px; padding: 6px 20px; display: grid; place-items: center; text-align: center; }
+#th-line { margin: 0; font-size: 18px; max-width: 34em; }
+#th-line b { display: block; font-size: 12px; letter-spacing: .1em; color: var(--accent); }
+#th-prompt { font-size: 18px; letter-spacing: 0; margin: 0 0 10px; max-width: 30em; }
+#th-prompt small { display: block; font-size: 12px; letter-spacing: .1em; color: var(--accent); }
+.th-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 12px 6px; }
+.th-controls button { min-height: 44px; font-size: 13px; }
+.th-stage button:disabled { cursor: default; }
+.th-dots { list-style: none; display: flex; justify-content: center; margin: 0; padding: 0 8px 8px; }
+.th-dots button { width: 40px; height: 40px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.th-dots button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--dim); }
+.th-dots button:hover::before { background: var(--dim); }
+.th-dots [aria-current]::before { width: 14px; height: 14px; background: var(--accent); border-color: var(--accent); }
+
+/* a thing on the set that can be pressed while a move is open; at any other time it is only drawn */
+.th-spot { min-height: 40px; }
+.th-spot:disabled { opacity: 1; }
+.th-spot.lit { outline: 3px solid var(--accent); outline-offset: 2px; position: relative; z-index: 1; }
+.th-spot.link { min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-align: left; letter-spacing: 0; }
+
+.th-rows { list-style: none; margin: 0 0 14px; padding: 0; }
+.th-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+.th-rows li[data-place=cycle] { border-left-color: var(--accent); }
+.th-rows li[data-place=revolution] { border-left-color: var(--ok); }
+.th-rows small { flex-basis: 100%; }
+.th-places { display: flex; margin-left: auto; }
+.th-places .th-spot { border-radius: 0; margin-left: -1px; padding: 6px 9px; font-size: 12px; letter-spacing: .02em; color: var(--dim); background: var(--panel); }
+.th-places .th-spot[aria-pressed=true] { background: var(--raised); color: var(--accent); font-weight: 700; }
+.th-after { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+
+.th-farm, .th-bench, .th-fault { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px; align-items: center; }
+.th-shop { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.lights .th-shop { border-color: var(--accent); box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 35%, transparent); }
+.th-set .th-shelf { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); margin: 6px 0 0; padding-top: 6px; }
+.th-left { color: var(--ok); font-weight: 700; text-align: right; }
+.th-left.none { color: var(--bad); }
+.th-counter { display: grid; gap: 12px; justify-items: center; }
+.th-basket { display: flex; justify-content: center; align-items: flex-end; gap: 6px; min-width: 150px; min-height: 52px; padding: 8px 16px 10px; border: 2px solid #8a6a3c; border-top-width: 0; border-radius: 4px 4px 30px 30px; }
+.th-egg { display: inline-block; width: 24px; height: 31px; background: #f0dcc0; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+.th-set .th-slip, .th-set .th-card { margin: 0; padding: 8px 14px; background: #f3ead6; color: #2b2419; font: 14px/1.3 ui-monospace, Menlo, monospace; border-radius: 3px; }
+.th-set .th-card .tid { color: #7a4f00; font-weight: 700; }
+.th-set .th-idea { margin: 0; padding: 10px 16px; border: 2px dashed var(--accent); border-radius: 999px; }
+.th-two { display: flex; align-items: center; justify-content: center; gap: 4px; }
+
+.th-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 18px 0; text-align: center; }
+.th-cards small { display: block; margin-top: 4px; font-size: 11px; color: var(--dim); }
+.th-vote { display: grid; place-items: center; width: 62px; height: 84px; margin: 0 auto; border-radius: 8px; border: 1px solid var(--line); background: repeating-linear-gradient(45deg, var(--raised) 0 6px, var(--panel) 6px 12px); font-size: 26px; font-weight: 700; }
+.th-vote.up { background: #f3ead6; color: #2b2419; }
+.th-vote.kept { box-shadow: 0 0 0 3px var(--accent); }
+
+.th-way { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; padding: 0; }
+.th-way li { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; letter-spacing: .04em; color: var(--dim); }
+.th-way .past { border-style: dashed; }
+.th-way .now { border-color: var(--accent); color: var(--text); font-weight: 700; background: var(--raised); }
+.th-set .th-day { font-size: 20px; letter-spacing: .08em; }
+
+.th-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+.th-panels .th-spot { min-height: 64px; background: var(--panel); }
+.th-panels:has(.open) .th-spot { min-height: 40px; }
+.th-panels .open { border-color: var(--accent); }
+.th-inside { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.th-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.th-github { max-width: 440px; margin: 0 auto; padding: 18px; background: #fff; color: #1f2328; border-radius: 8px; }
+.th-github h3 { color: #59636e; }
+.th-github .th-merge { background: #1f883d; border-color: #1f883d; color: #fff; letter-spacing: 0; font-weight: 600; }
+.th-github .th-merge.lit { outline-color: #7a4f00; }
+.th-set .th-merged { display: inline-block; padding: 8px 16px; border-radius: 999px; background: #8250df; color: #fff; font-weight: 700; }
+
+.th-end { margin-top: 14px; padding: 24px; }
+.th-real { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.th-real a { padding: 8px 0; }
+.th-end .actions { justify-content: flex-start; }
+.th-button { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; background: var(--raised); color: inherit; text-decoration: none; letter-spacing: .06em; }
+
+.th-new { animation: th-in .45s ease-out; }
+@keyframes th-in { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .th-new { animation: none; } }
+@media (max-width: 640px) {
+  .th-set { min-height: 300px; padding: 14px 12px; }
+  .th-places { margin-left: 0; flex-basis: 100%; }
+  .th-places .th-spot { flex: 1; padding: 6px 4px; font-size: 11px; }
+  .th-cast { gap: 4px; padding: 8px 4px; }
+  .th-cast figure { width: 60px; font-size: 10px; letter-spacing: 0; }
+  .th-cast img { width: 48px; height: 48px; }
+  .th-foot { position: sticky; bottom: 0; z-index: 2; background: var(--panel); border-top: 1px solid var(--line); }
+  .th-words { min-height: 104px; padding: 6px 12px; }
+  #th-line, #th-prompt { font-size: 16px; }
+  .th-controls { flex-wrap: nowrap; gap: 6px; padding: 0 8px 8px; }
+  .th-controls button { flex: 1; padding: 4px 2px; font-size: 11px; letter-spacing: .02em; }
+}
