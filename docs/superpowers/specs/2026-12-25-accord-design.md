@@ -1,6 +1,6 @@
 # THE ACCORD (E-168)
 
-**Waiting for the user's approval.** The name and every word a reader sees are DRAFT.
+**Approved by the user, 2026-12-25.** The name and every word a reader sees are DRAFT.
 
 Hear it: [2026-12-25-accord-sketch.mp3](2026-12-25-accord-sketch.mp3), 36 seconds, a rough sketch and not the final sound. In order: everyone
 agreed; Companions doubts, then settles; all three doubt, then settle one by one; the same chord growing from planted to
