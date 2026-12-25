@@ -102,6 +102,7 @@ html:has(#topbar) { scroll-padding-top: 84px; }
 body.home #corner { right: calc(38px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
 /* at /play it waits at the page's end, never over a control */
 body.play #corner { position: static; justify-content: flex-end; padding: 0 16px 16px; }
+@media (max-width: 640px) { body.theoria #corner { position: static; justify-content: flex-end; padding: 0 16px 16px; } }   /* THEORIA's controls stand there on a phone */
 @media print { #corner, #topbar { display: none; } }
 
 /* NOTICES over any page (notices.js, E-159): where a page loads no style.css (FIELDS', the FRM's), the list and toasts go

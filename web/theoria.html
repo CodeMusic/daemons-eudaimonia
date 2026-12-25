@@ -1,1 +1,48 @@
-<!doctype html><title>THEORIA</title>
+<!doctype html>
+<!-- E-171 (the user, 2026-12-25): THEORIA, the training show. theoria.js draws it. Every word DRAFT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THEORIA</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/bar.css">
+<link rel="stylesheet" href="/theoria.css">
+<script type="module" src="/theoria.js"></script>
+<script type="module" src="/spot.js"></script>
+</head>
+<body class="theoria">
+<header class="top" id="topbar"></header>
+<main>
+  <p class="error" id="th-error" role="alert"></p>
+  <section id="th-list" hidden>
+    <h1>THEORIA</h1>
+    <p>Short shows about how the work gets done here, played by the daemons. You mostly watch. Now and then the show stops, and it's your move.</p>
+    <div id="th-seasons"></div>
+  </section>
+  <section id="th-show" aria-labelledby="th-title" hidden>
+    <header><h1 id="th-title"></h1><nav class="go-nav"><a href="/theoria#">ALL EPISODES</a></nav></header>
+    <div id="th-stage" class="th-stage">
+      <p class="th-strip"><span id="th-farm"></span><span id="th-scene"></span></p>
+      <div id="th-set" class="th-set" role="group" aria-label="The stage" tabindex="-1"></div>
+      <div id="th-cast" class="th-cast"></div>
+      <div class="th-foot">
+      <div id="th-words" class="th-words">
+        <p id="th-line" aria-live="polite" aria-atomic="true"></p>
+        <div id="th-move" hidden><h2 id="th-prompt"></h2><button id="th-show-me" type="button">SHOW ME</button></div>
+      </div>
+      <div class="th-controls">
+        <button id="th-back" type="button">BACK A SCENE</button>
+        <button id="th-play" type="button" class="primary">PLAY</button>
+        <button id="th-on" type="button">NEXT LINE</button>
+        <button id="th-next" type="button">NEXT SCENE</button>
+      </div>
+      </div>
+      <ol id="th-dots" class="th-dots" aria-label="Scenes"></ol>
+    </div>
+    <div id="th-end" class="panel th-end" tabindex="-1" hidden></div>
+  </section>
+</main>
+<footer><p class="dim">Every word here is a DRAFT.</p></footer>
+</body>
+</html>

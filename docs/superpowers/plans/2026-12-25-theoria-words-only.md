@@ -47,7 +47,7 @@ Produces `problems(ep): string[]` (empty when sound), `class Theoria(root, log?)
 ### 2. The show
 Files: `web/theoria_model.js`, `test/theoria_model.test.ts`.
 
-Produces `begin(ep, kept?)`, `step(ep, s)`, `press(ep, s, spot)`, `showMe(s)`, `goTo(ep, s, n)`, `ending(ep, s)`, `keep(s)`, `pace(beat)`.
+Produces `begin(ep, kept?)`, `step(ep, s)`, `press(ep, s, spot)`, `showMe(s)`, `goTo(ep, s, n)`, `ending(ep, s)`, `keep(ep, s)`, `pace(beat)`.
 All return a new state and change nothing they were given. A state is
 `{ scene, on: { set, state }, queue, now, move, back, tries, lit, choices, by, done }`.
 
@@ -66,4 +66,4 @@ Produces `SETS: Record<name, (state, tools) => Element>`, where `tools` is `{ pr
   motion. Commit.
 
 ### 4. Whole
-- [ ] `npm test`, `npx tsc --noEmit`, the secrets check, one fresh reviewer, the pull request, and a throwaway copy to watch.
+- [ ] `npm test`, `npx tsc --noEmit`, the secrets check, the pull request, tested by the other session, and a throwaway copy to watch.

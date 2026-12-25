@@ -92,7 +92,7 @@ A scene is a set, its opening state, and **beats**, played in order:
 **The page**, `/theoria`: the seasons and their episodes, each a card with its title, its line, its length and its cast.
 A finished one shows its certificate; an unwritten one says **COMING**, and has no link.
 **An episode** opens at `/theoria#<id>`: the set in the middle, the cast along its foot with the speaker lit, the words
-beneath, then **PLAY / PAUSE**, **BACK A SCENE**, **NEXT SCENE** and the scenes as dots. NEXT SCENE may skip a move: this is
+beneath, then **PLAY / PAUSE**, **BACK A SCENE**, **NEXT LINE**, **NEXT SCENE** and the scenes as dots. NEXT SCENE may skip a move: this is
 a show, and nobody is held in it.
 
 **It says it is a stage.** A strip above every set reads **ON STAGE · HALF ACRE, A MADE-UP FARM**. Its tickets are numbered
@@ -110,7 +110,7 @@ where it stands), `dashboard` (four of its parts) and `ready`. The ShowCase at t
 sound allowed, the words play alone at a speaking pace, as a SyncUp does.
 
 **For everyone.** The words are always on screen. The whole show works by keyboard: Space plays and pauses outside a
-control, and focus moves to a move's prompt when one opens. A screen reader hears each line once. With reduced motion things change place
+control, and focus moves to the stage, named by the prompt, when a move opens, so Tab goes on to the choices. A screen reader hears each line once. With reduced motion things change place
 without travelling. At 375 pixels wide nothing scrolls sideways.
 
 ## Quiz and certificate

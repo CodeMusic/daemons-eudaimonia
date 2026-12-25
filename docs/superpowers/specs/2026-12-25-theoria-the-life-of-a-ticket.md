@@ -126,10 +126,11 @@ HA-12, "Waits on a review by SONGMUSAI." Each has the link to its change.*
 > **SONGMUSAI**: Two people bought the last egg at the same moment. It sold them both the same one. Changes needed.
 > **ROVERCUB**: Oh. That's a very popular egg.
 
-*Status: In Progress. ROVERCUB mends it. Code Review again: both look again, and both approve. BOOTROM signs, HA-12 comes to READY
-TO MERGE, and you merge it.*
+*Status: In Progress. ROVERCUB mends it. Code Review again: both look again, and both approve. BOOTROM signs, and HA-12 comes to
+READY TO MERGE. You open it and merge it, two more presses with only one way to go.*
 
 > **PIXELBYTE**: It changed, so we both looked again.
+> **SONGMUSAI**: One egg, one person. Approve.
 > **BOOTROM**: And I've signed it. This one's yours.
 
 ## 7. The ShowCase (set: `farm`)
@@ -154,6 +155,17 @@ TO MERGE, and you merge it.*
 DASHBOARD and SHOWCASES.
 
 If a move was skipped, the show takes the right one for you (for move 2, SOLD OUT), and the end card says *the farm* did it.
+
+## Words written while it was built
+
+The prompts of the small presses, and what stands on the sets:
+
+- *After WAITING ON YOU or THE CHANNELS*: "It's your shop. Answer Rovercub."
+- *With HA-9 open*: "Its change is on GitHub, where the merging is done. Merge it."
+- *With HA-12 signed*: "HA-12 is ready now. Open it, and let it out of the gate.", then "Merge it."
+- AGENTS TALKING: SONGMUSAI "Which green is the gate?" PIXELBYTE "The one that isn't blue."
+- THE RELEASES: A picture of the gate, The opening hours. The Backlog's fourth ticket: HA-3, Fix the squeaky gate.
+- The shop sells EGGS and HONEY. With TAKE THE ORDER it says ORDER NOW, READY FRIDAY; with HIDE THE EGGS only HONEY is left.
 
 ## The quiz (five of these eight are drawn; the right answer is marked)
 

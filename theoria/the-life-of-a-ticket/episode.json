@@ -186,7 +186,10 @@
       "asks": "rovercub",
       "question": "When there are no eggs left, what should the shop show?",
       "ticket": {"id": "HA-12", "title": "Show how many eggs are left"},
-      "answered": null
+      "answered": null,
+      "answers": [["sold-out", "SOLD OUT"], ["hide", "HIDE THE EGGS"], ["order", "TAKE THE ORDER, AND SAY WHEN"]],
+      "talking": [["songmusai", "Which green is the gate?"], ["pixelbyte", "The one that isn't blue."]],
+      "releases": ["A picture of the gate", "The opening hours"]
      }
     },
     {
@@ -249,8 +252,8 @@
      "set": "ready",
      "state": {
       "open": null,
-      "ready": {"HA-9": {"title": "Repaint the barn sign", "by": "rovercub", "approved": ["songmusai", "pixelbyte"], "signed": "bootrom"}},
-      "way": {"HA-12": {"title": "Show how many eggs are left", "by": "rovercub", "approved": ["pixelbyte"], "waits": "songmusai"}},
+      "ready": {"HA-9": {"title": "Repaint the barn sign", "by": "rovercub", "approved": ["songmusai", "pixelbyte"], "signed": "bootrom", "pull": 31}},
+      "way": {"HA-12": {"title": "Show how many eggs are left", "by": "rovercub", "approved": ["pixelbyte"], "waits": "songmusai", "pull": 34}},
       "merged": {}
      }
     },
@@ -298,7 +301,7 @@
      "set": "ready",
      "state": {
       "open": null,
-      "ready": {"HA-12": {"title": "Show how many eggs are left", "by": "rovercub", "approved": ["pixelbyte", "songmusai"], "signed": "bootrom"}},
+      "ready": {"HA-12": {"title": "Show how many eggs are left", "by": "rovercub", "approved": ["pixelbyte", "songmusai"], "signed": "bootrom", "pull": 34}},
       "way": {},
       "merged": {}
      }
