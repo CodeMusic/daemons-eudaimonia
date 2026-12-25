@@ -157,6 +157,26 @@ test("a quiz is five of the eight, its choices shuffled, and says nothing of the
   assert.equal(t.draw("not-one"), null);
 });
 
+test("how long a choice is says nothing: always the longest, the shortest or the middle one passes no oftener than guessing", () => {
+  const qs = whole().quiz.questions, draw = whole().quiz.draw;
+  // the chance of choosing right by length alone, split evenly between choices as long as each other
+  const chance = (rank: (n: number) => number) => qs.map((q) => {
+    const sizes = q.choices.map((c) => c.length).sort((a, b) => a - b), want = sizes[rank(sizes.length)], alike = q.choices.filter((c) => c.length === want);
+    return alike.includes(q.choices[q.answer]) ? 1 / alike.length : 0;
+  });
+  const passes = (ps: number[]) => {   // over every quiz that can be drawn: the chance of `draw` questions with one wrong at most
+    let sum = 0, n = 0;
+    const each = (from: number, picked: number[]) => {
+      if (picked.length === draw) { const all = picked.reduce((a, b) => a * b, 1); sum += all + picked.reduce((a, _, i) => a + picked.reduce((x, p, j) => x * (i === j ? 1 - p : p), 1), 0); n++; return; }
+      for (let i = from; i < ps.length; i++) each(i + 1, [...picked, ps[i]]);
+    };
+    each(0, []); return sum / n;
+  };
+  const guess = passes(qs.map((q) => 1 / q.choices.length));
+  for (const [how, rank] of [["longest", (n: number) => n - 1], ["shortest", () => 0], ["middle", (n: number) => n >> 1]] as const)
+    assert.ok(passes(chance(rank)) <= guess, `always the ${how} passes ${Math.round(passes(chance(rank)) * 100)}% of the time, and guessing ${Math.round(guess * 100)}%`);
+});
+
 test("a sitting is marked by code: four of five passes, three does not, and each answer says why and where", () => {
   const t = new Theoria(stage), mark = (wrong: number) => { const d = t.draw(ID)!; return t.mark(ID, d.sitting, answered(d, wrong)); };
   assert.deepEqual([0, 1, 2, 5].map((w) => { const m = mark(w); return [m.mark, m.passed]; }), [[100, true], [80, true], [60, false], [0, false]]);
@@ -214,9 +234,16 @@ test("anyone may sit the quiz; a member's pass gives a certificate, its better m
     for (const cookie of ["", await signIn("guest"), await signIn("olive")]) {
       const m = await sit(cookie); assert.equal(m.mark, 100); assert.equal(m.passed, true); assert.equal(m.certificate, null); assert.ok(m.note);
       assert.equal((await send("GET", `/api/theoria/${ID}`, cookie)).body.certificate, undefined);
+      assert.equal((await send("GET", `/api/theoria/${ID}`, cookie)).body.certifies, false);
     }
     assert.equal(school.certificates().length, 0);
+    const { secret } = await accounts.make(accounts.byName("admin")!, "game", "agent"), daemon = async (body: unknown) => (await fetch(base + quiz, { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify(body) })).json() as any;
+    const d = await daemon({}); assert.equal((await daemon({ sitting: d.sitting, answers: answered(d) })).certificate, null, "a daemon has its own exams");
+    const fresh = await send("POST", "/api/signin", "", { name: "admin", password: "admin" }); assert.equal(fresh.body.limited, true);
+    assert.match((await sit(fresh.cookie)).note, /new password/);
+    assert.equal(school.certificates().length, 0);
     const rowan = await signIn("rowan");
+    assert.equal((await send("GET", `/api/theoria/${ID}`, rowan)).body.certifies, true);
     const fail = await sit(rowan, 2); assert.equal(fail.passed, false); assert.equal(fail.certificate, null); assert.equal(school.certificates().length, 0);
     const pass = await sit(rowan, 1); assert.equal(pass.certificate.number, "CS-0001"); assert.equal(pass.certificate.mark, 80); assert.equal(pass.certificate.course, "THEORIA: The life of a ticket"); assert.equal(pass.certificate.teacher, "ORPHEUS");
     assert.equal((await sit(rowan)).certificate.mark, 100); assert.equal((await sit(rowan, 1)).certificate.mark, 100, "the better mark stands");
@@ -229,7 +256,7 @@ test("anyone may sit the quiz; a member's pass gives a certificate, its better m
     assert.equal((await send("POST", "/api/theoria/not-one/quiz", "", {})).status, 404);
     assert.equal((await send("POST", quiz, "", { sitting: "made-up", answers: {} })).status, 409);
     let last = 200, n = 0; while (last === 200 && n < 40) { last = (await send("POST", quiz, "", {})).status; n++; }
-    assert.equal(last, 429); assert.equal(n, 24, "thirty an hour from one address, seven of them above");
+    assert.equal(last, 429); assert.equal(n, 22, "thirty an hour from one address, nine of them above");
     now += 3_600_001; assert.equal((await send("POST", quiz, "", {})).status, 200);
   } finally { site.closeAllConnections(); site.close(); }
 });

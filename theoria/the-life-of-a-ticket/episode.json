@@ -449,7 +449,7 @@
    {
     "id": "backlog-means",
     "text": "A new ticket is in the Backlog. What does that promise?",
-    "choices": ["Nothing yet: it is wanted", "It starts on Monday", "Someone has it"],
+    "choices": ["Nothing yet, only that it's wanted", "It will start on Monday", "Someone has it"],
     "answer": 0,
     "why": "Backlog means wanted, not soon.",
     "scene": "the-backlog"
@@ -457,7 +457,7 @@
    {
     "id": "left-alone",
     "text": "In Refinement you leave a row alone. What happens to it?",
-    "choices": ["The proposal stands", "It is deleted", "It goes to LATER"],
+    "choices": ["The proposal stands", "It is taken off the list", "It goes to LATER"],
     "answer": 0,
     "why": "A row you don't touch keeps what was proposed.",
     "scene": "your-pick"
@@ -465,7 +465,7 @@
    {
     "id": "revolution",
     "text": "In Refinement, what does REVOLUTION mean?",
-    "choices": ["One of the cycles after this one", "This cycle", "Never"],
+    "choices": ["A cycle after this one", "This cycle, if there is time", "The cycle that just ended"],
     "answer": 0,
     "why": "THIS CYCLE is what is worked on next.",
     "scene": "your-pick"
@@ -481,7 +481,7 @@
    {
     "id": "feedback",
     "text": "A ticket says Awaiting Feedback. What moves it on?",
-    "choices": ["Its question being answered", "Time", "Merging it"],
+    "choices": ["An answer to its question", "A week with nobody asking", "Merging it"],
     "answer": 0,
     "why": "It stopped to ask, and it waits as long as you do.",
     "scene": "the-quiet-question"
@@ -497,7 +497,7 @@
    {
     "id": "one-each",
     "text": "One reviewer approves and the other asks for changes. What now?",
-    "choices": ["It goes back to its maker", "You merge it", "A third decides"],
+    "choices": ["Back to its maker", "You merge it, and mend it after", "A third reviewer decides"],
     "answer": 0,
     "why": "Then it is mended, and both look again.",
     "scene": "two-pairs-of-eyes"
@@ -505,7 +505,7 @@
    {
     "id": "ready",
     "text": "What makes a change ready for you to merge?",
-    "choices": ["Two approvals and a Conductor's signature", "One approval", "Its maker saying so"],
+    "choices": ["Two approvals and a Conductor's signature", "Two approvals, and nothing else", "One approval and its maker's word"],
     "answer": 0,
     "why": "Its place on READY TO MERGE says so.",
     "scene": "two-pairs-of-eyes"

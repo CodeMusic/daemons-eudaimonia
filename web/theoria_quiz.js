@@ -3,6 +3,9 @@ import { el } from "./ui.js";
 
 const button = (words, onclick, props = {}) => el("button", { type: "button", onclick, ...props }, words);
 
+/** what went wrong, in words: the site's own, or that it could not be reached at all */
+export const wentWrong = (e) => (e.status ? e.message : "The connection was lost. Try again in a moment.");
+
 /** a CALLOW SCHOOL certificate, on the school's own paper */
 export const certificate = (c) => el("div", { class: "th-paper" }, el("p", { class: "small" }, "CALLOW SCHOOL · ", c.number), el("p", {}, el("b", {}, c.learner), " completed ", el("b", {}, c.course), ` with the mark ${c.mark} (${c.letter}).`),
   el("p", { class: "small" }, `Taught by ${c.teacher} · ${c.day}`), el("p", {}, el("a", { href: `/cs/${c.number}` }, "ITS PUBLIC PAGE")));
@@ -34,7 +37,7 @@ export function marked(drawn, m, { watch, again, done }) {
 export async function sit(box, { ask, live, watch, done, told }) {
   const drawn = await ask({}), picks = {};
   if (!live()) return;
-  const again = async (ev) => { ev.target.disabled = true; try { await sit(box, { ask, live, watch, done, told }); } catch (e) { ev.target.disabled = false; ev.target.after(el("span", { class: "error", role: "alert" }, e.message)); } };
+  const again = async (ev) => { ev.target.disabled = true; try { await sit(box, { ask, live, watch, done, told }); } catch (e) { ev.target.disabled = false; ev.target.after(el("span", { class: "error", role: "alert" }, wentWrong(e))); } };
   let sending = false;
   const show = (at) => {
     const q = drawn.questions[at], submit = () => box.querySelector("[type=submit]");
@@ -53,7 +56,7 @@ export async function sit(box, { ask, live, watch, done, told }) {
           box.querySelector("h2").focus();
         } catch (e) {
           sending = submit().disabled = false;
-          box.querySelector(".error").replaceChildren(e.message, " ", ...(e.status === 409 ? [button("TAKE A NEW ONE", again)] : []));
+          box.querySelector(".error").replaceChildren(wentWrong(e), e.status ? " " : " Your answers are still here.", ...(e.status === 409 ? [button("TAKE A NEW ONE", again)] : []));
         }
       },
     }));

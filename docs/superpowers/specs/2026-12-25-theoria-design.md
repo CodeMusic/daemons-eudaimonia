@@ -134,6 +134,8 @@ draw each time, and the better mark stands.
 
 - The certificate is the school's own (`school.certifyCourse`), its course **THEORIA: The life of a ticket**, its teacher the
   episode's storyteller, in the one CS- series with its public check page. It earns no ARETE.
+- **Length gives nothing away**: always picking the longest choice, or the shortest, passes no oftener than guessing. A test holds it.
+- Before a member takes it, the page says that a pass makes a public page with their @name and mark.
 - The choices are shuffled as they are drawn: the file lists the right one first, and it is in a public repository.
 - **A sitting** is held by the server in memory for an hour, with what was drawn: the answers never reach the browser before
   they are marked. A sitting is marked once. A restart forgets it, and the page draws another.
