@@ -9,9 +9,11 @@ import { DatabaseSync } from "node:sqlite";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { px, type Db } from "../src/praxis.ts";
+import { School, readHouse } from "../src/school.ts";
+import { Guest } from "../src/guest.ts";
 import { makeServer } from "../src/server.ts";
 import { Spaces } from "../src/spaces.ts";
-import { SOUND_NAMES, Theoria, clipName, problems, type Beat, type Episode } from "../src/theoria.ts";
+import { PASS, SOUND_NAMES, Theoria, clipName, problems, type Beat, type Episode } from "../src/theoria.ts";
 
 const root = join(import.meta.dirname, ".."), stage = join(root, "theoria"), ID = "the-life-of-a-ticket";
 const whole = () => JSON.parse(readFileSync(join(stage, ID, "episode.json"), "utf8")) as Episode;
@@ -129,4 +131,105 @@ test("a line whose words changed is shown and not heard, and only an episode's o
   assert.ok(t.sound(ID, second[1]!)); assert.ok(t.sound("sound", "theme"));
   for (const [a, b] of [[ID, "0123456789abcdef"], [ID, "episode"], ["sound", "moo"], ["sound", "../seasons"], ["..", second[1]!], ["gone", second[1]!]]) assert.equal(t.sound(a, b), null, `${a}/${b}`);
   rmSync(join(at, "sound", "theme.mp3")); assert.equal(t.sound("sound", "theme"), null);
+});
+
+// ---- the quiz ------------------------------------------------------------------------------------------------------
+
+const truth = new Map(whole().quiz.questions.map((q) => [q.id, q]));
+/** the answers to a drawn quiz, with its first `wrong` answered wrongly */
+const answered = (drawn: { questions: { id: string; choices: string[] }[] }, wrong = 0) => Object.fromEntries(drawn.questions.map((q, i) => {
+  const right = q.choices.indexOf(truth.get(q.id)!.choices[truth.get(q.id)!.answer]);
+  return [q.id, i < wrong ? (right + 1) % q.choices.length : right];
+}));
+
+test("a quiz is five of the eight, its choices shuffled, and says nothing of the answers", () => {
+  const t = new Theoria(stage), places = new Set<number>(), seen = new Set<string>();
+  for (let i = 0; i < 60; i++) {
+    const d = t.draw(ID)!;
+    assert.equal(new Set(d.questions.map((q) => q.id)).size, 5);
+    for (const q of d.questions) {
+      seen.add(q.id); assert.deepEqual(Object.keys(q).sort(), ["choices", "id", "text"]);
+      const was = truth.get(q.id)!; assert.deepEqual([...q.choices].sort(), [...was.choices].sort());
+      places.add(q.choices.indexOf(was.choices[was.answer]));
+    }
+  }
+  assert.equal(seen.size, 8); assert.deepEqual([...places].sort(), [0, 1, 2]);
+  assert.equal(t.draw("not-one"), null);
+});
+
+test("a sitting is marked by code: four of five passes, three does not, and each answer says why and where", () => {
+  const t = new Theoria(stage), mark = (wrong: number) => { const d = t.draw(ID)!; return t.mark(ID, d.sitting, answered(d, wrong)); };
+  assert.deepEqual([0, 1, 2, 5].map((w) => { const m = mark(w); return [m.mark, m.passed]; }), [[100, true], [80, true], [60, false], [0, false]]);
+  const d = t.draw(ID)!, given = answered(d, 1), m = t.mark(ID, d.sitting, given);
+  assert.deepEqual(m.answers.map((a) => a.right), [false, true, true, true, true]);
+  for (const [i, a] of m.answers.entries()) {
+    const was = truth.get(a.id)!; assert.equal(a.id, d.questions[i].id); assert.equal(a.yours, given[a.id]);
+    assert.equal(d.questions[i].choices[a.answer], was.choices[was.answer]); assert.equal(a.why, was.why); assert.equal(a.scene, was.scene);
+    assert.equal(a.title, whole().scenes.find((s) => s.id === was.scene)!.title);
+  }
+  assert.equal(PASS, readHouse(join(root, "school/house.json")).pass_mark, "as everywhere in CALLOW SCHOOL");
+});
+
+test("what is not answered, or is no answer, is wrong and never an error", () => {
+  const t = new Theoria(stage);
+  for (const junk of [undefined, null, "x", [], {}, { "the-card": "0", __proto__: 1 }]) { const d = t.draw(ID)!, m = t.mark(ID, d.sitting, junk); assert.equal(m.mark, 0); assert.equal(m.answers.length, 5); assert.ok(m.answers.every((a) => a.yours === null)); }
+});
+
+test("a sitting is marked once, for its own episode, within the hour", () => {
+  let now = 1_000_000; const t = new Theoria(stage, () => {}, { now: () => now }), d = t.draw(ID)!;
+  assert.throws(() => t.mark("not-one", d.sitting, {}), { status: 409 });
+  assert.throws(() => t.mark(ID, "made-up", {}), { status: 409 });
+  t.mark(ID, d.sitting, {}); assert.throws(() => t.mark(ID, d.sitting, answered(d)), { status: 409 }, "the answers were told by the first");
+  const late = t.draw(ID)!, just = t.draw(ID)!; now += 3_599_000; assert.equal(t.mark(ID, just.sitting, answered(just)).mark, 100);
+  now += 1_000; assert.throws(() => t.mark(ID, late.sitting, answered(late)), { status: 409 });
+});
+
+test("at most 2,000 sittings are held, the oldest going first", () => {
+  const t = new Theoria(stage), first = t.draw(ID)!, second = t.draw(ID)!;
+  for (let i = 0; i < 1999; i++) t.draw(ID);
+  assert.throws(() => t.mark(ID, first.sitting, {}), { status: 409 }); assert.equal(t.mark(ID, second.sitting, {}).mark, 0);
+});
+
+test("anyone may sit the quiz; a member's pass gives a certificate, its better mark stands, and nobody else is given one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "theoria-quiz-")), PW = "a long enough password";
+  const accounts = new Accounts(join(dir, "accounts.json"), 1 << 10); await accounts.open();
+  for (const [n, level] of [["rowan", "contributor"], ["olive", "observer"]] as const) {
+    assert.equal(await accounts.register(n, PW), true); accounts.approve(accounts.byName("admin")!, accounts.waiting()[0].id, level);
+  }
+  const school = new School(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), readHouse(join(root, "school/house.json")));
+  const guest = new Guest(join(dir, "guest.json")); guest.set({ on: true }); await accounts.setGuest(accounts.byName("admin")!, true, PW);
+  let now = Date.now();
+  const site = makeServer({ accounts, avatars: new Avatars(join(dir, "none.json"), dir), web: join(root, "web"), theoria: new Theoria(stage), school, guest, now: () => now, log: () => {} });
+  await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+  const send = async (method: string, path: string, cookie = "", body?: unknown, origin = base) => {
+    const r = await fetch(base + path, { method, headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0], text: await r.clone().text(), body: await r.json().catch(() => null) as any };
+  };
+  const signIn = async (name: string) => (await send("POST", "/api/signin", "", { name, password: PW })).cookie;
+  const quiz = `/api/theoria/${ID}/quiz`;
+  const sit = async (cookie: string, wrong = 0) => { const d = await send("POST", quiz, cookie, {}); assert.equal(d.status, 200, d.text); assert.ok(!/"answer"|"why"/.test(d.text));
+    const m = await send("POST", quiz, cookie, { sitting: d.body.sitting, answers: answered(d.body, wrong) }); assert.equal(m.status, 200, m.text); return m.body; };
+  try {
+    for (const cookie of ["", await signIn("guest"), await signIn("olive")]) {
+      const m = await sit(cookie); assert.equal(m.mark, 100); assert.equal(m.passed, true); assert.equal(m.certificate, null); assert.ok(m.note);
+      assert.equal((await send("GET", `/api/theoria/${ID}`, cookie)).body.certificate, undefined);
+    }
+    assert.equal(school.certificates().length, 0);
+    const rowan = await signIn("rowan");
+    const fail = await sit(rowan, 2); assert.equal(fail.passed, false); assert.equal(fail.certificate, null); assert.equal(school.certificates().length, 0);
+    const pass = await sit(rowan, 1); assert.equal(pass.certificate.number, "CS-0001"); assert.equal(pass.certificate.mark, 80); assert.equal(pass.certificate.course, "THEORIA: The life of a ticket"); assert.equal(pass.certificate.teacher, "ORPHEUS");
+    assert.equal((await sit(rowan)).certificate.mark, 100); assert.equal((await sit(rowan, 1)).certificate.mark, 100, "the better mark stands");
+    assert.equal(school.certificates().length, 1);
+    assert.equal((await send("GET", `/api/theoria/${ID}`, rowan)).body.certificate.number, "CS-0001");
+    assert.equal((await send("GET", "/api/theoria", rowan)).body.seasons[0].episodes[0].certificate.number, "CS-0001");
+    assert.ok(!/CS-0001/.test((await send("GET", "/api/theoria")).text));
+    assert.match((await send("GET", "/cs/CS-0001")).text, /THEORIA: The life of a ticket/);
+    assert.equal((await send("POST", quiz, "", {}, "https://elsewhere.example")).status, 403);
+    assert.equal((await send("POST", "/api/theoria/not-one/quiz", "", {})).status, 404);
+    assert.equal((await send("POST", quiz, "", { sitting: "made-up", answers: {} })).status, 409);
+    let last = 200, n = 0; while (last === 200 && n < 40) { last = (await send("POST", quiz, "", {})).status; n++; }
+    assert.equal(last, 429); assert.equal(n, 24, "thirty an hour from one address, seven of them above");
+    now += 3_600_001; assert.equal((await send("POST", quiz, "", {})).status, 200);
+  } finally { site.closeAllConnections(); site.close(); }
 });

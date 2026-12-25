@@ -319,7 +319,8 @@ export class School {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 /** GET /cs/<n>: the public check page. Plain words, on the house's paper; not a real qualification, said plainly. */
-export function checkPage(c: ReturnType<School["check"]>, asked: string): string {
+/** `styles` puts its styles inside it, for the copy DRIVE hands out as a file; the site's own pages may only link to theirs. */
+export function checkPage(c: ReturnType<School["check"]>, asked: string, styles?: string): string {
   const body = c
     ? `<p class="k">CALLOW SCHOOL</p><h1>Certificate ${esc(c.number)}</h1>
 <p>This certifies that <b>${esc(c.learner)}</b> completed <b>${esc(c.course)}</b> with the mark <b>${c.mark}</b> (${esc(c.letter)}), on ${esc(c.day)}.</p>
@@ -327,6 +328,6 @@ export function checkPage(c: ReturnType<School["check"]>, asked: string): string
     : `<p class="k">CALLOW SCHOOL</p><h1>No certificate ${esc(asked)}</h1><p>No certificate has that number.</p>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CALLOW SCHOOL certificate check</title><meta name="robots" content="noindex">
-<style>body{background:#e9e3d3;font:16px/1.5 Georgia,serif;color:#222;margin:0;padding:24px}main{max-width:560px;margin:auto;background:#f4efe2;border:1px solid #d9cfb8;border-radius:9px;padding:24px}.k{letter-spacing:.2em;font-size:12px;margin:0}h1{margin:.2em 0 .6em;font-size:22px}small{display:block;margin-top:2em;color:#555}</style></head>
+${styles === undefined ? `<link rel="stylesheet" href="/certificate.css">` : `<style>${styles}</style>`}</head>
 <body><main>${body}<small>This is a certificate of CALLOW SCHOOL, a school in a game and on this site. It is not a real qualification.</small></main></body></html>`;
 }

@@ -165,6 +165,7 @@ stay while what they do changes, so each move is walked on the real site before 
 | `src/theoria.ts` | reads and checks the episodes, leaves the answers out of what it sends, holds and marks sittings |
 | `web/theoria_model.js` | the show with no drawing: where it stands, what a press does, what a choice changes. Tested alone |
 | `web/theoria_sets.js`, `web/theoria.js`, `.html`, `.css` | the sets, the player and the page |
+| `web/theoria_quiz.js` | the quiz's questions, its marks and the certificate |
 | DAEMONS `tools/theoria.py` | records an episode's clips with `syncup.record`, refusing any scene whose words nobody has checked |
 
 Routes: `GET /theoria`, `GET /api/theoria`, `GET /api/theoria/<id>`, `GET /api/theoria/<id>/<clip>.mp3`,

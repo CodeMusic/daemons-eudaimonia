@@ -1,8 +1,9 @@
 // E-171: THEORIA, the training show. An episode is a folder of theoria/ holding episode.json; this reads them, checks each one,
 // and sends them without their answers. One that fails its check is logged and left out, and never stops the site.
-import { createHash } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { Refused } from "./accounts.ts";
 
 /** the stage's tickets are HA-1, HA-2: a prefix no real space or tenancy may have */
 export const STAGE_PREFIX = "HA";
@@ -14,6 +15,10 @@ export const SOUND_NAMES = ["theme", "scene", "end", "ding", "stamp", "pop", "to
 /** A line's clip is named by who says it and what is said, so changed words have none until they are recorded again. */
 export const clipName = (speaker: string, text: string) => createHash("sha256").update(`${speaker}|${text}`).digest("hex").slice(0, 16);
 
+/** the mark that passes a quiz, CALLOW SCHOOL's own (school/house.json) */
+export const PASS = 80;
+const SITTING_MS = 3_600_000, SITTINGS_MOST = 2000;
+
 export type Line = { speaker: string; text: string; clip?: string };
 export type Spot = { right?: boolean; choice?: Record<string, string>; then?: Beat[] };
 export type Beat = { when?: Record<string, string>; by?: Record<string, string>; else?: Beat[]; say?: Line[]; show?: Record<string, unknown>; sound?: string; hold?: number; set?: string; state?: Record<string, unknown>;
@@ -24,12 +29,20 @@ export type Episode = { id: string; season: number; number: number; title: strin
                         cast: Record<string, { lane: string; name: string; sprite: number; part: string }>; scenes: Scene[];
                         end: { move: string; you: string; farm: string }[]; real: { admin: [string, string][]; anyone: [string, string][] };
                         quiz: { draw: number; questions: Question[] } };
+/** A quiz as it was drawn: which questions, and the order each one's choices were given in. */
+type Sitting = { episode: string; at: number; drawn: { q: Question; order: number[] }[] };
+export type Marked = { mark: number; passed: boolean; answers: { id: string; yours: number | null; answer: number; right: boolean; why: string; scene: string; title: string }[] };
 export type Card = { number: number; title: string; line: string; id?: string; minutes?: number; cast?: { name: string; sprite: number }[] };
 export type Season = { season: number; title: string; episodes: Card[] };
 
 const words = (v: unknown): v is string => typeof v === "string" && !!v.trim();
 const thing = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+function shuffled<T>(xs: readonly T[]): T[] {
+  const out = [...xs];
+  for (let i = out.length - 1; i > 0; i--) { const j = randomInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
 
 /** What is wrong with an episode, a line each, naming the scene; nothing when it is sound. */
 export function problems(ep: Episode): string[] {
@@ -119,9 +132,12 @@ export class Theoria {
   private readonly episodes = new Map<string, Episode>();
   private readonly seasons: any[] = [];
   private readonly clips = new Set<string>();
+  private readonly sittings = new Map<string, Sitting>();
   private readonly root: string;
+  private readonly now: () => number;
 
-  constructor(root: string, log: (line: string) => void = () => {}) {
+  constructor(root: string, log: (line: string) => void = () => {}, o: { now?: () => number } = {}) {
+    this.now = o.now ?? Date.now;
     const read = (p: string) => JSON.parse(readFileSync(p, "utf8"));
     this.root = root;
     if (!existsSync(root)) return;
@@ -178,5 +194,36 @@ export class Theoria {
     if (!e) return null;
     const { quiz: _quiz, ...rest } = voiced(e, (speaker, text) => { const c = clipName(speaker, text); return this.clips.has(`${id}/${c}`) ? c : undefined; });
     return { ...rest, scenes: rest.scenes.map(({ truths: _truths, ...s }) => s) };
+  }
+
+  /** What passing an episode's quiz is a certificate of, and who teaches it. */
+  course(id: string): { course: string; teacher: string } | null {
+    const e = this.episodes.get(id);
+    return e ? { course: `THEORIA: ${e.title}`, teacher: (e.cast[e.narrator ?? ""] ?? Object.values(e.cast)[0]).name } : null;
+  }
+
+  /** A new sitting of an episode's quiz: its questions with their choices shuffled. The answers stay here. */
+  draw(id: string) {
+    const e = this.episodes.get(id);
+    if (!e) return null;
+    for (const [k, s] of this.sittings) if (this.now() - s.at >= SITTING_MS || this.sittings.size >= SITTINGS_MOST) this.sittings.delete(k); else break;
+    const drawn = shuffled(e.quiz.questions).slice(0, e.quiz.draw).map((q) => ({ q, order: shuffled(q.choices.map((_, i) => i)) }));
+    const sitting = randomBytes(16).toString("hex");
+    this.sittings.set(sitting, { episode: id, at: this.now(), drawn });
+    return { sitting, questions: drawn.map(({ q, order }) => ({ id: q.id, text: q.text, choices: order.map((i) => q.choices[i]) })) };
+  }
+
+  /** Answers handed in, each the place of a choice as it was given: marked once, and the sitting is over. */
+  mark(id: string, sitting: unknown, answers: unknown): Marked {
+    const e = this.episodes.get(id), s = this.sittings.get(String(sitting));
+    if (!e || !s || s.episode !== id || this.now() - s.at >= SITTING_MS) throw new Refused("That quiz is over. Take a new one.", 409);
+    this.sittings.delete(String(sitting));
+    const given = thing(answers) ? answers : {};
+    const marked = s.drawn.map(({ q, order }) => {
+      const answer = order.indexOf(q.answer), v = Object.hasOwn(given, q.id) ? given[q.id] : null, yours = Number.isInteger(v) && v >= 0 && v < order.length ? v as number : null;
+      return { id: q.id, yours, answer, right: yours === answer, why: q.why, scene: q.scene, title: e.scenes.find((x) => x.id === q.scene)!.title };
+    });
+    const mark = Math.round((marked.filter((a) => a.right).length * 100) / marked.length);
+    return { mark, passed: mark >= PASS, answers: marked };
   }
 }

@@ -3,6 +3,7 @@
 import { $, api, el } from "./ui.js";
 import { begin, ending, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
 import { SETS } from "./theoria_sets.js";
+import { certificate, sit } from "./theoria_quiz.js";
 import * as sound from "./theoria_sound.js";
 
 let ep = null, s = null, playing = false, timer = null, drawn = null, admin = false, asked = 0;
@@ -21,7 +22,8 @@ function card(e) {
   const k = e.id ? kept()[e.id] : null, face = (c) => el("img", { class: "sprite", src: `/sprite/${c.sprite}.png`, width: 32, height: 32, alt: "", title: c.name });
   const inner = [el("span", { class: "dim small" }, `EPISODE ${e.number}`, e.minutes && ` · ${e.minutes} MIN`), el("b", {}, e.title), el("span", { class: "small" }, e.line),
     e.cast && el("span", { class: "th-faces" }, e.cast.map(face)),
-    e.id ? (k?.watched || k?.scene) && el("span", { class: "tag" }, k.scene && !k.done && !k.watched ? "GO ON WHERE YOU WERE" : "WATCHED") : el("span", { class: "tag" }, "COMING")];
+    e.certificate && el("span", { class: "tag" }, `CERTIFICATE · ${e.certificate.mark}`),
+    e.id ? !e.certificate && (k?.watched || k?.scene) && el("span", { class: "tag" }, k.scene && !k.done && !k.watched ? "GO ON WHERE YOU WERE" : "WATCHED") : el("span", { class: "tag" }, "COMING")];
   return el("li", {}, e.id ? el("a", { class: "panel th-episode", href: `/theoria#${e.id}` }, inner) : el("div", { class: "panel th-episode soon" }, inner));
 }
 
@@ -89,9 +91,25 @@ function words(fresh) {
   }
 }
 
+async function quiz(ev) {
+  const mine = ep, ask = ev.target;
+  sound.prime(); ask.disabled = true;
+  try {
+    await sit($("th-end"), {
+      ask: (body) => api("POST", `/api/theoria/${encodeURIComponent(mine.id)}/quiz`, body),
+      live: () => ep === mine && s.done,
+      watch: (scene) => { sound.prime(); go(goTo(ep, s, ep.scenes.findIndex((x) => x.id === scene)), true); $("th-set").focus(); },
+      done: () => { end(); $("th-end").focus(); },
+      told: (m) => { if (m.certificate) mine.certificate = m.certificate; sound.play(m.passed ? "cheer" : "wrong"); },
+    });
+  } catch (e) { ask.disabled = false; ask.after(el("span", { class: "error", role: "alert" }, e.message)); }
+}
+
 function end() {
   const real = admin ? ep.real.admin : ep.real.anyone;
   $("th-end").replaceChildren(el("h2", {}, "THE END"), el("ul", {}, ending(ep, s).map((l) => el("li", {}, l))),
+    el("h3", {}, ep.certificate ? "YOUR CERTIFICATE" : "THE QUIZ"), ep.certificate ? certificate(ep.certificate) : el("p", {}, "A few questions about what you just watched. 80 passes."),
+    el("p", {}, el("button", { type: "button", class: ep.certificate ? "" : "primary", onclick: quiz }, ep.certificate ? "TAKE THE QUIZ AGAIN" : "TAKE THE QUIZ")),
     el("h3", {}, admin ? "NOW DO IT FOR REAL" : "SEE IT FOR REAL"), el("p", { class: "th-real" }, real.map(([words, href]) => el("a", { href }, words))),
     el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")),
     el("h3", { class: "th-star" }, "STARRING"), el("dl", { class: "th-credits" }, Object.values(ep.cast).map((c) => el("div", {}, el("dt", {}, c.name), el("dd", {}, c.part)))));

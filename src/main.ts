@@ -281,7 +281,7 @@ const drive = new Drive(docs, { fieldNames: (ids) => fieldsNow().filter((f) => i
   const pic = /^picture:([0-9a-f]{16})$/.exec(source);
   if (pic) { const bytes = pictureBytes(SOCIAL_PICTURES, pic[1]); return bytes ? { bytes, mime: "image/png" } : null; }
   const cert = /^certificate:(CS-\d{1,6})$/.exec(source);
-  if (cert) { const c = school.check(cert[1]); return c ? { bytes: Buffer.from(checkPage(c, cert[1])), mime: "text/html; charset=utf-8" } : null; }
+  if (cert) { const c = school.check(cert[1]); return c ? { bytes: Buffer.from(checkPage(c, cert[1], readFileSync(join(ROOT, "web", "certificate.css"), "utf8"))), mime: "text/html; charset=utf-8" } : null; }
   const charter = /^charter:([a-z0-9-]{1,40})$/.exec(source);   // 6.3: a culture's CHARTER, drawn from its lines as they stand
   if (charter && cultures().some((c) => c.id === charter[1])) {
     const names = new Map(dials.view().map((d) => [d.id, d.name] as const));

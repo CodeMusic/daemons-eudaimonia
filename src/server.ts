@@ -63,6 +63,7 @@
 //   GET  /workspace/, /api/workspace/home|search   THE MANIFOLD WORKSPACE: signed in only, read from what the site keeps
 //   GET  /help, /api/help       HELP: each page's own, and every page of the wiki and the house words searched, for anyone (help.ts)
 //   GET  /theoria, /api/theoria[/<id>[/<clip>.mp3]]  E-171: THEORIA, the training show, for anyone (theoria.ts)
+//   POST /api/theoria/<id>/quiz   {} draws its quiz, { sitting, answers } marks it; a member's pass is given a certificate
 //   GET  /glossary              E-141: THE GLOSSARY, every house word A to Z, for anyone
 //   GET  /frm/...                E-27: the FRM's index, demos and retros (frm.ts), for anyone unless SETTINGS says not
 //   GET  /api/frm  POST /api/frm {kind, public}   (admin) which of them are public
@@ -290,7 +291,8 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const PRIVATE_MERGE = /^\/api\/private-merges\/([0-9a-f]{16})$/;   // E-24
 const HOST_PATHS = /^\/api\/(me|signin|signout|password|play(\/.*)?)$/;   // E-66
 // E-78: what an OBSERVER may send: their own sign-in and password, and what anyone without an account may. Nothing else.
-const OBSERVER_POSTS = /^\/api\/(apps\/(signout|handoff|delete-account)|alias|signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/(ask|park)|egg\/(open|rom)|play\/.+)$/;
+const OBSERVER_POSTS = /^\/api\/(apps\/(signout|handoff|delete-account)|alias|signin|signout|register|password|speak|frm\/ask|ceremonies\/seen|syncup\/(ask|park)|egg\/(open|rom)|play\/.+|theoria\/[a-z0-9-]{1,60}\/quiz)$/;
+const QUIZZES_AN_HOUR = 30;   // E-171: sittings of THEORIA's quizzes, from one address
 const WRITES_MOST = 120, WRITES_WINDOW_MS = 10 * 60 * 1000;   // E-80
 const ASKS_MOST = 5, ASKS_ALL = 30, ASKS_WINDOW_MS = 60 * 60 * 1000;   // E-78: registering, from one address and from everywhere, in an hour
 const HEADERS = {
@@ -813,6 +815,13 @@ export function makeServer(o: Options): Server {
   // E-170: a guest's face. Every guest is the one account, so a face is a sign-in's, known by a one-way mark of its session
   const guestMark = (session: string | null) => `guest:${createHash("sha256").update(`a guest's face ${session}`).digest("base64url").slice(0, 22)}`;
   const facesGiven = new Map<string, number[]>();
+  const quizzesTaken = new Map<string, number[]>();
+  const satTooMany = (addr: string) => {
+    const t = now(), mine = (quizzesTaken.get(addr) ?? []).filter((x) => t - x < 3_600_000), full = mine.length >= QUIZZES_AN_HOUR;
+    if (quizzesTaken.size > 5000) quizzesTaken.clear();
+    quizzesTaken.set(addr, full ? mine : [...mine, t]);
+    return full;
+  };
   const gaveTooMany = (addr: string) => {
     const t = now(), mine = (facesGiven.get(addr) ?? []).filter((x) => t - x < 3_600_000);
     if (facesGiven.size > 5000) facesGiven.clear();
@@ -1857,14 +1866,32 @@ export function makeServer(o: Options): Server {
     if (path === "/api/help" && method === "GET")   // HELP: every entry, for anyone (help.ts)
       return json(res, o.help ? { entries: o.help.entries() } : { entries: [], why: "This site keeps no help." });
     // THEORIA (E-171): the show, for anyone, as HELP is
-    if (path === "/api/theoria" && method === "GET") return json(res, { seasons: o.theoria?.list() ?? [] });
+    // its certificate is the school's, for a member: an observer changes nothing, and a daemon has its own exams
+    const pupil = changes && who!.account.kind === "person" && o.school ? { who: `person:${who!.account.name}` } : null;
+    const certified = (id: string | undefined) => { const c = pupil && id ? o.theoria?.course(id) : null; return c ? o.school!.certificateFor(pupil!, c.course) ?? undefined : undefined; };
+    if (path === "/api/theoria" && method === "GET")
+      return json(res, { seasons: (o.theoria?.list() ?? []).map((s) => ({ ...s, episodes: s.episodes.map((e) => ({ ...e, certificate: certified(e.id) })) })) });
     const clip = (method === "GET" || method === "HEAD") && /^\/api\/theoria\/([a-z0-9-]{1,60})\/([a-z0-9]{1,40})\.mp3$/.exec(path);
     if (clip) { const p = o.theoria?.sound(clip[1], clip[2]); return p ? ranged(req, res, p, "audio/mpeg", "public, max-age=3600") : notFound(res); }
     const show = method === "GET" && /^\/api\/theoria\/([a-z0-9-]{1,60})$/.exec(path);
     if (show) {
       const ep = o.theoria?.episode(show[1]);
       if (!ep) throw new Refused("There is no such episode.", 404);
-      return json(res, ep);
+      return json(res, { ...ep, certificate: certified(show[1]) });
+    }
+    const quiz = method === "POST" && /^\/api\/theoria\/([a-z0-9-]{1,60})\/quiz$/.exec(path);
+    if (quiz) {
+      const id = quiz[1], c = o.theoria?.course(id);
+      if (!c) throw new Refused("There is no such episode.", 404);
+      if (body.sitting === undefined) {
+        if (satTooMany(client)) throw new Refused("That's a lot of quizzes from here. Try again in an hour.", 429);
+        return json(res, o.theoria!.draw(id));
+      }
+      const m = o.theoria!.mark(id, body.sitting, body.answers);
+      const certificate = pupil ? m.passed ? o.school!.certifyCourse(pupil, c.course, m.mark, c.teacher) : certified(id) ?? null : null;
+      const note = pupil || !m.passed || !o.school ? undefined
+        : observer ? "An observer changes nothing here, so no certificate was made." : "A certificate needs a member's sign-in. Sign in, and the next quiz you pass gives you one.";
+      return json(res, { ...m, certificate, note });
     }
     if (path === "/api/tests" && method === "GET")
       return json(res, o.tests ? { tests: await o.tests.view() } : { tests: null, why: "This site reads no tests." });

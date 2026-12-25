@@ -11,7 +11,7 @@ import type { Server } from "node:http";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { px, type Db } from "../src/praxis.ts";
-import { School, readHouse } from "../src/school.ts";
+import { School, checkPage, readHouse } from "../src/school.ts";
 import { Courses } from "../src/courses.ts";
 import { makeServer } from "../src/server.ts";
 
@@ -66,6 +66,10 @@ test("the check page is public, and says it is not a real qualification", async 
   const r = await call("GET", "/cs/CS-0042");
   assert.equal(r.status, 404);
   assert.match(String(r.body), /not a real qualification/);
+  assert.ok(!/<style|style=/.test(String(r.body)), "the site's own rules let no page carry its styles inside it");
+  const sheet = /<link rel="stylesheet" href="([^"]+)">/.exec(String(r.body))![1], css = await call("GET", sheet);
+  assert.equal(css.status, 200); assert.match(String(css.body), /\.k\b/);
+  assert.match(checkPage(null, "CS-0042", "b{}"), /<style>b\{\}<\/style>/, "a copy kept as a file carries its own");
 });
 
 test("stage 4: a member starts a course of their own through the app's token, and reads it back", async () => {
