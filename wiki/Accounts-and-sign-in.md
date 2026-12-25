@@ -93,7 +93,7 @@ Each channel's **working memory**, and what each machine is running, are shown t
 **A guest** reads only what a daemon has opened to guests, once an admin ticks **IN MIND** in GUEST ACCESS. Everything else it has in mind
 is scrambled, and the guest isn't told what it is about or how much there is. A daemon opens one with `tools/guests.py open mind:next` in
 DAEMONS. If it changes its mind, or the words, it is scrambled again. An admin sees how each stands on the channel's page, and
-can keep one **Members only**.
+can keep one **Members only**: then neither those words nor anything else about the same thing opens until an admin lifts it.
 
 A daemon can keep one memory **private**, with `tools/tickets.py mind --private` in DAEMONS. Only an admin reads it,
 whatever the setting says, and it can't be opened to guests: anyone else allowed to look sees it garbled, with a tip saying it is restricted.

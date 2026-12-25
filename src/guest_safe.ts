@@ -31,6 +31,8 @@ export function plain(w: string): string {
   for (let i = 0; i < 3 && /%[0-9a-f]{2}/i.test(t); i++) t = t.replace(/(?:%[0-9a-f]{2})+/gi, (m) => { try { return decodeURIComponent(m); } catch { return m; } });
   return t.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "");
 }
+/** the same words however they are written: letters and numbers only, small; as they are when they have none */
+export const folded = (w: string) => (plain(w).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join("") || w.trim();
 const WORDS = [/\p{L}+/gu, /[\p{L}\p{N}]+/gu];   // twice, so wren2 and pip2 are both found
 /** a name as it is matched: small words, one space apart; "" for one too short to tell anybody */
 const nameKey = (n: string) => { const k = (plain(n).toLowerCase().match(WORDS[1]) ?? []).join(" "); return k.length < 2 || ANYONE.has(k) ? "" : k; };

@@ -38,7 +38,7 @@ before(async () => {
   for (const [n, level] of [["marigold", "contributor"], ["fennimore", "observer"]] as const) { await accounts.register(n, PW); accounts.approve(accounts.byName("admin")!, accounts.waiting()[0].id, level); cookies[n] = (await accounts.signIn(n, PW, false)).session; }
   guest = new Guest(null); await accounts.setGuest(accounts.byName("admin")!, true, "guest");
   minds = new Minds(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" })); agreed = new Agreed(file);
-  site = makeServer({ accounts, guest, agreed, minds, redmine: { board: async () => ({ at: "", lanes: [{ lane: "game", working: [], next: [], open: 0 }], waiting: [] }) }, avatars: new Avatars(join(root, "cards.json"), root), web: join(import.meta.dirname, "..", "web"), art: root,
+  site = makeServer({ accounts, guest, agreed, minds, redmine: { board: async () => ({ at: "", lanes: [{ lane: "game", working: [], next: [], open: 0 }], waiting: [] }), lane: async (l: string) => ({ lane: l, working: [], next: [], recent: [], open: 0 }) }, avatars: new Avatars(join(root, "cards.json"), root), web: join(import.meta.dirname, "..", "web"), art: root,
     laneOf: async (k: string) => (k.startsWith("key-") ? k.slice(4) : null), log: (l: string) => logs.push(l) } as unknown as Parameters<typeof makeServer>[0]);
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
@@ -92,6 +92,41 @@ test("only the channel itself opens it; an admin keeps one for members, and lift
   await say("admin", { lane: "game", id: minds.held("game")[0].id, read: true }); assert.deepEqual((await game()).words, [], "lifted, not opened"); await say("key-game", { about: "next", read: true }); assert.deepEqual((await game()).words, ["The pier."]);
 });
 
+test("an admin's lock is on the words too, however they or what they are about are written", async () => {
+  await hold("game", "The pier."); const lock = (read: boolean, i = 0) => say("admin", { lane: "game", id: minds.held("game")[i].id, read }); await lock(false);
+  for (const about of ["Next", " next ", "n\u00e9xt", "ne\u200bxt", "next step", undefined]) for (const words of ["The pier.", "the  PIER", "The p\u00efer!"]) {
+    await call("key-game", "POST", "/api/mind/game", { letGo: true }); await hold("game", words, about as string); const id = minds.held("game")[0].id;
+    assert.equal((await say("key-game", { id, read: true })).status, 403, JSON.stringify([about, words])); assert.deepEqual((await game()).words, []);
+  }
+  await call("key-game", "POST", "/api/mind/game", { letGo: true }); await hold("game", "Other words.", " NEXT "); assert.equal((await say("key-game", { id: minds.held("game")[0].id, read: true })).status, 403, "and on what it is about");
+  await hold("hub", "The pier."); assert.equal((await say("key-hub", { about: "next", read: true })).status, 200, "another channel's are its own");
+  await call("key-game", "POST", "/api/mind/game", { letGo: true }); await hold("game", "The pier.", "Next"); await lock(true); assert.equal((await say("key-game", { about: "Next", read: true })).status, 200, "one lift takes off both"); assert.deepEqual((await game()).words, ["The pier."]);
+});
+
+test("words with no letters are locked as they are; two about nothing are opened and locked each by itself", async () => {
+  await hold("game", "\u2600\u2600", undefined as unknown as string); await hold("game", "\u2601", ""); const [b, a] = minds.held("game"); assert.notEqual(a.id, b.id);
+  for (const h of [a, b]) assert.equal((await say("key-game", { id: h.id, read: true })).status, 200); assert.equal((await game()).words.length, 2);
+  await say("admin", { lane: "game", id: a.id, read: false }); assert.deepEqual(await game(), { words: [b.words], locked: true });
+});
+
+test("the order tells nothing of which was thought of last", async () => {
+  for (const x of ["b", "c", "a"]) { await hold("game", `About ${x}.`, x); await say("key-game", { about: x, read: true }); }
+  const was = (await game()).words; for (const x of ["a", "c", "b"]) { await hold("game", `About ${x}.`, x); assert.deepEqual((await game()).words, was); }
+});
+
+test("a name split over two memories: the second is refused, the first stays open", async () => {
+  for (const [first, second] of [["one", "two"], ["two", "one"]]) {
+    const words: Record<string, string> = { one: "Mari", two: "gold wants red." }; for (const x of ["one", "two"]) await hold("game", words[x], x);
+    assert.equal((await say("key-game", { about: first, read: true })).status, 200); const r = await say("key-game", { about: second, read: true }); assert.equal(r.status, 409); assert.ok(!/marigold/i.test(r.text));
+    assert.deepEqual(await game(), { words: [words[first]], locked: true }); const states = (await call("key-game", "GET", "/api/mind/game")).body.held; assert.equal(states.find((h: any) => h.about === second).guests.read, "none");
+    await call("key-game", "POST", "/api/mind/game", { letGo: true });
+  }
+  // a member who joins later: what is told of each is still what a guest reads
+  for (const [w, x] of [["Fern", "one"], ["wick is out.", "two"]]) { await hold("game", w, x); assert.equal((await say("key-game", { about: x, read: true })).status, 200); }
+  await accounts.register("fernwick", PW); accounts.approve(accounts.byName("admin")!, accounts.waiting()[0].id, "observer"); assert.deepEqual(await game(), { words: ["Fern"], locked: true });
+  assert.equal((await call("key-game", "GET", "/api/mind/game")).body.held.find((h: any) => h.about === "two").guests.read, "none");
+});
+
 test("odd asks are refused, and change nothing", async () => {
   await hold("game", "The pier."); const was = JSON.stringify(agreed.ids("mind:"));
   for (const b of [{}, { about: "next" }, { about: "next", read: "yes" }, { id: 7, read: true }, { about: "__proto__", read: true }, { about: ["next"], read: true }, { id: "x", read: true }]) assert.ok([400, 404].includes((await say("key-game", b)).status), JSON.stringify(b));
@@ -102,7 +137,8 @@ test("its tick is off at first, and without it a guest is told nothing at all", 
   assert.equal(new Guest(null).areas.includes("mind"), false); await hold("game", "The pier."); await say("key-game", { about: "next", read: true });
   guest.set({ on: true, areas: ["social"] }); assert.equal((await seen()).status, 401); assert.equal((await call(null, "GET", "/api/minds")).status, 401);
   assert.equal((await call("marigold", "GET", "/api/minds")).status, 403, "a member who may not see what is in mind"); assert.equal((await call("admin", "GET", "/api/minds")).status, 200);
-  for (const who of [null, "guest"]) for (const p of ["/api/board", "/api/lane/game"]) assert.ok(!(await call(who, "GET", p)).text.includes("The pier."), `${who} ${p}`);
+  for (const who of [null, "guest"]) for (const p of ["/api/board", "/api/lane/game"]) { const r = await call(who, "GET", p); assert.equal(r.status, 200, `${who} ${p}`); assert.ok(!r.text.includes("The pier."), `${who} ${p}`); }
+  assert.ok((await call("admin", "GET", "/api/lane/game")).text.includes("The pier."), "and it is there to be told");
 });
 
 test("the channel and an admin are told how each stands; the words are never logged or kept in the marks", async () => {
