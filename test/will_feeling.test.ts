@@ -27,7 +27,7 @@ test("each daemon is told once, as its own species, when it happened, and never 
 });
 
 test("tried again only when the hub never had it, as of when it happened, and let go once it would have faded", async () => {
-  for (const code of ["ECONNREFUSED", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]) {
+  for (const code of ["ECONNREFUSED", "EHOSTUNREACH", "EHOSTDOWN", "ENETDOWN", "UND_ERR_CONNECT_TIMEOUT"]) {
     let up = false; const x = made(() => { if (!up) throw gone(code); return OK(); }), at = x.s.t;
     await x.clock.feel(["game", "hub"], "will-planted"); assert.equal(x.s.sent.length, 1, "a hub that is away is asked once, not once each");
     await x.later(HOUR); up = true; x.s.sent.length = 0; await x.later(HOUR); assert.deepEqual(x.s.sent.map((q) => [q.p.slice(15), q.events[0].at]), [["game", at], ["hub", at]], code);

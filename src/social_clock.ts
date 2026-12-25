@@ -71,7 +71,7 @@ const QUIET: Mind = { nature: { O: 0, C: 0, E: 0, A: 0, N: 0 }, mood: Object.fro
 /** THE FEELING (E-83, part 3): how the whole company's meeting moves a daemon; the hub knows both by name (companion's pushes.ts, C-836) */
 export type WillKind = "will-heard" | "will-planted";
 /** the connection was never made, so what was sent was surely not felt */
-const refused = (e: unknown) => /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/.test(String((e as { cause?: { code?: unknown } } | null)?.cause?.code));
+const refused = (e: unknown) => /^(ECONNREFUSED|EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|ENETDOWN|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/.test(String((e as { cause?: { code?: unknown } } | null)?.cause?.code));
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const clampN = (v: unknown, lo = -10, hi = 10) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : 0; };
 
