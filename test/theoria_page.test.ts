@@ -20,7 +20,7 @@ const { SETS } = (await import("../web/theoria_sets.js")) as any, { el } = (awai
 // @ts-ignore
 const { begin, press, step } = (await import("../web/theoria_model.js")) as any;
 // @ts-ignore
-const { certificate, marked, question } = (await import("../web/theoria_quiz.js")) as any;
+const { certificate, marked, question, wentWrong } = (await import("../web/theoria_quiz.js")) as any;
 const stage = join(import.meta.dirname, "..", "theoria"), written = readdirSync(stage).map((d) => join(stage, d, "episode.json")).filter(existsSync).map((f) => JSON.parse(readFileSync(f, "utf8")));
 
 const drawing = (ep: any, s: any): Node_ => SETS[s.on.set](s.on.state, { name: (k: string) => { assert.ok(ep.cast[k], `${k} is drawn, and is not in the cast`); return ep.cast[k].name; },
@@ -72,6 +72,11 @@ test("a marked quiz says which were right in words, what the answer was, why, an
   assert.match(b.text, /RIGHT.*Down.*So it is\./); assert.ok(!/You said/.test(b.text)); assert.equal(by(b, "button").length, 0);
   const none = marked(drawn, { ...m, answers: [{ ...m.answers[0], yours: null }, m.answers[1]] }, {}); assert.ok(!/undefined|You said/.test(none.text));
   const pass = marked(drawn, { ...m, passed: true, mark: 100, note: "A certificate needs a member's sign-in." }, {}); assert.match(pass.text, /PASSED/); assert.match(pass.text, /needs a member's sign-in/);
+});
+
+test("a lost connection is told in plain words, and what the site said is told as it said it", () => {
+  assert.match(wentWrong(new TypeError("Failed to fetch")), /connection.*try again/i);
+  assert.equal(wentWrong(Object.assign(new Error("That quiz is over. Take a new one."), { status: 409 })), "That quiz is over. Take a new one.");
 });
 
 test("a certificate says whose it is and links to its public page", () => {

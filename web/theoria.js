@@ -3,7 +3,7 @@
 import { $, api, el } from "./ui.js";
 import { begin, ending, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
 import { SETS } from "./theoria_sets.js";
-import { certificate, sit } from "./theoria_quiz.js";
+import { certificate, sit, wentWrong } from "./theoria_quiz.js";
 import * as sound from "./theoria_sound.js";
 
 let ep = null, s = null, playing = false, timer = null, drawn = null, admin = false, asked = 0;
@@ -102,13 +102,14 @@ async function quiz(ev) {
       done: () => { end(); $("th-end").focus(); },
       told: (m) => { if (m.certificate) mine.certificate = m.certificate; sound.play(m.passed ? "cheer" : "wrong"); },
     });
-  } catch (e) { ask.disabled = false; ask.after(el("span", { class: "error", role: "alert" }, e.message)); }
+  } catch (e) { ask.disabled = false; ask.after(el("span", { class: "error", role: "alert" }, wentWrong(e))); }
 }
 
 function end() {
   const real = admin ? ep.real.admin : ep.real.anyone;
   $("th-end").replaceChildren(el("h2", {}, "THE END"), el("ul", {}, ending(ep, s).map((l) => el("li", {}, l))),
     el("h3", {}, ep.certificate ? "YOUR CERTIFICATE" : "THE QUIZ"), ep.certificate ? certificate(ep.certificate) : el("p", {}, "A few questions about what you just watched. 80 passes."),
+    ep.certifies && !ep.certificate && el("p", { class: "dim" }, "A pass gives you a certificate. Its page is public, with your @name and your mark."),
     el("p", {}, el("button", { type: "button", class: ep.certificate ? "" : "primary", onclick: quiz }, ep.certificate ? "TAKE THE QUIZ AGAIN" : "TAKE THE QUIZ")),
     el("h3", {}, admin ? "NOW DO IT FOR REAL" : "SEE IT FOR REAL"), el("p", { class: "th-real" }, real.map(([words, href]) => el("a", { href }, words))),
     el("div", { class: "actions" }, el("button", { type: "button", onclick: () => { sound.prime(); go(begin(ep), true); $("th-set").focus(); } }, "WATCH IT AGAIN"), el("a", { class: "th-button", href: "/theoria#" }, "ALL EPISODES")),
@@ -118,6 +119,7 @@ function end() {
 function draw() {
   const fresh = !drawn || drawn.scene !== s.scene, scene = ep.scenes[s.scene];
   $("th-stage").hidden = s.done; $("th-end").hidden = !s.done;
+  $("th-quiz").hidden = s.done || !kept()[ep.id]?.watched;
   if (s.done) { end(); $("th-end").focus(); drawn = null; return; }
   if (fresh) {
     $("th-scene").textContent = `SCENE ${s.scene + 1} OF ${ep.scenes.length} · ${scene.title.toUpperCase()}`;
@@ -213,6 +215,7 @@ soundButton();
 $("th-on").addEventListener("click", nextLine);
 $("th-back").addEventListener("click", () => go(goTo(ep, s, s.scene - 1)));
 $("th-next").addEventListener("click", () => go(goTo(ep, s, s.scene + 1)));
+$("th-quiz").addEventListener("click", () => { sound.prime(); go(goTo(ep, s, ep.scenes.length)); });
 $("th-show-me").addEventListener("click", () => go(showMe(s)));
 document.addEventListener("visibilitychange", () => { if (!ep) return; if (document.hidden) sound.hold(); else if (playing) sound.resume(); tick(); });
 document.addEventListener("keydown", (ev) => {

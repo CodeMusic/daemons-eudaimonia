@@ -1878,7 +1878,7 @@ export function makeServer(o: Options): Server {
     if (show) {
       const ep = o.theoria?.episode(show[1]);
       if (!ep) throw new Refused("There is no such episode.", 404);
-      return json(res, { ...ep, certificate: certified(show[1]) });
+      return json(res, { ...ep, certifies: !!pupil, certificate: certified(show[1]) });
     }
     const quiz = method === "POST" && /^\/api\/theoria\/([a-z0-9-]{1,60})\/quiz$/.exec(path);
     if (quiz) {
@@ -1891,7 +1891,8 @@ export function makeServer(o: Options): Server {
       const m = o.theoria!.mark(id, body.sitting, body.answers);
       const certificate = pupil ? m.passed ? o.school!.certifyCourse(pupil, c.course, m.mark, c.teacher) : certified(id) ?? null : null;
       const note = pupil || !m.passed || !o.school ? undefined
-        : observer ? "An observer changes nothing here, so no certificate was made." : "A certificate needs a member's sign-in. Sign in, and the next quiz you pass gives you one.";
+        : observer ? "An observer changes nothing here, so no certificate was made."
+        : who?.limited ? "Choose a new password first, and the next quiz you pass gives you a certificate." : "A certificate needs a member's sign-in. Sign in, and the next quiz you pass gives you one.";
       return json(res, { ...m, certificate, note });
     }
     if (path === "/api/tests" && method === "GET")
