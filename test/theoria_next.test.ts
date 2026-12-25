@@ -13,6 +13,11 @@ test("a guest is invited to the first episode they haven't watched, and one stil
   assert.deepEqual([nextUp(one, { a: { watched: true } }, true, null)].map((n: any) => [n.big, n.episode]), [[false, null]]);
   assert.equal(nextUp(two, { a: { watched: true } }, true, null)!.episode.id, "b");
 });
+test("waved off unwatched, a newer episode still invites, and it is that one", () => {
+  const n = nextUp(two, {}, true, "a")!; assert.deepEqual([n.big, n.episode.id], [true, "b"]);
+  assert.equal(nextUp(two, {}, true, "b")!.big, false, "both waved off"); assert.equal(nextUp(two, {}, true, "b")!.newest, "b");
+  assert.equal(nextUp(two, { b: { watched: true } }, true, "a")!.big, false, "the newer one is watched already");
+});
 test("waved off, it is a line until there is another episode; a member has the line; no episode, nothing", () => {
   assert.equal(nextUp(one, {}, true, "a")!.big, false); assert.equal(nextUp(two, { a: { watched: true } }, true, "a")!.big, true);
   assert.deepEqual([nextUp(one, {}, false, null)].map((n: any) => [n.big, n.episode.id]), [[false, "a"]]);
