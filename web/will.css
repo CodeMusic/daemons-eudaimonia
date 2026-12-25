@@ -22,3 +22,9 @@
 .will-slide h4 { margin: 12px 0 8px; font-size: 20px; } .will-slide ul { margin: 0; padding-left: 20px; } .will-slide li { margin: 4px 0; overflow-wrap: anywhere; } .will-caption { font-style: italic; margin: 12px 0 0; overflow-wrap: anywhere; }
 .will select { max-width: 100%; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; } .will button.mic { touch-action: none; } .will button.mic.on { border-color: var(--bad); color: var(--bad); }
 .will details > summary { cursor: pointer; }
+/* THE ACCORD (E-168): a Field's note is its letter and its words; the colour only repeats them */
+.accord { margin: 16px 0 6px; } .accord .will-head h3 { margin: 0; } .accord-keys { display: inline-flex; gap: 8px; } .accord-keys button { min-height: 40px; } .accord-keys :disabled { opacity: .5; }
+.accord ul { list-style: none; margin: 8px 0; padding: 0; } .accord li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; padding: 7px 10px; border-left: 3px solid transparent; border-radius: 6px; } .accord li b { width: 1.2em; }
+.accord li.lit { background: var(--raised); border-left-color: var(--accent); }
+.accord i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--note); background: var(--note); } .accord .doubts i { background: linear-gradient(90deg, var(--note) 50%, transparent 50%); } .accord .silent i { background: none; opacity: .5; }
+.accord .n0 { --note: #B8443E; } .accord .n1 { --note: #CFAE34; } .accord .n2 { --note: #3474B0; }

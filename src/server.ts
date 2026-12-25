@@ -251,6 +251,7 @@ import { type Ready, since, toMerge } from "./merges.ts";   // E-58, T-896
 import type { Dials } from "./dials.ts";   // T-786
 import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
+import { accord, accordWords, places } from "./accord.ts";
 import { accepting, agreed as agreedNow, could, growth, guestWill, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
 import type { Later } from "./will_later.ts";
 import type { WillKind } from "./social_clock.ts";
@@ -3129,7 +3130,7 @@ export function makeServer(o: Options): Server {
       const shown = ({ who, open, room, ...m }: ReturnType<Wills["list"]>[number]) => ({ ...m, room: roomNow(room), guests: { read: !!open, can: mine && !!m.planted && (!!open || (who.called === me.id && who.said === me.id)) }, growth: m.harvested ?? (all && growth(m, all)),
         offers: m.offers.map((x) => ({ ...x, sprite: sprite(x.lane) })), doubts: m.doubts.map((x) => ({ ...x, settled: x.settled && { said: x.settled.said, at: x.settled.at, by: x.settled.by }, sprite: sprite(x.lane) })),
         pledges: m.pledges.map(({ who: _w, ...p }) => ({ ...p, sprite: sprite(p.lane), tickets: p.tickets.map((id) => ({ id, title: names.get(id)?.title ?? "", status: names.get(id)?.status ?? "" })) })), promised: promised(m).length });
-      const list = w.list().map(shown), held = list.find((m) => !m.planted) ?? null;
+      const kept = w.list(), at = places(kept), list = kept.map((m) => { const notes = accord(m, at); return { ...shown(m), accord: { notes, words: accordWords(notes) } }; }), held = list.find((m) => !m.planted) ?? null;
       return json(res, { mine, broken: w.broken, wrote, hears: mine && !!o.hears, later: mine && !!o.later, counted: !!all, most: WILL_MOST, held, growing: list.find((m) => m.planted && !m.harvested) ?? null, past: list.filter((m) => m.harvested),
         // what each Field could promise, for the CEO to change by hand
         fields: mine && held ? fields.map((f) => ({ id: f.id, name: f.name, speaks: speaks(f)?.by ?? null, lane: speaks(f)?.lane ?? null, could: could(f, all ?? []).slice(0, 60).map(({ id, title }) => ({ id, title })) })) : [] });

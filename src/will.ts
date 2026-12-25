@@ -16,7 +16,7 @@ export type Pledge = Voice & { field: string; said: string; tickets: string[]; s
 export type Doubt = Voice & { id: string; field: string; said: string; at: string; settled: { said: string; at: string; by: string; who: string } | null };
 export type Growth = { total: number; finished: number; letGo: number; stage: number };
 export type Meeting = { id: string; called: string; by: string; /** the accounts that called it, last said the will, and planted it */ who: { called: string; said: string; planted: string }; fields: { id: string; name: string }[]; will: string; offers: Offer[];
-                        pledges: Pledge[]; doubts: Doubt[]; /** each Field asked whether anything doesn't fit, and whether something did */ asked: Record<string, Voice & { doubt: boolean }>;
+                        pledges: Pledge[]; doubts: Doubt[]; /** each Field asked whether anything doesn't fit, and whether something did */ asked: Record<string, Voice & { doubt: boolean; /** the promises have changed since */ old?: boolean }>;
                         planted: string | null; harvested: (Growth & { at: string }) | null; room: Room; /** let in to it: guests, by whoever called it and said its will */ open: { who: string; at: string } | null };
 export type FieldNow = { id: string; name: string; lanes: string[] };
 
@@ -102,7 +102,7 @@ export class Wills {
       if (m.planted) throw new Refused("That meeting's seed is planted already.", 409);
       if (on !== undefined && m.will !== on) throw new Refused("The will has other words now. Ask again.", 409);
       const was = agreed(m), r = make(m);
-      if (agreed(m) !== was) m.asked = Object.fromEntries(Object.entries(m.asked).filter(([, x]) => x.doubt));
+      if (agreed(m) !== was) m.asked = Object.fromEntries(Object.entries(m.asked).filter(([id]) => m.doubts.some((d) => d.field === id && !d.settled)).map(([id, x]) => [id, { ...x, old: true }]));   // an open doubt still stands; settled, it is asked again
       return r;
     });
   }
@@ -165,7 +165,7 @@ export class Wills {
     this.held(id, (m) => {
       const f = this.field(m, field);
       if (doubt === null && agreed(m) !== of) throw new Refused("The promises changed while it was thinking. Ask again.", 409);
-      m.asked[f.id] = { ...v, doubt: doubt !== null || m.doubts.some((d) => d.field === f.id && !d.settled) };   // its own doubt still open is still a doubt
+      m.asked[f.id] = { ...v, doubt: doubt !== null || m.doubts.some((d) => d.field === f.id && !d.settled), ...(agreed(m) !== of ? { old: true } : {}) };   // its own doubt still open is still a doubt
       if (doubt !== null) m.doubts.push({ ...v, id: `${m.id}.${m.doubts.length + 1}`, field: f.id, said: words(doubt.slice(0, DOUBT_MOST), DOUBT_MOST, "A doubt"), at: this.now().toISOString(), settled: null });
     }, on);
   }
@@ -173,10 +173,11 @@ export class Wills {
   settle(who: Who, doubt: unknown, said: unknown) {
     const w = words(said, SAID_MOST, "Your answer");
     this.change((all) => {
-      const d = all.flatMap((m) => m.doubts).find((x) => x.id === doubt);
-      if (!d) throw new Refused("No such doubt.", 404);
+      const m = all.find((x) => x.doubts.some((y) => y.id === doubt)), d = m?.doubts.find((x) => x.id === doubt);
+      if (!m || !d) throw new Refused("No such doubt.", 404);
       if (d.settled) throw new Refused("That doubt is settled already.", 409);
       d.settled = { said: w, at: this.now().toISOString(), by: who.name, who: who.id };
+      if (m.asked[d.field]?.old && !m.doubts.some((x) => x.field === d.field && !x.settled)) delete m.asked[d.field];   // it was never asked about the promises as they are
     });
   }
   /** the seed goes in, and the one before it is harvested as far as it grew */

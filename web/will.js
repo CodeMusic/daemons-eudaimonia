@@ -1,5 +1,7 @@
 // UNIFIED & ALIGNED WILL (E-83). A member watches; the CEO calls it, holds THE ROOM (will_room.js), says the will, takes each Field's
 // promise, hears the doubts and plants the seed. Its rules are the site's (src/will.ts). Every word DRAFT.
+import { manners, play, prime, row as accordRow } from "./accord.js";
+import { home, score } from "./accord_model.js";
 import { sure } from "./ask.js";
 import { grown, seed, STAGES } from "./seed.js";
 import { Mic, noMic } from "./mic.js";
@@ -31,6 +33,7 @@ async function doing(words, work) {
 }
 /** the microphone beside a box: what it hears is written there to be corrected, and nothing is sent until its own button is pressed */
 const mic = new Mic(() => draw());
+manners.listening = () => mic.state !== "off"; manners.before = hush;   // THE ACCORD (E-168) is never heard by the microphone, nor over a daemon's voice
 const micFor = (key) => {
   if (!v.hears) return null;
   const why = noMic(), here = mic.for === key, press = () => {
@@ -55,6 +58,8 @@ const each = (words, what, fields) => doing(words, async () => {
 });
 
 const tickets = (p) => !!p.tickets.length && el("ul", { class: "small" }, p.tickets.map((t) => el("li", {}, el("a", { href: `/dashboard#ticket=${t.id}` }, t.id), ` ${t.title}`, t.status && el("span", { class: "dim" }, ` \u00B7 ${t.status}`))));
+/** THE ACCORD (E-168) of the meeting a doubt belongs to, as it stands now */
+const meetingOf = (d) => [v.held, v.growing, ...v.past].find((m) => m?.doubts.some((x) => x.id === d.id));
 const fieldName = (m, id) => m.fields.find((f) => f.id === id)?.name ?? "A Field";
 
 function doubt(m, d) {
@@ -63,7 +68,10 @@ function doubt(m, d) {
     el("div", { class: "will-head" }, face(d), el("b", {}, `${d.by}, for ${fieldName(m, d.field)}`), el("span", { class: `state ${d.settled ? "ok" : "bad"}` }, d.settled ? "SETTLED" : "OPEN")),
     el("p", {}, `\u201C${d.said}\u201D`), d.settled && el("p", { class: "dim" }, `${d.settled.by}, ${day(d.settled.at)}: ${d.settled.said}`),
     v.mine && !d.settled && el("div", {}, box(key, "", { type: "text", maxlength: 300, placeholder: "What you say to it", "aria-label": `Your answer to ${d.by}` }, "input"),
-      el("div", { class: "will-act" }, button("SETTLE IT", () => once("Keeping your answer\u2026", { do: "settle", doubt: d.id, said: typed.get(key) ?? "" }, () => typed.delete(key))))));
+      el("div", { class: "will-act" }, button("SETTLE IT", () => {
+        prime(); const was = meetingOf(d)?.accord.notes;
+        once("Keeping your answer\u2026", { do: "settle", doubt: d.id, said: typed.get(key) ?? "" }, () => { typed.delete(key); const now = meetingOf(d); if (now) play(home(was, now.accord.notes), now.id); });   // it comes home
+      }))));
 }
 
 function promise(m, f) {
@@ -112,24 +120,29 @@ function held(m) {
       v.mine && !!unasked.length && el("div", { class: "will-act" }, button(unasked.length === speakers.length ? "ASK EVERY FIELD" : "ASK THE REST", () => each("Asking for doubts,", "doubt", unasked))),
       el("ul", { class: "small" }, m.fields.map((f) => { const a = m.asked[f.id]; return el("li", {}, `${f.name}: `, el("span", { class: a && !a.doubt ? "" : "dim" }, !a ? "not asked" : a.doubt ? (m.doubts.some((d) => d.field === f.id && !d.settled) ? `${a.by} has a doubt` : `${a.by} had a doubt, and you settled it`) : `${a.by} said there are no doubts`)); })),
       m.doubts.map((d) => doubt(m, d)),
+      accordRow(m.accord, m.id, draw),
       v.mine && [el("h3", {}, "5. PLANT IT"), !!waiting.length && el("p", { class: "dim small" }, `First accept or change the promise from ${waiting.map((f) => f.name).join(", ")}.`),
         el("div", { class: "will-act" }, button("PLANT THE SEED", async () => {
+          prime();
           const no = m.fields.filter((f) => !m.asked[f.id]).map((f) => f.name), old = v.growing, up = m.room.hands.filter((h) => h.state === "up").map((h) => h.by);
           if (!(await sure("Plant this will?", [`\u201C${m.will}\u201D`, no.length ? `Not asked for doubts: ${no.join(", ")}.` : "", up.length ? `Hands still up: ${up.join(", ")}.` : "", old ? `\u201C${old.will}\u201D is harvested as far as it grew.` : "", "A planted will can't be changed."].filter(Boolean).join("\n"), "PLANT IT", { no: "NOT YET" }))) return;
-          await once("Planting\u2026", { do: "plant", id: m.id }, () => scrollTo({ top: 0 }));
+          mic.drop();   // its button goes with the meeting, so it never listens on unseen
+          await once("Planting\u2026", { do: "plant", id: m.id }, () => { scrollTo({ top: 0 }); if (v.growing) play(score(v.growing.accord.notes), v.growing.id); });
         }, { class: "go", disabled: !!busy || !!waiting.length }))]]);
 }
 
 const record = (m) => [m.pledges.filter((p) => p.state === "accepted").map((p) => el("div", { class: "will-row" }, el("div", { class: "will-head" }, face(p), el("b", {}, fieldName(m, p.field)), p.by && el("span", { class: "dim small" }, p.by)), el("p", {}, p.said), tickets(p))),
   m.doubts.map((d) => doubt(m, d)),
+  accordRow(m.accord, m.id, draw),
   el("p", { class: "dim small" }, m.fields.map((f) => `${f.name}: ${!m.asked[f.id] ? "not asked for doubts" : m.asked[f.id].doubt ? "had a doubt" : "no doubts"}`).join(" \u00B7 ")),
   !!m.room.said.length && el("details", { id: `room-${m.id}` }, el("summary", { class: "small" }, "What was said in the room"), roomRecord(m)),
   m.guests.can && el("div", { class: "will-act" }, button(m.guests.read ? "MEMBERS ONLY" : "LET GUESTS READ THIS", () => once("\u2026", { do: "guests", id: m.id, read: !m.guests.read })), el("span", { class: "dim small" }, m.guests.read ? "Guests can read the will and its promises." : "They would read the will and its promises. Never the doubts, or what was said in the room."))];
 
 function draw() {
-  const at = document.activeElement, id = at?.id, sel = [at?.selectionStart, at?.selectionEnd], open = new Set([...document.querySelectorAll("#w-page details[open]")].map((d) => d.id));
+  const at = document.activeElement, id = at?.id;
+  if (v.guest) { $("w-page").replaceChildren(...guestPage(v, draw)); if (id) $(id)?.focus(); return; }   // first: a guest is sent no doubts to count
+  const sel = [at?.selectionStart, at?.selectionEnd], open = new Set([...document.querySelectorAll("#w-page details[open]")].map((d) => d.id));
   const g = v.growing, older = v.past.flatMap((m) => m.doubts.filter((d) => !d.settled).map((d) => [m, d]));
-  if (v.guest) return $("w-page").replaceChildren(...guestPage(v));
   $("w-page").replaceChildren(...[
     v.broken && el("p", { class: "error" }, "The record of these meetings can't be read, so nothing can be added until it is mended."),
     g && el("section", {}, el("h2", {}, v.held ? "THE LAST SEED" : "OUR WILL"), el("div", { class: "will-seed" }, seed(g.growth?.stage),
