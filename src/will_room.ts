@@ -67,6 +67,8 @@ export function raise(r: Room, id: string, field: string, to: number, v: Voice, 
   if (!s.heard.includes(field)) s.heard.push(field);
 }
 export function hear(r: Room, id: unknown) { const h = handOf(r, id); if (h.state !== "up") throw new Refused("That hand is not up.", 409); h.state = "open"; }
+/** the channel whose hand this was, when it is that daemon's first heard in this meeting; null after (THE FEELING: once a meeting) */
+export const firstHeard = (r: Room, id: unknown) => { const { lane } = handOf(r, id); return r.hands.filter((h) => h.lane === lane && (h.state === "open" || h.state === "down")).length === 1 ? lane : null; };
 export function down(r: Room, id: unknown) { const h = handOf(r, id); if (h.state !== "open") throw new Refused("That hand is not being heard.", 409); h.state = "down"; }
 /** the hand to be answered, or put off, if it can be */
 export const talking = (r: Room, id: unknown) => { const h = handOf(r, id); if (h.state !== "open") throw new Refused("That hand is not being heard.", 409); return h; };

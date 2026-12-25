@@ -68,6 +68,10 @@ export function chanceOf(d: ClockDials, m: Mind, unread: number, duty: Duty): nu
 const AXES: Axis[] = ["glad", "mad", "sad", "afraid", "companionship", "belonging", "engagement", "excitement"];
 const QUIET: Mind = { nature: { O: 0, C: 0, E: 0, A: 0, N: 0 }, mood: Object.fromEntries(AXES.map((a) => [a, 0])) as Record<Axis, number>,
                       restless: 0, thought: null, causes: [] };
+/** THE FEELING (E-83, part 3): how the whole company's meeting moves a daemon; the hub knows both by name (companion's pushes.ts, C-836) */
+export type WillKind = "will-heard" | "will-planted";
+/** the connection was never made, so what was sent was surely not felt */
+const refused = (e: unknown) => /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/.test(String((e as { cause?: { code?: unknown } } | null)?.cause?.code));
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const clampN = (v: unknown, lo = -10, hi = 10) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : 0; };
 
@@ -184,7 +188,7 @@ export function postAsk(d: LaneDaemon, m: Mind, o: { topic: string; mark: string
     (o.picture ? " Then, on a line of its own beginning 'PICTURE:', one sentence describing the picture you post with it." : "");
   const about = [`You are ${d.name}. Your mood just now: ${feel}.`,
                  m.thought ? `On your mind: ${m.thought.why}.` : "",
-                 m.causes.length ? `Lately: ${m.causes.map((c) => c.why).join("; ")}.` : "",
+                 m.causes.some((c) => c.why) ? `Lately: ${m.causes.map((c) => c.why).filter(Boolean).join("; ")}.` : "",
                  o.place ? `You are on a trip, at ${o.place}.` : "",
                  o.friends?.length && !o.mark ? `Your friends here: ${o.friends.slice(0, 6).map((f) => `@${f.handle} (${f.name})`).join(", ")}.` : "",
                  `Write about: ${o.topic}.`].filter(Boolean).join("\n");
@@ -387,12 +391,37 @@ export class SocialClock {
     return null;
   }
 
+  private readonly owedWill: { lane: string; kind: WillKind; at: number }[] = [];
+  private telling: Promise<void> | null = null;
+  /** THE FEELING: UNIFIED & ALIGNED WILL moved these channels' daemons. The meeting never waits for it. Nothing says why: a why is
+   *  spoken of in posts, and the meeting may be closed to guests */
+  feel(lanes: readonly string[], kind: WillKind): Promise<void> {
+    const at = this.now();
+    if (this.o.ask) for (const lane of new Set(lanes)) this.owedWill.push({ lane, kind, at });
+    return this.tell();
+  }
+  /** what is still owed, oldest first, as of when it happened. Tried again only when the hub surely never had it, or a mood
+   *  would move twice; let go once it would have faded */
+  private tell(): Promise<void> { return this.telling ??= this.tellAll().catch(() => {}).finally(() => { this.telling = null; }); }
+  private async tellAll() {
+    for (let e = this.owedWill[0]; e; e = this.owedWill[0]) {
+      const d = this.now() - e.at < 4 * HOUR ? this.o.daemons().find((x) => x.lane === e.lane) : undefined;   // its species from here alone: another would start its mind again
+      if (d) try {
+        const r = await this.o.ask!("POST", `/api/mind/lane/${d.lane}`, JSON.stringify({ species: d.species, events: [{ kind: e.kind, at: e.at }] }), 15_000);
+        const state = r.ok ? ((await r.json()) as { state?: unknown }).state : null;
+        if (state) this.lastMinds.set(d.lane, mindOf(state));
+      } catch (err) { if (refused(err)) return; }
+      this.owedWill.shift();
+    }
+  }
+
   private wasOn: boolean | null = null;
   private due: { kind: CheckIn; until: number } | null = null;
   /** THE COMPANY's day turning (hours.ts, the DUTY toggle too): on to off is the end of the day, off to on its start, and
    *  every daemon gets a check-in. Called often (each minute); it does something only when the day turns. While the hub
    *  doesn't answer (a deploy) the check-in waits for it, an hour at most: without it no daemon has a mood or any words. */
   async watch(on: boolean): Promise<string[]> {
+    void this.tell();
     const was = this.wasOn, now = this.now();
     this.wasOn = on;
     if (was !== null && was !== on) this.due = { kind: on ? "SOD" : "EOD", until: now + 3_600_000 };

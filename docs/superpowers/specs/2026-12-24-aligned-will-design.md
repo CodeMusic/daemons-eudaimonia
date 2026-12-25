@@ -70,7 +70,7 @@ The CEO can stop at any point and come back later. Nothing is planted until step
 | D-MAIL | Yes |
 | Counting growth from tickets | Yes, as THE ALMANAC does for a Campaign |
 | A CEO's seat, and a CTO | **Not yet** (E-76). Until then the CEO is the admin running it, and picks the daemon who presents |
-| The meeting changing how daemons feel | The hub takes a daemon's moods from this site already, by kinds it knows. **It has no kind for this meeting yet** |
+| The meeting changing how daemons feel | The hub takes a daemon's moods from this site already, by kinds it knows. Its two for this meeting, a hand heard and a will planted, are C-836's |
 
 ## Three ways to build it
 

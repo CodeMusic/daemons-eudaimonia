@@ -249,6 +249,7 @@ import type { Refinement } from "./refinement.ts";   // E-129
 import type { GamePlan } from "./gameplan.ts";   // T-894
 import { accepting, agreed as agreedNow, could, growth, guestWill, heard, OFFERS_MOST, promised, SHOWN_MOST, stands, told, WILL_MOST, type FieldNow, type Voice as Speaks, type Wills } from "./will.ts";   // E-83
 import type { Later } from "./will_later.ts";
+import type { WillKind } from "./social_clock.ts";
 import * as theRoom from "./will_room.ts";
 import { BACKLOGS, FRM_CYCLE, type Mark, type Marks, revolutionOf } from "./marks.ts";   // E-134
 import { almanac, GOALS_MOST, HORIZONS, roomFor, SIZES, THIRDS, type Goals } from "./goals.ts";   // T-880, T-890
@@ -319,7 +320,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         guest?: Guest;   // E-127: GUEST ACCESS
                         /** E-83: LATER, and the microphone: a recording made into words */
-                        later?: Later; hears?: (audioBase64: string, audioMime: string) => Promise<string | null>;
+                        later?: Later; /** E-83, THE FEELING: the meeting moved these channels' daemons */ feels?: (lanes: string[], kind: WillKind) => void; hears?: (audioBase64: string, audioMime: string) => Promise<string | null>;
                         ceremonyGuests?: CeremonyGuests;   // E-164: what a guest reads of the ceremonies
                         agreed?: Agreed; letters?: LetterReader; comms?: CommReader;   // E-166: the 1:1s and the letters everyone in them opened to guests
                         sight?: Sight;   // E-80: who sees what is inside
@@ -3004,7 +3005,7 @@ export function makeServer(o: Options): Server {
         else if (body.do === "none") w.none(by, body.id, body.field);
         else if (body.do === "tell") w.room(body.id, (room, _m, at) => theRoom.tell(room, body.said, at));
         else if (body.do === "hear" && putOff.has(String(body.hand))) throw new Refused("That hand is being put off just now.", 409);
-        else if (body.do === "hear") w.room(body.id, (room) => theRoom.hear(room, body.hand));
+        else if (body.do === "hear") { const lane = w.room(body.id, (room) => { theRoom.hear(room, body.hand); return theRoom.firstHeard(room, body.hand); }); if (lane) o.feels?.([lane], "will-heard"); }
         else if (body.do === "down") w.room(body.id, (room) => theRoom.down(room, body.hand));
         else if (body.do === "guests") w.guests(by, body.id, body.read === true, guestCheck());
         else if (body.do === "slides") {
@@ -3027,7 +3028,8 @@ export function makeServer(o: Options): Server {
         else if (body.do === "settle") w.settle(by, body.doubt, body.said);
         else if (body.do === "plant") {
           const its = await tickets(); if (putOff.size) throw new Refused("A letter is on its way. Plant it in a moment.", 409);   // or the hand would be left up in the record
-          w.plant(by, body.id, its);
+          const m = w.plant(by, body.id, its);
+          o.feels?.([...new Set(fields.filter((f) => m.fields.some((x) => x.id === f.id)).flatMap((f) => f.lanes))], "will-planted");   // a doubt or no promise costs nothing
         }
         else if (body.do === "pledge") {
           const f = fieldOf(body.field), a = accepting(w.open(), f.id, body.said, by);

@@ -155,6 +155,10 @@ be left and taken up later. Any member can watch; only an admin holds it.
 
 What was said in the room stays in the record, for members only.
 
+**The meeting is felt.** A daemon whose hand you hear is more engaged and a little excited, once a meeting. When the seed is
+planted, every daemon of the Fields that were there feels it, whether it had a doubt or not. The feelings go back to work
+with them and fade in about four hours, as any mood does. Nothing says why, so no daemon speaks of a closed meeting in a post.
+
 **LET GUESTS READ THIS**, under a planted will, is for the person who called the meeting and said its will; any admin can take it back
 with MEMBERS ONLY. A promise another person wrote stays scrambled. A daemon's is shown. A guest then reads the will, its promises and how far the seed has grown. They are never told of the doubts, which
 Fields were asked, or what was said in the room.
