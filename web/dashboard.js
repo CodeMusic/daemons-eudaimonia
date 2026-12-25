@@ -15,7 +15,8 @@ import { ladderBox } from "./ladder.js";   // E-134
 import { stateBox } from "./finish.js";   // T-893
 import { tiesBox } from "./ties.js";   // T-897
 import { md, inline } from "./md.js";
-import { whoami as me, showSecret } from "./app.js";
+import { opens, whoami as me, showSecret } from "./app.js";
+import { lockedCard, noise } from "./locked.js";   // E-169
 import { tell } from "./ask.js";
 import { pickDaemon } from "./company_pick.js";
 import { forChannel } from "./company_held.js";
@@ -139,7 +140,7 @@ function laneTile(l) {
     el("span", { class: "who" }, el("b", {}, (l.nickname ?? l.daemonName ?? l.lane).toUpperCase()), el("small", {}, `channel ${l.lane}`)),
     el("span", { class: "what" }, working && held ? inline(`${held.id} ${held.title}`) : what),
     el("span", { class: `seen st-${w.state}` }, working ? (w.seen ? `AT WORK · SEEN ${w.seen.toUpperCase()}` : "AT WORK") : `${w.word.toUpperCase()}${w.when.toUpperCase()}`),
-    l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words || RESTRICTED).join("\n") }, `IN MIND · ${l.mind[0].words || garble(l.mind[0])}`) : null);
+    l.mind?.length ? el("span", { class: "mind", title: l.mind.map((h) => h.words || RESTRICTED).join("\n") }, `IN MIND · ${l.mind[0].words || garble(l.mind[0])}`) : guestTile(l.lane));
   // E-29: its daemon speaks from the tile -- play on hover, beside the tile's own button (never inside it)
   const cell = el("div", { class: "lane-cell" }, tile, l.daemon != null ? speakButton(l.lane, l.daemonName ?? l.lane, l.daemon, () => "home") : null);
   cell.dataset.speaks = l.lane;
@@ -259,12 +260,41 @@ function garble(h) {
   return out.trim();
 }
 const garbledLine = (h) => el("span", { class: "garbled", tabindex: 0, role: "note", title: RESTRICTED, "aria-label": RESTRICTED }, garble(h));
-function inMind(held) {
-  if (held == null) return [];
+function inMind(held, lane) {
+  if (held == null) return guestMind(lane);
   return [el("h3", {}, "IN MIND"), held.length
     ? el("ul", { class: "mind-list" }, held.map((h) => el("li", {}, h.words ? el("span", {}, h.words, h.private && el("span", { class: "tag warn", title: "Only an admin sees this memory" }, "PRIVATE")) : garbledLine(h),
-        el("small", { class: "dim" }, [h.from && h.from.toUpperCase(), ago(h.at)].filter(Boolean).join(" · ")))))
+        el("small", { class: "dim" }, [h.from && h.from.toUpperCase(), ago(h.at)].filter(Boolean).join(" · ")), h.guests && guestSay(h, lane))))
     : el("p", { class: "dim" }, "Nothing held just now: its sessions hold what is in flight, what waits on you and what comes next as they stop.")];
+}
+
+/** E-169: whether guests read a memory, and an admin's say over it */
+function guestSay(h, lane) {
+  const g = h.guests, err = el("span", { class: "error", role: "alert" });
+  const say = async () => { try { await api("POST", "/api/minds/guests", { lane, id: h.id, read: g.next }); await openLane(lane); } catch (e) { err.textContent = ` ${e.message}`; } };
+  return el("small", { class: "dim" }, `${g.line} `, g.may && el("button", { class: "link", onclick: say }, g.next ? "Take the lock off" : "Members only"), err);
+}
+
+/** E-169: for a guest: what each daemon opened of what it has in mind, and noise for the rest */
+let minds = null;
+const isGuest = () => me()?.level === "guest" && opens("mind");
+async function loadMinds() {
+  let now = null;
+  const had = !!minds, at = $("lane");
+  if (isGuest()) try { now = (await api("GET", "/api/minds")).lanes; } catch { /* shut just now */ }
+  minds = isGuest() ? now : null;
+  if (board && (had || minds)) draw();
+  if (!had && minds && at.open && at.dataset.speaks) void openLane(at.dataset.speaks);   // it was drawn without them
+}
+function guestTile(lane) {
+  const m = minds?.[lane];
+  return m && (m.words.length || m.locked) ? el("span", { class: "mind", title: [...m.words, m.locked && "1001 - GUEST ACCESS RESTRICTED"].filter(Boolean).join("\n") }, `IN MIND · ${m.words[0] ?? noise(`mind ${lane}`)}`) : null;
+}
+function guestMind(lane) {
+  const m = minds?.[lane];
+  if (!m) return [];
+  return [el("h3", {}, "IN MIND"), m.words.length > 0 && el("ul", { class: "mind-list" }, m.words.map((w) => el("li", {}, w))),
+    m.locked && lockedCard("HELD BACK", `mind ${lane}`), !m.words.length && !m.locked && el("p", { class: "dim" }, "Nothing held just now.")].filter(Boolean);
 }
 
 /** E-8: the player WAITING ON YOU draws -- the household game's choice, else yours, else REASON (src/player.ts) */
@@ -567,7 +597,7 @@ async function openLane(name) {
       v.projects.length ? projects : el("p", { class: "dim" }, "No ticket has been given to it yet."),
       el("h3", {}, "ITS ARETE"), arete, admin && me().kind === "person" ? ladder(name) : null),
     el("section", { class: "staff-main" },
-      ...inMind(v.mind),
+      ...inMind(v.mind, name),
       ...section("AT WORK", v.working, "Nothing in progress: it is asleep."),
       ...section("NEXT", v.next, "Nothing ready for it."),
       ...(v.waiting.length ? section("WAITING", v.waiting, "") : []),
@@ -853,6 +883,7 @@ async function load() {
   drawTalking();
   void loadStop();
   void loadDecisions();
+  void loadMinds();
 }
 
 /** E-80: the decisions that wait on whoever is signed in */
@@ -879,6 +910,6 @@ fromHash();
 addEventListener("hashchange", fromHash);
 setInterval(() => { if (document.visibilityState === "visible") load().catch(() => {}); }, REFRESH_MS);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && board && Date.now() - new Date(board.at) > REFRESH_MS) load(); });
-document.addEventListener("me", () => { decisions = []; void loadDecisions(); void loadStop(); draw(); if ($("ticket").open && shown) openTicket(shown);
+document.addEventListener("me", () => { decisions = []; minds = null; void loadDecisions(); void loadStop(); void loadMinds(); draw(); if ($("ticket").open && shown) openTicket(shown);
   if ($("lane").open && $("lane").dataset.speaks) void openLane($("lane").dataset.speaks); });   // signed in: the answer appears, and a channel's buttons
 document.addEventListener("open-ticket", (e) => openTicket(e.detail));   // from THE SPACES (spaces.js)

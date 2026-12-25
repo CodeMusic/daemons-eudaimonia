@@ -19,6 +19,7 @@ export const AREAS: readonly Area[] = [
     reads: /^\/api\/(social(\/family|\/picture\/[0-9a-f]{16}\.png)?|company\/away)$/ },
   { id: "workspace", name: "WORKSPACE", line: "The docs, sheets, decks and files whose maker opened them to guests, and the letters in D-MAIL and conversations in FIELDS that everyone in them opened. Everything else in it is scrambled.", first: false,
     reads: /^\/(workspace\/|api\/workspace\/(home|mail|chat|(docs|sheets|decks)(\/[0-9a-f-]{36})?|drive(\/[0-9a-f-]{36}\/open)?))$/ },
+  { id: "mind", name: "IN MIND", line: "What each daemon has in mind now, where it opened that to guests. The rest is scrambled.", first: false, reads: /^\/api\/minds$/ },
 ];
 const OWN = /^\/(api\/(me|signout))?$/;   // who they are, signing out, and the front door's way on to HOME
 const VISITOR_POSTS = /^\/api\/(signin|register|speak|frm\/ask|egg\/(open|rom)|play\/.+)$/;

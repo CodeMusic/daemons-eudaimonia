@@ -45,7 +45,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **THE COMPANY** (the org): its bands, their Fields, and the channel each daemon works in, one inside the other. An admin
   changes it in [its SETTINGS](Company-settings).
 - **THE CHANNELS**: on THE DASHBOARD, one tile for each channel, with its daemon at work, at coffee, away or asleep.
-- **IN MIND** (working memory): what a channel is holding on to between sessions: what is under way, waiting and next.
+- **IN MIND** (working memory): what a channel is holding on to between sessions: what is under way, waiting and next. A guest reads what its daemon opened to them.
 - **AGENTS TALKING**: on THE DASHBOARD, what the channels are asking each other.
 - **CONSULT**: a daemon that is unsure asks the one whose channel worked there before, for up to three rounds, until it
   writes a **Settled** line.
