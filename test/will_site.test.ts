@@ -123,3 +123,20 @@ test("a guest: noise until its caller opens it, then the will alone; nothing wit
     assert.equal((await x.call("guest", "GET", "/api/will/voice")).status >= 400, true); guests.set({ areas: ["dials"] }); assert.equal((await see()).status, 401);
   } finally { x.server.close(); }
 });
+
+test("THE FEELING: a hand heard moves its daemon once, and the planting moves every daemon there, whatever it doubted", async () => {
+  const felt: any[] = [], x = await site({ feels: (lanes: string[], kind: string) => felt.push([kind, ...[...lanes].sort()]) });
+  try {
+    x.s.answer = async () => "I would like that."; const id = (await x.do({ do: "call" })).body.held.id, g = x.f("game"), h = x.f("hub");
+    const up = async (field: string) => { await x.do({ do: "tell", id, said: "What do you think?" }); return (await x.ask({ id, what: "hand", field })).body.held.room.hands.at(-1).id; };
+    const one = await up(g); assert.deepEqual(felt, [], "raising it is not being heard");
+    assert.equal((await x.call("wren", "POST", "/api/will", { do: "hear", id, hand: one })).status, 403); assert.deepEqual(felt, []);
+    const both = await Promise.all([1, 2].map(() => x.do({ do: "hear", id, hand: one }))); assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]); assert.deepEqual(felt, [["will-heard", "game"]], "two tabs, felt once");
+    await x.do({ do: "down", id, hand: one }); await x.do({ do: "hear", id, hand: await up(g) }); assert.equal(felt.length, 1, "once a meeting");
+    assert.equal((await x.do({ do: "plant", id })).status, 409); assert.equal(felt.length, 1, "nothing planted, nothing felt");
+    await x.do({ do: "say", id, will: "We make guests at home." }); await x.ask({ id, what: "doubt", field: h }); for (const f of [g, h]) await x.do({ do: "none", id, field: f });
+    assert.equal(x.wills.open()!.doubts.length, 1); assert.equal((await x.do({ do: "plant", id })).status, 200);
+    const [kind, ...lanes] = felt[1] as unknown as string[]; assert.equal(kind, "will-planted"); assert.ok(lanes.includes("game") && lanes.includes("hub")); assert.equal(new Set(lanes).size, lanes.length);
+    await x.do({ do: "plant", id }); assert.equal(felt.length, 2);
+  } finally { x.server.close(); }
+});

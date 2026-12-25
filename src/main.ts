@@ -561,6 +561,7 @@ const server = makeServer({ held, ceremonyGuests, agreed, letters: new LetterRea
                            contact: process.env.EUDAIMONIA_CONTACT ?? null,   // the daemon apps 8.2: /privacy's contact
                            fieldsUrl: FIELDS_AT,   // E-78 ("" for none)
                            later: FIELDS_AT ? laterBy(FIELDS_AT, laneKeyMap) : undefined,   // E-83
+                           feels: (lanes, kind) => void socialClock.feel(lanes, kind),
                            hears: hub ? async (audioBase64, audioMime) => {
                              const r = await fetch(hub.url + "/api/ai/hear", { method: "POST", body: JSON.stringify({ audioBase64, audioMime }), signal: AbortSignal.timeout(90_000), headers: { authorization: `Bearer ${hub.key}`, "content-type": "application/json" } });
                              if (!r.ok) throw new Error(`the hub: ${r.status}`);
