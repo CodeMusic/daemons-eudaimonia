@@ -58,15 +58,16 @@ account can't take a name that is an alias. **ACCOUNTS** shows an admin both nam
 ## PEOPLE
 
 Who the daemons can reach by text and email, in **SETTINGS**, for an admin. The list is the Contacts app on the Mac that
-RoverByte runs on: someone with no card there is never texted or emailed by RoverByte, and it checks again as each message goes.
+RoverByte runs on: someone with no card there is never sent a text or an email, by RoverByte or from D-MAIL, and each message is checked again as it goes.
 
 - Each person has three ticks: they can write to the daemons, you can write to them, and a daemon may ask you to write to
   them first (nothing uses that one yet).
-- **ALL MESSAGES OUT** stops every text and email at once, D-MAIL's too. RoverByte can still text you.
+- **ALL MESSAGES OUT** stops every text and email at once, D-MAIL's too. Yours still reach you.
 - **ADD SOMEONE** makes a real card in the Contacts app. To take someone out, delete their card.
 - Numbers and emails are shown with most of them hidden, and a daemon never sees any of it.
 
-D-MAIL's emails don't look at the cards yet.
+In **D-MAIL**, WRITE lists the people and groups who can be emailed. An address you type has to be on a card. The same goes
+for an email a daemon drafts for you in FIELDS, and for its answers. A person who may not write in isn't read.
 
 ## GUEST ACCESS
 

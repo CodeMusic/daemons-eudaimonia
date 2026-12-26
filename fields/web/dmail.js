@@ -80,18 +80,39 @@ function settings() {
   } }, "Save")), said);
 }
 
+// E-178: whom an email may be started to: the contacts, narrowed in SETTINGS: PEOPLE. A group ticks everyone in it.
+let picked = 0;
+async function picks() {
+  const mine = ++picked, box = $("picks"), said = $("picks-said");
+  box.replaceChildren(); said.textContent = "Reading your contacts…";
+  let v;
+  try { v = await api("GET", "/api/dmail/people"); } catch (e) { if (mine === picked) said.textContent = e.message; return; }
+  if (mine !== picked) return;
+  const tick = (p) => el("input", { type: "checkbox", value: p.id, disabled: !p.may, "data-card": true });
+  const people = v.people.map((p) => { const i = tick(p); return [p.id, i, el("label", { class: p.may ? "" : "off" }, i, el("span", {}, p.name, " ", el("small", { class: "dim" }, p.may ? p.shown : "not allowed now")))]; });
+  const groups = v.groups.map((g) => {
+    const all = people.filter(([id]) => g.people.includes(id)).map(([, i]) => i), i = el("input", { type: "checkbox", disabled: !g.may, onchange: () => { all.forEach((x) => { x.checked = i.checked; }); } });
+    const same = () => { i.checked = all.length > 0 && all.every((x) => x.checked); };
+    people.forEach(([, x]) => x.addEventListener("change", same));
+    return el("label", { class: g.may ? "" : "off" }, i, el("span", {}, el("b", {}, g.name), " ", el("small", { class: "dim" }, g.may ? `${g.people.length} people` : "not everyone in it can be emailed")));
+  });
+  box.replaceChildren(...groups, ...people.map(([, , l]) => l));
+  said.textContent = !v.out ? "All messages out are switched off in SETTINGS: only you can be emailed." : people.length ? "" : "Nobody in your contacts has an email.";
+}
+
 $("back").addEventListener("click", () => $("app").classList.remove("open"));
 $("new").addEventListener("click", () => {
   $("people-row").hidden = $("people-note").hidden = !mail.emailOn;
   $("to").replaceChildren(...(mail.emailOn ? [el("option", { value: "" }, "No daemon")] : []), ...roster.map((e) => el("option", { value: e.lane }, `${e.name} · ${e.lane}`)));
   $("people").value = $("subject").value = $("body").value = $("make-error").textContent = ""; $("make").showModal();
+  if (mail.emailOn) picks();
 });
 $("cancel").addEventListener("click", () => $("make").close());
 $("make").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); $("create").click(); });
 $("create").addEventListener("click", async () => {
   $("create").disabled = true;
-  const emails = $("people").value.split(/[\s,;]+/).filter(Boolean);
-  try { await act({ do: emails.length ? "email" : "send", emails, to: $("to").value, subject: $("subject").value, body: $("body").value }); $("make").close(); list(emails.length ? "email" : "sent"); }
+  const emails = $("people").value.split(/[\s,;]+/).filter(Boolean), cards = [...document.querySelectorAll("[data-card]:checked")].map((i) => i.value), real = emails.length + cards.length > 0;
+  try { await act({ do: real ? "email" : "send", emails, cards, to: $("to").value, subject: $("subject").value, body: $("body").value }); $("make").close(); list(real ? "email" : "sent"); }
   catch (e) { $("make-error").textContent = e.message; } finally { $("create").disabled = false; }
 });
 

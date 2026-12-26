@@ -56,6 +56,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     if (texted && path === "/api/turn") return json(res, await turn(me!, cookie!, await body(req)));
     if (path === "/api/me") return json(res, { account: me && { id: me.id, name: me.name, admin: me.admin, level: me.level ?? null }, signIn: o.signIn });
     if (method === "POST" && me?.level === "observer") throw new Refused("An observer looks, and changes nothing.", 403);   // E-78
+    if (o.dmail && path === "/api/dmail/people" && method === "GET") return json(res, await o.dmail.people(me));
     if (o.dmail && path === "/api/dmail") return json(res, await o.dmail.asUser(me, method, () => body(req), async () => (await o.eud.roster(cookie!)).map((e) => e.lane)));
     if (!me || !cookie) throw new Refused("Sign in to EUDAIMONIA first.", 401);
     if (path === "/api/roster") return json(res, { roster: await o.eud.roster(cookie) });
@@ -132,7 +133,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       const words = { subject: String(b.subject ?? "").trim(), body: String(b.body ?? "").trim() };
       const lanes = b.include === true ? (await o.eud.roster(cookie)).map((e) => e.lane) : [];   // read before it is claimed
       if (!o.store.turnDraft(m.id, "open", "sent", words)) throw new Refused("That draft is closed.", 409);
-      try { o.dmail.letters.email(lanes, { emails, to: b.include === true ? m.from.id : "", ...words }); }
+      try { await o.dmail.write(lanes, { emails, to: b.include === true ? m.from.id : "", ...words }); }
       catch (e) { o.store.turnDraft(m.id, "sent", "open", { subject: d.subject, body: d.body }); throw e; }   // refused, so nothing was queued
     } else throw new Refused("Send it or drop it.");
     return o.store.one(comm.id, m.id)!.draft;

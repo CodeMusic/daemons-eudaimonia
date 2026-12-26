@@ -20,7 +20,8 @@ export type Kind = (typeof KINDS)[number];
 /** held: someone is to deal with it; queued: waiting for the cap; inbox: it reached the user */
 export type Status = "held" | "queued" | "inbox" | "answered" | "folded" | "mailed";   // mailed: only people were written to
 /** an email to go, or that went. unknown: it may have gone, so it is never sent again by itself */
-export type Outgoing = { letter: number; to: string[]; subject: string; body: string; msgid: string; refs: string[]; auto: boolean };
+/** how: "in" when a daemon answers the person who wrote; "start" for everything else (book.ts) */
+export type Outgoing = { letter: number; to: string[]; subject: string; body: string; msgid: string; refs: string[]; auto: boolean; how: "in" | "start" };
 export type Incoming = { msgid: string; refs: string[]; from: string; subject: string; text: string };
 export type Letter = { id: number; thread: number; from: string | null; role: string | null; to: string | null; up: boolean; navigator: boolean; kind: Kind; subject: string;
                        body: string; tickets: string[]; at: string; status: Status; reached: string | null; read: boolean;
@@ -264,13 +265,18 @@ export class Letters {
     if (th.ended) throw new Refused("The user has ended that correspondence.", 403);
     return th;
   }
-  /** THE ONE WAY an address gets onto a letter: the signed-in user's own request, naming the people and the words */
-  email(lanes: string[], b: Record<string, unknown>): number {
+  /** what an email from the user must be, said before anyone is asked whether it may go */
+  canEmail(lanes: string[], b: Record<string, unknown>) {
     const people = [...new Set((Array.isArray(b.emails) ? b.emails : []).map((x) => String(x).trim().toLowerCase()))];
     if (!people.length || people.length > PEOPLE_MOST || people.some((p) => !ADDRESS.test(p) || p.length > 254)) throw new Refused(`Email one to ${PEOPLE_MOST} people, by their addresses.`);
     const lane = b.to ? String(b.to) : null;
     if (lane !== null && !lanes.includes(lane)) throw new Refused("No daemon holds that channel.");
-    const subject = words(b.subject, "A subject", SUBJECT_MOST).replace(/[\x00-\x1f\x7f]+/g, " "), body = words(b.body, "A letter", BODY_MOST);
+    return { people, lane, subject: words(b.subject, "A subject", SUBJECT_MOST).replace(/[\x00-\x1f\x7f]+/g, " "), body: words(b.body, "A letter", BODY_MOST) };
+  }
+  /** THE ONE WAY an address gets onto a letter: the signed-in user's own request, naming the people and the words. DMail.write()
+   *  has asked whether they may be written to, and the postman asks again as it goes. */
+  email(lanes: string[], b: Record<string, unknown>): number {
+    const { people, lane, subject, body } = this.canEmail(lanes, b);
     return this.tx(() => {
       const id = this.write({ from: null, role: null, to: lane, kind: "request", subject, body, status: lane ? "held" : "mailed" });
       this.db.prepare("INSERT INTO dmail_threads (thread, lane, people) VALUES (?, ?, ?)").run(id, lane, JSON.stringify(people));
@@ -303,6 +309,13 @@ export class Letters {
       return id;
     });
   }
+  /** may this lane answer this letter? So that one that isn't its own is refused as that, and nobody is asked about */
+  mayReply(org: Daemon[], lane: string, id: unknown): boolean { return this.mine(org, lane, this.one(id)); }
+  /** whom an answer to this letter would be emailed to, before it is written: nobody, when it is no email */
+  wouldEmail(id: unknown, all: boolean): string[] {
+    const l = this.one(id), th = this.thread(l.thread);
+    return !th || th.ended ? [] : all ? th.people : l.from?.includes("@") ? [l.from] : [];
+  }
   /** the user ends a correspondence: nothing more goes out or is taken in, what had not gone yet included */
   end(t: unknown) {
     if (typeof t !== "number" || !this.thread(t)) throw new Refused("No such correspondence.", 404);
@@ -322,7 +335,7 @@ export class Letters {
       const refs = (this.db.prepare(`SELECT msgid FROM (SELECT o.msgid, o.letter FROM dmail_out o JOIN dmail_letters x ON x.id = o.letter WHERE x.thread = ?1 AND o.status = 'sent'
         UNION SELECT i.msgid, i.letter FROM dmail_in i JOIN dmail_letters x ON x.id = i.letter WHERE x.thread = ?1) ORDER BY letter DESC LIMIT 20`).all(l.thread) as { msgid: string }[]).map((x) => x.msgid).reverse();
       const body = l.from === null ? l.body : `${l.body}\n\n-- \nWritten by the ${l.from} daemon, an AI.`;   // DRAFT
-      return { letter: r.letter, to: JSON.parse(r.people), subject: l.id === l.thread ? l.subject : `Re: ${l.subject}`, body, msgid: r.msgid, refs, auto: l.from !== null };
+      return { letter: r.letter, to: JSON.parse(r.people), subject: l.id === l.thread ? l.subject : `Re: ${l.subject}`, body, msgid: r.msgid, refs, auto: l.from !== null, how: l.from !== null && l.to !== null ? "in" : "start" };
     });
   }
   wentOut(letter: number, status: "sent" | "failed" | "unknown", why = "") { this.db.prepare("UPDATE dmail_out SET status = ?, why = ? WHERE letter = ? AND status = 'sending'").run(status, why.slice(0, 200), letter); }

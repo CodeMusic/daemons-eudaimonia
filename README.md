@@ -44,7 +44,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   `web/ties.js`).
 - **PEOPLE** (E-177, `src/people.ts`), in SETTINGS for a signed-in admin: who may be texted or emailed. Hermes on this machine
   keeps it and checks each message (daemons-hermes, C-841); this asks it on `127.0.0.1`, with the key Hermes made in
-  `~/.daemons-people.json` (`DAEMONS_PEOPLE_KEY` names another file). ALL MESSAGES OUT stops D-MAIL's emails too.
+  `~/.daemons-people.json` (`DAEMONS_PEOPLE_KEY` names another file). D-MAIL asks
+  the same check of every email (E-178, `fields/src/dmail/book.ts`).
 - **THE METRONOME's choices** (E-57), in SETTINGS for a signed-in admin: which lanes are woken with nobody watching (desk
   lanes, every lane, or only tickets opted in, each with a tick on the ticket), and what happens after a merge, which
   nothing acts on yet. Kept in `metronome.json` beside the accounts and read by DAEMONS' `tools/metronome.py`

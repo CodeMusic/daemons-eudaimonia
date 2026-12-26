@@ -90,3 +90,15 @@ test("the page says the check is made as each message goes, and shows it to an a
   const page = readFileSync(join(import.meta.dirname, "../web/index.html"), "utf8");
   assert.match(page, /id="settings-people-section" hidden/);
 });
+
+test("E-178: D-MAIL's questions are carried to Hermes, and are no page's to ask", async () => {
+  const people = new People(file);
+  says = [200, { may: false, why: "no", wait: false }];
+  assert.deepEqual(await people.may("kim@example.com", "start"), { may: false, why: "no", wait: false });
+  says = [200, { emails: [{ id: "k", email: "kim@example.com" }] }];
+  assert.deepEqual(await people.emails(["k"]), ["kim@example.com"]);
+  assert.deepEqual(asked, [["POST", "/people/may", KEY, { to: "kim@example.com", how: "start" }], ["POST", "/people/emails", KEY, { ids: ["k"] }]]);
+  asked = [];
+  for (const p of ["/api/people/may", "/api/people/emails"]) assert.equal((await fetch(base + p, { method: "POST", headers: { Origin: base, Cookie: `eudaimonia=${encodeURIComponent(cookies.admin)}`, "Content-Type": "application/json" }, body: "{}" })).status, 404);
+  assert.deepEqual(asked, []);
+});

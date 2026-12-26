@@ -8,7 +8,7 @@ const PAGES = new Set(["", "index.html", "app.js", "ui.js", "style.css", "dmail.
 export const fieldsPage = (path: string): string | null => (PAGES.has(path.slice("/fields/".length)) ? path.slice("/fields".length) : null);
 
 const CALLS: [string, RegExp][] = [
-  ["GET", /^\/api\/(me|roster|comms|dmail)$/],
+  ["GET", /^\/api\/(me|roster|comms|dmail|dmail\/people)$/],
   ["POST", /^\/api\/(comms|dmail)$/],
   ["GET", /^\/api\/comms\/[0-9a-f-]{36}\/messages$/],
   ["POST", /^\/api\/comms\/[0-9a-f-]{36}\/(messages|drafts\/\d{1,12})$/],
