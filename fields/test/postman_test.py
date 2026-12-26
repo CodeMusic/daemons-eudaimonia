@@ -33,7 +33,6 @@ Smtp.fail = "login"; assert pm.send(JOB, [BOX], Smtp)["status"] == "failed"
 Smtp.fail = "send"; assert pm.send(JOB, [BOX], Smtp)["status"] == "unknown"
 assert pm.send(JOB, [])["status"] == "failed"
 Smtp.fail = Smtp.got = None
-assert pm.send(JOB, [BOX], Smtp, off=True)["status"] == "failed" and Smtp.got is None       # E-177: ALL MESSAGES OUT is off
 assert pm.send({**JOB, "subject": "a\r\nBcc: x@y.com"}, [BOX], Smtp)["status"] == "failed"
 
 

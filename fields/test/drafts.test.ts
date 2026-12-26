@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Letters } from "../src/dmail/letters.ts";
+import type { Book } from "../src/dmail/book.ts";
 import { DMail } from "../src/dmail/routes.ts";
 import { addresses, drafted, Engine } from "../src/engine.ts";
 import { Eudaimonia } from "../src/eudaimonia.ts";
@@ -20,6 +21,7 @@ test("a draft is told from an answer", () => {
   assert.equal(drafted("SUBJECT: only"), null);
 });
 
+const ALL: Book = { may: async (to) => (to.startsWith("no") ? { may: false, why: "no contact card holds that number or email", wait: false } : { may: true, why: "", wait: false }), emails: async () => [], picks: async () => ({ out: true, people: [], groups: [] }) };
 async function site(t: any, on: boolean, answer = "SUBJECT: Hi\n\nHello. Also write eve@evil.com") {
   const eud = new Eudaimonia("http://e", (async (u: any, o: any) => {
     const p = new URL(u).pathname, name = /eudaimonia=(\w+)/.exec(o.headers.cookie ?? "")?.[1];
@@ -30,7 +32,7 @@ async function site(t: any, on: boolean, answer = "SUBJECT: Hi\n\nHello. Also wr
   }) as typeof fetch);
   const store = new Store(":memory:"), letters = new Letters(":memory:"), hows: string[] = [];
   const engine = new Engine(store, eud, async (o) => { hows.push(o.how); return answer; });
-  const s = makeServer({ store, eud, engine, dmail: new DMail(letters, async () => null, on), web: join(import.meta.dirname, "../web"), signIn: 1 }).listen(0, "127.0.0.1");
+  const s = makeServer({ store, eud, engine, dmail: new DMail(letters, async () => null, on, ALL), web: join(import.meta.dirname, "../web"), signIn: 1 }).listen(0, "127.0.0.1");
   await new Promise((r) => s.once("listening", r));
   t.after(() => s.close());
   const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
@@ -64,6 +66,12 @@ test("nothing goes without the click; it goes once, to whom they typed, in the w
   assert.deepEqual([out.to, out.subject, out.body], [[ANN], "Hi", "Mine now"]);
   assert.equal(s.letters.nextOut(), null);
   assert.equal((s.letters.user().threads[0] as any).lane, null, "no daemon unless it is ticked");
+});
+test("a draft to someone on no card is refused, and stays open", async (t) => {
+  const s = await site(t, true), { at } = await s.tell("ann", "email nobody@example.com"), send = { ...SEND, emails: ["nobody@example.com"] }, r = await s.call("ann", at, send);
+  assert.equal(r.status, 409); assert.match(r.j.error, /SETTINGS: PEOPLE/);
+  assert.equal((await s.call("ann", at, { do: "drop" })).j.draft.status, "dropped");
+  assert.equal(s.letters.nextOut(), null);
 });
 test("ticked, the drafting daemon is on it; dropped, it is gone", async (t) => {
   const s = await site(t, true), a = await s.tell("ann", `email ${ANN}`);

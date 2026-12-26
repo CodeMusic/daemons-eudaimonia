@@ -46,6 +46,15 @@ export class People {
     return this.ask("/people/set", out !== undefined ? { out } : { id, in: may, start, ask }) as Promise<PeopleView>;
   }
 
+  /** E-178: may one message go to them now? D-MAIL asks it of every email. */
+  may(to: string, how: "in" | "start") { return this.ask("/people/may", { to, how }) as Promise<{ may: boolean; why?: string; wait?: boolean }>; }
+
+  /** the email each picked card is written to: for D-MAIL's server, never a page */
+  async emails(ids: string[]): Promise<string[]> {
+    const v = await this.ask("/people/emails", { ids }) as { emails?: { email?: unknown }[] };
+    return (Array.isArray(v?.emails) ? v.emails : []).map((e) => String(e?.email ?? ""));
+  }
+
   /** A real card, made in the Contacts app: which may first ask the person at that Mac, so it is given a minute. */
   add(body: Record<string, unknown>) { return this.ask("/people/add", { name: body.name, level: body.level, ways: body.ways }, 75_000) as Promise<{ ok: true }>; }
 }

@@ -8,4 +8,7 @@
 #make input, #make textarea, #make select, .answer textarea { display: block; width: 100%; margin-top: 4px; } .answer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 #waiting { margin: 0; font-size: 14px; } #log > * { flex: none; }
 #cap { width: 80px; }
+#people-row { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0; min-width: 0; } #people-row p { margin: 8px 0; }
+#picks { display: flex; flex-wrap: wrap; gap: 4px 16px; } #picks label { display: flex; align-items: center; gap: 8px; min-height: 32px; overflow-wrap: anywhere; } #picks label input { width: auto; margin: 0; flex: none; }
+#picks .off { color: var(--dim); }
 .letter .guests { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; }
