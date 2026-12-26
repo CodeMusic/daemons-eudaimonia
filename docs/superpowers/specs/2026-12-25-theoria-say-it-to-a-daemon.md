@@ -58,7 +58,7 @@ that channel is next at work, which may be sooner or later than the next day.
 
   *In the chat, SONGMUSAI: I heard a van once. It was in B flat.*
 
-  > **BOOTROM**: I'd ask UPTIME.  
+  > **BOOTROM**: I don't know. You should ask UPTIME about that.  
   > **ROVERCUB**: There's a van? I love vans!  
   > **SONGMUSAI**: I heard a van once. It was in B flat.
 
