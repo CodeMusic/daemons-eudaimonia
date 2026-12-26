@@ -51,11 +51,12 @@ const backlog = (s) => el("div", {}, el("h3", {}, `BACKLOG (${Object.keys(s.rows
 const PLACES = [["cycle", "THIS CYCLE"], ["revolution", "REVOLUTION"], ["later", "LATER"]];
 function refinement(s, { spot }) {
   return el("div", {}, el("h3", {}, "REFINEMENT"),
-    el("ul", { class: "th-rows" }, Object.entries(s.rows).map(([id, t]) => el("li", { "data-place": t.place }, what(id, t.title),
+    el("ul", { class: "th-rows" }, Object.entries(s.rows).map(([id, t]) => el("li", { "data-place": t.place }, what(id, t.title), t.mark && tag(t.mark),
       t.place !== t.proposed && tag("YOUR PICK", true),
       el("span", { class: "th-places", role: "group", "aria-label": `Where ${id} goes` }, PLACES.map(([p, words]) =>
         spot(`${id}:${p}`, { "aria-pressed": String(t.place === p), "aria-label": `${id}: ${words}${t.proposed === p ? ", proposed" : ""}` }, words, t.proposed === p && " •")))))),
     el("p", { class: "dim small" }, "• is what was proposed."),
+    s.done !== undefined && spot("done", { class: s.done ? "" : "primary" }, s.done ? "DONE ✓ (REOPEN)" : "I'M DONE"),
     (s.weeks > 0 || s.slip) && el("div", { class: "th-after" }, s.weeks > 0 && el("p", { "data-k": `weeks${s.weeks}` }, `${s.weeks} WEEKS LATER`), s.slip && slip(s.slip)));
 }
 
@@ -65,6 +66,37 @@ function gameplan(s, { name }) {
       el("span", { class: `th-vote${i < s.turned ? " up" : ""}${s.card === n ? " kept" : ""}`, "data-k": i < s.turned && `vote${i}`, role: "img", "aria-label": i < s.turned ? `${name(who)}: ${n}` : `${name(who)}: face down` }, i < s.turned ? n : ""),
       el("small", { "aria-hidden": "true" }, name(who))))),
     s.card && el("p", { "data-k": "card" }, "THE ESTIMATE: ", el("b", {}, s.card), ` · room for ${s.room} this cycle`));
+}
+
+const CARDS = [1, 2, 3, 5, 8, 13, 21];
+/** the most picked card; on a tie, the higher */
+const voted = (votes) => { const all = votes.map(([, n]) => n), times = (c) => all.filter((n) => n === c).length; return [...all].sort((a, b) => times(b) - times(a) || b - a)[0]; };
+/** GAMEPLAN for one Field, filled as src/gameplan.ts fills it: in order, each ticket that still fits. */
+function plan(s, { spot, name }) {
+  const its = Object.entries(s.rows).map(([id, t]) => ({ id, ...t, vote: voted(t.votes), size: t.card ?? voted(t.votes) })), free = s.room - s.held;
+  let left = free;
+  const ready = its.filter((t) => t.size <= left && ((left -= t.size), true)), rest = its.filter((t) => !ready.includes(t));
+  const row = (t) => el("li", { "data-place": ready.includes(t) ? "cycle" : "", "data-id": t.id, "data-k": `${t.id}:${ready.includes(t)}` }, what(t.id, t.title),
+    el("span", { class: "th-places", role: "group", "aria-label": `${t.id}'s estimate` }, CARDS.map((c) =>
+      spot(`${t.id}:${c}`, { "aria-pressed": String(c === t.size), "aria-label": `${t.id}: ${c}${c === t.vote ? ", voted" : ""}` }, String(c), c === t.vote && " •"))),
+    el("small", { class: "dim" }, t.votes.map(([who, n]) => `${name(who)} ${n}`).join(" · "), t.card && t.card !== t.vote && el("span", { class: "tag warn", "data-k": `yours:${t.id}` }, "YOUR CARD")));
+  return el("div", { class: "th-plan" }, el("div", { class: "th-planhead" }, el("h3", {}, "GAMEPLAN"), spot("refinement", { class: "link" }, "REFINEMENT"), s.day && el("b", { "data-k": s.day }, s.day)),
+    el("p", { class: "small" }, el("b", {}, s.field), ` · TEMPO ${s.tempo} points a week · room for ${s.room} this cycle, ${s.held} already in hand: ${free} free`),
+    el("h4", {}, `READY FOR DEVELOPMENT (${ready.length})`, s.applied && tag("WENT INTO PRAXIS")), el("ul", { class: "th-rows" }, ready.map(row)),
+    rest.length > 0 && el("h4", {}, `STAYS IN THE CYCLE BACKLOG (${rest.length})`), rest.length > 0 && el("ul", { class: "th-rows" }, rest.map(row)));
+}
+
+const TENT = { up: "The tent, standing", half: "The tent, half up", down: "The tent, flat on the grass" };
+/** the village fair, as good as the cycle before it */
+function fair(s) {
+  const many = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`, row = (cls, n, one, icon, more = "") => el("p", { class: cls, "data-k": `${one}${n}${more}`, role: "img", "aria-label": many(n, one) + more }, Array.from({ length: n }, () => el("span", {}, icon)));
+  return el("div", { class: `th-fair${s.lights ? " lights" : ""}${s.rain ? " rain" : ""}` }, el("p", { class: "th-day", "data-k": s.when }, s.when),
+    s.rain && el("span", { class: "th-drops", role: "img", "aria-label": "It is raining" }),
+    el("div", { class: "th-green" }, el("p", { class: "th-sign", "data-k": `sign:${s.sign}` }, s.sign),
+      el("div", { class: `th-tent ${s.tent ?? "none"}`, "data-k": `tent:${s.tent ?? "none"}`, role: "img", "aria-label": TENT[s.tent] ?? "No tent" }),
+      s.tractor && el("p", { class: "th-tractor", "data-k": "tractor", role: "img", "aria-label": "A tractor, half gold" }, "🚜")),
+    s.pies > 0 && row("th-pies", s.pies, "pie", "🥧"), s.hens > 0 && row(`th-choir${s.bow ? " bow" : ""}`, s.hens, "hen", "🐔", s.bow ? ", bowing" : ""),
+    s.slip && slip(s.slip));
 }
 
 const WAY = ["Backlog", "Cycle Backlog", "Ready for Development", "In progress", "Code Review", "Done"];
@@ -114,4 +146,4 @@ function ready(s, { spot, name }) {
   return el("div", {}, part("READY TO MERGE", Object.entries(s.ready).filter(([id]) => !s.merged[id])), part("ON THE WAY", Object.entries(s.way)));
 }
 
-export const SETS = { farm, backlog, refinement, gameplan, board, dashboard, ready, table };
+export const SETS = { farm, backlog, refinement, gameplan, board, dashboard, ready, table, plan, fair };

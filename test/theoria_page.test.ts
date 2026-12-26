@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fits } from "../src/gameplan.ts";
+import { ESTIMATES } from "../src/redmine.ts";
 import { SET_NAMES } from "../src/theoria.ts";
 
 class Node_ {
@@ -92,6 +94,46 @@ test("the hens on the counter are as many as were settled, and are counted aloud
   assert.equal(row(SETS.farm({ ...shop, hens: 11 }, tools))!.kids.length, 11); assert.match(row(SETS.farm({ ...shop, hens: 7 }, tools))!.attrs["aria-label"], /^7 hens/);
   assert.equal(row(SETS.farm(shop, tools)), undefined);
   assert.match(SETS.farm({ ...shop, page: true }, tools).text, /ABOUT THE HENS/);
+});
+
+const YARD = { field: "THE YARD", tempo: 8, room: 16, held: 2, applied: false, day: null, rows: {
+  "HA-16": { title: "Put up the tent", votes: [["rovercub", 2], ["songmusai", 3], ["bootrom", 2]], card: null }, "HA-17": { title: "Teach the hens to bow", votes: [["rovercub", 5]], card: null },
+  "HA-18": { title: "Bake forty pies", votes: [["rovercub", 5]], card: null }, "HA-19": { title: "Mend the sign", votes: [["rovercub", 1]], card: null } } };
+
+test("the plan fills the Field exactly as GAMEPLAN does, whatever card is picked", () => {
+  const f = { name: "THE YARD", by: "points" as const, tempo: 8, room: 16, typical: 3 };
+  const its = [{ id: "HA-1", held: true, own: "2", votes: {} }, ...Object.entries(YARD.rows).map(([id, r]) => ({ id, held: false, own: null, votes: Object.fromEntries(r.votes.map(([w, n]) => [w, String(n)])) }))].map((t) => ({ title: "", field: "THE YARD", lane: null, ...t }));
+  for (const [id, r] of Object.entries(YARD.rows)) for (const n of [null, ...ESTIMATES.map(Number)]) {
+    const d: Node_ = SETS.plan({ ...YARD, rows: { ...YARD.rows, [id]: { ...r, card: n } } }, tools);
+    const got = d.all().filter((e) => e.attrs["data-place"] === "cycle").map((e) => e.attrs["data-id"]);
+    assert.deepEqual(got, fits(f, its as any, n ? { [id]: String(n) } : {}), `${id} at ${n}`);
+  }
+});
+
+test("the plan shows each vote, marks your card, and says what stays behind", () => {
+  const mine = { ...YARD, rows: { ...YARD.rows, "HA-16": { ...YARD.rows["HA-16"], card: 8 } } }, before: Node_ = SETS.plan(YARD, tools), d: Node_ = SETS.plan(mine, tools);
+  assert.match(before.text, /TEMPO 8 points a week · room for 16 this cycle, 2 already in hand: 14 free/); assert.match(before.text, /READY FOR DEVELOPMENT \(4\)/); assert.ok(!/STAYS IN|YOUR CARD/.test(before.text));
+  assert.match(d.text, /READY FOR DEVELOPMENT \(3\).*STAYS IN THE CYCLE BACKLOG \(1\).*Bake forty pies/); assert.match(d.text, /Put up the tent.*ROVERCUB 2 · SONGMUSAI 3 · BOOTROM 2.*YOUR CARD/);
+  const buttons = by(d, "button"), on = (id: string) => buttons.filter((b) => b.attrs["data-spot"].startsWith(`${id}:`) && b.attrs["aria-pressed"] === "true").map((b) => b.attrs["data-spot"]);
+  assert.deepEqual([on("HA-16"), on("HA-18")], [["HA-16:8"], ["HA-18:5"]]);
+  assert.deepEqual(buttons.filter((b) => b.attrs["data-spot"].startsWith("HA-16:")).map((b) => b.attrs["data-spot"].slice(6)), ESTIMATES);
+  assert.equal(pressable(d).refinement, "REFINEMENT");
+});
+
+test("refinement can be told you are done, and says so", () => {
+  const s = { rows: { "HA-16": { title: "Put up the tent", place: "cycle", proposed: "cycle", mark: "PRIORITY" } }, slip: null, weeks: 0 };
+  assert.equal(pressable(SETS.refinement(s, tools)).done, undefined, "a scene that does not ask has no button");
+  assert.equal(pressable(SETS.refinement({ ...s, done: false }, tools)).done, "I'M DONE"); assert.equal(pressable(SETS.refinement({ ...s, done: true }, tools)).done, "DONE ✓ (REOPEN)");
+  assert.match(SETS.refinement(s, tools).text, /Put up the tent.*PRIORITY/);
+});
+
+test("the fair is told in words as well as drawn: its tent, its pies, its sign and its hens", () => {
+  const s = { when: "TWO WEEKS LATER", tent: "up", pies: 40, sign: "HALF ACRE", tractor: null, hens: 3, bow: false, rain: false, slip: null, lights: true };
+  const labels = (d: Node_) => d.all().map((e) => e.attrs["aria-label"]).filter(Boolean).join(" | ");
+  assert.match(labels(SETS.fair(s, tools)), /The tent, standing.*40 pies.*3 hens/); assert.match(SETS.fair(s, tools).text, /TWO WEEKS LATER.*HALF ACRE/);
+  assert.match(labels(SETS.fair({ ...s, bow: true }, tools)), /3 hens, bowing/);
+  for (const [tent, said] of [["down", /flat on the grass/], ["half", /half up/], [null, /No tent/]]) assert.match(labels(SETS.fair({ ...s, tent }, tools)), said as RegExp);
+  assert.match(labels(SETS.fair({ ...s, pies: 1, rain: true, tractor: "half" }, tools)), /raining.*half gold.*1 pie\b/);
 });
 
 const drawn = { sitting: "x", questions: [{ id: "a", text: "What first?", choices: ["This", "That", "Neither"] }, { id: "b", text: "And then?", choices: ["Up", "Down"] }] };

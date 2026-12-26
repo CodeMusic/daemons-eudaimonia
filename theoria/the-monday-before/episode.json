@@ -1,0 +1,1643 @@
+{
+ "id": "the-monday-before",
+ "season": 1,
+ "number": 3,
+ "title": "The Monday before",
+ "minutes": 5,
+ "line": "Refinement and GamePlan, when there is too much to do.",
+ "farm": "HALF ACRE, A MADE-UP FARM",
+ "helps": [
+  "refinement",
+  "gameplan",
+  "ceremonies"
+ ],
+ "narrator": "orpheus",
+ "cast": {
+  "orpheus": {
+   "lane": "story",
+   "name": "ORPHEUS",
+   "sprite": 144,
+   "part": "the storyteller"
+  },
+  "bootrom": {
+   "lane": "game",
+   "name": "BOOTROM",
+   "sprite": 382,
+   "part": "the Conductor, who bakes"
+  },
+  "uptime": {
+   "lane": "ops",
+   "name": "UPTIME",
+   "sprite": 113,
+   "part": "who makes the proposal"
+  },
+  "rovercub": {
+   "lane": "app",
+   "name": "ROVERCUB",
+   "sprite": 1,
+   "part": "who wants a gold tractor"
+  },
+  "songmusai": {
+   "lane": "audio",
+   "name": "SONGMUSAI",
+   "sprite": 264,
+   "part": "who teaches the hens"
+  },
+  "pixelbyte": {
+   "lane": "art",
+   "name": "PIXELBYTE",
+   "sprite": 339,
+   "part": "who minds the sign"
+  }
+ },
+ "scenes": [
+  {
+   "id": "first",
+   "title": "First",
+   "set": "farm",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "eggs": 3,
+    "slips": [],
+    "idea": false,
+    "card": null,
+    "counter": 3,
+    "zero": null,
+    "lights": false,
+    "hens": 0,
+    "page": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "It's Thursday at Half Acre. In two weeks the village fair is in our field, and there's a lot to do."
+      }
+     ]
+    },
+    {
+     "show": {
+      "slips": [
+       "A TENT"
+      ]
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "We need a tent. That has to come first."
+      }
+     ]
+    },
+    {
+     "show": {
+      "slips": [
+       "A TENT",
+       "40 PIES"
+      ]
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "Pies come first. It's a fair."
+      }
+     ]
+    },
+    {
+     "show": {
+      "slips": [
+       "A TENT",
+       "40 PIES",
+       "THE SIGN"
+      ]
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "pixelbyte",
+       "text": "The sign has lost its R. We're Half Ace. That comes first."
+      }
+     ]
+    },
+    {
+     "show": {
+      "slips": [
+       "A TENT",
+       "40 PIES",
+       "THE SIGN",
+       "THE HENS TAKE A BOW"
+      ]
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "And the hens should take a bow at the end. First, obviously."
+      }
+     ]
+    },
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "So that's four things in first place."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "There's always more to do than there's room for. So before each cycle, you decide what goes in it."
+      }
+     ]
+    }
+   ],
+   "truths": []
+  },
+  {
+   "id": "the-proposal",
+   "title": "The proposal",
+   "set": "refinement",
+   "cast": [
+    "orpheus",
+    "uptime",
+    "rovercub",
+    "bootrom"
+   ],
+   "state": {
+    "rows": {
+     "HA-16": {
+      "title": "Put up the tent",
+      "place": "cycle",
+      "proposed": "cycle",
+      "mark": "PRIORITY"
+     },
+     "HA-17": {
+      "title": "Teach the hens to bow",
+      "place": "cycle",
+      "proposed": "cycle"
+     },
+     "HA-18": {
+      "title": "Bake forty pies",
+      "place": "cycle",
+      "proposed": "cycle"
+     },
+     "HA-19": {
+      "title": "Put the R back on the sign",
+      "place": "cycle",
+      "proposed": "cycle"
+     },
+     "HA-20": {
+      "title": "Paint the tractor gold",
+      "place": "revolution",
+      "proposed": "revolution"
+     }
+    },
+    "slip": null,
+    "weeks": 0,
+    "done": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "I've read everything that's waiting, and this is what I'd do. My proposal is the one with the dot."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "This is Refinement. If you leave a row alone, the dot stands."
+      },
+      {
+       "speaker": "rovercub",
+       "text": "But look, you put my gold tractor in the Revolution. I want it in this cycle!"
+      },
+      {
+       "speaker": "uptime",
+       "text": "It's a lovely tractor. It isn't a tent."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "move": "done",
+     "prompt": "The fair is in this cycle, and the gold tractor can wait for a later one. You're happy with all of it. What do you press?",
+     "spots": {
+      "done": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "done": true
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "That's all there is to it. You don't have to touch every row."
+          },
+          {
+           "speaker": "uptime",
+           "text": "And if you'd said nothing by Monday, my proposal would have gone in as it stands."
+          }
+         ]
+        }
+       ]
+      },
+      "HA-20:cycle": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-20.place": "cycle"
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": "half",
+          "pies": 12,
+          "sign": "HALF A",
+          "tractor": "half",
+          "hens": 3,
+          "bow": false,
+          "rain": false,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "flop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "Everything was first, so everything got half done."
+          },
+          {
+           "speaker": "rovercub",
+           "text": "Half of it is very gold, though."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-16:later": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.place": "later"
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": null,
+          "pies": 40,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": true,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "rain"
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "Later leaves the tent in the Backlog. The rain didn't wait."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-18:later": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-18.place": "later"
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": "up",
+          "pies": 0,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": false,
+          "slip": "40 PIES, PAID",
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "hush"
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "Forty people came for pie. They're looking at me."
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/refinement.js",
+     "says": "\"I'M DONE\""
+    },
+    {
+     "file": "web/refinement.js",
+     "says": "DONE ✓ (REOPEN)"
+    },
+    {
+     "file": "web/refinement.js",
+     "says": "A row you don't touch keeps the proposal"
+    },
+    {
+     "file": "web/refinement.js",
+     "says": "\"PRIORITY\""
+    }
+   ]
+  },
+  {
+   "id": "how-much-fits",
+   "title": "How much fits",
+   "set": "plan",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "field": "THE YARD",
+    "tempo": 8,
+    "room": 16,
+    "held": 2,
+    "applied": false,
+    "day": "THURSDAY",
+    "rows": {
+     "HA-16": {
+      "title": "Put up the tent",
+      "votes": [
+       [
+        "rovercub",
+        2
+       ],
+       [
+        "pixelbyte",
+        2
+       ],
+       [
+        "songmusai",
+        3
+       ]
+      ],
+      "card": null
+     },
+     "HA-17": {
+      "title": "Teach the hens to bow",
+      "votes": [
+       [
+        "songmusai",
+        5
+       ],
+       [
+        "pixelbyte",
+        8
+       ],
+       [
+        "rovercub",
+        5
+       ]
+      ],
+      "card": null
+     },
+     "HA-18": {
+      "title": "Bake forty pies",
+      "votes": [
+       [
+        "rovercub",
+        5
+       ],
+       [
+        "songmusai",
+        5
+       ],
+       [
+        "pixelbyte",
+        3
+       ]
+      ],
+      "card": null
+     },
+     "HA-19": {
+      "title": "Put the R back on the sign",
+      "votes": [
+       [
+        "pixelbyte",
+        1
+       ],
+       [
+        "rovercub",
+        1
+       ],
+       [
+        "songmusai",
+        2
+       ]
+      ],
+      "card": null
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "Next is GamePlan. The daemons have voted a card on each one, for how big it is."
+      },
+      {
+       "speaker": "uptime",
+       "text": "This Field finishes about eight points a week. That's its tempo. So two weeks has room for sixteen."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "Two of those are taken already. We're still digging the well."
+      },
+      {
+       "speaker": "rovercub",
+       "text": "And everything fits! Look at that."
+      },
+      {
+       "speaker": "pixelbyte",
+       "text": "I said two for the tent. How hard can a tent be?"
+      }
+     ]
+    },
+    {
+     "move": "card",
+     "prompt": "You remember last year's tent. It was an eight, and it came down twice. Give the tent your own card.",
+     "spots": {
+      "HA-16:8": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 8
+         },
+         "hold": 1600,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "Your card beats the vote. So the tent takes eight now, and somebody has to move."
+          },
+          {
+           "speaker": "bootrom",
+           "text": "Oh no. It's the pies."
+          }
+         ]
+        }
+       ]
+      },
+      "HA-16:1": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 1
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": "down",
+          "pies": 40,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": false,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "flop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "It was very quick to put up. It was even quicker to come down."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-16:2": {
+       "then": [
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "That's what they voted. You're the one who remembers last year."
+          }
+         ]
+        }
+       ]
+      },
+      "HA-16:3": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 3
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "It's bigger than that. Last year's was an eight."
+          }
+         ]
+        }
+       ]
+      },
+      "HA-16:5": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 5
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "It's bigger than that. Last year's was an eight."
+          }
+         ]
+        }
+       ]
+      },
+      "HA-16:13": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 13
+         },
+         "hold": 1200,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "rovercub",
+           "text": "That's not a tent any more. That's a circus."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-16:21": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 21
+         },
+         "hold": 1200,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "Now it's bigger than the whole cycle, so it doesn't fit at all."
+          }
+         ]
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": null,
+          "pies": 40,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": true,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "rain"
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/gameplan.js",
+     "says": "YOUR CARD"
+    },
+    {
+     "file": "web/gameplan.js",
+     "says": "READY FOR DEVELOPMENT"
+    },
+    {
+     "file": "web/gameplan.js",
+     "says": "STAYS IN THE CYCLE BACKLOG"
+    },
+    {
+     "file": "web/gameplan.js",
+     "says": "already in hand"
+    },
+    {
+     "file": "web/gameplan.html",
+     "says": "Pick another card and yours stands"
+    }
+   ]
+  },
+  {
+   "id": "not-the-pies",
+   "title": "Not the pies",
+   "set": "plan",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "field": "THE YARD",
+    "tempo": 8,
+    "room": 16,
+    "held": 2,
+    "applied": false,
+    "day": "THURSDAY",
+    "rows": {
+     "HA-16": {
+      "title": "Put up the tent",
+      "votes": [
+       [
+        "rovercub",
+        2
+       ],
+       [
+        "pixelbyte",
+        2
+       ],
+       [
+        "songmusai",
+        3
+       ]
+      ],
+      "card": 8
+     },
+     "HA-17": {
+      "title": "Teach the hens to bow",
+      "votes": [
+       [
+        "songmusai",
+        5
+       ],
+       [
+        "pixelbyte",
+        8
+       ],
+       [
+        "rovercub",
+        5
+       ]
+      ],
+      "card": null
+     },
+     "HA-18": {
+      "title": "Bake forty pies",
+      "votes": [
+       [
+        "rovercub",
+        5
+       ],
+       [
+        "songmusai",
+        5
+       ],
+       [
+        "pixelbyte",
+        3
+       ]
+      ],
+      "card": null
+     },
+     "HA-19": {
+      "title": "Put the R back on the sign",
+      "votes": [
+       [
+        "pixelbyte",
+        1
+       ],
+       [
+        "rovercub",
+        1
+       ],
+       [
+        "songmusai",
+        2
+       ]
+      ],
+      "card": null
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "The sign is further down the list than the pies. Why does the sign get in?"
+      },
+      {
+       "speaker": "uptime",
+       "text": "There's one point left. A one fits in it, and a five doesn't."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "The pies aren't gone. They'd stay in the Cycle Backlog, and wait their turn."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "You can't tell a pie to wait its turn."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "move": "room",
+     "prompt": "It's a fair, so it needs pies, and this cycle is full. Where do you go to make room?",
+     "spots": {
+      "refinement": {
+       "right": true,
+       "then": [
+        {
+         "set": "refinement",
+         "state": {
+          "rows": {
+           "HA-16": {
+            "title": "Put up the tent",
+            "place": "cycle",
+            "proposed": "cycle",
+            "mark": "PRIORITY"
+           },
+           "HA-17": {
+            "title": "Teach the hens to bow",
+            "place": "cycle",
+            "proposed": "cycle"
+           },
+           "HA-18": {
+            "title": "Bake forty pies",
+            "place": "cycle",
+            "proposed": "cycle"
+           },
+           "HA-19": {
+            "title": "Put the R back on the sign",
+            "place": "cycle",
+            "proposed": "cycle"
+           },
+           "HA-20": {
+            "title": "Paint the tractor gold",
+            "place": "revolution",
+            "proposed": "revolution"
+           }
+          },
+          "slip": null,
+          "weeks": 0,
+          "done": true
+         },
+         "hold": 900,
+         "sound": "tock"
+        },
+        {
+         "say": [
+          {
+           "speaker": "orpheus",
+           "text": "That's it. If something has to go in, something else comes out, and that's done in Refinement."
+          }
+         ]
+        }
+       ]
+      },
+      "HA-18:1": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-18.card": 1
+         },
+         "hold": 1400,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": "up",
+          "pies": 1,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": false,
+          "slip": "40 PIES, PAID",
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "hush"
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "The card got smaller. The pies didn't. I had time for one."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-16:2": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.card": 2
+         },
+         "hold": 1400,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": "down",
+          "pies": 40,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": false,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "flop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "You changed the number. Nobody told the tent."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/gameplan.html",
+     "says": "href=\"/refinement\">REFINEMENT"
+    },
+    {
+     "file": "web/gameplan.html",
+     "says": "the rest wait in the Cycle Backlog"
+    }
+   ]
+  },
+  {
+   "id": "something-comes-out",
+   "title": "Something comes out",
+   "set": "refinement",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai"
+   ],
+   "state": {
+    "rows": {
+     "HA-16": {
+      "title": "Put up the tent",
+      "place": "cycle",
+      "proposed": "cycle",
+      "mark": "PRIORITY"
+     },
+     "HA-17": {
+      "title": "Teach the hens to bow",
+      "place": "cycle",
+      "proposed": "cycle"
+     },
+     "HA-18": {
+      "title": "Bake forty pies",
+      "place": "cycle",
+      "proposed": "cycle"
+     },
+     "HA-19": {
+      "title": "Put the R back on the sign",
+      "place": "cycle",
+      "proposed": "cycle"
+     },
+     "HA-20": {
+      "title": "Paint the tractor gold",
+      "place": "revolution",
+      "proposed": "revolution"
+     }
+    },
+    "slip": null,
+    "weeks": 0,
+    "done": true
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "You did say you were done. That's fine. You can change your mind until Monday morning."
+      }
+     ]
+    },
+    {
+     "move": "out",
+     "prompt": "The fair needs a tent, pies, and a sign that says who we are. Take one thing out of this cycle, so the pies fit.",
+     "spots": {
+      "HA-17:revolution": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "rows.HA-17.place": "revolution"
+         },
+         "hold": 1100,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "The bow? The hens will be crushed."
+          },
+          {
+           "speaker": "uptime",
+           "text": "Nobody said no to it. It's only waiting for a cycle with room."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-17:later": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "rows.HA-17.place": "later"
+         },
+         "hold": 1100,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "The bow? The hens will be crushed."
+          },
+          {
+           "speaker": "uptime",
+           "text": "Nobody said no to it. It's only waiting for a cycle with room."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-16:later": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-16.place": "later"
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": null,
+          "pies": 40,
+          "sign": "HALF ACRE",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": true,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "rain"
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "These pies are mostly rain now."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-18:later": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-18.place": "later"
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "You made room for the pies by taking out the pies."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "HA-19:later": {
+       "then": [
+        {
+         "show": {
+          "rows.HA-19.place": "later"
+         },
+         "hold": 700,
+         "sound": "stamp"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "The sign is only a one. The pies need five."
+          }
+         ]
+        },
+        {
+         "set": "fair",
+         "state": {
+          "when": "TWO WEEKS LATER",
+          "tent": "up",
+          "pies": 0,
+          "sign": "HALF AC E",
+          "tractor": null,
+          "hens": 5,
+          "bow": false,
+          "rain": false,
+          "slip": null,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "hush"
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/refinement.js",
+     "says": "the picks go in on"
+    }
+   ]
+  },
+  {
+   "id": "monday",
+   "title": "Monday",
+   "set": "plan",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "pixelbyte"
+   ],
+   "state": {
+    "field": "THE YARD",
+    "tempo": 8,
+    "room": 16,
+    "held": 2,
+    "applied": false,
+    "day": "THE NEXT MORNING",
+    "rows": {
+     "HA-16": {
+      "title": "Put up the tent",
+      "votes": [
+       [
+        "rovercub",
+        2
+       ],
+       [
+        "pixelbyte",
+        2
+       ],
+       [
+        "songmusai",
+        3
+       ]
+      ],
+      "card": 8
+     },
+     "HA-18": {
+      "title": "Bake forty pies",
+      "votes": [
+       [
+        "rovercub",
+        5
+       ],
+       [
+        "songmusai",
+        5
+       ],
+       [
+        "pixelbyte",
+        3
+       ]
+      ],
+      "card": null
+     },
+     "HA-19": {
+      "title": "Put the R back on the sign",
+      "votes": [
+       [
+        "pixelbyte",
+        1
+       ],
+       [
+        "rovercub",
+        1
+       ],
+       [
+        "songmusai",
+        2
+       ]
+      ],
+      "card": null
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "By the next morning, GamePlan has caught up."
+      },
+      {
+       "speaker": "uptime",
+       "text": "Eight for the tent, five for the pies, and one for the sign. With the well, that's sixteen. We're full, and it all fits."
+      }
+     ]
+    },
+    {
+     "show": {
+      "day": "MONDAY, 8:00"
+     },
+     "hold": 1500,
+     "sound": "tock"
+    },
+    {
+     "show": {
+      "applied": true
+     },
+     "hold": 1500,
+     "sound": "stamp"
+    },
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "In it all goes. Everything that fits is Ready for Development."
+      },
+      {
+       "speaker": "rovercub",
+       "text": "And what if I finish early?"
+      },
+      {
+       "speaker": "uptime",
+       "text": "Then we'll know our tempo is faster than we thought."
+      }
+     ]
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/gameplan.js",
+     "says": "These estimates went into PRAXIS"
+    },
+    {
+     "file": "src/statuses.json",
+     "says": "\"Ready for Development\""
+    }
+   ]
+  },
+  {
+   "id": "the-fair",
+   "title": "The fair",
+   "set": "fair",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "when": "TWO WEEKS LATER",
+    "tent": "up",
+    "pies": 0,
+    "sign": "HALF ACRE",
+    "tractor": null,
+    "hens": 0,
+    "bow": false,
+    "rain": false,
+    "slip": null,
+    "lights": true
+   },
+   "beats": [
+    {
+     "sound": "gate",
+     "hold": 1200
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "Two weeks later, the tent is up. It has only been put up once."
+      }
+     ]
+    },
+    {
+     "show": {
+      "pies": 40
+     },
+     "hold": 1300,
+     "sound": "ding"
+    },
+    {
+     "say": [
+      {
+       "speaker": "bootrom",
+       "text": "That's forty pies, and one for the Conductor."
+      }
+     ]
+    },
+    {
+     "say": [
+      {
+       "speaker": "pixelbyte",
+       "text": "And will you look at that R."
+      }
+     ]
+    },
+    {
+     "sound": "cheer",
+     "hold": 2000
+    },
+    {
+     "show": {
+      "hens": 5
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "I never did teach them the bow. There wasn't room."
+      }
+     ]
+    },
+    {
+     "sound": "hush",
+     "hold": 900
+    },
+    {
+     "show": {
+      "bow": true
+     },
+     "hold": 1800,
+     "sound": "right"
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "Nobody taught them that!"
+      },
+      {
+       "speaker": "uptime",
+       "text": "They must have read the ticket."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "by": {
+      "card": "you",
+      "out": "you"
+     },
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "You didn't fit everything in. You chose what mattered, and all of it got finished."
+      }
+     ],
+     "else": [
+      {
+       "say": [
+        {
+         "speaker": "orpheus",
+         "text": "The farm didn't fit everything in. It chose what mattered, and all of it got finished."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "sound": "cheer",
+     "hold": 2000
+    }
+   ],
+   "truths": []
+  }
+ ],
+ "end": [
+  {
+   "move": "done",
+   "you": "You left the proposal alone, and said so.",
+   "farm": "The farm left the proposal alone."
+  },
+  {
+   "move": "card",
+   "you": "You gave the tent its real size.",
+   "farm": "The farm gave the tent its real size."
+  },
+  {
+   "move": "out",
+   "you": "You made room for the pies.",
+   "farm": "The farm made room for the pies."
+  }
+ ],
+ "real": {
+  "admin": [
+   [
+    "REFINEMENT",
+    "/refinement"
+   ],
+   [
+    "GAMEPLAN",
+    "/gameplan"
+   ]
+  ],
+  "anyone": [
+   [
+    "THE DASHBOARD",
+    "/dashboard"
+   ]
+  ]
+ },
+ "quiz": {
+  "draw": 5,
+  "questions": [
+   {
+    "id": "the-dot",
+    "text": "You agree with a row's proposal in REFINEMENT. What do you do with that row?",
+    "choices": [
+     "Leave it alone",
+     "Pick the same place again",
+     "Mark it PRIORITY"
+    ],
+    "answer": 0,
+    "why": "A row you don't touch keeps the proposal. That's the dot.",
+    "scene": "the-proposal"
+   },
+   {
+    "id": "said-nothing",
+    "text": "Monday comes, and you never opened REFINEMENT. What happens?",
+    "choices": [
+     "The proposal goes in as it stands",
+     "Nothing is worked on until you answer",
+     "Every waiting ticket goes in the cycle"
+    ],
+    "answer": 0,
+    "why": "The farm doesn't stop for you. If you say nothing, the proposal stands.",
+    "scene": "the-proposal"
+   },
+   {
+    "id": "tempo",
+    "text": "What is a Field's TEMPO?",
+    "choices": [
+     "What it finishes in a week",
+     "How hard it is told to work",
+     "How long its meetings take"
+    ],
+    "answer": 0,
+    "why": "It's counted from what really gets finished, and it says how much a cycle has room for.",
+    "scene": "how-much-fits"
+   },
+   {
+    "id": "in-hand",
+    "text": "A Field is still working on something from the last cycle. Does that take up room?",
+    "choices": [
+     "Yes, it counts first",
+     "No, only new work does",
+     "Only if you say so"
+    ],
+    "answer": 0,
+    "why": "What's in hand counts first. That's why the well took two points before anything new.",
+    "scene": "how-much-fits"
+   },
+   {
+    "id": "your-card",
+    "text": "The daemons voted 2, and you pick 8. Which one counts?",
+    "choices": [
+     "Yours",
+     "The vote",
+     "The middle of the two"
+    ],
+    "answer": 0,
+    "why": "Another card from you beats the vote, until you go back to it.",
+    "scene": "how-much-fits"
+   },
+   {
+    "id": "the-sign",
+    "text": "Five points don't fit any more, and one point does. What does GAMEPLAN do?",
+    "choices": [
+     "Passes over the five and takes the one",
+     "Stops there and leaves both out",
+     "Takes the five and runs late"
+    ],
+    "answer": 0,
+    "why": "Something too big for what's left is passed over for something smaller.",
+    "scene": "not-the-pies"
+   },
+   {
+    "id": "smaller-card",
+    "text": "The pies don't fit. What if you give them a smaller card?",
+    "choices": [
+     "The work stays the same size",
+     "They get done in less time",
+     "The Field's TEMPO goes up"
+    ],
+    "answer": 0,
+    "why": "A card says how big the work is. It doesn't make it smaller.",
+    "scene": "not-the-pies"
+   },
+   {
+    "id": "until-when",
+    "text": "You pressed I'M DONE in REFINEMENT on Thursday. Can you still change a pick?",
+    "choices": [
+     "Yes, until Monday morning",
+     "No, that shuts the page for good",
+     "Only by asking UPTIME"
+    ],
+    "answer": 0,
+    "why": "I'M DONE only says you're happy. The picks go in on the Monday.",
+    "scene": "something-comes-out"
+   }
+  ]
+ }
+}
