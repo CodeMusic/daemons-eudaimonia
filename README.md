@@ -210,6 +210,7 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   short cookie it keeps for that token (an hour, ended at sign out), never the token, and D-MAIL stays the lead's.
   An admin can also chat there with somebody from the contacts, by text (E-179): Hermes sends each line from RoverByte's number and
   gives back what they answer (`fields/src/rooms.ts`, and `rooms.py` in daemons-hermes, which goes live first). No guest can read one.
+  It can be a group text RoverByte is already in, too (E-181).
 - **Every account picks a daemon** in YOUR ACCOUNT, from the daemons grouped by type, each group in its type's colour.
   Its sprite is the account's picture, and is to be its lane's on THE DASHBOARD. The daemons and their sprites are read
   from DAEMONS and the companion beside this repository, never copied here.

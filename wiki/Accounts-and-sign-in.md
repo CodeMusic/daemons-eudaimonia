@@ -78,6 +78,10 @@ In **FIELDS**, an admin can start a chat with one person from the contacts: pres
 - What they say is only talk: it opens no ticket and approves nothing. Guests never see that the chat is there.
 - It closes when you press **Close chat**, when they text STOP, or after a day with nothing said.
 
+The same list has the **group texts RoverByte is already in**. Everyone in one gets what you write, and what any of them texts there shows in
+the chat with their name. Everyone in the group has to be allowed, and STOP from any of them closes it. A new group can't be started from
+here: start a group text on your phone with RoverByte in it, and it joins the list.
+
 ## GUEST ACCESS
 
 One sign-in to share with people who want to look round: the name **guest**, with the password **guest** until an admin

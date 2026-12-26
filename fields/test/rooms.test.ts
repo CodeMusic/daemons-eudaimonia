@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fieldsCall } from "../../src/fields.ts";
-import { type Book, NOBODY } from "../src/dmail/book.ts";
+import { type Book, book, NOBODY } from "../src/dmail/book.ts";
 import { Engine, spokenTo } from "../src/engine.ts";
 import { type Engineer, Eudaimonia } from "../src/eudaimonia.ts";
 import { CommReader } from "../src/reader.ts";
@@ -125,7 +125,8 @@ test("a text half sent when FIELDS stopped is said; the site's readers never see
 });
 
 test("only an admin begins one, with someone who may be texted", async (t) => {
-  const x = rig(), book: Book = { ...NOBODY, texts: async () => ({ out: true, people: [{ id: "k", name: "Kim", shown: "…0101", may: true }, { id: "s", name: "Sam", shown: "…0102", may: false }] }) };
+  const x = rig(), book: Book = { ...NOBODY, texts: async () => ({ out: true, people: [{ id: "k", name: "Kim", shown: "…0101", may: true }, { id: "s", name: "Sam", shown: "…0102", may: false }],
+    groups: [{ id: "b1", name: "The Band", people: ["Kim", "Sam"], last: 1, may: true }, { id: "o1", name: "Odd", people: ["Kim", "?"], last: 0, may: false }] }) };
   const eud = new Eudaimonia("http://e", (async (u: any, o: any) => {
     const p = new URL(u).pathname, who = /eudaimonia=(\w+)/.exec(o.headers.cookie ?? "")?.[1];
     if (p === "/api/me") return Response.json({ account: who ? { id: who, name: who, kind: "person", admin: who === "ann" } : null });
@@ -150,11 +151,31 @@ test("only an admin begins one, with someone who may be texted", async (t) => {
   assert.deepEqual(x.r.texts.map((q) => [q.who, q.text]), [["ann", "hi"]]);
   assert.deepEqual((await call("ann", `/api/comms/${comm.id}/messages`)).j.room, { name: "Kim", status: "open" });
   for (const p of ["messages", "close"]) assert.equal((await call("bob", `/api/comms/${comm.id}/${p}`, { text: "hi" })).status, 404, p);
+  for (const group of ["o1", "nobody"]) assert.equal((await call("ann", "/api/comms", { group })).status, 409, group);
+  assert.equal((await call("bob", "/api/comms", { group: "b1" })).status, 403);
+  const band = (await call("ann", "/api/comms", { group: "b1" })).j.comm;
+  assert.deepEqual([band.name, x.store.room(band.id)!.card], ["The Band", "group:b1"]);
   const other = (await call("ann", "/api/comms", { members: ["ops"] })).j.comm;
   assert.equal((await call("ann", `/api/comms/${other.id}/close`, {})).status, 404);
   assert.equal((await call("ann", `/api/comms/${comm.id}/close`, {})).j.comm.room.status, "closed");
   assert.equal((await call("ann", `/api/comms/${comm.id}/messages`, { text: "hi" })).status, 409);
   await assert.rejects(NOBODY.texts());
+});
+
+test("a group text: everyone in it by name, and STOP from any of them", async () => {
+  const x = rig(), comm = x.store.makeRoom({ owner: "u", name: "The Band", members: [], entangled: false }, { card: "group:b1", name: "The Band", daemons: [] });
+  const m = x.store.add(comm.id, { kind: "person", id: "u", name: "Alex", species: null }, "hi");
+  await x.rooms.say(comm, m.id, "Alex", "hi");
+  assert.deepEqual(x.r.texts, [{ room: comm.id, group: "b1", who: "Alex", text: "hi", daemons: [] }]);
+  x.r.back[comm.id] = { open: false, why: "left", by: "Sam", lines: [{ ...line(1, "yes"), who: "Kim" }, { ...line(2, "no"), who: "Sam" }] };
+  await x.rooms.tick(); await x.rooms.settled();
+  assert.deepEqual(x.store.read(comm.id).map((q) => `${q.from.name}: ${q.text}`), ["Alex: hi", "Kim: yes", "Sam: no", "FIELDS: Sam texted STOP, so this chat is closed."]);
+});
+
+test("the contacts are still offered when the groups can't be read", async () => {
+  const people = { view: async () => ({ out: true, people: [{ id: "k", name: "Kim", own: false, start: true, in: true, ways: [{ way: "text", shown: "…0101" }] }], groups: [] }), roomGroups: async () => { throw new Error("not now"); } };
+  const got = await book("", people as never).texts();
+  assert.deepEqual([got.people.length, got.groups, typeof got.groupsWhy], [1, [], "string"]);
 });
 
 test("the site carries these calls, and no others like them", () => {

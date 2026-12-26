@@ -19,7 +19,7 @@ const YES: Let = { may: true, why: "", wait: false }, NO: Let = { may: false, wh
 function contacts(says: Record<string, Let> = {}, cards: Record<string, string> = {}) {
   const asked: string[] = [];
   const b: Book = { may: async (to, how) => { asked.push(`${how} ${to}`); return says[`${how} ${to}`] ?? says[to] ?? YES; },
-    emails: async (ids) => ids.map((i) => { if (!cards[i]) throw new Error("not there"); return cards[i]; }), picks: async () => ({ out: true, people: [], groups: [] }), texts: async () => ({ out: true, people: [] }) };
+    emails: async (ids) => ids.map((i) => { if (!cards[i]) throw new Error("not there"); return cards[i]; }), picks: async () => ({ out: true, people: [], groups: [] }), texts: async () => ({ out: true, people: [], groups: [] }) };
   return Object.assign(b, { asked, says });
 }
 /** a post office: what was sent, and what comes back */

@@ -1,4 +1,4 @@
-// E-179 (the user, 2026-12-26): a chat with somebody from the contacts, who needs no account. What is said in it reaches them as
+// E-179 (the user, 2026-12-26): a chat with somebody from the contacts, or a group text RoverByte is already in (E-181). They need no account. What is said in it reaches them as
 // a text from RoverByte's number, saying who speaks, and what they text back comes here while it is open. Hermes sends, checks
 // each one against the contacts and SETTINGS: PEOPLE, and keeps their own chat with RoverByte out of it (daemons-hermes, rooms.py).
 //   - Only an admin begins one, and it is theirs alone: the site's readers of FIELDS never see that it exists (reader.ts).
@@ -11,6 +11,7 @@ import type { Engine } from "./engine.ts";
 import type { Comm, Room, Store } from "./store.ts";
 
 const DAY = 24 * 3600_000;
+export const GROUP = "group:";
 export type Door = Pick<People, "roomSay" | "roomClose" | "roomsHeard">;
 
 export class Rooms {
@@ -56,7 +57,7 @@ export class Rooms {
         if (!got) continue;
         const said = this.store.hear(r.comm, got.lines), comm = this.store.whole(r.comm)!;
         for (const text of said) void this.next(comm, () => this.answer(comm, text)).catch(() => {});
-        if (!got.open) this.shut(r.comm, got.why === "left" ? `${r.name} left this chat.` : got.why === "quiet" ? "Nothing was said for a day, so this chat is closed." : "This chat is closed: RoverByte no longer has it open.");
+        if (!got.open) this.shut(r.comm, got.why === "left" ? (r.card.startsWith(GROUP) ? `${got.by ?? "Somebody"} texted STOP, so this chat is closed.` : `${r.name} left this chat.`) : got.why === "quiet" ? "Nothing was said for a day, so this chat is closed." : "This chat is closed: RoverByte no longer has it open.");
         else if (!said.length && this.now() - r.last > DAY) void this.close(comm, "quiet").catch(() => {});   // tried again at the next
       }
     } catch (e) {
@@ -82,7 +83,7 @@ export class Rooms {
     if (!room) return false;
     try {
       if (room.status === "closed") throw new Error("this chat is closed.");
-      const { went } = await this.door.roomSay({ room: comm.id, card: room.card, who, text, daemons: room.daemons });
+      const { went } = await this.door.roomSay({ room: comm.id, ...(room.card.startsWith(GROUP) ? { group: room.card.slice(GROUP.length) } : { card: room.card }), who, text, daemons: room.daemons });
       this.store.opened(comm.id);
       if (went !== true) this.notice(comm.id, `That may not have reached ${room.name}. Ask them before you send it again.`);
       return true;

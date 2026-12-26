@@ -158,16 +158,23 @@ async function reachable() {
   try { v = await api("GET", "/api/comms/people"); } catch (e) { if (mine === reading) said.textContent = e.message; return; }
   if (mine !== reading) return;
   box.append(...v.people.map((p) => el("option", { value: p.id, disabled: !p.may }, `${p.name} · ${p.may ? p.shown : "not allowed now"}`)));
-  box.disabled = !v.people.length;
-  said.textContent = !v.out ? "All messages out are switched off in SETTINGS, so nobody can be texted." : v.people.length ? "" : "Nobody in your contacts has a number.";
+  // E-181: a new group text can't be begun from here, so these are the ones RoverByte is already in
+  box.append(el("optgroup", { label: "Group texts with RoverByte in them" }, ...(v.groups.length ? v.groups.map((g) => el("option", { value: `group:${g.id}`, disabled: !g.may }, `${g.name} · ${!g.may ? "not everyone is allowed" : g.last ? `last used ${new Date(g.last).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "not used yet"}`))
+    : [el("option", { disabled: true }, v.groupsWhy ?? "None yet")])));
+  box.disabled = !v.people.length && !v.groups.length;
+  said.textContent = !v.out ? "All messages out are switched off in SETTINGS, so nobody can be texted." : v.people.length ? "For a new group, start a group text on your phone with RoverByte in it." : "Nobody in your contacts has a number.";
 }
-$("person").addEventListener("change", () => { $("person-note").hidden = !$("person").value; });
+$("person").addEventListener("change", () => {
+  const v = $("person").value;
+  $("person-note").hidden = !v;
+  $("whom-note").textContent = v.startsWith("group:") ? "Everyone in the group text gets what's written here, and what any of them texts there shows here." : "They get it as texts from RoverByte, and what they text back shows here.";
+});
 $("entangled").addEventListener("change", people); $("field").addEventListener("change", people);
 $("cancel").addEventListener("click", () => $("make").close());
 $("make").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); $("create").click(); });
 $("create").addEventListener("click", async () => {
   try {
-    const { comm } = await api("POST", "/api/comms", { members: [...$("people").querySelectorAll(":checked")].map((i) => i.value), name: $("name").value, person: $("person").value || undefined, entangled: $("entangled").checked });
+    const { comm } = await api("POST", "/api/comms", { members: [...$("people").querySelectorAll(":checked")].map((i) => i.value), name: $("name").value, ...($("person").value.startsWith("group:") ? { group: $("person").value.slice(6) } : { person: $("person").value || undefined }), entangled: $("entangled").checked });
     $("make").close(); await loadComms(); show(comm);
   } catch (e) { $("make-error").textContent = e.message; }
 });

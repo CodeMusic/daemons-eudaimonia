@@ -2,7 +2,7 @@
 // EUDAIMONIA sets reaches Fields on the same machine, and Fields asks EUDAIMONIA whose it is. A comm is its maker's alone.
 //   GET  /api/me      GET /api/roster      GET /api/comms      POST /api/comms {members: [lane], name?, entangled?}
 //   GET  /api/comms/<id>/messages?after=N  -> {messages, thinking}      POST the same {text} -> 202, the answers follow
-//   GET  /api/comms/people  whom a chat by text may be with; POST /api/comms {person: card, members?}; POST /api/comms/<id>/close   (E-179)
+//   GET  /api/comms/people  whom a chat by text may be with; POST /api/comms {person: card, or group: id, members?}; POST /api/comms/<id>/close   (E-179)
 //   POST /api/turn {lane | field | all: true, text}  -> {answers: [{lane, name, text}]}   C-767: said by text, and waited for
 //   RoverByte sends X-Text-Key, on this machine, for what the project lead texted: /api/roster, /api/turn, and a D-Mail sent.
 //   POST /api/comms/<id>/drafts/<message>  {do: "drop"} | {do: "send", emails, subject, body, include}   (T-793)
@@ -14,7 +14,7 @@ import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
 import { type Account, byText, type Eudaimonia, isText, Unreachable } from "./eudaimonia.ts";
 import { allowed, ourHost, proxied } from "../../src/reach.ts";
-import type { Rooms } from "./rooms.ts";
+import { GROUP, type Rooms } from "./rooms.ts";
 import type { Book } from "./dmail/book.ts";
 import type { Store } from "./store.ts";
 
@@ -71,8 +71,8 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     if (path === "/api/comms") {
       if (!me.admin && o.store.list(me.id).length >= COMMS_MOST) throw new Refused(`That is too many comms: ${COMMS_MOST} at most.`, 409);   // E-78
       const b = await body(req), roster = await o.eud.roster(cookie);
-      const person = b.person ? (await reachable(me)).people.find((p) => p.id === b.person) : null;
-      if (b.person && !person?.may) throw new Refused(person ? `${person.name} can't be texted now: see SETTINGS: PEOPLE.` : "That person isn't in the contacts now.", 409);
+      const whom = b.person || b.group ? await reachable(me) : null, person = b.person ? whom!.people.find((p) => p.id === b.person) : b.group ? whom!.groups.find((g) => g.id === b.group) : null;
+      if (whom && !person?.may) throw new Refused(person ? `${person.name} can't be texted now: see SETTINGS: PEOPLE.` : b.person ? "That person isn't in the contacts now." : whom.groupsWhy ?? "RoverByte isn't in that group now.", 409);
       const lanes = [...new Set(Array.isArray(b.members) ? b.members.map(String) : [])];
       const es = lanes.map((l) => roster.find((e) => e.lane === l) ?? (() => { throw new Refused(`No daemon holds the channel ${l.slice(0, 20)}.`); })());
       if (!es.length && !person) throw new Refused("Choose at least one daemon.");
@@ -81,7 +81,7 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       const name = (typeof b.name === "string" && b.name.trim()) || es.map((e) => e.name).join(" · ");
       if (person) {
         const comm = o.store.makeRoom({ owner: me.id, name: ((typeof b.name === "string" && b.name.trim()) || [person.name, ...es.map((e) => e.name)].join(" · ")).slice(0, NAME_MOST), members: lanes, entangled: across },
-          { card: person.id, name: person.name, daemons: es.map((e) => e.name) });
+          { card: b.person ? person.id : GROUP + person.id, name: person.name, daemons: es.map((e) => e.name) });
         return json(res, { comm });
       }
       return json(res, { comm: o.store.make({ owner: me.id, name: name.slice(0, NAME_MOST), kind: es.length === 1 ? "direct" : "group", members: lanes, entangled: across }) });
