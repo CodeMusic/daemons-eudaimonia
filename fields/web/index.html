@@ -20,9 +20,9 @@
 <dialog id="make"><form method="dialog">
   <h2>New comm</h2>
   <div id="by-text" hidden>
-    <label>With someone from your contacts, by text <select id="person"></select></label>
+    <label>With people from your contacts, by text <select id="person"></select></label>
     <p id="person-said" class="dim" role="status"></p>
-    <p id="person-note" class="dim" hidden>They get it as texts from RoverByte, and what they text back shows here. What they've said to RoverByte before doesn't. You can add daemons: one answers when it's named, and says only what any visitor to the site could see.</p>
+    <p id="person-note" class="dim" hidden><span id="whom-note"></span> What was said to RoverByte before doesn't show. You can add daemons: one answers when it's named, and says only what any visitor to the site could see.</p>
   </div>
   <label class="check"><input type="checkbox" id="entangled"> Entangled Fields Comms (daemons from several Fields)</label>
   <label id="field-label">Field <select id="field"></select></label>

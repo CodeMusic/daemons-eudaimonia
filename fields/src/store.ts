@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 
 /** `people`: with somebody from the contacts, by text (E-179); its room says who */
 export type Kind = "direct" | "group" | "unified" | "people";
-/** new: nothing texted yet. `card` is theirs in the Contacts app; `heard`, the last of their texts taken; `daemons`, by name */
+/** new: nothing texted yet. `card` is theirs in the Contacts app, or a group text as `group:` and its id (E-181); `heard`, the last of their texts taken; `daemons`, by name */
 export type Room = { comm: string; card: string; name: string; daemons: string[]; status: "new" | "open" | "closed"; heard: number; last: number };
 /** `members` are lanes: a lane's daemon is looked up when it is shown, so a new daemon in Redmine is the one that answers */
 export type Comm = { id: string; owner: string; name: string; kind: Kind; members: string[]; entangled: boolean; band: string; via: string; made: string; room?: { name: string; status: Room["status"] } };
@@ -75,12 +75,12 @@ export class Store {
   /** false when it was closed already */
   shut(comm: string): boolean { return Number(this.db.prepare("UPDATE rooms SET status = 'closed' WHERE comm = ? AND status != 'closed'").run(comm).changes) === 1; }
   /** what the person texted, kept once each whatever is told twice; gives back the new ones' words */
-  hear(comm: string, lines: { n: number; text: string; at: number }[]): string[] {
+  hear(comm: string, lines: { n: number; who?: string; text: string; at: number }[]): string[] {
     const room = this.room(comm), fresh = room ? lines.filter((l) => l.n > room.heard).sort((a, b) => a.n - b.n) : [];
     if (!fresh.length) return [];
     this.db.exec("BEGIN IMMEDIATE");
     try {
-      for (const l of fresh) this.add(comm, { kind: "person", id: "text", name: room!.name, species: null }, l.text);
+      for (const l of fresh) this.add(comm, { kind: "person", id: "text", name: l.who || room!.name, species: null }, l.text);
       this.db.prepare("UPDATE rooms SET heard = ?, last = ? WHERE comm = ?").run(fresh.at(-1)!.n, this.now(), comm);
       this.db.exec("COMMIT");
     } catch (e) { this.db.exec("ROLLBACK"); throw e; }
