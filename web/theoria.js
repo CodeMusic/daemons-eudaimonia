@@ -1,7 +1,7 @@
 // E-171: THEORIA's page: the seasons, and the player. The show itself is theoria_model.js and what stands on the stage is
 // theoria_sets.js; this gives them time, keys and buttons. How far someone got is kept in this browser and nowhere else.
 import { $, api, el } from "./ui.js";
-import { begin, goTo, keep, pace, press, rightSpots, showMe, step } from "./theoria_model.js";
+import { begin, goTo, keep, pace, press, reach, rightSpots, showMe, step } from "./theoria_model.js";
 import { SETS } from "./theoria_sets.js";
 import { finale, sit, wentWrong } from "./theoria_quiz.js";
 import * as sound from "./theoria_sound.js";
@@ -51,6 +51,14 @@ function stage() {
   if (held) box.focus();   // what was pressed has been drawn again
   drawn = { on: s.on, move: s.move, lit: s.lit };
 }
+
+/** what can be seen of the page between the bar above and, on a phone, the words that stick to the bottom */
+const free = () => [Math.max(0, $("topbar").getBoundingClientRect().bottom), Math.min(innerHeight, document.querySelector(".th-foot").getBoundingClientRect().top)];
+function reveal() {
+  const lit = $("th-set").querySelector(".lit"), by = lit ? reach(lit.getBoundingClientRect(), ...free()) : 0;
+  if (by) scrollBy(0, by);
+}
+const more = () => { $("th-more").hidden = !s?.move || $("th-set").getBoundingClientRect().bottom <= free()[1] + 12; };
 
 function pressed(id) {
   sound.prime();
@@ -120,7 +128,9 @@ function draw() {
     $("th-scene").textContent = `SCENE ${s.scene + 1} OF ${ep.scenes.length} · ${scene.title.toUpperCase()}`;
     [...$("th-dots").querySelectorAll("button")].forEach((b, i) => { if (i === s.scene) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
   }
-  stage(); cast(scene); words(fresh);
+  const shown = drawn?.lit && drawn.move === s.move;
+  stage(); cast(scene); words(fresh); more();
+  if (s.lit && s.move && !shown) reveal();
   drawn.scene = s.scene;
   $("th-play").textContent = playing ? "PAUSE" : "PLAY";
   $("th-play").disabled = $("th-on").disabled = !!s.move;
@@ -211,7 +221,9 @@ $("th-on").addEventListener("click", nextLine);
 $("th-back").addEventListener("click", () => go(goTo(ep, s, s.scene - 1)));
 $("th-next").addEventListener("click", () => go(goTo(ep, s, s.scene + 1)));
 $("th-quiz").addEventListener("click", () => { sound.prime(); go(goTo(ep, s, ep.scenes.length)); });
-$("th-show-me").addEventListener("click", () => go(showMe(s)));
+$("th-show-me").addEventListener("click", () => { go(showMe(s)); reveal(); });
+$("th-more").addEventListener("click", () => { const [top, bottom] = free(); scrollBy(0, (bottom - top) * .8); });
+for (const ev of ["scroll", "resize"]) addEventListener(ev, () => { if (ep) more(); }, { passive: true });
 document.addEventListener("visibilitychange", () => { if (!ep) return; if (document.hidden) sound.hold(); else if (playing) sound.resume(); tick(); });
 document.addEventListener("keydown", (ev) => {
   if (!ep || s.done || s.move || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey) return;

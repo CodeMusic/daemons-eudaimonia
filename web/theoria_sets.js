@@ -146,4 +146,46 @@ function ready(s, { spot, name }) {
   return el("div", {}, part("READY TO MERGE", Object.entries(s.ready).filter(([id]) => !s.merged[id])), part("ON THE WAY", Object.entries(s.way)));
 }
 
-export const SETS = { farm, backlog, refinement, gameplan, board, dashboard, ready, table, plan, fair };
+const LOOKS = { kind: "◕‿◕", cross: "◣_◢", sorry: "◔︵◔" };
+/** the lettuce patch and its gate; the crows are wherever the kind scarecrow is. `ways` shows the three ways to talk, where the menus keep them. */
+function patch(s, { spot }) {
+  const many = (n, one, icon, cls) => n > 0 && el("p", { class: cls, "data-k": `${one}${n}`, role: "img", "aria-label": `${n} ${one}${n === 1 ? "" : "s"}` }, Array.from({ length: n }, () => el("span", {}, icon)));
+  const crow = (look, at, crows) => el("div", { class: `th-crow ${look}`, "data-k": `crow:${look}:${at}`, role: "img", "aria-label": `A scarecrow with a ${look} face, ${at}${crows ? `, ${crows} crows on it` : ""}` },
+    el("span", { class: "th-perch", "data-k": crows > 0 && `crows${crows}` }, Array.from({ length: crows }, () => el("span", {}, "🐦"))), el("span", { class: "th-head" }, LOOKS[look]), el("span", { class: "th-arms" }));
+  const gate = s.kind === "gate";
+  return el("div", { class: `th-patch${s.lights ? " lights" : ""}` }, el("p", { class: "th-day", "data-k": s.day }, s.day),
+    el("div", { class: "th-green" }, gate && el("div", { class: "th-gate" }, crow(s.face, "at the gate", s.crows), el("p", { class: "th-sign" }, "HALF ACRE")),
+      el("div", { class: "th-bed" }, gate ? s.cross && crow("cross", "in the lettuces", 0) : crow(s.face, "in the lettuces", s.crows), s.tune && el("p", { class: "th-tune", "data-k": s.tune }, `♪ ${s.tune}`), many(s.lettuces, "lettuce", "🥬", "th-pies"))),
+    many(s.hens, "hen", "🐔", "th-choir"), s.slip && slip(s.slip),
+    s.ways && el("div", { class: "th-ways" }, el("div", {}, el("small", {}, "COMMS"), spot("fields", {}, "FIELDS"), spot("dmail", {}, "D-MAIL")), el("div", {}, el("small", {}, "CEREMONIES"), spot("oneone", {}, "1:1s"))));
+}
+
+const whose = (k, name) => (k === "you" ? "YOU" : name(k));
+/** FIELDS: a comm of several daemons, and the ways to send what is typed */
+function comm(s, { spot, name, face }) {
+  return el("div", {}, el("div", { class: "th-tabs" }, el("h3", {}, "FIELDS"), spot("dmail", { class: "link" }, "D-MAIL")),
+    el("p", { class: "th-members" }, el("b", {}, s.comm), " ", s.members.map(face)),
+    el("ol", { class: "th-log" }, s.log.map(([who, words], i) => el("li", { class: who === "you" ? "mine" : "", "data-k": `said${i}:${who}` }, el("small", {}, whose(who, name)), " ", el("span", {}, words)))),
+    s.text && el("div", { class: "th-typing" }, el("p", {}, s.text), el("div", { class: "th-answers" }, spot("named", {}, "@UPTIME"), spot("all", {}, "@all"), spot("send", {}, "SEND, NAMING NOBODY"))));
+}
+
+/** D-MAIL: letters, and how many more the week's cap is holding */
+function letters(s, { name }) {
+  return el("div", {}, el("div", { class: "th-tabs" }, el("h3", {}, "D-MAIL"), el("b", { "data-k": s.day }, s.day)),
+    s.waiting > 0 && el("p", { class: "dim small", "data-k": "more" }, `${s.waiting} more waiting: ${s.cap} may reach you in a week.`),
+    s.letters.map((l) => el("article", { class: "th-letter", "data-k": `${l.from}:${l.subject}` }, el("h4", {}, l.subject), el("small", {}, `${whose(l.from, name)} to ${whose(l.to, name)}`, l.status === "held" && " · waiting for an answer"), el("p", {}, l.body))));
+}
+
+const MOODS = { glad: "😊", worried: "😟", thinking: "🤔" };
+/** a 1:1, as its call is drawn: the daemon large, you small in the corner, and what was agreed */
+function call(s, { spot, name, face }) {
+  const who = name(s.who);
+  return el("div", {}, el("h3", {}, "1:1"), el("div", { class: "th-call" },
+    el("div", { class: "th-caller", "data-k": s.face, "data-who": s.who, role: "img", "aria-label": `${who}, looking ${s.face}` }, face(s.who), el("span", { class: "th-mood" }, MOODS[s.face]), el("b", {}, who)), el("span", { class: "th-corner" }, "YOU")),
+    s.said && el("p", { "data-k": s.said }, el("b", {}, "YOU: "), s.said),
+    s.answers.length > 0 && el("div", { class: "th-answers" }, s.answers.map(([id, words]) => spot(id, {}, words))),
+    s.notes && !s.ended && el("div", { class: "th-inside", "data-k": "notes" }, el("small", { class: "dim" }, "NOTES"), el("p", {}, s.notes), el("span", { class: "tag" }, "END CALL")),
+    s.ended && el("div", { class: "th-inside", "data-k": "ended" }, el("p", {}, "Ended. Its notes are in the company log."), s.notes && el("p", {}, el("b", {}, "COMMITMENTS "), s.notes)));
+}
+
+export const SETS = { farm, backlog, refinement, gameplan, board, dashboard, ready, table, plan, fair, patch, comm, letters, call };

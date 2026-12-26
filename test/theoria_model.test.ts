@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // @ts-ignore -- the page's own module, plain JavaScript
-const { begin, ending, goTo, keep, pace, press, showMe, step } = (await import("../web/theoria_model.js")) as any;
+const { begin, ending, goTo, keep, pace, press, showMe, step, reach } = (await import("../web/theoria_model.js")) as any;
 
 const ep = JSON.parse(readFileSync(join(import.meta.dirname, "..", "theoria", "the-life-of-a-ticket", "episode.json"), "utf8"));
 const LAST = ep.scenes.length, at = (id: string) => ep.scenes.findIndex((s: any) => s.id === id);
@@ -135,4 +135,10 @@ test("a line stays long enough to be read, and a change long enough to be seen",
   const long = pace({ line: { speaker: "orpheus", text: "word ".repeat(30) } });
   assert.ok(long > 9000 && long < 15000);
   assert.equal(pace({ show: {}, hold: 500 }), 500); assert.ok(pace({ show: {} }) >= 800); assert.equal(pace(null), 0);
+});
+
+test("what is lit on a phone is brought out from under the words, and what can be seen is left where it is", () => {
+  assert.equal(reach({ top: 100, bottom: 140 }, 61, 471), 0, "in plain sight");
+  assert.equal(reach({ top: 767, bottom: 807 }, 61, 471), 521, "under the words: into the middle of what is free");
+  assert.equal(reach({ top: 450, bottom: 490 }, 61, 471), 204, "half covered"); assert.equal(reach({ top: 30, bottom: 70 }, 61, 471), -216, "under the bar");
 });

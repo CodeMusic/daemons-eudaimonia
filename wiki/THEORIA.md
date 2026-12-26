@@ -20,6 +20,7 @@ in THEORIA, then you do in PRAXIS.
 | 1 | **The life of a ticket** | One idea, from the moment you have it to the day it is shown. 5 minutes |
 | 2 | **Round the table** | A SyncUp: who speaks, whose hand goes up, and what happens to a talk that is PARKED. 5 minutes |
 | 3 | **The Monday before** | REFINEMENT and GAMEPLAN: what goes in a cycle, how much fits, and what comes out when it doesn't. 5 minutes |
+| 4 | **Say it to a daemon** | FIELDS, D-MAIL or a 1:1: which to use for a quick fact, for something to think over, and for how a daemon really is. 5 minutes |
 
 The rest of season one says **COMING** in the list.
 
@@ -32,7 +33,8 @@ OFF** loses nothing. Leave whenever you like: this browser remembers where you w
 ## Your move
 
 When the show stops, press what you would press on the real page. A wrong press plays out what would happen, then you try
-again. **SHOW ME** lights the right place. Nothing is timed, and wrong tries are not counted.
+again. **SHOW ME** lights the right place. On a small screen, **MORE BELOW** says the stage goes on
+under the words. Nothing is timed, and wrong tries are not counted.
 
 It is all on a farm that isn't real. Nothing you press there changes anything here.
 

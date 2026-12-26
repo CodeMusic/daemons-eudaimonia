@@ -74,6 +74,9 @@ export function press(ep, s, id) {
 }
 
 export const showMe = (s) => (s.move ? { ...s, lit: true } : s);
+/** how far to scroll so that `r` stands in the middle of what is free, from `top` to `bottom`; 0 when all of it can be seen */
+export const reach = (r, top, bottom) => (r.top >= top && r.bottom <= bottom ? 0 : (r.top + r.bottom) / 2 - (top + bottom) / 2);
+
 /** the spots of the open move that are right, for lighting them */
 export const rightSpots = (s) => (s.move ? Object.entries(s.move.spots).filter(([, x]) => x.right).map(([id]) => id) : []);
 

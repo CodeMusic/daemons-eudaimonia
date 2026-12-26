@@ -136,6 +136,39 @@ test("the fair is told in words as well as drawn: its tent, its pies, its sign a
   assert.match(labels(SETS.fair({ ...s, pies: 1, rain: true, tractor: "half" }, tools)), /raining.*half gold.*1 pie\b/);
 });
 
+const labels = (d: Node_) => d.all().map((e) => e.attrs["aria-label"]).filter(Boolean).join(" | ");
+const PATCH = { day: "TUESDAY", lettuces: 7, crows: 5, kind: "patch", face: "kind", cross: false, hens: 0, tune: null, slip: null, ways: false, lights: false };
+
+test("the lettuce patch is told in words: each scarecrow, where the crows are, and what is left", () => {
+  const d: Node_ = SETS.patch(PATCH, tools);
+  assert.match(labels(d), /A scarecrow with a kind face, in the lettuces, 5 crows on it.*7 lettuces/); assert.match(d.text, /TUESDAY/); assert.deepEqual(pressable(d), {});
+  const two = labels(SETS.patch({ ...PATCH, kind: "gate", cross: true, hens: 1 }, tools));
+  assert.match(two, /A scarecrow with a cross face, in the lettuces(?!, 5)/); assert.match(two, /A scarecrow with a kind face, at the gate, 5 crows on it/); assert.match(two, /1 hen\b/);
+  assert.match(labels(SETS.patch({ ...PATCH, face: "sorry", crows: 0 }, tools)), /A scarecrow with a sorry face, in the lettuces(?!, )/);
+  assert.deepEqual(pressable(SETS.patch({ ...PATCH, ways: true }, tools)), { fields: "FIELDS", dmail: "D-MAIL", oneone: "1:1s" });
+});
+
+test("a chat has its ways to send while there is something to send, and says who said what", () => {
+  const s = { comm: "THE YARD", members: ["bootrom", "rovercub"], text: "What time is it?", log: [] }, d: Node_ = SETS.comm(s, tools);
+  assert.match(d.text, /FIELDS.*THE YARD.*What time is it\?/); assert.deepEqual(pressable(d), { dmail: "D-MAIL", named: "@UPTIME", all: "@all", send: "SEND, NAMING NOBODY" });
+  const after: Node_ = SETS.comm({ ...s, text: "", log: [["you", "Hello?"], ["bootrom", "Good morning."]] }, tools);
+  assert.deepEqual(pressable(after), { dmail: "D-MAIL" }); assert.match(after.text, /YOU.*Hello\?.*BOOTROM.*Good morning\./);
+});
+
+test("a letter says whose it is and whether it waits, and D-MAIL says how many more are to come", () => {
+  const l = { from: "you", to: "songmusai", subject: "A song", body: "What should it sing?", status: "held" }, s = { day: "WEDNESDAY", letters: [l], waiting: 0, cap: 5 };
+  assert.match(SETS.letters(s, tools).text, /D-MAIL.*WEDNESDAY.*A song.*YOU to SONGMUSAI.*waiting for an answer.*What should it sing\?/); assert.ok(!/more waiting/.test(SETS.letters(s, tools).text));
+  const back = SETS.letters({ ...s, letters: [{ ...l, from: "songmusai", to: "you", status: "answered" }], waiting: 4 }, tools).text;
+  assert.match(back, /4 more waiting: 5 may reach you in a week\./); assert.match(back, /SONGMUSAI to YOU/); assert.ok(!/waiting for an answer/.test(back));
+});
+
+test("a call is one daemon and you, and keeps what was agreed when it ends", () => {
+  const s = { who: "bootrom", face: "worried", said: null, answers: [["ask", "How are you?"]], notes: null, ended: false }, d: Node_ = SETS.call(s, tools);
+  assert.match(labels(d), /BOOTROM, looking worried/); assert.ok(d.all().some((e) => e.attrs["data-who"] === "bootrom"), "who is speaking can be shown on the set"); assert.match(d.text, /1:1.*BOOTROM.*YOU/); assert.deepEqual(pressable(d), { ask: "How are you?" }); assert.ok(!/COMMITMENTS/.test(d.text));
+  const noted = SETS.call({ ...s, said: "How are you?", answers: [], notes: "A day off" }, tools).text; assert.match(noted, /YOU: How are you\?.*A day off.*END CALL/);
+  assert.match(SETS.call({ ...s, answers: [], notes: "A day off", ended: true }, tools).text, /Ended\. Its notes are in the company log\..*COMMITMENTS A day off/);
+});
+
 const drawn = { sitting: "x", questions: [{ id: "a", text: "What first?", choices: ["This", "That", "Neither"] }, { id: "b", text: "And then?", choices: ["Up", "Down"] }] };
 
 test("a question is asked by name, one at a time, and can't be left until it is answered", () => {
