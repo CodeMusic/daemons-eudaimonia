@@ -8,15 +8,16 @@ export type Talk = { id: string; owner: string; name: string; kind: string; memb
 const SPOKEN = "mode = 'fields' AND CASE WHEN json_valid(sender) THEN COALESCE(json_extract(sender, '$.kind'), '') ELSE '' END != 'notice'";
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
+// E-179: a chat with somebody from the contacts is no part of this: the site never learns that there is one
 export class CommReader extends Peek {
   /** every comm in which something was said; null when they can't be read */
   all(): string[] | null {
-    return this.peek((db) => db.prepare(`SELECT id FROM comms WHERE id IN (SELECT comm FROM messages WHERE ${SPOKEN}) ORDER BY made`).all().map((r) => String(r.id)));
+    return this.peek((db) => db.prepare(`SELECT id FROM comms WHERE kind != 'people' AND id IN (SELECT comm FROM messages WHERE ${SPOKEN}) ORDER BY made`).all().map((r) => String(r.id)));
   }
   /** one of them with all that was said, oldest first, without Fields' own notices; null when there is none, or it is not as it should be */
   one(id: string): Talk | null {
     return this.peek((db) => {
-      const c = db.prepare("SELECT id, owner, name, kind, members FROM comms WHERE id = ?").get(id) as Record<string, any> | undefined;
+      const c = db.prepare("SELECT id, owner, name, kind, members FROM comms WHERE id = ? AND kind != 'people'").get(id) as Record<string, any> | undefined;
       if (!c) return null;
       try {
         const members = JSON.parse(c.members), rows = db.prepare(`SELECT m.*, m.id IN (SELECT message FROM drafts) AS email FROM messages m WHERE comm = ? AND ${SPOKEN} ORDER BY id`).all(id) as Record<string, any>[];

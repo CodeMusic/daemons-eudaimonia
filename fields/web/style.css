@@ -40,4 +40,6 @@ dialog { background: var(--panel); color: inherit; border: 1px solid var(--line)
 dialog::backdrop { background: rgb(0 0 0 / .6); } dialog label { display: block; margin-top: 12px; }
 #people { max-height: 40vh; overflow-y: auto; margin-top: 8px; } #people h3 { font-size: 13px; color: var(--dim); margin: 12px 0 0; }
 #people label { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+/* E-179: a chat by text */
+#shut { margin-left: auto; flex: none; } #by-text select { width: 100%; } #by-text p { font-size: 14px; margin: 8px 0 0; } .theirs { background: var(--raised); display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; font-weight: 700; }
 @media (max-width: 640px) { #app { grid-template-columns: 1fr; } #app:not(.open) main, #app.open nav { display: none; } #back { display: block; } nav { border: 0; } .row { max-width: 94%; } }

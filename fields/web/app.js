@@ -15,7 +15,7 @@ function drawComms() {
   $("comms").replaceChildren(...comms.map((c) => {
     const e = c.kind === "direct" && roster.find((x) => x.lane === c.members[0]);
     return el("button", { "aria-current": String(c.id === open?.id), onclick: () => show(c) },
-      ...(e ? [sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`] : [`${c.kind === "unified" ? "●" : c.kind === "direct" ? "@" : "#"} ${c.name}`]));
+      ...(e ? [sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`] : [`${c.room ? "✉" : c.kind === "unified" ? "●" : c.kind === "direct" ? "@" : "#"} ${c.name}${c.room?.status === "closed" ? " (closed)" : ""}`]));
   }), ...(rest.length ? [el("h3", {}, "DAEMONS"), ...rest.map((e) => el("button", { title: looks ? `${e.name}: an observer looks, and does not write` : `Talk to ${e.name}`, disabled: looks, onclick: () => talk(e) },
     sprite(e.species, "tiny"), ` ${e.name} · ${e.lane}`))] : []));
 }
@@ -62,11 +62,26 @@ function show(c) {
     i.title = i.alt = `${e.name}, ${e.lane}: ${at}`;
     return i;
   }));
-  drawComms(); poll();
+  drawRoom(c.room); drawComms(); poll();
 }
+const HINT = $("text").placeholder;
+/** E-179: a chat with somebody from the contacts, by text; `room` is undefined in any other */
+function drawRoom(room) {
+  if (open && room && open.room?.status !== room.status) { open.room = room; loadComms().catch(() => {}); }
+  const closed = room?.status === "closed";
+  $("shut").hidden = !room || closed; $("shut").disabled = false; $("say").hidden = looks || closed;
+  $("text").placeholder = room ? `Text ${room.name}…${open.members.length ? " (name a daemon and it answers too)" : ""}` : HINT;
+}
+$("shut").addEventListener("click", async () => {
+  const c = open;
+  $("shut").disabled = true;
+  try { const { comm } = await api("POST", `/api/comms/${c.id}/close`, {}); if (open?.id === c.id) { drawRoom(comm.room); await poll(); } }
+  catch (e) { if (open?.id === c.id) { $("shut").disabled = false; $("error").textContent = e.message; } }
+});
 
 function row(m) {
   if (m.from.kind === "notice") return el("p", { class: "notice" }, m.text);
+  if (m.from.kind === "person" && m.from.id === "text") return el("div", { class: "row" }, el("span", { class: "theirs", "aria-hidden": "true" }, [...m.from.name][0]), el("div", {}, el("p", { class: "by" }, `${m.from.name} · by text`), el("div", { class: "bubble" }, m.text)));
   if (m.from.kind === "person") return el("div", { class: "row mine" }, el("img", { src: "/art/player.png", alt: "" }), el("div", { class: "bubble" }, m.text));
   return tint(el("div", { class: "row" }, sprite(m.from.species), el("div", {}, el("p", { class: "by" }, `${m.from.name} · ${m.from.id}`),
     el("div", { class: "bubble" }, m.text), m.cites.length > 0 && el("p", { class: "cites" }, "from " + m.cites.join(", ")), m.draft && draft(m))), colour(m.from.id));
@@ -96,11 +111,12 @@ async function poll() {
   if (!c) return;
   let wait = 4000;
   try {
-    const { messages, thinking } = await api("GET", `/api/comms/${c.id}/messages?after=${last}`);
+    const { messages, thinking, room } = await api("GET", `/api/comms/${c.id}/messages?after=${last}`);
     if (open?.id !== c.id) return;                     // another comm was opened meanwhile
     const fresh = messages.filter((m) => m.id > last);   // two polls may overlap: each message drawn once
     for (const m of fresh) { $("log").append(row(m)); last = m.id; }
     if (fresh.length) { $("log").scrollTop = $("log").scrollHeight; drawGuests(); }
+    if (room) drawRoom(room);
     $("thinking").hidden = thinking === null;
     $("thinking").textContent = thinking ? `${thinking} is thinking…` : "…";
     $("say").querySelector("button").disabled = thinking !== null;
@@ -131,13 +147,27 @@ $("new").addEventListener("click", () => {
   $("field").replaceChildren(...[...new Set(roster.map((e) => e.field))].map((f) => el("option", { value: f }, f)));
   $("entangled").checked = false; $("name").value = ""; $("make-error").textContent = "";
   people(); $("make").showModal();
+  $("by-text").hidden = !account.admin; if (account.admin) reachable();
 });
+// E-179: whom a chat by text may be with: the contacts, narrowed in SETTINGS: PEOPLE
+let reading = 0;
+async function reachable() {
+  const mine = ++reading, box = $("person"), said = $("person-said");
+  box.replaceChildren(el("option", { value: "" }, "Nobody")); box.disabled = true; $("person-note").hidden = true; said.textContent = "Reading your contacts…";
+  let v;
+  try { v = await api("GET", "/api/comms/people"); } catch (e) { if (mine === reading) said.textContent = e.message; return; }
+  if (mine !== reading) return;
+  box.append(...v.people.map((p) => el("option", { value: p.id, disabled: !p.may }, `${p.name} · ${p.may ? p.shown : "not allowed now"}`)));
+  box.disabled = !v.people.length;
+  said.textContent = !v.out ? "All messages out are switched off in SETTINGS, so nobody can be texted." : v.people.length ? "" : "Nobody in your contacts has a number.";
+}
+$("person").addEventListener("change", () => { $("person-note").hidden = !$("person").value; });
 $("entangled").addEventListener("change", people); $("field").addEventListener("change", people);
 $("cancel").addEventListener("click", () => $("make").close());
 $("make").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); $("create").click(); });
 $("create").addEventListener("click", async () => {
   try {
-    const { comm } = await api("POST", "/api/comms", { members: [...$("people").querySelectorAll(":checked")].map((i) => i.value), name: $("name").value, entangled: $("entangled").checked });
+    const { comm } = await api("POST", "/api/comms", { members: [...$("people").querySelectorAll(":checked")].map((i) => i.value), name: $("name").value, person: $("person").value || undefined, entangled: $("entangled").checked });
     $("make").close(); await loadComms(); show(comm);
   } catch (e) { $("make-error").textContent = e.message; }
 });

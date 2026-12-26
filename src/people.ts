@@ -55,6 +55,14 @@ export class People {
     return (Array.isArray(v?.emails) ? v.emails : []).map((e) => String(e?.email ?? ""));
   }
 
+  /** E-179: one line of a chat in FIELDS, texted to them. `went` null: it may have gone. Hermes looks for a while, so it is given time */
+  roomSay(b: { room: string; card: string; who: string; text: string; daemons: string[] }) { return this.ask("/rooms/say", b, 140_000) as Promise<{ went: boolean | null }>; }
+  roomClose(room: string, why: "closed" | "quiet") { return this.ask("/rooms/close", { room, why }, 140_000) as Promise<{ ok: true }>; }
+  /** what they texted back, after the last of theirs already taken */
+  roomsHeard(rooms: Record<string, number>) {
+    return this.ask("/rooms/heard", { rooms }) as Promise<{ rooms: Record<string, { open: boolean; why: string; lines: { n: number; text: string; at: number }[] }> }>;
+  }
+
   /** A real card, made in the Contacts app: which may first ask the person at that Mac, so it is given a minute. */
   add(body: Record<string, unknown>) { return this.ask("/people/add", { name: body.name, level: body.level, ways: body.ways }, 75_000) as Promise<{ ok: true }>; }
 }

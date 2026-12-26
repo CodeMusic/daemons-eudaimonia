@@ -69,6 +69,15 @@ RoverByte runs on: someone with no card there is never sent a text or an email, 
 In **D-MAIL**, WRITE lists the people and groups who can be emailed. An address you type has to be on a card. The same goes
 for an email a daemon drafts for you in FIELDS, and for its answers. A person who may not write in isn't read.
 
+In **FIELDS**, an admin can start a chat with one person from the contacts: press **New comm** and pick them. They don't need an account.
+
+- What you write reaches them as a text from RoverByte, with your name in front. The first one says who opened the chat, and how to leave it.
+- What they text back shows in the chat. What they said to RoverByte before doesn't, and a text that begins with "Rover" still goes to
+  RoverByte alone.
+- Daemons can be in it too. One answers when you or they name it, and says only what any visitor to the site could see.
+- What they say is only talk: it opens no ticket and approves nothing. Guests never see that the chat is there.
+- It closes when you press **Close chat**, when they text STOP, or after a day with nothing said.
+
 ## GUEST ACCESS
 
 One sign-in to share with people who want to look round: the name **guest**, with the password **guest** until an admin

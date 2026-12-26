@@ -21,7 +21,7 @@ test("a draft is told from an answer", () => {
   assert.equal(drafted("SUBJECT: only"), null);
 });
 
-const ALL: Book = { may: async (to) => (to.startsWith("no") ? { may: false, why: "no contact card holds that number or email", wait: false } : { may: true, why: "", wait: false }), emails: async () => [], picks: async () => ({ out: true, people: [], groups: [] }) };
+const ALL: Book = { may: async (to) => (to.startsWith("no") ? { may: false, why: "no contact card holds that number or email", wait: false } : { may: true, why: "", wait: false }), emails: async () => [], picks: async () => ({ out: true, people: [], groups: [] }), texts: async () => ({ out: true, people: [] }) };
 async function site(t: any, on: boolean, answer = "SUBJECT: Hi\n\nHello. Also write eve@evil.com") {
   const eud = new Eudaimonia("http://e", (async (u: any, o: any) => {
     const p = new URL(u).pathname, name = /eudaimonia=(\w+)/.exec(o.headers.cookie ?? "")?.[1];

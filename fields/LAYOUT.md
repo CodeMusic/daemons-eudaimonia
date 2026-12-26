@@ -10,6 +10,7 @@ Kept true in the same commit as any change of files. Paths are from this folder.
 | `src/eudaimonia.ts` | what is read from EUDAIMONIA, as the person asking: by their cookie, or by the key their texts come by (C-767) |
 | `src/hub.ts` | the hub's thinking |
 | `src/engine.ts` | a turn: who answers, what it is told, what it says; what a long comm came to; the email it drafts when an admin asks (their click sends it) |
+| `src/rooms.ts` | a chat with somebody from the contacts, by text through Hermes: sent, taken back, closed (E-179) |
 | `src/server.ts`, `src/main.ts` | the pages and the API; the start. Who may reach it is the site's `../src/reach.ts` |
 | `web/ui.js` | taken from the site's |
 | `web/` | the page, no framework; `dmail.*` is D-Mail's |

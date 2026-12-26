@@ -2,6 +2,7 @@
 // EUDAIMONIA sets reaches Fields on the same machine, and Fields asks EUDAIMONIA whose it is. A comm is its maker's alone.
 //   GET  /api/me      GET /api/roster      GET /api/comms      POST /api/comms {members: [lane], name?, entangled?}
 //   GET  /api/comms/<id>/messages?after=N  -> {messages, thinking}      POST the same {text} -> 202, the answers follow
+//   GET  /api/comms/people  whom a chat by text may be with; POST /api/comms {person: card, members?}; POST /api/comms/<id>/close   (E-179)
 //   POST /api/turn {lane | field | all: true, text}  -> {answers: [{lane, name, text}]}   C-767: said by text, and waited for
 //   RoverByte sends X-Text-Key, on this machine, for what the project lead texted: /api/roster, /api/turn, and a D-Mail sent.
 //   POST /api/comms/<id>/drafts/<message>  {do: "drop"} | {do: "send", emails, subject, body, include}   (T-793)
@@ -13,6 +14,8 @@ import { Refused as DMailRefused } from "./dmail/letters.ts";
 import type { Engine } from "./engine.ts";
 import { type Account, byText, type Eudaimonia, isText, Unreachable } from "./eudaimonia.ts";
 import { allowed, ourHost, proxied } from "../../src/reach.ts";
+import type { Rooms } from "./rooms.ts";
+import type { Book } from "./dmail/book.ts";
 import type { Store } from "./store.ts";
 
 class Refused extends Error { readonly status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
@@ -22,7 +25,7 @@ const HEADERS = { "Content-Security-Policy": "default-src 'self'; frame-ancestor
 const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]), BY_TEXT = new Set(["GET /api/roster", "POST /api/turn", "POST /api/dmail"]);   // C-767
 const TEXT_MOST = 4000, BODY_MOST = 16 * 1024, NAME_MOST = 60, TURNS_MOST = 2, COMMS_MOST = 60;
 
-export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; web: string; signIn: number; log?: (l: string) => void }): Server {
+export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; dmail?: DMail; rooms?: Rooms; contacts?: Book; web: string; signIn: number; log?: (l: string) => void }): Server {
   return createServer(async (req, res) => {
     if (!allowed(req.socket.remoteAddress) || !ourHost(req.headers.host)) { res.writeHead(403, HEADERS).end("not an address of this site's\n"); return; }
     try { await route(req, res); } catch (e) {
@@ -64,19 +67,34 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
       if (me.level !== "observer") o.store.make({ owner: me.id, name: "Unified Field", kind: "unified", members: [], entangled: true });
       return json(res, { comms: o.store.list(me.id) });
     }
+    if (path === "/api/comms/people" && method === "GET") return json(res, await reachable(me));
     if (path === "/api/comms") {
       if (!me.admin && o.store.list(me.id).length >= COMMS_MOST) throw new Refused(`That is too many comms: ${COMMS_MOST} at most.`, 409);   // E-78
       const b = await body(req), roster = await o.eud.roster(cookie);
+      const person = b.person ? (await reachable(me)).people.find((p) => p.id === b.person) : null;
+      if (b.person && !person?.may) throw new Refused(person ? `${person.name} can't be texted now: see SETTINGS: PEOPLE.` : "That person isn't in the contacts now.", 409);
       const lanes = [...new Set(Array.isArray(b.members) ? b.members.map(String) : [])];
       const es = lanes.map((l) => roster.find((e) => e.lane === l) ?? (() => { throw new Refused(`No daemon holds the channel ${l.slice(0, 20)}.`); })());
-      if (!es.length) throw new Refused("Choose at least one daemon.");
+      if (!es.length && !person) throw new Refused("Choose at least one daemon.");
       const across = new Set(es.map((e) => e.field)).size > 1;
       if (across && b.entangled !== true) throw new Refused("Those daemons are in different Fields: turn on Entangled Fields Comms.");
       const name = (typeof b.name === "string" && b.name.trim()) || es.map((e) => e.name).join(" · ");
+      if (person) {
+        const comm = o.store.makeRoom({ owner: me.id, name: ((typeof b.name === "string" && b.name.trim()) || [person.name, ...es.map((e) => e.name)].join(" · ")).slice(0, NAME_MOST), members: lanes, entangled: across },
+          { card: person.id, name: person.name, daemons: es.map((e) => e.name) });
+        return json(res, { comm });
+      }
       return json(res, { comm: o.store.make({ owner: me.id, name: name.slice(0, NAME_MOST), kind: es.length === 1 ? "direct" : "group", members: lanes, entangled: across }) });
     }
     const dr = method === "POST" && /^\/api\/comms\/([0-9a-f-]{36})\/drafts\/(\d{1,12})$/.exec(path);
     if (dr) return json(res, { draft: await draft(me, cookie, dr[1], Number(dr[2]), await body(req)) });
+    const shut = method === "POST" && /^\/api\/comms\/([0-9a-f-]{36})\/close$/.exec(path);
+    if (shut) {
+      const c = o.store.of(shut[1], me.id);
+      if (!o.rooms || c?.kind !== "people") throw new Refused("No such chat of yours.", 404);
+      await o.rooms.close(c);   // whoever began it, though an admin no longer
+      return json(res, { comm: o.store.of(c.id, me.id) });
+    }
     const at = /^\/api\/comms\/([0-9a-f-]{36})\/messages$/.exec(path);
     if (!at) throw new Refused("Nothing here.", 404);
     const comm = o.store.of(at[1], me.id);
@@ -84,17 +102,30 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     if (method === "GET") {
       // read before the messages: a turn that ends between the two leaves one more poll, never a lost answer
       const thinking = o.engine.thinking(comm.id);
-      return json(res, { thinking, messages: o.store.read(comm.id, Math.max(0, Number(url.searchParams.get("after")) || 0))
+      return json(res, { thinking, ...(comm.room ? { room: comm.room } : {}), messages: o.store.read(comm.id, Math.max(0, Number(url.searchParams.get("after")) || 0))
         .map((m) => (m.from.kind === "person" && m.from.id === me.id ? { ...m, from: { ...m.from, name: me.name } } : m)) });   // E-128: by what they are called now
     }
     const b = await body(req), text = typeof b.text === "string" ? b.text.trim() : "";
     if (!text) throw new Refused("Say something.");
     if (text.length > TEXT_MOST) throw new Refused(`That is too long: ${TEXT_MOST} characters at most.`, 413);
+    if (comm.kind === "people") {
+      if (!o.rooms || !me.admin) throw new Refused("Only an admin texts people from here.", 403);
+      if (comm.room?.status === "closed") throw new Refused("This chat is closed. Start a new one with New comm.", 409);
+      const message = o.store.add(comm.id, { kind: "person", id: me.id, name: me.name, species: null }, text);
+      void o.rooms.say(comm, message.id, me.name, text).catch((e) => o.log?.(`a chat by text: ${(e as Error).message}`));
+      return json(res, { message }, 202);
+    }
     if (o.engine.thinking(comm.id) !== null) throw new Refused("Someone is still answering here.", 409);
     if (!me.admin && o.store.list(me.id).filter((c) => o.engine.thinking(c.id) !== null).length >= TURNS_MOST) throw new Refused("Daemons are still answering you elsewhere. Wait for one to finish.", 409);   // E-78
     const message = o.store.add(comm.id, { kind: "person", id: me.id, name: me.name, species: null }, text);
     void o.engine.turn(comm, text, cookie, me.admin === true && o.dmail?.email === true, !me.admin);
     return json(res, { message }, 202);
+  }
+
+  /** E-179: whom an admin may begin a chat by text with */
+  async function reachable(me: Account) {
+    if (!me.admin || !o.rooms || !o.contacts) throw new Refused("Only an admin texts people from here.", 403);
+    return o.contacts.texts();
   }
 
   /** C-767: a letter from the project lead to one daemon. Never an email. */

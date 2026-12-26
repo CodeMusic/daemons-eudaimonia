@@ -8,10 +8,10 @@ const PAGES = new Set(["", "index.html", "app.js", "ui.js", "style.css", "dmail.
 export const fieldsPage = (path: string): string | null => (PAGES.has(path.slice("/fields/".length)) ? path.slice("/fields".length) : null);
 
 const CALLS: [string, RegExp][] = [
-  ["GET", /^\/api\/(me|roster|comms|dmail|dmail\/people)$/],
+  ["GET", /^\/api\/(me|roster|comms|comms\/people|dmail|dmail\/people)$/],
   ["POST", /^\/api\/(comms|dmail)$/],
   ["GET", /^\/api\/comms\/[0-9a-f-]{36}\/messages$/],
-  ["POST", /^\/api\/comms\/[0-9a-f-]{36}\/(messages|drafts\/\d{1,12})$/],
+  ["POST", /^\/api\/comms\/[0-9a-f-]{36}\/(messages|close|drafts\/\d{1,12})$/],
 ];
 /** Fields' path for a call its pages make, or null when they make no such call */
 export function fieldsCall(method: string, path: string, q: URLSearchParams): string | null {
