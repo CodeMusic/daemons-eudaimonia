@@ -8,10 +8,10 @@ import { Refused } from "./accounts.ts";
 /** the stage's tickets are HA-1, HA-2: a prefix no real space or tenancy may have */
 export const STAGE_PREFIX = "HA";
 /** the sets web/theoria_sets.js draws */
-export const SET_NAMES = ["farm", "backlog", "refinement", "gameplan", "board", "dashboard", "ready", "table", "plan", "fair"];
+export const SET_NAMES = ["farm", "backlog", "refinement", "gameplan", "board", "dashboard", "ready", "table", "plan", "fair", "patch", "comm", "letters", "call"];
 
 /** the show's own sounds, in theoria/sound (DAEMONS tools/theoria.py makes them) */
-export const SOUND_NAMES = ["theme", "scene", "end", "ding", "stamp", "pop", "tock", "gate", "right", "wrong", "laugh", "cheer", "hush", "squeak", "choir", "rain", "flop"];
+export const SOUND_NAMES = ["theme", "scene", "end", "ding", "stamp", "pop", "tock", "gate", "right", "wrong", "laugh", "cheer", "hush", "squeak", "choir", "rain", "flop", "caw", "hum"];
 /** A line's clip is named by who says it and what is said, so changed words have none until they are recorded again. */
 export const clipName = (speaker: string, text: string) => createHash("sha256").update(`${speaker}|${text}`).digest("hex").slice(0, 16);
 

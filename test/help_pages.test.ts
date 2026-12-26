@@ -112,10 +112,12 @@ test("a page's help offers the episodes that show it, and THEORIA is one link fr
   const life = { words: "WATCH: THE LIFE OF A TICKET · 5 MIN", href: "/theoria#the-life-of-a-ticket" };
   const table = { words: "WATCH: ROUND THE TABLE · 5 MIN", href: "/theoria#round-the-table" };
   const monday = { words: "WATCH: THE MONDAY BEFORE · 5 MIN", href: "/theoria#the-monday-before" };
+  const say = { words: "WATCH: SAY IT TO A DAEMON · 5 MIN", href: "/theoria#say-it-to-a-daemon" };
+  for (const key of ["fields", "dmail"]) assert.deepEqual(toWatch(seasons, key), [say], key);
   for (const key of ["refinement", "gameplan"]) assert.deepEqual(toWatch(seasons, key), [life, monday], key);
   for (const key of ["praxis", "ready", "showcases", "home", "help"]) assert.deepEqual(toWatch(seasons, key), [life], key);
-  assert.deepEqual(toWatch(seasons, "dashboard"), [life, table]); assert.deepEqual(toWatch(seasons, "theoria"), [life, table, monday]);
-  assert.deepEqual(toWatch(seasons, "ceremonies"), [table, monday]);
+  assert.deepEqual(toWatch(seasons, "dashboard"), [life, table]); assert.deepEqual(toWatch(seasons, "theoria"), [life, table, monday, say]);
+  assert.deepEqual(toWatch(seasons, "ceremonies"), [table, monday, say]);
   assert.deepEqual(toWatch(seasons, "sheets"), []);
   assert.deepEqual(toWatch([], "praxis"), [], "a site with no THEORIA, or one that can't be reached, offers nothing");
   for (const s of seasons) for (const e of s.episodes) for (const key of e.helps ?? []) assert.ok(PAGES[key], `${e.title} says it helps ${key}, which has no help page`);

@@ -17,7 +17,7 @@ import { PASS, SOUND_NAMES, Theoria, clipName, problems, type Beat, type Episode
 
 const root = join(import.meta.dirname, ".."), stage = join(root, "theoria"), ID = "the-life-of-a-ticket";
 const whole = (id = ID) => JSON.parse(readFileSync(join(stage, id, "episode.json"), "utf8")) as Episode;
-const WRITTEN = [ID, "round-the-table", "the-monday-before"];
+const WRITTEN = [ID, "round-the-table", "the-monday-before", "say-it-to-a-daemon"];
 const broken = (change: (e: any) => void) => { const e = whole(); change(e); return problems(e).join("\n"); };
 
 test("every episode there is is one of these", () => assert.deepEqual(readdirSync(stage).filter((d) => existsSync(join(stage, d, "episode.json"))).sort(), [...WRITTEN].sort()));

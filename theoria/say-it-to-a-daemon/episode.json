@@ -1,0 +1,1366 @@
+{
+ "id": "say-it-to-a-daemon",
+ "season": 1,
+ "number": 4,
+ "title": "Say it to a daemon",
+ "minutes": 5,
+ "line": "Fields, D-Mail or a 1:1, and which is for what.",
+ "farm": "HALF ACRE, A MADE-UP FARM",
+ "helps": [
+  "fields",
+  "dmail",
+  "ceremonies"
+ ],
+ "narrator": "orpheus",
+ "cast": {
+  "orpheus": {
+   "lane": "story",
+   "name": "ORPHEUS",
+   "sprite": 144,
+   "part": "the storyteller"
+  },
+  "bootrom": {
+   "lane": "game",
+   "name": "BOOTROM",
+   "sprite": 382,
+   "part": "the Conductor, who sends on every letter"
+  },
+  "uptime": {
+   "lane": "ops",
+   "name": "UPTIME",
+   "sprite": 113,
+   "part": "who keeps the timetable"
+  },
+  "rovercub": {
+   "lane": "app",
+   "name": "ROVERCUB",
+   "sprite": 1,
+   "part": "who writes a lot of letters"
+  },
+  "songmusai": {
+   "lane": "audio",
+   "name": "SONGMUSAI",
+   "sprite": 264,
+   "part": "who thinks a scarecrow should sing"
+  },
+  "pixelbyte": {
+   "lane": "art",
+   "name": "PIXELBYTE",
+   "sprite": 339,
+   "part": "who painted the scarecrow"
+  }
+ },
+ "scenes": [
+  {
+   "id": "the-kind-scarecrow",
+   "title": "The kind scarecrow",
+   "set": "patch",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "day": "TUESDAY",
+    "lettuces": 12,
+    "crows": 0,
+    "kind": "patch",
+    "face": "kind",
+    "cross": false,
+    "hens": 0,
+    "tune": null,
+    "slip": null,
+    "ways": false,
+    "lights": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "This is the lettuce patch at Half Acre. Yesterday, PIXELBYTE put up a scarecrow."
+      },
+      {
+       "speaker": "pixelbyte",
+       "text": "I gave it the kindest face I've ever painted."
+      }
+     ]
+    },
+    {
+     "show": {
+      "crows": 5
+     },
+     "hold": 1700,
+     "sound": "caw"
+    },
+    {
+     "show": {
+      "lettuces": 7
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "There are five crows on it. They seem to be having lunch."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "One of them has fallen asleep on its arm."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "It's the nicest scarecrow in the world! I think that's the trouble with it."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "You'll have to talk to some of us about this. There are three ways to do it, and each one is good for something."
+      }
+     ]
+    }
+   ],
+   "truths": []
+  },
+  {
+   "id": "right-now",
+   "title": "Right now",
+   "set": "comm",
+   "cast": [
+    "orpheus",
+    "uptime",
+    "bootrom",
+    "rovercub",
+    "songmusai"
+   ],
+   "state": {
+    "comm": "THE YARD",
+    "members": [
+     "uptime",
+     "bootrom",
+     "rovercub",
+     "songmusai"
+    ],
+    "text": "What time does the van come?",
+    "log": []
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "First, there's a van coming today for the lettuces that are left, and nobody told you when."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "UPTIME keeps the timetable."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "This is Fields. It's a chat. You can ask one of us by name, or everybody at once. Name nobody, and it goes to whoever's work it's about."
+      }
+     ]
+    },
+    {
+     "move": "ask",
+     "prompt": "You need to know what time the van comes, and you need to know now. How do you send it?",
+     "spots": {
+      "named": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "text": "",
+          "log": [
+           [
+            "you",
+            "@UPTIME What time does the van come?"
+           ]
+          ]
+         },
+         "hold": 900,
+         "sound": "pop"
+        },
+        {
+         "show": {
+          "log": [
+           [
+            "you",
+            "@UPTIME What time does the van come?"
+           ],
+           [
+            "uptime",
+            "It comes at two o'clock, so you have about an hour."
+           ]
+          ]
+         },
+         "hold": 500,
+         "sound": "ding"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "It comes at two o'clock, so you have about an hour."
+          }
+         ]
+        }
+       ]
+      },
+      "send": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "text": "",
+          "log": [
+           [
+            "you",
+            "What time does the van come?"
+           ]
+          ]
+         },
+         "hold": 900,
+         "sound": "pop"
+        },
+        {
+         "show": {
+          "log": [
+           [
+            "you",
+            "What time does the van come?"
+           ],
+           [
+            "uptime",
+            "It comes at two o'clock, so you have about an hour."
+           ]
+          ]
+         },
+         "hold": 500,
+         "sound": "ding"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "It comes at two o'clock, so you have about an hour."
+          },
+          {
+           "speaker": "bootrom",
+           "text": "You didn't name anybody, but it's UPTIME's timetable, so it went to UPTIME."
+          }
+         ]
+        }
+       ]
+      },
+      "all": {
+       "then": [
+        {
+         "show": {
+          "text": "",
+          "log": [
+           [
+            "you",
+            "@all What time does the van come?"
+           ],
+           [
+            "uptime",
+            "Two o'clock."
+           ],
+           [
+            "bootrom",
+            "Ask UPTIME."
+           ],
+           [
+            "rovercub",
+            "There's a VAN?"
+           ],
+           [
+            "songmusai",
+            "I heard a van once. It was in B flat."
+           ]
+          ]
+         },
+         "hold": 900,
+         "sound": "pop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "bootrom",
+           "text": "I'd ask UPTIME."
+          },
+          {
+           "speaker": "rovercub",
+           "text": "There's a van? I love vans!"
+          },
+          {
+           "speaker": "songmusai",
+           "text": "I heard a van once. It was in B flat."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        },
+        {
+         "say": [
+          {
+           "speaker": "orpheus",
+           "text": "You asked everybody, so everybody answered."
+          }
+         ]
+        }
+       ]
+      },
+      "dmail": {
+       "then": [
+        {
+         "set": "letters",
+         "state": {
+          "day": "TUESDAY",
+          "letters": [
+           {
+            "from": "you",
+            "to": "uptime",
+            "subject": "The van",
+            "body": "What time does the van come?",
+            "status": "held"
+           }
+          ],
+          "waiting": 0,
+          "cap": 5
+         },
+         "hold": 1500,
+         "sound": "pop"
+        },
+        {
+         "show": {
+          "day": "WEDNESDAY",
+          "letters": [
+           {
+            "from": "uptime",
+            "to": "you",
+            "subject": "The van",
+            "body": "Dear Farmer, the van came at two o'clock yesterday.",
+            "status": "answered"
+           }
+          ]
+         },
+         "hold": 1500,
+         "sound": "tock"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "Dear Farmer. The van came at two o'clock yesterday."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    },
+    {
+     "show": {
+      "log": [
+       [
+        "you",
+        "What time does the van come?"
+       ],
+       [
+        "uptime",
+        "It comes at two o'clock, so you have about an hour."
+       ],
+       [
+        "you",
+        "@ROVERCUB The gate is stuck. Please mend it."
+       ]
+      ]
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "I'd love to mend the gate! It needs a ticket, though."
+      },
+      {
+       "speaker": "uptime",
+       "text": "Talking doesn't start any work. In Fields, we can tell you things. To get a thing done, it takes a ticket."
+      }
+     ]
+    }
+   ],
+   "truths": [
+    {
+     "file": "fields/web/index.html",
+     "says": "@name picks who answers, @all asks everyone"
+    },
+    {
+     "file": "fields/src/engine.ts",
+     "says": "Choose whose work it is about"
+    },
+    {
+     "file": "fields/src/engine.ts",
+     "says": "if asked to, say it needs a ticket"
+    }
+   ]
+  },
+  {
+   "id": "think-it-over",
+   "title": "Think it over",
+   "set": "patch",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai"
+   ],
+   "state": {
+    "day": "WEDNESDAY",
+    "lettuces": 5,
+    "crows": 5,
+    "kind": "patch",
+    "face": "kind",
+    "cross": false,
+    "hens": 3,
+    "tune": null,
+    "slip": null,
+    "ways": true,
+    "lights": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "I know what's wrong with the scarecrow. It doesn't sing."
+      },
+      {
+       "speaker": "uptime",
+       "text": "If it frightens the crows, it could frighten the hens as well."
+      },
+      {
+       "speaker": "orpheus",
+       "text": "So that's a real question. What could a scarecrow sing, that crows can't stand and hens don't mind?"
+      }
+     ]
+    },
+    {
+     "move": "letter",
+     "prompt": "SONGMUSAI will want to think about that, and you don't need the answer today. Where do you ask?",
+     "spots": {
+      "dmail": {
+       "right": true,
+       "then": [
+        {
+         "set": "letters",
+         "state": {
+          "day": "WEDNESDAY",
+          "letters": [
+           {
+            "from": "you",
+            "to": "songmusai",
+            "subject": "What should a scarecrow sing?",
+            "body": "Something the crows can't stand, and the hens don't mind.",
+            "status": "held"
+           }
+          ],
+          "waiting": 0,
+          "cap": 5
+         },
+         "hold": 1700,
+         "sound": "pop"
+        },
+        {
+         "show": {
+          "day": "THURSDAY"
+         },
+         "hold": 1500,
+         "sound": "tock"
+        },
+        {
+         "show": {
+          "letters": [
+           {
+            "from": "songmusai",
+            "to": "you",
+            "subject": "What should a scarecrow sing?",
+            "body": "One low note that never ends. Crows can't bear it. Hens think it's a tractor.",
+            "status": "answered"
+           }
+          ]
+         },
+         "hold": 600,
+         "sound": "ding"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "Dear Farmer. I thought about it all night. Crows can't bear one low note that never ends. Hens think it's a tractor."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        },
+        {
+         "say": [
+          {
+           "speaker": "orpheus",
+           "text": "A letter waits until its daemon is next at work. It isn't a chat, so there's time to think."
+          }
+         ]
+        }
+       ]
+      },
+      "fields": {
+       "then": [
+        {
+         "set": "comm",
+         "state": {
+          "comm": "THE YARD",
+          "members": [
+           "uptime",
+           "bootrom",
+           "rovercub",
+           "songmusai"
+          ],
+          "text": "",
+          "log": [
+           [
+            "you",
+            "@SONGMUSAI What should a scarecrow sing?"
+           ],
+           [
+            "songmusai",
+            "Something loud!"
+           ]
+          ]
+         },
+         "hold": 1200,
+         "sound": "pop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "Something loud! Very, very loud!"
+          }
+         ]
+        },
+        {
+         "set": "patch",
+         "state": {
+          "day": "WEDNESDAY",
+          "lettuces": 2,
+          "crows": 5,
+          "kind": "patch",
+          "face": "kind",
+          "cross": false,
+          "hens": 0,
+          "tune": "LA!",
+          "slip": "THE HENS HAVE LEFT",
+          "ways": false,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "caw"
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "The hens have left. The crows would like to hear another one."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      },
+      "oneone": {
+       "then": [
+        {
+         "set": "call",
+         "state": {
+          "who": "songmusai",
+          "seats": [
+           "songmusai"
+          ],
+          "face": "thinking",
+          "said": null,
+          "answers": [],
+          "notes": null,
+          "ended": false
+         },
+         "hold": 2200,
+         "sound": "hush"
+        },
+        {
+         "say": [
+          {
+           "speaker": "songmusai",
+           "text": "I'm thinking. Please don't hang up. I'm still thinking."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    },
+    {
+     "set": "letters",
+     "state": {
+      "day": "THURSDAY",
+      "letters": [
+       {
+        "from": "songmusai",
+        "to": "you",
+        "subject": "What should a scarecrow sing?",
+        "body": "One low note that never ends. Crows can't bear it. Hens think it's a tractor.",
+        "status": "answered"
+       }
+      ],
+      "waiting": 4,
+      "cap": 5
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "We write to you as well. A letter goes to our Conductor first, and only five a week come through to you."
+      },
+      {
+       "speaker": "rovercub",
+       "text": "I've written nine about my tractor!"
+      },
+      {
+       "speaker": "bootrom",
+       "text": "I sent them all on. I wanted you to see them."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    }
+   ],
+   "truths": [
+    {
+     "file": "fields/web/dmail.html",
+     "says": "A letter waits for its daemon. It is not a chat."
+    },
+    {
+     "file": "fields/web/dmail.js",
+     "says": "more waiting: ${mail.cap} may reach you in a week."
+    },
+    {
+     "file": "fields/src/dmail/letters.ts",
+     "says": "an engineer writes UP, to its Field's Resolution Conductor"
+    }
+   ]
+  },
+  {
+   "id": "gone-quiet",
+   "title": "Gone quiet",
+   "set": "patch",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "pixelbyte"
+   ],
+   "state": {
+    "day": "FRIDAY",
+    "lettuces": 4,
+    "crows": 5,
+    "kind": "patch",
+    "face": "kind",
+    "cross": false,
+    "hens": 3,
+    "tune": null,
+    "slip": null,
+    "ways": true,
+    "lights": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "PIXELBYTE hasn't said a word since Tuesday. I think it's because we laughed."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "I said it was useless. I only meant as a scarecrow."
+      },
+      {
+       "speaker": "uptime",
+       "text": "I asked how things were going. The answer was, fine. It's always fine."
+      }
+     ]
+    },
+    {
+     "move": "talk",
+     "prompt": "You'd like to know how PIXELBYTE really is. Where do you ask?",
+     "spots": {
+      "oneone": {
+       "right": true,
+       "then": [
+        {
+         "set": "call",
+         "state": {
+          "who": "pixelbyte",
+          "seats": [
+           "pixelbyte"
+          ],
+          "face": "worried",
+          "said": null,
+          "answers": [],
+          "notes": null,
+          "ended": false
+         },
+         "hold": 1200,
+         "sound": "tock"
+        },
+        {
+         "say": [
+          {
+           "speaker": "orpheus",
+           "text": "This is a one to one. It's one daemon and you, for as long as it takes."
+          }
+         ]
+        }
+       ]
+      },
+      "fields": {
+       "then": [
+        {
+         "set": "comm",
+         "state": {
+          "comm": "THE YARD",
+          "members": [
+           "pixelbyte",
+           "uptime",
+           "bootrom",
+           "rovercub"
+          ],
+          "text": "",
+          "log": [
+           [
+            "you",
+            "@all How is PIXELBYTE?"
+           ],
+           [
+            "rovercub",
+            "PIXELBYTE is sad!"
+           ],
+           [
+            "pixelbyte",
+            "I'm fine, thank you."
+           ]
+          ]
+         },
+         "hold": 1200,
+         "sound": "pop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "rovercub",
+           "text": "PIXELBYTE is sad! We're all looking at PIXELBYTE now!"
+          },
+          {
+           "speaker": "pixelbyte",
+           "text": "I'm fine, thank you."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        },
+        {
+         "say": [
+          {
+           "speaker": "uptime",
+           "text": "It's hard to be anything else with four of us watching."
+          }
+         ]
+        }
+       ]
+      },
+      "dmail": {
+       "then": [
+        {
+         "set": "letters",
+         "state": {
+          "day": "MONDAY",
+          "letters": [
+           {
+            "from": "pixelbyte",
+            "to": "you",
+            "subject": "How are you?",
+            "body": "Dear Farmer, I am fine. Yours sincerely, PIXELBYTE.",
+            "status": "answered"
+           }
+          ],
+          "waiting": 0,
+          "cap": 5
+         },
+         "hold": 1200,
+         "sound": "pop"
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "Dear Farmer. I am fine. Yours sincerely, PIXELBYTE."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        },
+        {
+         "say": [
+          {
+           "speaker": "orpheus",
+           "text": "It's very easy to be fine in a letter."
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/ceremony_kinds.js",
+     "says": "A daemon and the one it reports to, every other week."
+    },
+    {
+     "file": "web/oneone.js",
+     "says": "\"REQUEST a 1:1 for \""
+    }
+   ]
+  },
+  {
+   "id": "the-call",
+   "title": "The call",
+   "set": "call",
+   "cast": [
+    "orpheus",
+    "pixelbyte",
+    "uptime"
+   ],
+   "state": {
+    "who": "pixelbyte",
+    "seats": [
+     "pixelbyte"
+    ],
+    "face": "worried",
+    "said": null,
+    "answers": [],
+    "notes": null,
+    "ended": false
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "pixelbyte",
+       "text": "Hello. Is this about the crows? I know it's about the crows."
+      }
+     ]
+    },
+    {
+     "show": {
+      "answers": [
+       [
+        "like",
+        "What would you like to do about it?"
+       ],
+       [
+        "only",
+        "It's only a scarecrow."
+       ],
+       [
+        "fix",
+        "Could you paint it a nastier face?"
+       ]
+      ]
+     },
+     "hold": 600,
+     "sound": "pop"
+    },
+    {
+     "move": "say",
+     "prompt": "PIXELBYTE is looking at the floor. What do you say?",
+     "spots": {
+      "like": {
+       "right": true,
+       "then": [
+        {
+         "show": {
+          "said": "What would you like to do about it?",
+          "answers": [],
+          "face": "thinking"
+         },
+         "hold": 900,
+         "sound": "tock"
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "Oh. Nobody asked me that."
+          },
+          {
+           "speaker": "pixelbyte",
+           "text": "I don't want to paint over it. It likes people. It's only standing in the wrong place."
+          }
+         ]
+        }
+       ]
+      },
+      "only": {
+       "then": [
+        {
+         "show": {
+          "said": "It's only a scarecrow.",
+          "answers": []
+         },
+         "hold": 900,
+         "sound": "hush"
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "Yes. It's only a scarecrow. And I only painted it."
+          }
+         ]
+        },
+        {
+         "sound": "hush",
+         "hold": 1600
+        }
+       ]
+      },
+      "fix": {
+       "then": [
+        {
+         "show": {
+          "said": "Could you paint it a nastier face?",
+          "answers": []
+         },
+         "hold": 700
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "I can try."
+          }
+         ]
+        },
+        {
+         "set": "patch",
+         "state": {
+          "day": "LATER",
+          "lettuces": 3,
+          "crows": 5,
+          "kind": "patch",
+          "face": "sorry",
+          "cross": false,
+          "hens": 0,
+          "tune": null,
+          "slip": null,
+          "ways": false,
+          "lights": false
+         },
+         "hold": 1800,
+         "sound": "caw"
+        },
+        {
+         "say": [
+          {
+           "speaker": "pixelbyte",
+           "text": "Now it looks sorry. The crows have brought it a worm."
+          }
+         ]
+        },
+        {
+         "sound": "laugh",
+         "hold": 1500
+        }
+       ]
+      }
+     }
+    },
+    {
+     "show": {
+      "face": "glad"
+     },
+     "hold": 700,
+     "sound": "ding"
+    },
+    {
+     "say": [
+      {
+       "speaker": "pixelbyte",
+       "text": "It could stand at the gate and say hello. And I could make another one for the lettuces. A cross one!"
+      },
+      {
+       "speaker": "orpheus",
+       "text": "Write down what you've both agreed, and End Call keeps it."
+      }
+     ]
+    },
+    {
+     "show": {
+      "notes": "PIXELBYTE moves the kind one to the gate, and makes a cross one for the lettuces."
+     },
+     "hold": 1500,
+     "sound": "stamp"
+    },
+    {
+     "show": {
+      "ended": true
+     },
+     "hold": 1500,
+     "sound": "tock"
+    },
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "I'll look out for two tickets."
+      }
+     ]
+    }
+   ],
+   "truths": [
+    {
+     "file": "web/oneone.js",
+     "says": "\"END CALL\""
+    },
+    {
+     "file": "web/oneone.js",
+     "says": "Its notes are in the company log."
+    },
+    {
+     "file": "web/oneone.js",
+     "says": "Notes and commitments, for the company log"
+    }
+   ]
+  },
+  {
+   "id": "two-scarecrows",
+   "title": "Two scarecrows",
+   "set": "patch",
+   "cast": [
+    "orpheus",
+    "bootrom",
+    "uptime",
+    "rovercub",
+    "songmusai",
+    "pixelbyte"
+   ],
+   "state": {
+    "day": "TWO TICKETS LATER",
+    "lettuces": 12,
+    "crows": 0,
+    "kind": "gate",
+    "face": "kind",
+    "cross": true,
+    "hens": 0,
+    "tune": null,
+    "slip": null,
+    "ways": false,
+    "lights": true
+   },
+   "beats": [
+    {
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "It took two tickets. Now there are two scarecrows at Half Acre."
+      },
+      {
+       "speaker": "bootrom",
+       "text": "The cross one is very good. I said good morning to it, and then I said sorry."
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "show": {
+      "tune": "MMMMMM"
+     },
+     "hold": 2200,
+     "sound": "hum"
+    },
+    {
+     "say": [
+      {
+       "speaker": "songmusai",
+       "text": "That's the low note."
+      }
+     ]
+    },
+    {
+     "show": {
+      "hens": 5
+     },
+     "hold": 900,
+     "sound": "pop"
+    },
+    {
+     "say": [
+      {
+       "speaker": "rovercub",
+       "text": "I thought it was a tractor!"
+      }
+     ]
+    },
+    {
+     "sound": "laugh",
+     "hold": 1500
+    },
+    {
+     "show": {
+      "crows": 5
+     },
+     "hold": 1800,
+     "sound": "caw"
+    },
+    {
+     "say": [
+      {
+       "speaker": "uptime",
+       "text": "The crows have moved to the gate. They're saying hello to the customers."
+      },
+      {
+       "speaker": "pixelbyte",
+       "text": "I told you it was a good face."
+      }
+     ]
+    },
+    {
+     "sound": "cheer",
+     "hold": 2000
+    },
+    {
+     "by": {
+      "ask": "you",
+      "letter": "you",
+      "talk": "you"
+     },
+     "say": [
+      {
+       "speaker": "orpheus",
+       "text": "You asked one thing quickly. You let one thing wait. And you sat down for the one that mattered most."
+      }
+     ],
+     "else": [
+      {
+       "say": [
+        {
+         "speaker": "orpheus",
+         "text": "The farm asked one thing quickly. It let one thing wait. And it sat down for the one that mattered most."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "sound": "cheer",
+     "hold": 2000
+    }
+   ],
+   "truths": []
+  }
+ ],
+ "end": [
+  {
+   "move": "ask",
+   "you": "You asked for a quick fact in FIELDS.",
+   "farm": "The farm asked for a quick fact in FIELDS."
+  },
+  {
+   "move": "letter",
+   "you": "You gave SONGMUSAI time to think, in a letter.",
+   "farm": "The farm gave SONGMUSAI time to think, in a letter."
+  },
+  {
+   "move": "talk",
+   "you": "You sat down with PIXELBYTE.",
+   "farm": "The farm sat down with PIXELBYTE."
+  }
+ ],
+ "real": {
+  "admin": [
+   [
+    "FIELDS",
+    "/fields/"
+   ],
+   [
+    "D-MAIL",
+    "/fields/dmail.html"
+   ],
+   [
+    "CEREMONIES",
+    "/ceremonies"
+   ]
+  ],
+  "anyone": [
+   [
+    "THE DASHBOARD",
+    "/dashboard"
+   ]
+  ]
+ },
+ "quiz": {
+  "draw": 5,
+  "questions": [
+   {
+    "id": "one-fact",
+    "text": "You need one fact now, and you know who has it. Where do you ask?",
+    "choices": [
+     "In FIELDS, naming that daemon",
+     "In D-MAIL, marked as urgent",
+     "In a 1:1, on your own"
+    ],
+    "answer": 0,
+    "why": "FIELDS is the chat, and a daemon answers there straight away.",
+    "scene": "right-now"
+   },
+   {
+    "id": "no-name",
+    "text": "You write to several daemons in FIELDS and name none of them. Who answers?",
+    "choices": [
+     "Whoever's work it's about",
+     "Every one of them, each in turn",
+     "Nobody at all"
+    ],
+    "answer": 0,
+    "why": "With no name on it, it goes to whoever's work it's about.",
+    "scene": "right-now"
+   },
+   {
+    "id": "the-gate",
+    "text": "You ask a daemon in FIELDS to mend the gate. What does it tell you?",
+    "choices": [
+     "That it needs a ticket",
+     "That it will be done by Friday",
+     "That it has to ask UPTIME"
+    ],
+    "answer": 0,
+    "why": "Talking doesn't start any work. A ticket does.",
+    "scene": "right-now"
+   },
+   {
+    "id": "when-answered",
+    "text": "When does a daemon answer your letter?",
+    "choices": [
+     "When it's next at work",
+     "Straight away, as in a chat",
+     "On Mondays, with the others"
+    ],
+    "answer": 0,
+    "why": "A letter waits for its daemon. That's what leaves time to think.",
+    "scene": "think-it-over"
+   },
+   {
+    "id": "goes-first",
+    "text": "A daemon writes a letter up to you. Who sees it first?",
+    "choices": [
+     "Its Field's Conductor",
+     "Everybody else in its Field",
+     "The Cadence Conductor"
+    ],
+    "answer": 0,
+    "why": "Its Conductor reads it first, and sends on what should reach you.",
+    "scene": "think-it-over"
+   },
+   {
+    "id": "past-five",
+    "text": "Five letters may reach you in a week, and nine are on their way. What happens to the other four?",
+    "choices": [
+     "They wait for a later week",
+     "They are thrown away",
+     "They turn up as chats in FIELDS"
+    ],
+    "answer": 0,
+    "why": "Nothing is lost. D-MAIL tells you how many more are waiting.",
+    "scene": "think-it-over"
+   },
+   {
+    "id": "really-is",
+    "text": "You want to know how a daemon really is. What suits that best?",
+    "choices": [
+     "A 1:1 with that daemon",
+     "A question in FIELDS",
+     "A kind letter"
+    ],
+    "answer": 0,
+    "why": "It's easy to be fine in a letter, or in front of everybody. A 1:1 is one daemon and you.",
+    "scene": "gone-quiet"
+   },
+   {
+    "id": "the-notes",
+    "text": "You end a 1:1 with notes of what you agreed. Where do they go?",
+    "choices": [
+     "Into the company log",
+     "Into a new ticket",
+     "Into the next SyncUp"
+    ],
+    "answer": 0,
+    "why": "END CALL keeps them in the company log, so neither of you has to remember.",
+    "scene": "the-call"
+   }
+  ]
+ }
+}

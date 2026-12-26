@@ -1,8 +1,8 @@
 # THEORIA: the training show (E-171)
 
-DRAFT wording throughout. Episodes one, two and three are built, with their voices, their quizzes and the ways in to them; the rest of season one is not. Their scripts are beside this:
-[The life of a ticket](2026-12-25-theoria-the-life-of-a-ticket.md), [Round the table](2026-12-25-theoria-round-the-table.md) and
-[The Monday before](2026-12-25-theoria-the-monday-before.md).
+DRAFT wording throughout. Episodes one to four are built, with their voices, their quizzes and the ways in to them; the rest of season one is not. Their scripts are beside this:
+[The life of a ticket](2026-12-25-theoria-the-life-of-a-ticket.md), [Round the table](2026-12-25-theoria-round-the-table.md),
+[The Monday before](2026-12-25-theoria-the-monday-before.md) and [Say it to a daemon](2026-12-25-theoria-say-it-to-a-daemon.md).
 
 ## The idea
 
@@ -109,7 +109,8 @@ real pages that person may open.
 colours. Episode one needs seven: `farm` (the shop's counter), `backlog`, `refinement`, `gameplan`, `board` (a ticket and
 where it stands), `dashboard` (four of its parts) and `ready`. The ShowCase at the end is
 `farm` again, and `ready` also draws GitHub's page with its one button, because that is where the merging is done. Episode two adds one, `table`: a SyncUp's seats, its hands and your question. Episode three adds two: `plan`, GAMEPLAN for one Field, filled by the same
-rule as the real page, and `fair`, the village fair as good as the cycle before it.
+rule as the real page, and `fair`, the village fair as good as the cycle before it. Episode four adds four: `patch`, a lettuce patch and its
+scarecrows, and `comm`, `letters` and `call`: FIELDS, D-MAIL and a 1:1.
 
 **Voices.** Each clip is recorded beforehand, once the user has said the words are right. Every member of the cast has one
 sample, `theoria/voices/<speaker>.mp3`, designed once from that daemon's own recipe, and every line is spoken from it, so a
@@ -188,7 +189,7 @@ a row in the d-SUITE's list. Not the top bar, which is full.
 5. **The open gate**: what a guest sees, and opening or locking one thing.
 6. **When it goes wrong**: STOP, *Not yet*, and a ticket opened again.
 
-The first three are made. The rest are titles, for the user to change, and each is its own ticket when its turn comes.
+The first four are made. The rest are titles, for the user to change, and each is its own ticket when its turn comes.
 
 ## Built in this order
 
