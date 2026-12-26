@@ -221,6 +221,9 @@ a.th-episode:hover { background: var(--raised); }
   .th-places { margin-left: 0; flex-basis: 100%; }
   .th-places .th-spot { flex: 1; padding: 6px 4px; font-size: 11px; }
   .th-table { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .th-call { min-height: 112px; }
+  .th-caller img { width: 72px; height: 72px; }
+  .th-corner { padding: 9px 8px; }
   .th-ring { max-width: 320px; aspect-ratio: 4 / 3; }
   .th-ring::before { inset: 26% 30%; }
   .th-seat img { width: 44px; height: 44px; }
