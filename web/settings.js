@@ -185,11 +185,78 @@ async function drawGuest(said = "") {
   all.hidden = false;
 }
 
+/** E-177: PEOPLE -- an admin's, asked of RoverByte each time (people.ts). A daemon never sees any of this */
+const TICKS = [["in", "Can write to the daemons"], ["start", "You can write to them"], ["ask", "A daemon may ask you to write to them first", "Nothing uses this one yet."]];
+let peopleAsked = 0;
+async function drawPeople(given, said = "") {
+  const all = $("settings-people-section"), box = $("settings-people"), me = whoami(), mine = ++peopleAsked;
+  if (!me?.admin || me.kind !== "person") { all.hidden = true; box.replaceChildren(); return; }
+  let v = given;
+  if (!v) {
+    box.replaceChildren(el("p", { class: "dim" }, "Reading the contacts…"));
+    all.hidden = false;
+    try { v = await api("GET", "/api/people"); } catch (e) {
+      if (mine !== peopleAsked) return;
+      all.hidden = e.status === 404;
+      box.replaceChildren(el("p", { class: "error", role: "alert" }, e.message), el("button", { type: "button", onclick: () => void drawPeople() }, "TRY AGAIN"));
+      return;
+    }
+    if (mine !== peopleAsked) return;
+  }
+  const err = el("p", { class: "error", role: "alert" }), done = el("p", { class: "dim small", role: "status" }, said);
+  // one change at a time, so an older answer never draws over a newer one; what had the keys keeps them
+  const change = async (path, body, words) => {
+    const at = document.activeElement?.dataset?.at, form = box.querySelector("details");
+    err.textContent = done.textContent = "";
+    box.querySelectorAll("input, button, select").forEach((x) => { x.disabled = true; });
+    let now = null, bad = "";
+    try { now = await api("POST", path, body); } catch (e) { bad = e.message; }
+    if (bad && path.endsWith("add")) {      // what was typed stays
+      box.querySelectorAll("input, button, select").forEach((x) => { x.disabled = false; });
+      form.querySelector(".error").textContent = bad;
+      return;
+    }
+    await drawPeople(bad ? v : now.people ? now : undefined, bad ? "" : words);
+    if (bad) box.querySelector(":scope > .error").textContent = bad;
+    if (at) box.querySelector(`[data-at="${CSS.escape(at)}"]`)?.focus();
+  };
+  const allowed = (id) => v.people.find((p) => p.id === id);
+  const person = (p) => el("fieldset", { class: "reach" },
+    el("legend", {}, p.name, el("small", { class: "dim" }, ` ${p.level ?? "no level on the card"}`)),
+    el("p", { class: "dim small" }, p.ways.map((w) => `${w.way} ${w.shown}`).join(", ") || "No number or email in use."),
+    p.own ? el("p", {}, "Yours. RoverByte can always text you.")
+      : TICKS.map(([key, words, more]) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: p[key], "data-at": `${p.id} ${key}`,
+          onchange: (e) => void change("/api/people/set", { id: p.id, [key]: e.target.checked }, `Kept for ${p.name}.`) }),
+        el("span", {}, words, more && el("small", { class: "dim" }, ` ${more}`)))));
+  const name = el("input", { type: "text", maxlength: "80", required: true, autocomplete: "off" });
+  const level = el("select", {}, v.levels.map((l) => el("option", { value: l, selected: l === "Friend" }, l)));
+  const ways = el("textarea", { rows: "2", required: true, autocomplete: "off", spellcheck: "false" });
+  box.replaceChildren(...[
+    el("label", { class: "check" }, el("input", { type: "checkbox", checked: v.out, "data-at": "out", onchange: (e) => void change("/api/people/set", { out: e.target.checked },
+      e.target.checked ? "Messages can go out again." : "Off: no text or email goes to anyone, except RoverByte's texts to you.") }), el("b", {}, "ALL MESSAGES OUT")),
+    !v.out && el("p", { class: "error" }, "Off. Nothing below is sent until this is ticked."),
+    v.people.length ? el("div", { class: "reaches" }, v.people.map(person)) : el("p", {}, "There are no cards in the contacts yet."),
+    v.groups.length > 0 && el("div", {}, el("h4", {}, "GROUPS"), v.groups.map((g) => {
+      const ok = g.people.filter((id) => allowed(id)?.own || allowed(id)?.in).length;
+      return el("p", {}, el("b", {}, g.name), ` ${g.people.length} ${g.people.length === 1 ? "person" : "people"}, ${ok === g.people.length ? "all allowed" : `${ok} allowed. A text to the group needs everyone`}`);
+    })),
+    el("details", {}, el("summary", {}, "ADD SOMEONE"),
+      el("form", { class: "reach-add", onsubmit: (e) => { e.preventDefault();
+        void change("/api/people/add", { name: name.value, level: level.value, ways: ways.value.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean) }, "Their card is in the Contacts app. They can write in within a minute or two."); } },
+        el("label", {}, "Name ", name), el("label", {}, "Level ", level),
+        el("label", {}, "Numbers and emails, one on each line ", ways),
+        el("p", { class: "dim small" }, "This makes a real card in the Contacts app. Admin can only be given on that Mac."),
+        el("p", { class: "error", role: "alert" }), el("button", {}, "ADD THEM"))),
+    done, err].filter(Boolean));
+  all.hidden = false;
+}
+
 export async function openSettings(section) {
   const guest = drawGuest();
   void drawMetronome();
   drawEgg();
   void drawFrm();
+  void drawPeople();
   $("settings").showModal();
   await drawTowns();
   await guest;

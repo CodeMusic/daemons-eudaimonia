@@ -55,6 +55,19 @@ account has made stays its own when the alias is set, changed or emptied.
 No two accounts share a name or an alias: an alias that is somebody's name, alias or DAEBOOK handle is refused, and a new
 account can't take a name that is an alias. **ACCOUNTS** shows an admin both names, and **NO ALIAS** takes one back.
 
+## PEOPLE
+
+Who the daemons can reach by text and email, in **SETTINGS**, for an admin. The list is the Contacts app on the Mac that
+RoverByte runs on: someone with no card there is never texted or emailed by RoverByte, and it checks again as each message goes.
+
+- Each person has three ticks: they can write to the daemons, you can write to them, and a daemon may ask you to write to
+  them first (nothing uses that one yet).
+- **ALL MESSAGES OUT** stops every text and email at once, D-MAIL's too. RoverByte can still text you.
+- **ADD SOMEONE** makes a real card in the Contacts app. To take someone out, delete their card.
+- Numbers and emails are shown with most of them hidden, and a daemon never sees any of it.
+
+D-MAIL's emails don't look at the cards yet.
+
 ## GUEST ACCESS
 
 One sign-in to share with people who want to look round: the name **guest**, with the password **guest** until an admin

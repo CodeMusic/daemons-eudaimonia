@@ -1124,3 +1124,11 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 .locked .locked-said b { display: block; }
 @media (prefers-reduced-motion: no-preference) { .locked .locked-noise { animation: locked-glow 2.6s ease-in-out infinite; } }
 @keyframes locked-glow { 50% { opacity: .65; } }
+/* E-177: PEOPLE, in SETTINGS */
+.reaches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; margin: 10px 0; }
+.reach { min-width: 0; margin: 0; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; }
+.reach p { margin: 0 0 6px; }
+.reach label.check { display: flex; align-items: flex-start; margin: 6px 0 0; }
+.reach label.check input, #settings-people > label.check input { flex: none; width: auto; margin: 4px 0 0; }
+.reach-add { display: grid; gap: 10px; margin-top: 10px; }
+.reach-add textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }

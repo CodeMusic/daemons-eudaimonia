@@ -217,6 +217,7 @@ import { isActive, newestAsks } from "./talk.ts";   // E-47: newestAsks
 import { DEPTHS, type Depth, type Speaker } from "./speak.ts";
 import type { Sight } from "./sight.ts";   // E-80
 import { Guest } from "./guest.ts";   // E-127
+import type { People } from "./people.ts";   // E-177
 import { type AdHoc, ADMIN_ONLY, CEREMONIES, type Ceremonies, ceremonyAt, isCeremony, ITEMS, type Parallax, reported, type Row as CeremonyRow, oneoneAbout, oneoneHow, parallaxAbout, parallaxHow, syncupAbout, syncupHow } from "./ceremonies.ts";   // E-90, E-93, E-96, E-100
 import { CeremonyGuests } from "./ceremony_guests.ts";   // E-164
 import { type PlanChanges, yearView } from "./parallax.ts";   // E-100
@@ -325,6 +326,7 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         tenancies?: Tenancies | null;
                         /** E-12: the lanes' working memory, and which lane a Redmine key is (null: none kept here) */
                         guest?: Guest;   // E-127: GUEST ACCESS
+                        people?: People | null;   // E-177: who the daemons may reach (null: not here)
                         /** E-83: LATER, and the microphone: a recording made into words */
                         later?: Later; /** E-83, THE FEELING: the meeting moved these channels' daemons */ feels?: (lanes: string[], kind: WillKind) => void; hears?: (audioBase64: string, audioMime: string) => Promise<string | null>;
                         ceremonyGuests?: CeremonyGuests;   // E-164: what a guest reads of the ceremonies
@@ -2403,6 +2405,15 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} set GUEST ACCESS: ${on ? `on, to ${o.guest.areas.join(", ") || "nothing inside"}` : "off"}${body.password === undefined ? "" : ", with a new password"}`);
       }
       return json(res, o.guest.view());
+    }
+    if (path === "/api/people" || path === "/api/people/set" || path === "/api/people/add") {   // E-177: an admin's. No name is logged
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.people) throw new Refused("This site reaches nobody by text or email.", 404);
+      if (method === "GET" && path === "/api/people") return json(res, await o.people.view());
+      if (method !== "POST" || path === "/api/people") throw new Refused("There is nothing there.", 404);
+      const now = path === "/api/people/set" ? await o.people.set(body) : await o.people.add(body);
+      log(`${addr} ${me.name} ${path.endsWith("add") ? "added someone to the contacts" : body.out === undefined ? "changed what one person is allowed" : `set ALL MESSAGES OUT ${body.out ? "on" : "off"}`}`);
+      return json(res, now);
     }
     if (path === "/api/guest/names" && method === "POST") {   // E-163: a name kept out of a guest's sight, or let go of. Never logged
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);

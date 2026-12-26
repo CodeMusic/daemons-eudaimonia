@@ -38,7 +38,9 @@ def message(job, address):
     return m
 
 
-def send(job, boxes, smtp=None):
+def send(job, boxes, smtp=None, off=False):
+    if off:                             # E-177: ALL MESSAGES OUT, in SETTINGS
+        return {"status": "failed", "why": "all messages out are switched off in SETTINGS"}
     if not boxes:
         return {"status": "failed", "why": "Rover has no inbox set up"}
     box, gave = boxes[0], False         # gave: the letter has been handed over, so it may have gone
@@ -124,4 +126,5 @@ def look(job, boxes, mail, imap=None):
 if __name__ == "__main__":
     job, mail = json.load(sys.stdin), hermes()
     boxes = mail.load_boxes()
-    print(json.dumps(send(job, boxes) if job["do"] == "send" else look(job, boxes, mail)))
+    off = getattr(mail, "out_is_off", lambda: False)      # a Hermes from before C-841 has no such switch
+    print(json.dumps(send(job, boxes, off=off()) if job["do"] == "send" else look(job, boxes, mail)))
