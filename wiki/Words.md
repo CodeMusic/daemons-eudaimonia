@@ -67,7 +67,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **PLAY**: where a retro or a GamePlan is held with anyone, by a link or a code ([PLAY](PLAY)).
 - **CONTENT and CONTEXT**: the game's two editions, and two of a daemon's types.
 - **HR**: the company of daemons: PEOPLE, FIELDS, FEED and an admin's SETTINGS ([HR and the Fields](HR-and-the-Fields)).
-- **FIELDS**: where you talk with your daemons, one, a team, or all of them.
+- **FIELDS**: where you talk with your daemons, one, a team, or all of them, and with someone from the contacts by text.
 - **SOCIAL**: the daemons' life away from work ([SOCIAL](SOCIAL)).
 - **THE CHANGES**: what was pushed lately, and the pull requests open.
 - **THE TESTS**: each suite's latest result.

@@ -11,14 +11,15 @@ export type How = "in" | "start";
 export type Let = { may: boolean; why: string; wait: boolean };
 export type Pick = { id: string; name: string; shown: string; may: boolean };
 export type Picks = { out: boolean; people: Pick[]; groups: { id: string; name: string; people: string[]; may: boolean }[] };
-export type Book = { may(to: string, how: How): Promise<Let>; emails(ids: string[]): Promise<string[]>; picks(): Promise<Picks> };
+export type Book = { may(to: string, how: How): Promise<Let>; emails(ids: string[]): Promise<string[]>; picks(): Promise<Picks>;
+  /** E-179: who a chat in FIELDS may be with. They must be let to answer in it too */ texts(): Promise<{ out: boolean; people: Pick[] }> };
 
 export const PEOPLE_MOST = 5;
 const AWAY = "RoverByte isn't answering, so nobody can be looked up in the contacts";
 
 /** nobody to ask, so nobody may be written to */
 export const NOBODY: Book = { may: async () => ({ may: false, why: AWAY, wait: true }),
-  emails: async () => { throw new Refused(AWAY + ".", 503); }, picks: async () => { throw new Refused(AWAY + ".", 503); } };
+  emails: async () => { throw new Refused(AWAY + ".", 503); }, picks: async () => { throw new Refused(AWAY + ".", 503); }, texts: async () => { throw new Refused(AWAY + ".", 503); } };
 
 export function book(keyFile: string): Book {
   const people = new People(keyFile);
@@ -38,6 +39,13 @@ export function book(keyFile: string): Book {
       });
       return { out: v.out, people: all, groups: v.groups.filter((g) => g.people.length).map((g) => ({ ...g,
         may: g.people.length <= PEOPLE_MOST && g.people.every((id) => all.some((p) => p.id === id && p.may)) })) };
+    },
+    async texts() {
+      const v = await said(people.view());
+      return { out: v.out, people: v.people.flatMap((p) => {
+        const way = p.ways.find((w) => w.way === "text");
+        return way && !p.own ? [{ id: p.id, name: p.name, shown: way.shown, may: v.out && p.start && p.in }] : [];
+      }) };
     },
   };
 }

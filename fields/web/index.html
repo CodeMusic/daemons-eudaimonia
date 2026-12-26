@@ -9,7 +9,7 @@
     <div class="site-tabs"><a class="chip site" href="/dashboard" hidden>THE DASHBOARD</a><a class="chip site" href="/dashboard#hr" hidden>HR</a><a class="chip" href="./" aria-current="page">FIELDS</a><a class="chip" id="dmail" href="dmail.html" hidden>D-MAIL</a></div>
     <h1>FIELDS</h1><button id="new" class="primary">New comm</button><div id="comms"></div><div id="others"></div></nav>
   <main>
-    <header><button id="back" aria-label="Back to the comms">‹</button><h2 id="title"></h2><div id="faces"></div></header>
+    <header><button id="back" aria-label="Back to the comms">‹</button><h2 id="title"></h2><div id="faces"></div><button id="shut" hidden>Close chat</button></header>
     <p id="guests" class="dim" hidden></p>
     <div id="log" role="log" aria-live="polite"></div>
     <p id="thinking" class="dim" hidden></p>
@@ -19,6 +19,11 @@
 </div>
 <dialog id="make"><form method="dialog">
   <h2>New comm</h2>
+  <div id="by-text" hidden>
+    <label>With someone from your contacts, by text <select id="person"></select></label>
+    <p id="person-said" class="dim" role="status"></p>
+    <p id="person-note" class="dim" hidden>They get it as texts from RoverByte, and what they text back shows here. What they've said to RoverByte before doesn't. You can add daemons: one answers when it's named, and says only what any visitor to the site could see.</p>
+  </div>
   <label class="check"><input type="checkbox" id="entangled"> Entangled Fields Comms (daemons from several Fields)</label>
   <label id="field-label">Field <select id="field"></select></label>
   <div id="people"></div>

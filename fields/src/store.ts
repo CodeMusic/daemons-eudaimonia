@@ -3,9 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-export type Kind = "direct" | "group" | "unified";
+/** `people`: with somebody from the contacts, by text (E-179); its room says who */
+export type Kind = "direct" | "group" | "unified" | "people";
+/** new: nothing texted yet. `card` is theirs in the Contacts app; `heard`, the last of their texts taken; `daemons`, by name */
+export type Room = { comm: string; card: string; name: string; daemons: string[]; status: "new" | "open" | "closed"; heard: number; last: number };
 /** `members` are lanes: a lane's daemon is looked up when it is shown, so a new daemon in Redmine is the one that answers */
-export type Comm = { id: string; owner: string; name: string; kind: Kind; members: string[]; entangled: boolean; band: string; via: string; made: string };
+export type Comm = { id: string; owner: string; name: string; kind: Kind; members: string[]; entangled: boolean; band: string; via: string; made: string; room?: { name: string; status: Room["status"] } };
 export type From = { kind: "person" | "daemon" | "notice"; id: string; name: string; species: number | null };
 export type Message = { id: number; comm: string; from: From; text: string; at: string; mode: "fields" | "dmail"; cites: string[]; draft?: Draft };
 /** an email a daemon drafted (T-793): open until its owner sends or drops it. Its people come from the owner's own message. */
@@ -26,12 +29,17 @@ export class Store {
         sender TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'fields', cites TEXT NOT NULL DEFAULT '[]');
       CREATE TABLE IF NOT EXISTS drafts (message INTEGER PRIMARY KEY REFERENCES messages(id), emails TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS summaries (comm TEXT PRIMARY KEY REFERENCES comms(id), upto INTEGER NOT NULL, text TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS rooms (comm TEXT PRIMARY KEY REFERENCES comms(id), card TEXT NOT NULL, name TEXT NOT NULL, daemons TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new', heard INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sending (message INTEGER PRIMARY KEY REFERENCES messages(id));
       CREATE INDEX IF NOT EXISTS by_comm ON messages (comm, id);`);
   }
   close() { this.db.close(); }
 
   private comm(r: Record<string, any>): Comm {
-    return { id: r.id, owner: r.owner, name: r.name, kind: r.kind, members: JSON.parse(r.members), entangled: !!r.entangled, band: r.band, via: r.via, made: r.made };
+    const room = r.kind === "people" ? this.room(r.id) : null;
+    return { id: r.id, owner: r.owner, name: r.name, kind: r.kind, members: JSON.parse(r.members), entangled: !!r.entangled, band: r.band, via: r.via, made: r.made,
+             ...(room ? { room: { name: room.name, status: room.status } } : {}) };
   }
   private message(r: Record<string, any>): Message {
     const d = this.db.prepare("SELECT emails, subject, body, status FROM drafts WHERE message = ?").get(r.id) as Record<string, any> | undefined;
@@ -49,6 +57,47 @@ export class Store {
     this.db.prepare("INSERT INTO comms (id, owner, name, kind, members, entangled, via, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .run(id, c.owner, c.name, c.kind, members, c.entangled ? 1 : 0, c.via ?? "web", new Date(this.now()).toISOString());
     return this.of(id, c.owner)!;
+  }
+
+  /** a chat with somebody from the contacts: always a new one, so nothing said before it began is in it */
+  makeRoom(c: { owner: string; name: string; members: string[]; entangled: boolean }, r: { card: string; name: string; daemons: string[] }): Comm {
+    const { id } = this.make({ ...c, kind: "people" });
+    this.db.prepare("INSERT INTO rooms (comm, card, name, daemons, last) VALUES (?, ?, ?, ?, ?)").run(id, r.card, r.name, JSON.stringify(r.daemons), this.now());
+    return this.whole(id)!;
+  }
+  room(comm: string): Room | null {
+    const r = this.db.prepare("SELECT * FROM rooms WHERE comm = ?").get(comm) as Record<string, any> | undefined;
+    return r ? { comm: r.comm, card: r.card, name: r.name, daemons: JSON.parse(r.daemons), status: r.status, heard: r.heard, last: r.last } : null;
+  }
+  openRooms(): Room[] { return this.db.prepare("SELECT comm FROM rooms WHERE status = 'open'").all().map((r) => this.room(String(r.comm))!); }
+  /** a text went: it is open, and was just spoken in */
+  opened(comm: string) { this.db.prepare("UPDATE rooms SET status = 'open', last = ? WHERE comm = ? AND status != 'closed'").run(this.now(), comm); }
+  /** false when it was closed already */
+  shut(comm: string): boolean { return Number(this.db.prepare("UPDATE rooms SET status = 'closed' WHERE comm = ? AND status != 'closed'").run(comm).changes) === 1; }
+  /** what the person texted, kept once each whatever is told twice; gives back the new ones' words */
+  hear(comm: string, lines: { n: number; text: string; at: number }[]): string[] {
+    const room = this.room(comm), fresh = room ? lines.filter((l) => l.n > room.heard).sort((a, b) => a.n - b.n) : [];
+    if (!fresh.length) return [];
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const l of fresh) this.add(comm, { kind: "person", id: "text", name: room!.name, species: null }, l.text);
+      this.db.prepare("UPDATE rooms SET heard = ?, last = ? WHERE comm = ?").run(fresh.at(-1)!.n, this.now(), comm);
+      this.db.exec("COMMIT");
+    } catch (e) { this.db.exec("ROLLBACK"); throw e; }
+    return fresh.map((l) => l.text);
+  }
+  sending(message: number) { this.db.prepare("INSERT OR IGNORE INTO sending VALUES (?)").run(message); }
+  sent(message: number) { this.db.prepare("DELETE FROM sending WHERE message = ?").run(message); }
+  /** the chats left with a text half sent when Fields stopped; asked once, at its start */
+  unsent(): { comm: string; name: string }[] {
+    const out = this.db.prepare("SELECT DISTINCT r.comm, r.name FROM sending s JOIN messages m ON m.id = s.message JOIN rooms r ON r.comm = m.comm").all();
+    this.db.exec("DELETE FROM sending");
+    return out.map((r) => ({ comm: String(r.comm), name: String(r.name) }));
+  }
+  /** a comm by its id alone: for Fields itself, never for a request */
+  whole(id: string): Comm | null {
+    const r = this.db.prepare("SELECT * FROM comms WHERE id = ?").get(id);
+    return r ? this.comm(r) : null;
   }
 
   /** a comm, only for the account it belongs to */
