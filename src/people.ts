@@ -14,6 +14,7 @@ export type PeopleView = { out: boolean; levels: string[]; groups: { id: string;
 export type Waits = { key: string; kind: "letters" | "questions"; lane: string; name: string; words: string; at: number; ticket?: string; choices?: string[] };
 /** their settings for it: `off` the lanes unticked, `quiet` from and until (hours), `last` the newest text (went null: it may not have arrived) */
 export type TextsView = { on: Record<Waits["kind"], boolean>; off: string[]; quiet: [number, number]; most: number; today: number; last: { at: number; went: boolean | null } | null;
+  /** E-185: until when, when they texted "quiet today" */ hush?: number | null;
   ways: { id: string; way: "text" | "email"; shown: string; picked: boolean }[] };
 
 const AWAY = "RoverByte isn't answering here, so this can't be shown or changed. It still checks every message itself.";
@@ -74,8 +75,8 @@ export class People {
   /** E-184: TEXTS TO ME, the user's own settings and one change to them; well formed or not is Hermes's to say */
   texts() { return this.ask("/notices", {}) as Promise<TextsView>; }
   setTexts(body: Record<string, unknown>) {
-    const { kind, lane, on, quiet, most, to } = body;
-    return this.ask("/notices/set", kind !== undefined ? { kind, on } : lane !== undefined ? { lane, on } : quiet !== undefined ? { quiet } : most !== undefined ? { most } : { to }) as Promise<TextsView>;
+    const { kind, lane, on, quiet, most, to, hush } = body;
+    return this.ask("/notices/set", kind !== undefined ? { kind, on } : lane !== undefined ? { lane, on } : quiet !== undefined ? { quiet } : most !== undefined ? { most } : hush !== undefined ? { hush } : { to }) as Promise<TextsView>;
   }
   tell(items: Waits[]) { return this.ask("/notices/tell", { items }, 140_000) as Promise<{ sent: boolean }>; }
 

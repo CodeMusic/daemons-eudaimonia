@@ -290,6 +290,8 @@ async function drawTexts(given, said = "") {
     el("p", { class: "quiet-hours" }, el("label", {}, "Quiet from ", pick("from", hours, from, (h) => change({ quiet: [Number(h), until] }, "Kept."))),
       el("label", {}, " until ", pick("until", hours, until, (h) => change({ quiet: [from, Number(h)] }, "Kept."))),
       el("small", { class: "dim" }, from === until ? " No quiet hours: the two are the same." : " What comes then waits for one text after.")),
+    v.hush && el("p", { class: "quiet-hours" }, `You asked for quiet until ${new Date(v.hush).toLocaleString([], { weekday: "long", hour: "numeric" })}. `,
+      el("button", { type: "button", "data-at": "hush", onclick: () => void change({ hush: false }, "They can text you again.") }, "TEXTS BACK ON")),
     el("label", {}, "At most ", pick("most", Array.from({ length: 20 }, (_, i) => [i + 1, String(i + 1)]), v.most, (n) => change({ most: Number(n) }, "Kept.")), " texts a day"),
     el("details", { open: v.off.length > 0 || !!box.querySelector("details")?.open }, el("summary", {}, "WHICH DAEMONS"),
       v.daemons.map((d) => tick(`lane ${d.lane}`, !v.off.includes(d.lane), d.name, d.lane, (yes) => change({ lane: d.lane, on: yes }, yes ? `${d.name} can text you.` : `${d.name} won't text you.`)))),

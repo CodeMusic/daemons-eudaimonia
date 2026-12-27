@@ -88,7 +88,12 @@ An admin can have the daemons' letters and questions come to their own phone, in
 on, and nothing from before then is texted.
 
 - **A letter** in D-MAIL: who it's from and its subject. A **question** on a ticket: the question and its choices. The daemon's name comes first.
-- To answer a question, text `answer T-912: your words`, or a choice's number. RoverByte shows you what it will write, and waits for "yes".
+- **To answer, swipe on the text and write.** An answer to a letter goes to that daemon in D-MAIL. For a question, a choice's number is enough:
+  RoverByte shows you what it will write on the ticket, and waits for "yes". `answer T-912: your words` works too.
+- **`read it`** brings you the letter itself. Nothing of it is texted before you ask.
+- **Or start with the name**: `Bootrom, sounds good`. Anything with no name is for RoverByte. If a daemon texted you in the last 15 minutes,
+  RoverByte asks once whether your text was for it. A thumbs-up on a text answers nothing.
+- **`quiet today`** stops them all until morning, and `texts back on` ends that. **`stop texts from Bootrom`** stops one; `start texts from Bootrom` brings it back.
 - **Where**: a number or email from your own card in the Contacts app. There is nowhere to type another one.
 - **Quiet hours**, 9 pm to 8 am to begin with: what comes then, and still waits in the morning, comes as one text.
 - **At most five texts a day**, to begin with. Past that, nothing more is texted; it's in D-MAIL or on its ticket, as always.

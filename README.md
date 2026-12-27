@@ -42,7 +42,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   **A ticket's page holds its Waysteps, its links and the set it tests** (T-897): a Waystep is a ticket inside a ticket, one level
   deep. PRAXIS's door keeps the rules (`src/door.ts`), so the page and DAEMONS' `tools/tickets.py` can't disagree (`src/waysteps.ts`,
   `web/ties.js`).
-- **TEXTS TO ME** (E-184, `src/textme.ts`), in SETTINGS for a signed-in admin: a daemon's letter, or a ticket's question, told to them by text.
+- **TEXTS TO ME** (E-184, `src/textme.ts`), in SETTINGS for a signed-in admin: a daemon's letter, or a ticket's question, told to them by text. Their replies
+  come back through RoverByte (E-185): FIELDS reads it one letter that reached them, by its id, and takes the answer.
   This says what waits, every 20 seconds; Hermes (`notices.py` in daemons-hermes, which goes live first) keeps the settings and does the sending.
 - **PEOPLE** (E-177, `src/people.ts`), in SETTINGS for a signed-in admin: who may be texted or emailed. Hermes on this machine
   keeps it and checks each message (daemons-hermes, C-841); this asks it on `127.0.0.1`, with the key Hermes made in
