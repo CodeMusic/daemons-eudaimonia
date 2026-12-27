@@ -26,6 +26,9 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
     WORK TOGETHER**, and its channel is woken to do that. It never closes by itself.
   - Work is counted once: in the Waysteps if any has an estimate, otherwise in the Challenge.
 - **LINKED** (T-897): what a ticket is related to, blocks, comes after, repeats or is tested in. **LINK IT** adds one.
+  - Two tickets keep the strongest of *related to*, *comes after* and *blocks* (E-186): a stronger one takes the weaker one's
+    place, and two tickets can't block each other, directly or in a ring.
+  - A blocked ticket waits: its channel is not woken for it until the one that blocks it is finished (T-924).
 - **TESTED TOGETHER** (T-897): a ticket that tests several. **START TESTING** marks the finished ones Testing in progress.
   **ALL PASSED** marks them Tested. **SOME FAILED** asks which and why: those are opened again, and the rest are Tested.
 - **Its pull request** (T-896): a ticket in Code Review links each one. **ONLY I MERGE IT**, beside the estimate, keeps it for
