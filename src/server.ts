@@ -2415,6 +2415,15 @@ export function makeServer(o: Options): Server {
       log(`${addr} ${me.name} ${path.endsWith("add") ? "added someone to the contacts" : body.out === undefined ? "changed what one person is allowed" : `set ALL MESSAGES OUT ${body.out ? "on" : "off"}`}`);
       return json(res, now);
     }
+    if (path === "/api/textme" || path === "/api/textme/set") {   // E-184: which of the daemons' words are texted to the user
+      if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (!o.people) throw new Refused("This site reaches nobody by text or email.", 404);
+      if (method !== (path === "/api/textme" ? "GET" : "POST")) throw new Refused("There is nothing there.", 404);
+      const now = method === "GET" ? await o.people.texts() : await o.people.setTexts(body);
+      if (method === "POST") log(`${addr} ${me.name} changed TEXTS TO ME`);
+      const names = daemonNames();
+      return json(res, { ...now, daemons: LANES.filter((l) => names[l]).map((l) => ({ lane: l, name: names[l] })) });
+    }
     if (path === "/api/guest/names" && method === "POST") {   // E-163: a name kept out of a guest's sight, or let go of. Never logged
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
       const name = String(body.name ?? "").trim();

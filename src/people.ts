@@ -10,6 +10,12 @@ export type Tick = "in" | "start" | "ask";
 export type PeopleView = { out: boolean; levels: string[]; groups: { id: string; name: string; people: string[] }[];
   people: ({ id: string; name: string; level: string | null; own: boolean; ways: { way: "text" | "email"; shown: string }[] } & Record<Tick, boolean>)[] };
 
+/** E-184: what waits on the user, told to them by text; `at` in ms */
+export type Waits = { key: string; kind: "letters" | "questions"; lane: string; name: string; words: string; at: number; ticket?: string; choices?: string[] };
+/** their settings for it: `off` the lanes unticked, `quiet` from and until (hours), `last` the newest text (went null: it may not have arrived) */
+export type TextsView = { on: Record<Waits["kind"], boolean>; off: string[]; quiet: [number, number]; most: number; today: number; last: { at: number; went: boolean | null } | null;
+  ways: { id: string; way: "text" | "email"; shown: string; picked: boolean }[] };
+
 const AWAY = "RoverByte isn't answering here, so this can't be shown or changed. It still checks every message itself.";
 
 export class People {
@@ -64,6 +70,14 @@ export class People {
   }
   /** E-181: the group texts RoverByte is in, the last used first; it can't begin one. `last` in ms */
   roomGroups() { return this.ask("/rooms/groups", {}, 100_000) as Promise<{ groups: { id: string; name: string; people: string[]; last: number; may: boolean }[] }>; }
+
+  /** E-184: TEXTS TO ME, the user's own settings and one change to them; well formed or not is Hermes's to say */
+  texts() { return this.ask("/notices", {}) as Promise<TextsView>; }
+  setTexts(body: Record<string, unknown>) {
+    const { kind, lane, on, quiet, most, to } = body;
+    return this.ask("/notices/set", kind !== undefined ? { kind, on } : lane !== undefined ? { lane, on } : quiet !== undefined ? { quiet } : most !== undefined ? { most } : { to }) as Promise<TextsView>;
+  }
+  tell(items: Waits[]) { return this.ask("/notices/tell", { items }, 140_000) as Promise<{ sent: boolean }>; }
 
   /** A real card, made in the Contacts app: which may first ask the person at that Mac, so it is given a minute. */
   add(body: Record<string, unknown>) { return this.ask("/people/add", { name: body.name, level: body.level, ways: body.ways }, 75_000) as Promise<{ ok: true }>; }
