@@ -59,7 +59,7 @@ test("the settings are an admin's alone, and nobody else's question reaches Rove
 
 test("one setting is carried at a time, and what waits is no page's to say", async () => {
   for (const [b, want] of [[{ kind: "letters", on: true, to: "x" }, { kind: "letters", on: true }], [{ lane: "art", on: false }, { lane: "art", on: false }], [{ quiet: [22, 7] }, { quiet: [22, 7] }],
-    [{ most: 3 }, { most: 3 }], [{ to: "a1", handle: "+16135550101" }, { to: "a1" }]] as const) {
+    [{ most: 3 }, { most: 3 }], [{ hush: false, to: "a1" }, { hush: false }], [{ to: "a1", handle: "+16135550101" }, { to: "a1" }]] as const) {
     asked = [];
     assert.equal((await call("admin", "POST", "/api/textme/set", b)).status, 200);
     assert.deepEqual(asked, [["POST", "/notices/set", KEY, want]]);

@@ -223,6 +223,12 @@ export class Letters {
              sent: this.where("sender IS NULL"), unread: n("status = 'inbox' AND seen = 0"), waiting: n("status = 'queued'"), cap: this.cap() };
   }
   seen(id: unknown) { this.db.prepare("UPDATE dmail_letters SET seen = 1 WHERE id = ? AND status = 'inbox'").run(this.one(id).id); }
+  /** E-185: a daemon's letter that reached the user, to be read to them by text; never a person's email */
+  reached(id: unknown): Letter {
+    const l = this.one(id);
+    if (l.status !== "inbox" || !l.from || l.from.includes("@")) throw new Refused("That letter isn't in your inbox now.", 404);
+    return l;
+  }
   /** the user writes to a lane, or answers a letter that reached them */
   fromUser(lanes: string[], b: Record<string, unknown>): number {
     const body = words(b.body, "A letter", BODY_MOST);

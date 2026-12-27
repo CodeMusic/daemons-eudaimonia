@@ -4,7 +4,8 @@
 //   GET  /api/comms/<id>/messages?after=N  -> {messages, thinking}      POST the same {text} -> 202, the answers follow
 //   GET  /api/comms/people  whom a chat by text may be with; POST /api/comms {person: card, or group: id, members?}; POST /api/comms/<id>/close   (E-179)
 //   POST /api/turn {lane | field | all: true, text}  -> {answers: [{lane, name, text}]}   C-767: said by text, and waited for
-//   RoverByte sends X-Text-Key, on this machine, for what the project lead texted: /api/roster, /api/turn, and a D-Mail sent.
+//   RoverByte sends X-Text-Key, on this machine, for what the project lead texted: /api/roster, /api/turn, and in
+//   D-Mail a letter sent {to, subject, body}, one read {do: "letter", id}, or one answered {re: id, body}   (E-185)
 //   POST /api/comms/<id>/drafts/<message>  {do: "drop"} | {do: "send", emails, subject, body, include}   (T-793)
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
@@ -128,9 +129,18 @@ export function makeServer(o: { store: Store; eud: Eudaimonia; engine: Engine; d
     return o.contacts.texts();
   }
 
-  /** C-767: a letter from the project lead to one daemon. Never an email. */
+  /** C-767: a letter from the project lead to one daemon, or (E-185) one from a daemon read, or answered. Never an email. */
   async function sent(me: Account, cookie: string, b: Record<string, unknown>) {
     if (!o.dmail) throw new Refused("There is no D-Mail here.", 503);
+    if (b.do === "letter") {
+      const l = o.dmail.letters.reached(b.id);
+      o.dmail.letters.seen(l.id);
+      return { letter: { id: l.id, from: l.from, subject: l.subject, body: l.body } };
+    }
+    if (b.re !== undefined) {
+      await o.dmail.asUser(me, "POST", async () => ({ do: "send", re: o.dmail!.letters.reached(b.re).id, body: b.body }), async () => []);   // to its daemon alone
+      return { ok: true };
+    }
     await o.dmail.asUser(me, "POST", async () => ({ do: "send", to: b.to, subject: b.subject, body: b.body }), async () => (await o.eud.roster(cookie)).map((e) => e.lane));
     return { ok: true };
   }

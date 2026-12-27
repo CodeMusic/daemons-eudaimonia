@@ -46,6 +46,22 @@ test("a turn by text: the key alone, the lead alone, the same comm as in the bro
   const [l] = letters.user().sent ?? (letters.user() as any).letters;
   assert.deepEqual([l.to, l.subject, l.kind], ["art", "S", "request"], "always a letter, never an email");
 
+  // E-185: a daemon's letter read by text, and answered
+  const org = [{ lane: "art", role: "resolution-conductor", field: "Worlds" }, { lane: "game", role: "engineer", field: "Worlds" }] as any;
+  letters.setCap(1);
+  const id = letters.send(org, "art", { kind: "request", subject: "The pier", body: "Three ways." }), late = letters.send(org, "art", { kind: "request", subject: "Past the cap", body: "Not yet." });
+  assert.equal(letters.user().unread, 1);
+  assert.deepEqual((await call("/api/dmail", { do: "letter", id })).j, { letter: { id, from: "art", subject: "The pier", body: "Three ways." } });
+  assert.equal(letters.user().unread, 0, "read is read");
+  const mailed: unknown[] = []; letters.canEmail = ((...a: unknown[]) => { mailed.push(a); throw new Error("no"); }) as any;
+  assert.deepEqual(await call("/api/dmail", { re: id, body: "The second.", people: true, to: "game", emails: ["x@example.com"] }), { status: 200, j: { ok: true } });
+  const back = letters.user().sent.at(-1)!, mine = letters.user().sent.find((x) => x.body === "The second.")!;
+  assert.ok(back); assert.deepEqual([mine.to, mine.kind, mine.subject, mailed.length], ["art", "reply", "The pier", 0]);
+  for (const b of [{ do: "letter", id: late }, { re: late, body: "x" }, { do: "letter", id: l.id }, { re: l.id, body: "x" }, { do: "letter", id: 9999 }, { do: "letter" }, { do: "letter", id: "1 OR 1" }, { re: null, body: "x" }])
+    assert.ok([400, 404].includes((await call("/api/dmail", b)).status), JSON.stringify(b));
+  assert.equal((await call("/api/dmail", { re: id, body: " " })).status, 400);
+  for (const k of ["bad", "guest"]) assert.equal((await call("/api/dmail", { do: "letter", id }, { "x-text-key": k })).status, 401);
+
   for (const [p, b] of [["/api/comms", undefined], ["/api/me", undefined], ["/api/dmail", undefined], ["/api/comms", { members: ["game"] }]] as const) assert.equal((await call(p, b)).status, 403, p);
   assert.equal((await call("/api/turn", { lane: "body", text: "x" })).status, 404);
   assert.equal((await call("/api/turn", { lane: "game", text: " " })).status, 400);
