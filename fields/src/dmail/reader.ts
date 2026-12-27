@@ -5,6 +5,11 @@ export type Written = { id: number; thread: number; from: string | null; to: str
                         /** the user wrote it, or it is with them */ lead: boolean; /** a real person's address is on its thread */ email: boolean };
 
 export class LetterReader extends Peek {
+  /** E-184: the daemons' letters that reached the user and are not read yet, never a person's email */
+  unread(): { id: number; from: string; subject: string; at: string }[] | null {
+    return this.peek((db) => db.prepare("SELECT id, sender AS \"from\", subject, reached AS at FROM dmail_letters WHERE status = 'inbox' AND seen = 0 AND sender IS NOT NULL AND instr(sender, '@') = 0 AND reached IS NOT NULL ORDER BY id")
+      .all().map((r) => ({ ...r })) as { id: number; from: string; subject: string; at: string }[]);
+  }
   /** every letter, oldest first; null when they can't be read */
   all(): Written[] | null {
     return this.peek((db) => db.prepare(`SELECT l.*, l.thread IN (SELECT thread FROM dmail_threads) OR l.id IN (SELECT letter FROM dmail_out) OR l.id IN (SELECT letter FROM dmail_in) AS email

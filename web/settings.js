@@ -251,12 +251,61 @@ async function drawPeople(given, said = "") {
   all.hidden = false;
 }
 
+/** E-184: TEXTS TO ME -- the user's own, kept by RoverByte, who holds every text to them (people.ts, texts) */
+const TEXTS = [["letters", "A letter reaches you in D-MAIL", "Only who it's from and its subject."], ["questions", "A ticket asks you something", "You can answer by text."]];
+const hourOf = (h) => (h % 12 || 12) + (h < 12 ? " am" : " pm");
+let textsAsked = 0;
+async function drawTexts(given, said = "") {
+  const all = $("settings-texts-section"), box = $("settings-texts"), me = whoami(), mine = ++textsAsked;
+  if (!me?.admin || me.kind !== "person") { all.hidden = true; box.replaceChildren(); return; }
+  let v = given;
+  if (!v) {
+    try { v = await api("GET", "/api/textme"); } catch (e) {
+      if (mine !== textsAsked) return;
+      all.hidden = e.status === 404;
+      box.replaceChildren(el("p", { class: "error", role: "alert" }, e.message), el("button", { type: "button", onclick: () => void drawTexts() }, "TRY AGAIN"));
+      return;
+    }
+    if (mine !== textsAsked) return;
+  }
+  const change = async (body, words) => {
+    const at = document.activeElement?.dataset?.at;
+    box.querySelectorAll("input, select").forEach((x) => { x.disabled = true; });
+    let now = null, bad = "";
+    try { now = await api("POST", "/api/textme/set", body); } catch (e) { bad = e.message; }
+    await drawTexts(now ?? v, bad ? "" : words);
+    if (bad) box.querySelector(":scope > .error").textContent = bad;
+    if (at) box.querySelector(`[data-at="${CSS.escape(at)}"]`)?.focus();
+  };
+  const tick = (at, checked, words, more, set) => el("label", { class: "check" }, el("input", { type: "checkbox", checked, "data-at": at, onchange: (e) => void set(e.target.checked) }),
+    el("span", {}, words, more && el("small", { class: "dim" }, ` ${more}`)));
+  const pick = (at, options, now, set) => el("select", { "data-at": at, onchange: (e) => void set(e.target.value) }, options.map(([value, words]) => el("option", { value: String(value), selected: value === now }, words)));
+  const hours = Array.from({ length: 24 }, (_, h) => [h, hourOf(h)]), [from, until] = v.quiet, on = v.on.letters || v.on.questions, to = v.ways.find((w) => w.picked);
+  const last = v.last && new Date(v.last.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  box.replaceChildren(...[
+    ...TEXTS.map(([kind, words, more]) => tick(kind, v.on[kind], words, more, (yes) => change({ kind, on: yes }, yes ? "On, from now. Nothing older is texted." : "Off."))),
+    v.ways.length ? el("label", {}, "Text me at ", pick("to", [...(to ? [] : [["", "Not chosen"]]), ...v.ways.map((w) => [w.id, `${w.way === "text" ? "number" : "email"} ${w.shown}`])], to?.id ?? "", (id) => id && change({ to: id }, "Kept.")))
+      : el("p", { class: "error" }, "There is no number or email on your own card, so no text can go to you."),
+    on && !to && v.ways.length > 0 && el("p", { class: "error" }, "Nothing is texted until you choose where."),
+    el("p", { class: "quiet-hours" }, el("label", {}, "Quiet from ", pick("from", hours, from, (h) => change({ quiet: [Number(h), until] }, "Kept."))),
+      el("label", {}, " until ", pick("until", hours, until, (h) => change({ quiet: [from, Number(h)] }, "Kept."))),
+      el("small", { class: "dim" }, from === until ? " No quiet hours: the two are the same." : " What comes then waits for one text after.")),
+    el("label", {}, "At most ", pick("most", Array.from({ length: 20 }, (_, i) => [i + 1, String(i + 1)]), v.most, (n) => change({ most: Number(n) }, "Kept.")), " texts a day"),
+    el("details", { open: v.off.length > 0 || !!box.querySelector("details")?.open }, el("summary", {}, "WHICH DAEMONS"),
+      v.daemons.map((d) => tick(`lane ${d.lane}`, !v.off.includes(d.lane), d.name, d.lane, (yes) => change({ lane: d.lane, on: yes }, yes ? `${d.name} can text you.` : `${d.name} won't text you.`)))),
+    last && el("p", { class: v.last.went ? "dim small" : "error" }, v.last.went ? `Last text: ${last}. ${v.today} today.` : v.last.went === null ? `The text of ${last} may not have reached you. It isn't sent again.`
+      : `The text of ${last} didn't go. RoverByte tries again.`),
+    el("p", { class: "dim small", role: "status" }, said), el("p", { class: "error", role: "alert" })].filter(Boolean));
+  all.hidden = false;
+}
+
 export async function openSettings(section) {
   const guest = drawGuest();
   void drawMetronome();
   drawEgg();
   void drawFrm();
   void drawPeople();
+  void drawTexts();
   $("settings").showModal();
   await drawTowns();
   await guest;

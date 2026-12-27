@@ -1130,5 +1130,11 @@ body.dragging-quest .al-rev, body.dragging-challenge .al-rev, body.dragging-chal
 .reach p { margin: 0 0 6px; }
 .reach label.check { display: flex; align-items: flex-start; margin: 6px 0 0; }
 .reach label.check input, #settings-people > label.check input { flex: none; width: auto; margin: 4px 0 0; }
+#settings-texts label.check { display: flex; align-items: flex-start; margin: 6px 0 0; }
+#settings-texts label.check input { flex: none; width: auto; margin: 4px 0 0; }
+#settings-texts > label:not(.check), #settings-texts .quiet-hours { display: block; margin: 10px 0 0; }
+#settings-texts .quiet-hours label { display: inline; white-space: nowrap; }
+#settings-texts select { display: inline-block; width: auto; max-width: 100%; margin: 0 2px; }
+#settings-texts details { margin: 12px 0; }
 .reach-add { display: grid; gap: 10px; margin-top: 10px; }
 .reach-add textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }

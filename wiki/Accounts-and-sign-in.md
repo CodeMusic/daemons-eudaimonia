@@ -82,6 +82,18 @@ The same list has the **group texts RoverByte is already in**. Everyone in one g
 the chat with their name. Everyone in the group has to be allowed, and STOP from any of them closes it. A new group can't be started from
 here: start a group text on your phone with RoverByte in it, and it joins the list.
 
+### TEXTS TO ME
+
+An admin can have the daemons' letters and questions come to their own phone, in SETTINGS under **TEXTS TO ME**. It is all off until you turn it
+on, and nothing from before then is texted.
+
+- **A letter** in D-MAIL: who it's from and its subject. A **question** on a ticket: the question and its choices. The daemon's name comes first.
+- To answer a question, text `answer T-912: your words`, or a choice's number. RoverByte shows you what it will write, and waits for "yes".
+- **Where**: a number or email from your own card in the Contacts app. There is nowhere to type another one.
+- **Quiet hours**, 9 pm to 8 am to begin with: what comes then, and still waits in the morning, comes as one text.
+- **At most five texts a day**, to begin with. Past that, nothing more is texted; it's in D-MAIL or on its ticket, as always.
+- **WHICH DAEMONS**: untick any you don't want texts from.
+
 ## GUEST ACCESS
 
 One sign-in to share with people who want to look round: the name **guest**, with the password **guest** until an admin
