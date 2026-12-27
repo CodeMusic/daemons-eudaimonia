@@ -492,20 +492,51 @@ export class Door {
     if (!b || !a.item || !b.item || a === b) throw new No(422, "Related issue is invalid");
     const type = said.relation_type ?? "relates";
     if (!["relates", "blocks", "precedes"].includes(type)) throw new No(422, `relation_type ${type} is not known here`);
-    if (this.relations(a).some((r) => [r.issue_id, r.issue_to_id].includes(b.json.id))) throw new No(422, "Related issue has already been taken");
+    const weaker = this.outsaid(a, type, b);
     const relation = { id: 0, issue_id: a.json.id, issue_to_id: b.json.id, relation_type: type, delay: type === "precedes" ? 0 : null };
-    const back = type === "relates" ? type : type === "blocks" ? "blocked" : "follows", entry = (name: string, to: number) =>
-      ({ id: this.nextJournal(), user: this.me(who), notes: "", created_on: this.now(), private_notes: false, details: [{ property: "relation", name, old_value: null, new_value: String(to) }] });
-    this.take([{ ...a.json, journals: [entry(type, b.json.id)], relations: [relation] }, a.project], [{ ...b.json, journals: [entry(back, a.json.id)] }, b.project]);
+    const back = (t: string) => t === "blocks" ? "blocked" : t === "precedes" ? "follows" : t;
+    const entry = (gone: string[], name: string, to: number) => ({ id: this.nextJournal(), user: this.me(who), notes: "", created_on: this.now(), private_notes: false,
+      details: [...gone.map((n) => ({ property: "relation", name: n, old_value: String(to), new_value: null })), { property: "relation", name, old_value: null, new_value: String(to) }] });
+    const was = weaker.map((l) => l.type === "follows" ? "precedes" : l.type);
+    const from = entry(was, type, b.json.id), to = entry(was.map(back), back(type), a.json.id);
+    this.px.transaction(() => {
+      for (const l of weaker) this.px.unlink(l.id, { actor: actorOf(this.me(who)) });
+      this.take([{ ...a.json, journals: [from], relations: [relation] }, a.project], [{ ...b.json, journals: [to] }, b.project]);
+    });
     this.cache = null;
     return { code: 201, json: { relation } };
   }
 
-  /** T-897: every plain link between two tickets taken away, whichever way round; Redmine's API asks for an id, and ours have none */
+  /** the links between two tickets, whichever way round; without `made-from`, which says where one came from and stands beside any other */
+  private between(a: Item, b: Item, made = false) {
+    return [...this.px.links(a.id).filter((l) => l.to === b.id), ...this.px.links(b.id).filter((l) => l.to === a.id)].filter((l) => made || l.type !== "made-from");
+  }
+
+  /** E-186: a pair keeps the strongest of relates, precedes and blocks, as each says all the one before it does. The weaker links a new
+   *  one takes the place of; refused when what is there says as much, or when tickets would wait on each other. */
+  private outsaid(a: Held, type: string, b: Held) {
+    const ladder = ["relates", "precedes", "blocks"], old = this.between(a.item!, b.item!), id = (item: string) => this.px.item(item)?.handle ?? "a ticket";
+    for (const l of old) {
+      const kind = l.type === "follows" ? "precedes" : l.type, first = l.type === "follows" ? l.to : l.item, second = l.type === "follows" ? l.item : l.to;
+      const said = `${id(first)} ${kind === "relates" ? "is related to" : kind === "blocks" ? "blocks" : "comes before"} ${id(second)} already`;
+      if (ladder.indexOf(type) <= ladder.indexOf(kind)) throw new No(422, said);
+      if (kind !== "relates" && first !== a.item!.id) throw new No(422, `${said}: unlink them first`);
+    }
+    if (type === "blocks") {
+      const seen = new Set<string>(), next = [b.item!.id];
+      for (let at = next.pop(); at; at = next.pop()) {
+        if (at === a.item!.id) throw new No(422, `${id(at)} waits for ${id(b.item!.id)} already: they would wait on each other`);
+        if (!seen.has(at)) { seen.add(at); next.push(...this.px.links(at, "blocks").map((l) => l.to)); }
+      }
+    }
+    return old;
+  }
+
+  /** T-897: the link between two tickets taken away, whichever way round, and `made-from` only when it is all there is; Redmine's API asks for an id, and ours have none */
   private unrelate(a: Held, said: Any, who: Person): Answer {
     const b = said && this.held().get(Number(said.issue_to_id));
     if (!b || !a.item || !b.item) throw new No(422, "Related issue is invalid");
-    const is = (from: Item, to: Item) => this.px.links(from.id).filter((l) => l.to === to.id), gone = [...is(a.item, b.item), ...is(b.item, a.item)];
+    const plain = this.between(a.item, b.item), gone = plain.length ? plain : this.between(a.item, b.item, true);
     if (!gone.length) throw new No(404, "They are not related");
     const entry = (name: string, to: number) => ({ id: this.nextJournal(), user: this.me(who), notes: "", created_on: this.now(), private_notes: false, details: [{ property: "relation", name, old_value: String(to), new_value: null }] });
     this.px.transaction(() => {

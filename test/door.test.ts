@@ -305,3 +305,32 @@ test("T-897: a Duplicate names its twin and loses it when opened again; a QA tic
   assert.equal(rel(`${t2}/unrelate.json`, 40), 404);
   assert.equal(rel("40/relations.json", t2), 201);
 });
+
+test("E-186: a pair keeps the strongest of its links, and nothing waits on itself", async () => {
+  const { p, ask, ticket, one } = await made();
+  const [t2, t3] = ["T-2", "T-3"].map((k) => ask("POST", "/issues.json", ticket(k)).json.issue.id), t1 = 40;
+  const link = (from: number, type: string, to: number) => { const r = ask("POST", `/issues/${from}/relations.json`, { relation: { issue_to_id: to, relation_type: type } }); return r.code === 201 ? 201 : `${r.code} ${r.json.errors[0]}`; };
+  const has = (id: number) => (one(id).relations ?? []).map((r: Any) => [r.issue_id, r.relation_type, r.issue_to_id]);
+  // a stronger one takes the weaker one's place, said on both tickets
+  assert.equal(link(t1, "relates", t2), 201);
+  assert.equal(link(t1, "precedes", t2), 201);
+  assert.deepEqual(has(t1), [[t1, "precedes", t2]]);
+  assert.equal(link(t1, "blocks", t2), 201);
+  assert.deepEqual([has(t1), has(t2)], [[[t1, "blocks", t2]], [[t1, "blocks", t2]]]);
+  assert.deepEqual(one(t2).journals.at(-1).details.map((d: Any) => [d.name, d.old_value, d.new_value]), [["follows", "40", null], ["blocked", null, "40"]]);
+  // the same again, or less, says nothing new
+  for (const [a, type, b] of [[t1, "blocks", t2], [t1, "precedes", t2], [t1, "relates", t2], [t2, "relates", t1]] as const) assert.match(String(link(a, type, b)), /^422 T-1 blocks T-2 already/);
+  // nor can two, or a ring, wait on each other
+  assert.match(String(link(t2, "blocks", t1)), /^422 .*T-1 blocks T-2/);
+  assert.match(String(link(t2, "precedes", t1)), /^422 .*T-1 blocks T-2/);
+  assert.equal(link(t2, "blocks", t3), 201);
+  assert.match(String(link(t3, "blocks", t1)), /^422 T-3 waits for T-1 already: they would wait on each other/);
+  assert.equal(link(t3, "relates", t1), 201);
+  // where one was made from the other, that stands beside it, whatever is linked or unlinked
+  const item = (k: string) => p.spaces().flatMap((s) => p.items(s.id)).find((i) => i.handle === k)!.id;
+  p.link(item("T-3"), "made-from", item("T-2"));
+  assert.deepEqual(has(t3).map((r: Any) => r[1]).sort(), ["blocks", "copied_to", "relates"]);
+  assert.equal(ask("POST", `/issues/${t3}/unrelate.json`, { relation: { issue_to_id: t2 } }).code, 204);
+  assert.deepEqual(has(t3).map((r: Any) => r[1]).sort(), ["copied_to", "relates"]);
+  assert.equal(link(t2, "blocks", t3), 201);
+});
