@@ -3,7 +3,7 @@
 // (reach.ts) until the site goes public (C-408), and keeps that rule for the first password after it does.
 //
 //   GET  /                       the front page (web/)        GET  /sprite/<id>.png   a daemon's front sprite
-//   GET  /api/me                 who is signed in, or no one  GET  /api/avatars       the daemons, grouped by type
+//   GET  /api/me                 who is signed in, or no one  GET  /api/avatars       the daemons, grouped by type (E-36: and which an agent holds)
 //   POST /api/signin  {name, password}                        POST /api/signout
 //   POST /api/password {old, new}                             POST /api/avatar  {avatar}
 //   GET  /api/accounts           (admin) every account        POST /api/accounts {name, kind, admin?, avatar?, level?}
@@ -131,7 +131,7 @@
 //   GET  /api/machines               E-26: each machine's load (its sessions and agents to the signed in)
 //   POST /api/machines               E-26: a machine's sample, with the machines' key (X-Machines-Key)
 //   POST /api/names {first?, last?}   E-144: (a person) their own two names, told to them and the admins alone
-//   GET  /api/characters            E-145: (an admin) their characters, the stock, and which is their face; POST {do: draw | wear | discard}
+//   GET  /api/characters            E-145: (an admin) their characters, the stock, and which is their face; POST {do: draw | upload | wear | discard}
 //   GET  /face/<picture>.png         E-145: one of them, to anyone signed in
 //   GET  /farm-mark, /farm-mark-quiet  E-162: the farm's logo in use, or ?cycle= the one a ShowCase keeps, to anyone; ?id= any, to an admin
 //   GET  /api/farm-marks             E-162: (an admin) the farm's logos; POST {do: draw | discard}; choosing one is POST /api/company {farm: {mark}}
@@ -286,7 +286,7 @@ import { allowed, forwardedFor, home, ourHost, proxied, publicName } from "./rea
 
 export const COOKIE = "eudaimonia", EGG_COOKIE = "eudaimonia-egg";
 const HEARD_MOST = 3 * 1024 * 1024;   // E-83
-const BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200, PLAN_MOST = 512 * 1024;
+const PICTURE_MOST = 256 * 1024, BODY_MOST = 16 * 1024, FAILS_MOST = 8, CHECKS_MOST = 30, FAILS_WINDOW_MS = 15 * 60 * 1000, TALK_MOST = 200, PLAN_MOST = 512 * 1024;
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                                         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                                         ".json": "application/json; charset=utf-8", ".wav": "audio/wav" };
@@ -1544,7 +1544,9 @@ export function makeServer(o: Options): Server {
     const long = method === "POST" && PRIVATE_MERGE.test(path) && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
     // E-83: a minute of the CEO's voice, from an admin alone
     const recorded = method === "POST" && path === "/api/will/hear" && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
-    const body = method === "POST" ? await read(req, long ? MERGE_BODY_MOST : recorded ? HEARD_MOST : BODY_MOST) : {};
+    // E-36: a picture to make into a person's sprite, from an admin alone (the browser sends it small)
+    const pictured = method === "POST" && path === "/api/characters" && !!o.accounts.who(cookie(req, COOKIE), null)?.account.admin;
+    const body = method === "POST" ? await read(req, long ? MERGE_BODY_MOST : recorded ? HEARD_MOST : pictured ? PICTURE_MOST : BODY_MOST) : {};
     const textMay = !!texter && mayByText(method, path, body);
     if (texter && !textMay && method !== "GET" && method !== "HEAD") throw new Refused("That is not done by text.", 403);
     // anything else it reads, it reads as a visitor
@@ -1660,7 +1662,10 @@ export function makeServer(o: Options): Server {
       return json(res, { ok: true });
     }
 
-    if (path === "/api/avatars" && method === "GET") return json(res, { groups: o.avatars.groups });
+    if (path === "/api/avatars" && method === "GET") {   // E-36: with every daemon an agent holds; its holder only to the signed in
+      const named = !!who && !who.limited;
+      return json(res, { groups: o.avatars.groups, held: [...o.accounts.holders()].map(([id, by]) => (named ? { id, by } : { id, by: null })) });
+    }
     // E-8: WAITING ON YOU's player -- the game's choice, else the signed-in person's own, else REASON (player.ts)
     if (path === "/api/player" && method === "GET") {
       const mine = who && !who.limited && who.account.kind === "person" ? who.account.player ?? null : null;
@@ -2117,9 +2122,14 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} asked for a character`);
         return json(res, { job: drawings.start(me.id, async () => ch.add(me.id, words, await draws(words))) }, 202);
       }
+      if (body.do === "upload") {   // E-36: made a sprite at once; nothing of the picture itself is kept
+        const c = ch.upload(me.id, body.png);
+        log(`${addr} ${me.name} made a character from a picture`);
+        return json(res, { ...all(), made: c });
+      }
       if (body.do === "wear") o.accounts.setPicture(me, body.picture === null ? null : ch.wearable(me.id, body.picture));
       else if (body.do === "discard") { const id = ch.discard(me.id, body.id); if (me.picture?.startsWith(id)) o.accounts.setPicture(me, null); }
-      else throw new Refused("Send {do: draw | wear | discard}.");
+      else throw new Refused("Send {do: draw | upload | wear | discard}.");
       log(`${addr} ${me.name} ${body.do === "wear" ? "chose a face" : "discarded a character"}`);
       return json(res, { ...all(), account: shownToSelf(me) });
     }

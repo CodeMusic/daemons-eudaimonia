@@ -1,13 +1,15 @@
 // YOUR CHARACTER (E-145; the user, 2026-12-21): a person describes one, the Tiiny draws it, and it may be their face.
 // A drawing is one small sheet on green paper; png.ts cuts it into its views, and each view is kept as a picture beside
-// the accounts, with the words that made it. The stock ones are the game's own people (web/characters/). Words DRAFT.
+// the accounts, with the words that made it. The stock ones are the game's own people (web/characters/). Or a person
+// uploads a picture (E-36): it is made into a sprite at the daemons' size and only that is kept. Words DRAFT.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Refused } from "./accounts.ts";
-import { readPng, smaller, views, writePng } from "./png.ts";
+import { readPng, smaller, sprite, views, writePng } from "./png.ts";
 
 export type Character = { id: string; by: string; words: string; made: string; views: number };
+export const UPLOADED = "Made from a picture you uploaded";
 const PICTURE = /^(?:([0-9a-f]{16})-([0-5])|stock-([a-z]{2,20}))$/, KEPT_MOST = 100;
 /** the game's own people, as the stock shows them, in this order; a file with no name here is not offered */
 const STOCK: Record<string, string> = { reason: "REASON", instinct: "INSTINCT", crystal: "Crystal Clear", al: "Al Clear", holt: "Holt", cairn: "Cairn", init: "Init", scorn: "Scorn",
@@ -44,6 +46,17 @@ export class Characters {
     const c: Character = { id: randomBytes(8).toString("hex"), by, words, made: this.now().toISOString(), views: cut.length };
     if (this.dir) mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     cut.forEach((b, n) => { if (this.dir) writeFileSync(join(this.dir, `${c.id}-${n}.png`), b, { mode: 0o600 }); else this.held.set(`${c.id}-${n}`, b); });
+    this.kept = [...this.kept, c]; this.keep();
+    return this.of(by)[0];
+  }
+  /** E-36: an uploaded picture, a PNG, made into one sprite at the daemons' size; the picture itself is not kept */
+  upload(by: string, png: unknown) {
+    if (this.kept.filter((c) => c.by === by).length >= KEPT_MOST) throw new Refused(`You have ${KEPT_MOST} characters. Discard one first.`, 409);
+    const m = /^(?:data:image\/png;base64,)?([A-Za-z0-9+/]+=*)$/.exec(String(png ?? ""));
+    if (!m) throw new Refused("Send a picture as a PNG.");
+    let p; try { p = readPng(Buffer.from(m[1], "base64")); } catch { throw new Refused("That picture could not be read. Try a PNG or a JPEG."); }
+    const c: Character = { id: randomBytes(8).toString("hex"), by, words: UPLOADED, made: this.now().toISOString(), views: 1 }, b = writePng(sprite(p));
+    if (this.dir) { mkdirSync(this.dir, { recursive: true, mode: 0o700 }); writeFileSync(join(this.dir, `${c.id}-0.png`), b, { mode: 0o600 }); } else this.held.set(`${c.id}-0`, b);
     this.kept = [...this.kept, c]; this.keep();
     return this.of(by)[0];
   }

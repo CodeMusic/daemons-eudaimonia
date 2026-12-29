@@ -35,10 +35,11 @@ async function registerKind() {
   $("register-daemon").hidden = pick.disabled = !daemon;
   if (!daemon || pick.options.length > 1) return;
   try {
-    const { groups } = await api("GET", "/api/avatars");
+    const { groups, held = [] } = await api("GET", "/api/avatars");
     if (pick.options.length > 1) return;
-    const all = new Map(groups.flatMap((g) => g.daemons).map((d) => [d.id, d.name]));
-    pick.append(...[...all].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => el("option", { value: id }, name)));
+    const all = new Map(groups.flatMap((g) => g.daemons).map((d) => [d.id, d.name])), taken = new Set(held.map((h) => h.id));   // E-36: one each
+    pick.append(...[...all].sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([id, name]) => el("option", { value: id, ...(taken.has(id) ? { disabled: "" } : {}) }, taken.has(id) ? `${name} (held)` : name)));
   } catch { /* no daemon yet, then */ }
 }
 $("register-form").kind.addEventListener("change", registerKind);

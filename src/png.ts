@@ -118,3 +118,28 @@ export function smaller(p: Picture, most: number): Picture {
   }
   return { width, height, data };
 }
+
+/** E-36: a picture made into a sprite as the daemons are drawn: the middle square of it, `side` across, in `colours`
+ *  colours at most, each pixel either seen or not. Whatever it was, it is kept only as this. */
+export function sprite(p: Picture, side = 64, colours = 16): Picture {
+  const s = Math.min(p.width, p.height), x0 = (p.width - s) >> 1, y0 = (p.height - s) >> 1, sq = new Uint8Array(s * s * 4);
+  for (let y = 0; y < s; y++) sq.set(p.data.subarray(((y0 + y) * p.width + x0) * 4, ((y0 + y) * p.width + x0 + s) * 4), y * s * 4);
+  let q = smaller({ width: s, height: s, data: sq }, side);
+  if (q.width < side) {   // too small: each pixel made a block
+    const data = new Uint8Array(side * side * 4);
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) data.set(q.data.subarray(((Math.floor(y * q.height / side)) * q.width + Math.floor(x * q.width / side)) * 4, ((Math.floor(y * q.height / side)) * q.width + Math.floor(x * q.width / side)) * 4 + 4), (y * side + x) * 4);
+    q = { width: side, height: side, data };
+  }
+  // the most used colours, four bits a channel, then each seen pixel the nearest of them
+  const counts = new Map<number, number>(), d = q.data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 128) { const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4); counts.set(k, (counts.get(k) ?? 0) + 1); }
+  const palette = [...counts].sort((a, b) => b[1] - a[1]).slice(0, colours).map(([k]) => [((k >> 8) & 15) * 17, ((k >> 4) & 15) * 17, (k & 15) * 17]);
+  const out = new Uint8Array(d.length);
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128 || !palette.length) continue;
+    let best = palette[0], far = Infinity;
+    for (const c of palette) { const f = (c[0] - d[i]) ** 2 + (c[1] - d[i + 1]) ** 2 + (c[2] - d[i + 2]) ** 2; if (f < far) { far = f; best = c; } }
+    out[i] = best[0]; out[i + 1] = best[1]; out[i + 2] = best[2]; out[i + 3] = 255;
+  }
+  return { width: side, height: side, data: out };
+}

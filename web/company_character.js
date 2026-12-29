@@ -1,5 +1,6 @@
 // YOUR CHARACTER (E-145), on THE FARM: describe one and the Tiiny draws it; a view of any of them may be your face. What
-// is here happens at once, so it is no part of the page's SAVE. DRAFT
+// is here happens at once, so it is no part of the page's SAVE. Or upload a picture (E-36): this browser makes it small and
+// square, and the site makes it a sprite at the daemons' size, keeping only that. DRAFT
 import { sure } from "./ask.js";
 import { api, el } from "./ui.js";
 
@@ -10,7 +11,7 @@ export function character() {
   const box = el("section", { class: "cs-character" });
   for (const e of ["input", "change"]) box.addEventListener(e, (ev) => ev.stopPropagation());   // not the form's to save
   const show = (r) => { v = r; if (!here()) { open = (v.now && [...v.mine, ...v.stock].find((c) => has(c, v.now))) || v.mine[0] || v.stock[0] || null; view = Math.max(0, open?.pictures?.indexOf(v.now) ?? 0); } draw(); };
-  const act = async (b) => { try { said = ""; const r = await api("POST", "/api/characters", b); show(r); if (r.account) document.dispatchEvent(new CustomEvent("me")); } catch (e) { said = e.message; draw(); } };
+  const act = async (b) => { try { said = ""; const r = await api("POST", "/api/characters", b); show(r); if (r.account) document.dispatchEvent(new CustomEvent("me")); return r; } catch (e) { said = e.message; draw(); } };
   const has = (c, p) => (c.pictures ? c.pictures.includes(p) : c.picture === p), key = (c) => c.id ?? c.picture;
   const here = () => open && [...v.mine, ...v.stock].some((c) => key(c) === key(open));
   const now = () => (open?.pictures ? open.pictures[view] ?? open.pictures[0] : open?.picture);
@@ -31,6 +32,20 @@ export function character() {
     } catch (e) { said = e.message; }
     drawing = false; draw();
   }
+  /** E-36: any picture the browser can show, its middle square sent as a small PNG */
+  async function upload(file) {
+    if (!file) return;
+    said = ""; drawing = true; draw();
+    try {
+      const img = await createImageBitmap(file), s = Math.min(img.width, img.height), c = document.createElement("canvas");
+      c.width = c.height = Math.min(128, s);
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height);
+      img.close?.();
+      const r = await act({ do: "upload", png: c.toDataURL("image/png") });
+      if (r?.made) { open = r.made; view = 0; }
+    } catch (e) { said = e.message || "That picture could not be read."; }
+    drawing = false; draw();
+  }
   function draw() {
     if (!v) return;
     const text = el("textarea", { rows: 3, maxlength: 400, placeholder: "A grey monkey farmer in a wide straw hat and a long coat", oninput: (e) => { words = e.target.value; } });
@@ -42,6 +57,9 @@ export function character() {
       v.draws ? el("label", {}, "Describe it", text) : el("p", { class: "cs-dim" }, "The Tiiny cannot be reached from here, so there are only the stock ones."),
       v.draws && el("div", { class: "cs-line" }, el("button", { type: "button", class: "main", disabled: drawing, onclick: ask }, drawing ? "DRAWING…" : "DRAW IT"),
         el("span", { class: "cs-dim", role: "status" }, drawing ? "The Tiiny is drawing. It takes about twenty seconds." : "Change the words and draw again for another. Every one is kept below.")),
+      el("div", { class: "cs-line" }, el("label", { class: "cs-upload" }, "OR UPLOAD A PICTURE",
+          el("input", { type: "file", accept: "image/*", disabled: drawing, onchange: (e) => upload(e.target.files?.[0]) })),
+        el("span", { class: "cs-dim" }, "It is made into a sprite the size of a daemon's. The picture itself is not kept.")),
       el("p", { class: "cs-error", role: "alert" }, said),
       open && el("div", { class: "cs-portrait" }, el("img", { src: pic(now()), alt: open.name ?? open.words }),
         el("div", {}, el("p", {}, el("b", {}, open.name ?? "Drawn from your words")), open.words && el("p", { class: "cs-dim" }, open.words),
