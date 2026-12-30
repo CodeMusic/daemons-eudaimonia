@@ -3237,6 +3237,8 @@ export function makeServer(o: Options): Server {
       if (method === "GET") return json(res, { here: o.stops.here, ...o.stops.view() });
       if (method === "POST") {
         if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+        if (body.on === true && typeof body.which === "string" && body.which.startsWith("tenancy:") && !o.tenancies?.hasPrefix(body.which.slice(8)))
+          throw new Refused(`No tenancy here is ${body.which.slice(8)}-, so that STOP would stop nothing.`, 404);   // DRAFT
         const v = o.stops.set(body.which, body.on, me.name);
         log(`${addr} ${me.name} turned STOP ${body.on ? "on" : "off"} for ${body.which === "all" ? "everything" : `lane ${body.which}`}`);
         return json(res, { here: true, ...v });

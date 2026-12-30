@@ -90,6 +90,18 @@ test("a level's own mode is the one acted on: all AI under a hybrid root", () =>
   assert.equal(t.waiting()[0].level.prefix, root.prefix);
 });
 
+test("an item's own level's mode holds, whichever level's /act it is sent through", () => {
+  const { t, root } = made("hybrid");
+  const month = t.addLevel(ALICE, root.id, { title: "January", prefix: "JANB" });
+  t.reword(ALICE, month.id, { mode: "ai" });
+  const pie = t.act(ALICE, root.id, { do: "make", title: "Pie" }).handle!;
+  const a = t.act(BOT, month.id, { do: "state", item: pie, state: "tested" });
+  assert.equal(a.route, "propose");
+  assert.equal(a.mode, "hybrid");
+  const stew = t.act(BOT, month.id, { do: "make", title: "Stew" }).handle!;
+  assert.equal(t.act(BOT, root.id, { do: "note", item: stew, text: "salt" }).route, "act");
+});
+
 test("all human: an agent's help is a proposal, and a person's change is done at once", () => {
   const { t, root } = made("human");
   assert.equal(t.act(ALICE, root.id, { do: "make", title: "Soup" }).route, "act");
@@ -157,6 +169,7 @@ test("over HTTP: an agent's act is proposed, waits for anyone signed in to see, 
     assert.equal(mine.waiting[0].canRule, true);
     assert.equal((await post("/api/tenancies/waiting", { proposal: mine.waiting[0].proposal, take: true }, { cookie })).status, 200);
     assert.deepEqual(t.px.items(tenancy.id).map((i) => i.title), ["Soup"]);
+    assert.equal((await post("/api/stop", { which: "tenancy:KNONE", on: true }, { cookie })).status, 404);
     assert.equal((await post("/api/stop", { which: "tenancy:KHTTP", on: true }, { cookie })).status, 200);
     assert.equal((await post(`/api/tenancy/${tenancy.id}/act`, { do: "make", title: "More" }, key)).status, 423);
   } finally { server.close(); server.closeAllConnections(); }

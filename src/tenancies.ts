@@ -136,6 +136,9 @@ export class Tenancies {
     return px.tenancies(this.px).sort((a, b) => a.made.localeCompare(b.made)).map((s) => view(s as Space & { form: Form }, 0));
   }
 
+  /** E-38: whether a tenancy has this prefix (its root's) */
+  hasPrefix(p: string): boolean { return px.tenancies(this.px).some((x) => x.prefix === p); }
+
   /** every space id this keeps, for the always-on replica: the types and every tenancy */
   ids(): string[] {
     const shelf = this.px.spaces().find((s) => s.prefix === SHELF_PREFIX && s.form?.name === px.TYPES.name);
@@ -229,11 +232,11 @@ export class Tenancies {
     const { s, root } = this.level(levelId);
     const stop = this.halted(actor, root.prefix);
     if (stop && isAgent(actor)) throw new Refused(stop, 423);
-    const mode = s.form.tenancy!.mode;
+    let mode = s.form.tenancy!.mode;
     const d = String(body.do ?? "");
     const outward = d === "ask" ? body.outward : null;
     if (d === "ask" && !isOutward(outward)) throw new Refused(`What leaves the walls is one of: ${Object.keys(OUTWARD).join(", ")}.`);
-    const how = route(mode, actor, outward as Outward | null);
+    let how = route(mode, actor, outward as Outward | null);
     const text = (v: unknown, most: number, what: string) => {
       const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
       if (!t) throw new Refused(`Say ${what}.`);
@@ -252,6 +255,9 @@ export class Tenancies {
         return done(null, p.proposal);
       }
       const it = this.itemIn(root, body.item);
+      // the item's own level's mode is the one acted on, whichever level's /act it came through
+      const own = this.px.space(it.space)!.form!.tenancy?.mode;
+      if (own && own !== mode) { mode = own; how = route(mode, actor, outward as Outward | null); }
       let change: { op: "state" | "set" | "note"; field?: string; value: unknown };
       if (d === "state") {
         const st = String(body.state ?? "");
