@@ -9,7 +9,7 @@ import { px, type Form, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRRORED_PREFIXES } from "./spaces.ts";
 import { STAGE_PREFIX } from "./theoria.ts";
-import { askedNote, askedOf, isAgent, isOutward, OUTWARD, route, type Outward, type Route } from "./run_modes.ts";   // E-38
+import { askedNote, askedOf, isAgent, isOutward, OUTWARD, route as routeOf, type Outward, type Route } from "./run_modes.ts";   // E-38
 
 export const SHELF_PREFIX = "TYPE";
 const TITLE_MOST = 120, TYPES_MOST = 20;
@@ -227,9 +227,13 @@ export class Tenancies {
   /** a change in a level of a tenancy, routed by its run mode: a person's is done; an agent's is done in an all-AI
    *  tenancy and proposed in the others; anything that leaves the walls is asked of a person, in every mode.
    *  body: {do: make, kind?, title} | {do: state, item, state} | {do: set, item, field, value} | {do: note, item, text},
-   *  or {do: ask, item, outward: money | publish | website | workflow | merge, what} */
-  act(actor: string, levelId: string, body: Record<string, unknown>): Acted {
+   *  or {do: ask, item, outward: money | publish | website | workflow | merge, what}.
+   *  E-80: a person who made neither the level nor its tenancy, and is not the house (`any`), only proposes, for the hat. */
+  act(actor: string, levelId: string, body: Record<string, unknown>, any = false): Acted {
     const { s, root } = this.level(levelId);
+    const strange = (lv: Space) => !any && !isAgent(actor) && actor !== root.maker && actor !== lv.maker;
+    let stranger = strange(s);
+    const route = (m: string, a: string, o: Outward | null): Route => (stranger ? "propose" : routeOf(m, a, o));
     const stop = this.halted(actor, root.prefix);
     if (stop && isAgent(actor)) throw new Refused(stop, 423);
     let mode = s.form.tenancy!.mode;
@@ -257,7 +261,9 @@ export class Tenancies {
       const it = this.itemIn(root, body.item);
       // the item's own level's mode is the one acted on, whichever level's /act it came through
       const own = this.px.space(it.space)!.form!.tenancy?.mode;
-      if (own && own !== mode) { mode = own; how = route(mode, actor, outward as Outward | null); }
+      stranger = strange(this.px.space(it.space)!);
+      if (own) mode = own;
+      how = route(mode, actor, outward as Outward | null);
       let change: { op: "state" | "set" | "note"; field?: string; value: unknown };
       if (d === "state") {
         const st = String(body.state ?? "");

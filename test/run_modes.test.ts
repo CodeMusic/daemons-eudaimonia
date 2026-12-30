@@ -111,6 +111,23 @@ test("all human: an agent's help is a proposal, and a person's change is done at
   assert.equal(t.px.items(root.id)[0].title, "Better soup");
 });
 
+test("E-80: a second person's act in another's tenancy is not done -- it waits for the hat; its maker and the house act", () => {
+  const { t, root } = made("ai");
+  const pie = t.act(ALICE, root.id, { do: "make", title: "Pie" }).handle!;
+  const BOB = "person:bob";
+  const m = t.act(BOB, root.id, { do: "make", title: "Bob's" });
+  assert.equal(m.route, "propose");
+  assert.equal(t.act(BOB, root.id, { do: "state", item: pie, state: "tested" }).route, "propose");
+  assert.equal(t.px.items(root.id).length, 1, "nothing of Bob's made");
+  assert.equal(t.px.item(t.px.items(root.id)[0].id)!.state, "idea", "nor moved");
+  assert.equal(t.waiting().length, 2);
+  assert.ok(t.waiting().every((w) => w.hat === ALICE));
+  assert.equal(t.act("person:admin", root.id, { do: "note", item: pie, text: "ok" }, true).route, "act", "the house acts");
+  // a level Bob may not reach through: an item of Alice's level, by way of a level of his own
+  const own = t.addLevel(BOB, root.id, { title: "January", prefix: "JANE" }, true);   // an admin let Bob make it
+  assert.equal(t.act(BOB, own.id, { do: "note", item: pie, text: "salt" }).route, "propose");
+});
+
 test("STOP: for the site, for an agent's lane and for one tenancy -- an agent is refused, a person is not", () => {
   const dir = mkdtempSync(join(tmpdir(), "stop-")), stops = new Stops(dir);
   const { t, root } = made("ai", { halted: (a, p) => stops.halted(a, p) });
@@ -172,5 +189,8 @@ test("over HTTP: an agent's act is proposed, waits for anyone signed in to see, 
     assert.equal((await post("/api/stop", { which: "tenancy:KNONE", on: true }, { cookie })).status, 404);
     assert.equal((await post("/api/stop", { which: "tenancy:KHTTP", on: true }, { cookie })).status, 200);
     assert.equal((await post(`/api/tenancy/${tenancy.id}/act`, { do: "make", title: "More" }, key)).status, 423);
+    const bob = await accounts.make(admin, "bob", "person", false, null);
+    const limited = (await post("/api/signin", { name: "bob", password: bob.secret }, {})).headers.get("set-cookie")!.split(";")[0];
+    assert.equal((await post(`/api/tenancy/${tenancy.id}/act`, { do: "make", title: "Bob's" }, { cookie: limited })).status, 403, "a limited account changes nothing");
   } finally { server.close(); server.closeAllConnections(); }
 });

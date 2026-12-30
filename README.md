@@ -64,7 +64,8 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
   **STOP** refuses an agent there for the site, for its lane, or for one tenancy (`~/.daemons/STOP-tenancy-<PREFIX>`, turned
   with `POST /api/stop {which: "tenancy:PREFIX"}`, which works wherever the site runs and refuses a prefix no tenancy has).
   The level acted on is the item's own: an item is routed by its own level's mode, whichever level's `/act` it came
-  through. Taking an outward ask only records, as a note, that a person said yes; it spends, publishes or merges nothing
+  through. A person who made neither that level nor its tenancy, and is not an admin, only proposes there, for the hat
+  (E-80), and an account still on its first password changes nothing. Taking an outward ask only records, as a note, that a person said yes; it spends, publishes or merges nothing
   itself. A routine will switch on only through the **SPELL CARD** gate, `mustCard` in `src/run_modes.ts`: never with
   "done when" or "watched by" blank. Nothing switches a routine on yet, so the gate waits for the first switch, which
   must call it.

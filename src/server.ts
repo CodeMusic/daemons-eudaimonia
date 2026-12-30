@@ -2213,7 +2213,8 @@ export function makeServer(o: Options): Server {
     if (o.tenancies && method === "POST") {
       const acting = /^\/api\/tenancy\/([0-9a-f-]{36})\/act$/.exec(path);   // E-38
       if (acting) {
-        const a = o.tenancies.act(mine, acting[1], body);
+        if (!changes) throw new Refused("Sign in fully first: this account can change nothing yet.", 403);   // DRAFT
+        const a = o.tenancies.act(mine, acting[1], body, house);
         log(`${addr} ${me.name} ${a.route === "act" ? "did" : a.route === "ask" ? "asked" : "proposed"} ${String(body.do)} in a tenancy (${a.mode})`);
         return json(res, { acted: a }, a.route === "act" ? 200 : 202);
       }
@@ -3240,7 +3241,7 @@ export function makeServer(o: Options): Server {
         if (body.on === true && typeof body.which === "string" && body.which.startsWith("tenancy:") && !o.tenancies?.hasPrefix(body.which.slice(8)))
           throw new Refused(`No tenancy here is ${body.which.slice(8)}-, so that STOP would stop nothing.`, 404);   // DRAFT
         const v = o.stops.set(body.which, body.on, me.name);
-        log(`${addr} ${me.name} turned STOP ${body.on ? "on" : "off"} for ${body.which === "all" ? "everything" : `lane ${body.which}`}`);
+        log(`${addr} ${me.name} turned STOP ${body.on ? "on" : "off"} for ${body.which === "all" ? "everything" : String(body.which).startsWith("tenancy:") ? `tenancy ${String(body.which).slice(8)}-` : `lane ${body.which}`}`);
         return json(res, { here: true, ...v });
       }
     }
