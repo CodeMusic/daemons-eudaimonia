@@ -2219,6 +2219,7 @@ export function makeServer(o: Options): Server {
         return json(res, { acted: a }, a.route === "act" ? 200 : 202);
       }
       if (path === "/api/tenancies/waiting") {
+        if (!changes) throw new Refused("Sign in fully first: this account can change nothing yet.", 403);   // DRAFT
         const w = o.tenancies.rule(mine, body.proposal, body.take, !!me.admin && me.kind === "person");
         log(`${addr} ${me.name} ${body.take ? "took" : "declined"} what waited in ${w.tenancy.title}: ${w.what.slice(0, 80)}`);
         return json(res, { ruled: w });

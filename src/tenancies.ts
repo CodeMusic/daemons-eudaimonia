@@ -211,6 +211,7 @@ export class Tenancies {
   }
 
   /** who wears the hat: the person who made the tenancy (an admin may always stand in) */
+  // An agent-made root has no person's hat, so "an admin" never equals an actor and only admins rule there.
   hat(root: Space): string { return root.maker.startsWith("person:") ? root.maker : "an admin"; }   // DRAFT
 
   /** an item of this tenancy, by its handle or id */

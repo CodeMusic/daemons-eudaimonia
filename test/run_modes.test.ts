@@ -186,6 +186,13 @@ test("over HTTP: an agent's act is proposed, waits for anyone signed in to see, 
     assert.equal(mine.waiting[0].canRule, true);
     assert.equal((await post("/api/tenancies/waiting", { proposal: mine.waiting[0].proposal, take: true }, { cookie })).status, 200);
     assert.deepEqual(t.px.items(tenancy.id).map((i) => i.title), ["Soup"]);
+    assert.equal((await post(`/api/tenancy/${tenancy.id}/act`, { do: "make", title: "Stew" }, key)).status, 202);
+    const carol = await accounts.make(admin, "carol", "person", true, null);
+    const first = (await post("/api/signin", { name: "carol", password: carol.secret }, {})).headers.get("set-cookie")!.split(";")[0];
+    const stew = t.waiting().find((w) => w.what.includes("Stew"))!;
+    assert.equal((await post("/api/tenancies/waiting", { proposal: stew.proposal, take: true }, { cookie: first })).status, 403, "an admin on a first password rules on nothing");
+    assert.ok(t.waiting().some((w) => w.proposal === stew.proposal), "and the proposal still waits");
+    assert.deepEqual(t.px.items(tenancy.id).map((i) => i.title), ["Soup"]);
     assert.equal((await post("/api/stop", { which: "tenancy:KNONE", on: true }, { cookie })).status, 404);
     assert.equal((await post("/api/stop", { which: "tenancy:KHTTP", on: true }, { cookie })).status, 200);
     assert.equal((await post(`/api/tenancy/${tenancy.id}/act`, { do: "make", title: "More" }, key)).status, 423);
