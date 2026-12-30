@@ -56,6 +56,14 @@ game -- named THE SITE and shelved on the LIBRARY's MANUALS, so it is never take
 - **STOP** (E-58), above THE LANES and in a lane's modal, for a signed-in admin: everything, or that lane. It writes the
   files THE METRONOME and a woken lane read (`~/.daemons/STOP`, `STOP-<lane>`), so it is offered only where THE METRONOME
   runs. A session at work finishes its step and ends (`src/stop.ts`).
+- **RUN MODES acted on** (E-38). A change in a tenancy goes through `POST /api/tenancy/<id>/act` and its level's run mode
+  says what it comes to: a person's is done; an agent's is done in an **all AI** tenancy and proposed in a **hybrid** or
+  **all human** one. Whatever leaves the walls -- spending money, publishing, writing to a real website, an n8n workflow
+  going live, a merge -- is asked of a person in every mode. Proposals wait in WAITING ON YOU's **FROM THE TENANCIES**,
+  where the person who made the tenancy (who wears the hat) or an admin takes or declines them; an agent never rules.
+  **STOP** refuses an agent there for the site, for its lane, or for one tenancy (`~/.daemons/STOP-tenancy-<PREFIX>`, turned
+  with `POST /api/stop {which: "tenancy:PREFIX"}`, which works wherever the site runs). A routine switches on only through
+  the **SPELL CARD** gate, `mustCard` in `src/run_modes.ts`: never with "done when" or "watched by" blank.
 
 - **THE TOP BAR** (E-139, the user, 2026-12-21): the same on every page. One symbol (HOME's grid; on HOME, THE ALMANAC's),
   EUDAIMONIA with ON DUTY and the company's farmhouse under it, then NOTICES, THE DIALS, SETTINGS, who is here and THE

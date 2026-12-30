@@ -9,9 +9,18 @@ import { px, type Form, type Praxis, type Space } from "./praxis.ts";
 import { Refused } from "./accounts.ts";
 import { MIRRORED_PREFIXES } from "./spaces.ts";
 import { STAGE_PREFIX } from "./theoria.ts";
+import { askedNote, askedOf, isAgent, isOutward, OUTWARD, route, type Outward, type Route } from "./run_modes.ts";   // E-38
 
 export const SHELF_PREFIX = "TYPE";
 const TITLE_MOST = 120, TYPES_MOST = 20;
+
+/** E-38: what an act in a tenancy came to: done, or waiting in WAITING ON YOU as a proposal */
+export type Acted = { route: Route; mode: string; handle: string | null; proposal: string | null };
+/** E-38: one thing waiting on a person, from any tenancy */
+export type WaitingView = {
+  proposal: string; tenancy: { id: string; title: string; prefix: string }; level: { id: string; title: string; prefix: string };
+  mode: string; by: string; what: string; outward: Outward | null; item: string | null; hat: string; at: string;
+};
 
 export type TypeView = { name: string; starter: boolean; form: Form; maker: string | null };
 export type LevelView = {
@@ -29,7 +38,11 @@ function plainly<T>(fn: () => T): T {
 export class Tenancies {
   readonly px: Praxis;
   private readonly changed: () => void;
-  constructor(p: Praxis, o: { changed?: () => void } = {}) { this.px = p; this.changed = o.changed ?? (() => {}); }
+  /** E-38: why an actor may not act in a tenancy now (STOP), or null */
+  private readonly halted: (actor: string, tenancy: string) => string | null;
+  constructor(p: Praxis, o: { changed?: () => void; halted?: (actor: string, tenancy: string) => string | null } = {}) {
+    this.px = p; this.changed = o.changed ?? (() => {}); this.halted = o.halted ?? (() => null);
+  }
 
   /** the space the types are kept in, made the first time it is asked for */
   shelf(actor = "eudaimonia"): string {
@@ -182,6 +195,119 @@ export class Tenancies {
     plainly(() => px.reword(this.px, space, own, { actor }));
     this.changed();
     return this.find(space)!;
+  }
+
+  // ---- E-38: RUN MODES acted on ---------------------------------------------------------------------------------------
+
+  /** a level of a tenancy, and its tenancy's root */
+  private level(id: string): { s: Space & { form: Form }; root: Space & { form: Form } } {
+    const s = this.spaces().find((x) => x.id === id || x.prefix === id);
+    if (!s) throw new Refused("No such level of a tenancy here.", 404);
+    const root = this.spaces().find((x) => x.id === px.rootOf(this.px, s.id))!;
+    return { s, root };
+  }
+
+  /** who wears the hat: the person who made the tenancy (an admin may always stand in) */
+  hat(root: Space): string { return root.maker.startsWith("person:") ? root.maker : "an admin"; }   // DRAFT
+
+  /** an item of this tenancy, by its handle or id */
+  private itemIn(root: Space, ref: unknown) {
+    const r = typeof ref === "string" ? ref.trim().toUpperCase() : "";
+    for (const s of this.spaces()) {
+      if (px.rootOf(this.px, s.id) !== root.id) continue;
+      const it = this.px.items(s.id, { archived: false }).find((x) => x.handle.toUpperCase() === r || x.id.toUpperCase() === r);
+      if (it) return it;
+    }
+    throw new Refused(`No ${String(ref)} in ${root.title}.`, 404);
+  }
+
+  /** a change in a level of a tenancy, routed by its run mode: a person's is done; an agent's is done in an all-AI
+   *  tenancy and proposed in the others; anything that leaves the walls is asked of a person, in every mode.
+   *  body: {do: make, kind?, title} | {do: state, item, state} | {do: set, item, field, value} | {do: note, item, text},
+   *  or {do: ask, item, outward: money | publish | website | workflow | merge, what} */
+  act(actor: string, levelId: string, body: Record<string, unknown>): Acted {
+    const { s, root } = this.level(levelId);
+    const stop = this.halted(actor, root.prefix);
+    if (stop && isAgent(actor)) throw new Refused(stop, 423);
+    const mode = s.form.tenancy!.mode;
+    const d = String(body.do ?? "");
+    const outward = d === "ask" ? body.outward : null;
+    if (d === "ask" && !isOutward(outward)) throw new Refused(`What leaves the walls is one of: ${Object.keys(OUTWARD).join(", ")}.`);
+    const how = route(mode, actor, outward as Outward | null);
+    const text = (v: unknown, most: number, what: string) => {
+      const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+      if (!t) throw new Refused(`Say ${what}.`);
+      if (t.length > most) throw new Refused(`That is too long: at most ${most} characters.`);
+      return t;
+    };
+    const done = (handle: string | null, proposal: string | null): Acted => { this.changed(); return { route: how, mode, handle, proposal }; };
+    return plainly(() => {
+      if (d === "make") {
+        const kinds = Object.keys(s.form.kinds);
+        const kind = typeof body.kind === "string" && body.kind ? body.kind : kinds[0];
+        if (!s.form.kinds[kind]) throw new Refused(`${s.title}'s items are: ${kinds.join(", ")}.`);
+        const fields = { title: text(body.title, TITLE_MOST, "its title") };
+        if (how === "act") { const id = this.px.make(s.id, kind, fields, { actor }); return done(this.px.item(id)!.handle, null); }
+        const p = this.px.proposeMake(s.id, kind, fields, { actor });
+        return done(null, p.proposal);
+      }
+      const it = this.itemIn(root, body.item);
+      let change: { op: "state" | "set" | "note"; field?: string; value: unknown };
+      if (d === "state") {
+        const st = String(body.state ?? "");
+        const k = this.px.space(it.space)!.form!.kinds[it.kind];
+        if (!k?.states.some((x) => x.name === st)) throw new Refused("No such state.");
+        change = { op: "state", value: st };
+      } else if (d === "set") {
+        const f = String(body.field ?? "");
+        if (f === "title") change = { op: "set", field: f, value: text(body.value, TITLE_MOST, "its title") };
+        else if (f && this.px.space(it.space)!.form!.kinds[it.kind]?.fields?.[f]) change = { op: "set", field: f, value: body.value };
+        else throw new Refused("That field can't be set here.");
+      } else if (d === "note") change = { op: "note", value: { text: text(body.text, 4000, "what the note says") } };
+      else if (d === "ask") change = { op: "note", value: { text: askedNote(outward as Outward, text(body.what, 1000, "what it would do")) } };
+      else throw new Refused("Do one of: make, state, set, note, ask.");
+      if (how === "act") {
+        if (change.op === "state") this.px.state(it.id, change.value as string, { actor });
+        else if (change.op === "set") this.px.set(it.id, change.field!, change.value, { actor });
+        else this.px.note(it.id, (change.value as { text: string }).text, { actor });
+        return done(it.handle, null);
+      }
+      return done(it.handle, this.px.propose(it.id, change, { actor }));
+    });
+  }
+
+  /** WAITING ON YOU across every tenancy: each open proposal, oldest first */
+  waiting(): WaitingView[] {
+    const out: WaitingView[] = [];
+    const roots = new Map(this.spaces().map((s) => [s.id, s]));
+    for (const s of this.spaces()) {
+      const root = roots.get(px.rootOf(this.px, s.id))!;
+      for (const p of this.px.proposals(s.id, "open")) {
+        const it = p.op === "make" ? null : this.px.item(p.item);
+        const v = p.value as Record<string, unknown> | undefined;
+        const note = p.op === "note" ? String((v as { text?: unknown })?.text ?? "") : "";
+        const outward = note ? askedOf(note) : null;
+        const what = p.op === "make" ? `make ${s.form.kinds[String(v?.kind)]?.title ?? String(v?.kind)}: ${String(v?.title ?? "")}`
+          : p.op === "state" ? `move ${it?.handle ?? "?"} to ${String(p.value)}`
+          : p.op === "set" ? `set ${it?.handle ?? "?"}'s ${p.field} to ${JSON.stringify(p.value)}`
+          : p.op === "note" ? (outward ? note : `note on ${it?.handle ?? "?"}: ${note}`) : `${p.op} ${it?.handle ?? ""}`;   // DRAFT
+        out.push({ proposal: p.id, tenancy: { id: root.id, title: root.title, prefix: root.prefix }, level: { id: s.id, title: s.title, prefix: s.prefix },
+          mode: s.form.tenancy!.mode, by: p.actor, what, outward, item: it?.handle ?? null, hat: this.hat(root), at: p.hlc });
+      }
+    }
+    return out.sort((a, b) => a.at.localeCompare(b.at));
+  }
+
+  /** a person takes what waits, or declines it: the one in the hat, or an admin (`any`); an agent never rules */
+  rule(actor: string, proposal: unknown, take: unknown, any = false): WaitingView {
+    if (isAgent(actor)) throw new Refused("An agent never rules on what waits: a person does.", 403);   // DRAFT
+    if (typeof take !== "boolean") throw new Refused("Send {take: true | false}.");
+    const w = this.waiting().find((x) => x.proposal === proposal);
+    if (!w) throw new Refused("Nothing waits under that name now.", 404);
+    if (!any && w.hat !== actor) throw new Refused(`${w.tenancy.title}'s hat is someone else's: they or an admin rule on it.`, 403);
+    plainly(() => (take ? this.px.accept(w.proposal, { actor }) : this.px.decline(w.proposal, { actor })));
+    this.changed();
+    return w;
   }
 
   private find(id: string): LevelView | null {
