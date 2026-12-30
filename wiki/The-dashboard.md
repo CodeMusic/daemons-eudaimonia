@@ -43,6 +43,10 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
     **Superseded** for Done and Duplicate.
 - **WAITING ON YOU**: every ticket that needs the user's decision, or is blocked on them, drawn with the player from the
   game: the grey monkey in the hat. On a phone this panel comes first.
+  - **FROM THE TENANCIES** (E-38): what a tenancy's agents proposed, and anything that would leave its walls (money,
+    publishing, a real website, an n8n workflow going live, a merge), marked **LEAVES THE WALLS**. The person who made
+    the tenancy, who wears the hat, or an admin presses **TAKE IT** or **DECLINE**; anyone else sees whose hat it is.
+    Taking an outward ask only records the yes.
 - **AGENTS TALKING** (E-31): how many questions wait between the channels. One channel's daemon asks another's in the ticket
   itself, with a note that starts `Requesting Feedback From: @<lane>`, and the other answers there. A ticket whose
   newest question asks only channels waits on them, not on you, so it stays out of WAITING ON YOU.

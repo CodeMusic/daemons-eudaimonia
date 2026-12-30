@@ -342,7 +342,7 @@ function laneStop(name) {
   return box;
 }
 
-// ---- E-38: what the tenancies' agents proposed, and what would leave the walls, waiting on a person -----------------
+// ---- E-38: what the tenancies' agents proposed, and what would leave the walls, waiting on a person. Every word DRAFT. ---
 let proposed = [];
 async function loadProposed() {
   try { proposed = me() && !me().mustChange ? (await api("GET", "/api/tenancies/waiting")).waiting : []; } catch { proposed = []; }
