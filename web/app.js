@@ -4,7 +4,7 @@
 import { $, api, el } from "./ui.js";
 import { forChannel, said } from "./company_held.js";
 const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops"];
-let me = null, limited = false, groups = null, areas = null;
+let me = null, limited = false, groups = null, held = [], areas = null;
 /** Who is signed in (dashboard.js): their account as the page sees it, or null. */
 export const whoami = () => me;
 /** E-127: whether a part of the site is open to whoever is here: a guest has only the areas an admin ticked */
@@ -79,7 +79,15 @@ $("change-form").addEventListener("submit", (ev) => {
 
 // ---- the daemons, grouped by type ----------------------------------------------------------------------------------
 
-async function loadGroups() { if (!groups) groups = (await api("GET", "/api/avatars")).groups; return groups; }
+async function loadGroups() { if (!groups) ({ groups, held } = await api("GET", "/api/avatars")); return groups; }
+/** E-36: for an agent or a daemon, every daemon another agent holds, and by whom; a person's face is anyone's */
+async function heldFor(a, more = new Map()) {
+  if (a.kind === "person") return more;
+  held = (await api("GET", "/api/avatars")).held ?? [];
+  const out = new Map(more);
+  for (const h of held) if (h.id !== a.avatar && !out.has(h.id)) out.set(h.id, h.by ? `held by ${h.by}` : "held by another agent");
+  return out;
+}
 
 /** `blocked` (E-155): each daemon held in another channel or place, and where; greyed, and said on hover */
 function picker(box, chosen, onPick, blocked = new Map()) {
@@ -124,7 +132,7 @@ async function openAccount() {
   picker($("account-picker"), me.avatar, async (id) => {
     me = (await api("POST", "/api/avatar", { avatar: id })).account;
     await refresh(); line();
-  });
+  }, await heldFor(me));
   $("account-password").hidden = me.kind !== "person";
   $("account-alias-section").hidden = me.kind !== "person";
   $("account-alias").value = me.alias ?? "";
@@ -238,7 +246,7 @@ async function openPick(a) {
     $("pick").close();
     await drawAccounts();
     if (a.id === me.id) await refresh();
-  }, blocked);
+  }, await heldFor(a, blocked));
   $("pick").showModal();
 }
 

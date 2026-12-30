@@ -16,6 +16,8 @@
 //     2026-11-21: "any case"), so it is folded to small letters before it is hashed or checked. Until the admin sets
 //     one, DAEMONS' private note on it is its source: a new value there replaces the old at the next start.
 //   * A lane's daemon on THE DASHBOARD (E-1) is its agent account's avatar: an agent named for the lane.
+//   * ONE DAEMON, ONE CHARACTER (E-36): no two agents hold one daemon, a registered daemon counting as an agent. Every way
+//     an agent is given one is refused here when another holds it. A person's face is anyone's.
 //
 // Passwords are kept as scrypt hashes, sessions and keys as SHA-256 hashes of 32 random bytes: nothing here can be read
 // back. The file is data/eudaimonia/accounts.json, written whole through a temporary file and renamed (mode 0600).
@@ -29,6 +31,8 @@ import { LANES } from "./redmine.ts";
 /** E-80: a DAEMON registered itself and an admin let it in: it carries a key as an agent does, but has a level and is never a
  *  lane nor the house's. A kind of its own, so that a build from before it opens nothing for one. */
 export type Kind = "person" | "agent" | "daemon";
+/** E-36: the kinds that hold a daemon of their own; a person's is only a face */
+const holdsOne = (k: Kind) => k === "agent" || k === "daemon";
 type Hashed = { salt: string; hash: string; n: number };
 export type Account = {
   id: string; name: string; kind: Kind; admin: boolean; avatar: number | null;
@@ -254,6 +258,7 @@ export class Accounts {
   registerDaemon(name: string, avatar: number | null): { key: string; kept: boolean } {
     name = this.named(name);
     if (this.waiting().length >= WAITING_MOST) throw new Refused("Too many people are waiting for an answer. Try again another day.", 429);
+    this.mustBeFree("daemon", avatar, undefined, false);
     const key = token("eud_");
     if (kept(name) || this.byName(name) || this.waitingBy(name)) return { key, kept: false };
     const live = new Set(this.waiting().map((w) => w.id));
@@ -336,7 +341,23 @@ export class Accounts {
     return a;
   }
 
+  /** E-36: the agent or daemon that holds this daemon, other than the account `but` */
+  holder(species: number | null, but?: string): Account | null {
+    if (species == null) return null;
+    return this.data.accounts.find((a) => a.id !== but && a.avatar === species && holdsOne(a.kind)) ?? null;
+  }
+  /** E-36: every daemon an agent or a daemon holds, and its holder's name */
+  holders(): Map<number, string> {
+    return new Map(this.data.accounts.filter((a) => a.avatar != null && holdsOne(a.kind)).map((a) => [a.avatar!, a.name]));
+  }
+  /** `named`: say who holds it; never to someone not signed in */
+  private mustBeFree(kind: Kind, species: number | null, but?: string, named = true) {
+    const h = holdsOne(kind) ? this.holder(species, but) : null;
+    if (h) throw new Refused(`That daemon is held by ${named ? h.name : "another agent"}. No two agents hold the same daemon.`, 409);
+  }
+
   setAvatar(a: Account, species: number | null) {
+    this.mustBeFree(a.kind, species, a.id);
     a.avatar = species; delete a.picture;
     this.save();
     return shown(a);
@@ -351,6 +372,7 @@ export class Accounts {
     if (this.byName(name)) throw new Refused(`There is already an account called ${name}.`, 409);
     if (kind !== "person" && kind !== "agent") throw new Refused("An account is a person or an agent.");
     if (kind === "agent" && admin) throw new Refused("An agent is never an admin.");
+    this.mustBeFree(kind, avatar);
     const a: Account = { id: randomUUID(), name, kind, admin: kind === "person" && !!admin, avatar, made: this.iso(), madeBy: by.id };
     if (host && kind === "person" && !a.admin) a.host = true;   // from the first: never an ordinary account, even for a moment
     else if (observer && kind === "person" && !a.admin) a.observer = true;
@@ -373,6 +395,7 @@ export class Accounts {
     const w = this.mustWait(id);
     if (w.key && level === "admin") throw new Refused("A daemon is a contributor or an observer.");
     if (this.byName(w.name)) throw new Refused(`There is already an account called ${w.name}.`, 409);
+    if (w.key) this.mustBeFree("daemon", w.avatar ?? null);   // taken by another while it waited
     const a: Account = { id: randomUUID(), name: w.name, kind: w.key ? "daemon" : "person", admin: level === "admin", avatar: w.avatar ?? null,
                          ...(w.key ? { key: w.key } : { password: w.password }), made: this.iso(), madeBy: by.id };
     if (level === "observer") a.observer = true;
@@ -467,10 +490,9 @@ export class Accounts {
   async laneDaemon(lane: string, species: number): Promise<"made" | "changed" | "same"> {
     const a = this.byName(lane);
     if (a && a.kind !== "agent") throw new Refused(`${lane} is another account, not a channel's.`, 409);
-    if (a) {
-      if (a.avatar === species) return "same";
-      a.avatar = species; this.save(); return "changed";
-    }
+    if (a?.avatar === species) return "same";
+    this.mustBeFree("agent", species, a?.id);
+    if (a) { a.avatar = species; this.save(); return "changed"; }
     const made: Account = { id: randomUUID(), name: lane, kind: "agent", admin: false, avatar: species, made: this.iso(), madeBy: null };
     await this.renew(made);
     this.data.accounts.push(made);

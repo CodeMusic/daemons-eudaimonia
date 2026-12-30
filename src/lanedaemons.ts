@@ -63,6 +63,8 @@ export class LaneDaemons {
         if (!name) continue;
         const d = this.o.avatars.byName(name);
         if (!d) { this.say(`${lane}'s Daemon is ${name}, which is no daemon here`); continue; }
+        const held = this.o.accounts.holder(d.id, this.o.accounts.byName(lane)?.id);   // E-36: one daemon, one agent
+        if (held) { this.say(`${lane}'s Daemon is ${d.name}, which ${held.name} holds here; left as it was`); continue; }
         if ((await this.o.accounts.laneDaemon(lane, d.id)) !== "same") changed.push(`${lane}: ${d.name}`);
         const want = this.spriteText(d.id, d.name);
         if (fields.find((f) => f.name === SPRITE_FIELD)?.value !== want) await this.write(key, { [SPRITE_FIELD]: want });

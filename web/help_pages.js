@@ -72,6 +72,7 @@ export const PAGES = {
       ["Give the daemons a day off", "tabs", "WORKING HOURS has the days they work, the hour each starts and ends, and their limits."],
       ["Choose who the channels report to", "tabs", "REPORTING: their Conductor, or the Navigator. Press a line under AS IT STANDS to see its 1:1s."],
       ["Draw your character", "tabs", "On THE FARM, say what it looks like and press DRAW IT. Then choose a view for your face."],
+      ["Make your character from a picture", "tabs", "On THE FARM, OR UPLOAD A PICTURE. It becomes a sprite the size of a daemon's, and the picture itself is not kept."],
       ["Change the colours of the whole site", "tabs", "THE FARM has three. You see them as you choose, and SAVE keeps them."],
       ["Give the farm a logo", "tabs", "On THE FARM, press USE THIS ONE, or describe another and press DRAW ONE. NO LOGO takes it off."],
       ["Change your mind", "shut", "It closes. If you changed something it asks whether to save it first."]] },
