@@ -342,6 +342,24 @@ function laneStop(name) {
   return box;
 }
 
+// ---- E-38: what the tenancies' agents proposed, and what would leave the walls, waiting on a person. Every word DRAFT. ---
+let proposed = [];
+async function loadProposed() {
+  try { proposed = me() && !me().mustChange ? (await api("GET", "/api/tenancies/waiting")).waiting : []; } catch { proposed = []; }
+  if (board) drawWaiting();
+}
+document.addEventListener("me", loadProposed);
+async function ruleProposed(row, take, b) {
+  b.disabled = true;
+  try { await api("POST", "/api/tenancies/waiting", { proposal: row.proposal, take }); await loadProposed(); }
+  catch (e) { b.disabled = false; b.after(el("small", { class: "error" }, ` ${e.message}`)); }
+}
+const proposedRow = (w) => el("li", { class: "pull" },
+  el("span", { class: "pull-body" }, el("span", {}, w.outward ? el("b", {}, "LEAVES THE WALLS · ") : "", w.what),
+    el("small", { class: "dim" }, `${w.tenancy.title}${w.level.id !== w.tenancy.id ? ` › ${w.level.title}` : ""} · ${{ human: "all human", hybrid: "hybrid", ai: "all AI" }[w.mode] ?? w.mode} · ${w.by.replace(/^(agent|person):/, "")} `,
+      w.canRule ? [el("button", { onclick: (e) => ruleProposed(w, true, e.currentTarget) }, "TAKE IT"), " ",
+        el("button", { class: "link", onclick: (e) => ruleProposed(w, false, e.currentTarget) }, "DECLINE")] : `· the hat: ${w.hat.replace(/^person:/, "")}`)));
+
 /** E-30: what WAITING ON YOU shows -- all, a decision asked, blocked on you, or one project's */
 let waitingFilter = "all";
 /** E-80: the site's own tickets that need a decision from whoever is signed in; Redmine's wait on the admins */
@@ -360,7 +378,7 @@ function drawWaiting() {
   $("waiting").replaceChildren(...[
     el("div", { class: "player" }, el("img", { src: `/art/player/${player.player.toLowerCase()}.png`, width: 64, height: 64,
       alt: "", class: "sprite", title: `${player.player}${said ? `, ${said}` : ""}` }),
-      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : merges.length || rulings.length ? "No ticket waits on you." : "Nothing waits on you.")),
+      el("p", {}, all.length ? el("b", {}, plural(all.length, "ticket waits", "tickets wait"), " on you.") : merges.length || rulings.length || proposed.length ? "No ticket waits on you." : "Nothing waits on you.")),
     all.length > 1 && el("div", { class: "filters", role: "group", "aria-label": "Show" },
       [...KINDS, ...PREFIXES].map(([f, label]) => [f, label, all.filter((t) => passes(t, f)).length])
         .filter(([f, , n]) => f === "all" || n).map(([f, label, n]) =>
@@ -368,6 +386,8 @@ function drawWaiting() {
             `${label} ${n}`))),
     // E-63: what the company waits on the user to rule on
     kept ?? (rulings.length ? el("div", { class: "merges rulings" }, el("h4", {}, "TO RULE ON"), el("ul", { class: "pulls" }, rulings)) : null),
+    // E-38: the tenancies' proposals, and what would leave their walls
+    proposed.length ? el("div", { class: "merges" }, el("h4", {}, "FROM THE TENANCIES"), el("ul", { class: "pulls" }, proposed.map(proposedRow))) : null,
     // E-58: a woken lane's pull requests, reviewed and waiting to be merged
     merges.length ? el("div", { class: "merges" }, el("h4", {}, "TO MERGE"), me()?.admin && el("p", { class: "small" }, el("a", { href: "/ready" }, "READY TO MERGE: every one, and those on the way")), el("ul", { class: "pulls" }, merges.map((p) => el("li", { class: "pull" },
       p.daemon != null ? sprite(p.daemon, 32, "sprite small") : el("span", { class: "sprite small nobody", "aria-hidden": "true" }, "?"),

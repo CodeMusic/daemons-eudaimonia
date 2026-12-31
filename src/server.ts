@@ -162,6 +162,9 @@
 //   POST /api/tenancies {type, title, prefix?}                  a tenancy made from a type
 //   POST /api/tenancy/<id>/levels {title, prefix?}             a level under one of its spaces
 //   POST /api/tenancy/<id>/words {words?, mode?}               a level's own words and run mode, carried down
+//   POST /api/tenancy/<id>/act {do: make | state | set | note | ask, ...}   E-38: a change, routed by the level's run mode:
+//                                    done, or proposed to WAITING ON YOU; what leaves the walls is always asked; STOP refuses
+//   GET  /api/tenancies/waiting      E-38: WAITING ON YOU across every tenancy   POST {proposal, take}  a person rules on one
 //
 // WORKING MEMORY for the agents (E-12, mind.ts): what each lane's daemon has in mind now, written as the lane by
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
@@ -1798,6 +1801,12 @@ export function makeServer(o: Options): Server {
     }
     // ---- THE SPACES (E-10): read by anyone, a space of the site's own only when signed in or public -----------------
     // ---- TYPES and TENANCIES (E-35): signed in only, since a tenancy may hold a life ------------------------------------
+    if (path === "/api/tenancies/waiting" && method === "GET") {   // E-38
+      if (!inside) throw new Refused("Sign in to see what waits.", 401);
+      if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
+      const rules = changes && who!.account.kind === "person";
+      return json(res, { waiting: o.tenancies.waiting().map((w) => ({ ...w, canRule: rules && (w.hat === mine || !!who!.account.admin) })) });
+    }
     if ((path === "/api/types" || path === "/api/tenancies") && method === "GET") {
       if (!inside) throw new Refused("Sign in to see the types and tenancies.", 401);
       if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
@@ -2202,6 +2211,19 @@ export function makeServer(o: Options): Server {
     }
 
     if (o.tenancies && method === "POST") {
+      const acting = /^\/api\/tenancy\/([0-9a-f-]{36})\/act$/.exec(path);   // E-38
+      if (acting) {
+        if (!changes) throw new Refused("Sign in fully first: this account can change nothing yet.", 403);   // DRAFT
+        const a = o.tenancies.act(mine, acting[1], body, house);
+        log(`${addr} ${me.name} ${a.route === "act" ? "did" : a.route === "ask" ? "asked" : "proposed"} ${String(body.do)} in a tenancy (${a.mode})`);
+        return json(res, { acted: a }, a.route === "act" ? 200 : 202);
+      }
+      if (path === "/api/tenancies/waiting") {
+        if (!changes) throw new Refused("Sign in fully first: this account can change nothing yet.", 403);   // DRAFT
+        const w = o.tenancies.rule(mine, body.proposal, body.take, !!me.admin && me.kind === "person");
+        log(`${addr} ${me.name} ${body.take ? "took" : "declined"} what waited in ${w.tenancy.title}: ${w.what.slice(0, 80)}`);
+        return json(res, { ruled: w });
+      }
       if (path === "/api/types") {
         const t = o.tenancies.saveType(mine, body.form, house);
         log(`${addr} ${me.name} kept the type ${t.name}`);
@@ -3217,8 +3239,10 @@ export function makeServer(o: Options): Server {
       if (method === "GET") return json(res, { here: o.stops.here, ...o.stops.view() });
       if (method === "POST") {
         if (!me.admin) throw new Refused("Only an admin can do that.", 403);
+        if (body.on === true && typeof body.which === "string" && body.which.startsWith("tenancy:") && !o.tenancies?.hasPrefix(body.which.slice(8)))
+          throw new Refused(`No tenancy here is ${body.which.slice(8)}-, so that STOP would stop nothing.`, 404);   // DRAFT
         const v = o.stops.set(body.which, body.on, me.name);
-        log(`${addr} ${me.name} turned STOP ${body.on ? "on" : "off"} for ${body.which === "all" ? "everything" : `lane ${body.which}`}`);
+        log(`${addr} ${me.name} turned STOP ${body.on ? "on" : "off"} for ${body.which === "all" ? "everything" : String(body.which).startsWith("tenancy:") ? `tenancy ${String(body.which).slice(8)}-` : `lane ${body.which}`}`);
         return json(res, { here: true, ...v });
       }
     }

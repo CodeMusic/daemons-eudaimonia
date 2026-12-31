@@ -19,7 +19,7 @@ function dir(metronome = true) {
 
 test("STOP is the metronome's own files, on and off again", () => {
   const d = dir(), s = new Stops(d);
-  assert.deepEqual(s.view(), { all: null, lanes: {} });
+  assert.deepEqual(s.view(), { all: null, lanes: {}, tenancies: {} });
   assert.ok(s.set("all", true, "admin").all);
   assert.ok(existsSync(join(d, "STOP")));
   assert.deepEqual(Object.keys(s.set("pi-zero", true, "admin").lanes), ["pi-zero"]);
