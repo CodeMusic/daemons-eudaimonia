@@ -1,0 +1,88 @@
+// E-39: PLAYWRIGHT on real sites -- an allowlist per tenancy, reading free, writing asked, our own sites free to test.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { hostOf, kindOf, listed, ownHost, request, siteOf, SiteLists, step } from "../src/site_rules.ts";
+
+const SITES = ["example.com", "recipes.test.org"];
+
+test("a site is kept as its bare host", () => {
+  assert.equal(siteOf("https://www.Example.com/shop?x=1"), "example.com");
+  assert.equal(siteOf("*.example.com"), "example.com");
+  assert.equal(siteOf("example.com:8443/a"), "example.com");
+  for (const bad of ["", "not a site", "localhost", "user@example.com", "javascript:alert(1)", "http://1.2.3.4"]) assert.equal(siteOf(bad), null, bad);
+});
+
+test("a listed site takes the names under it, and nothing beside it", () => {
+  assert.ok(listed("shop.example.com", SITES));
+  assert.ok(listed("www.example.com", SITES));
+  assert.ok(!listed("example.com.evil.net", SITES));
+  assert.ok(!listed("badexample.com", SITES));
+  assert.ok(!listed("test.org", SITES));
+});
+
+test("our own: the house's names, the tailnet and this machine; not the house's look-alikes", () => {
+  for (const h of ["daemons.codemusic.ca", "status.daemons.codemusic.ca", "roverbyteseer", "box.tail1234.ts.net", "100.101.1.2", "localhost", "127.0.0.1"]) assert.ok(ownHost(h), h);
+  for (const h of ["codemusic.ca", "daemons.codemusic.ca.evil.net", "evildaemons.codemusic.ca.io", "8.8.8.8", "example.com"]) assert.ok(!ownHost(h), h);
+});
+
+test("reading and gathering run freely; a button pressed is a write unless shown otherwise", () => {
+  for (const d of ["goto", "read", "screenshot", "scroll", "hover", "wait", "fill", "select", "check"] as const) assert.equal(kindOf({ do: d }), "read", d);
+  assert.equal(kindOf({ do: "read", label: "Order history" }), "read");
+  assert.equal(kindOf({ do: "click", link: true, label: "Next page" }), "read");
+  assert.equal(kindOf({ do: "click", label: "Next page" }), "submit");
+  assert.equal(kindOf({ do: "click", link: true, label: "Delete account" }), "post");
+  assert.equal(kindOf({ do: "click", label: "Add to cart" }), "purchase");
+  assert.equal(kindOf({ do: "click", link: true, label: "Buy now" }), "purchase");
+  assert.equal(kindOf({ do: "click", label: "Post comment" }), "post");
+  assert.equal(kindOf({ do: "submit" }), "submit");
+  assert.equal(kindOf({ do: "upload" }), "post");
+  assert.equal(kindOf({ do: "press", key: "ArrowDown" }), "read");
+  assert.equal(kindOf({ do: "press", key: "Enter" }), "submit");
+});
+
+test("a step: refused off the list, asked for a write, run for a read or on our own site", () => {
+  assert.deepEqual(step({ do: "goto", url: "https://shop.example.com/a" }, SITES), { go: "run" });
+  assert.equal(step({ do: "goto", url: "https://elsewhere.net/" }, SITES).go, "refuse");
+  assert.equal(step({ do: "goto", url: "file:///etc/passwd" }, SITES).go, "refuse");
+  assert.equal(step({ do: "click" }, SITES).go, "refuse", "no page, nothing to act on");
+  const buy = step({ do: "click", label: "Place order" }, SITES, "https://example.com/cart");
+  assert.equal(buy.go, "ask");
+  assert.equal(buy.go === "ask" && buy.write, "purchase");
+  assert.match(buy.go === "ask" ? buy.why : "", /waits for you/);
+  assert.deepEqual(step({ do: "click", label: "Post comment" }, [], "https://eudaimonia.daemons.codemusic.ca/x"), { go: "run" });
+  assert.deepEqual(step({ do: "submit" }, [], "http://roverbyteseer:3333/issues/1"), { go: "run" });
+});
+
+test("at the wire: pages only where allowed, reads from anywhere, nothing sent out unless approved", () => {
+  const nav = (url: string) => ({ method: "GET", url, navigation: true });
+  assert.equal(request(nav("https://example.com/"), SITES), "continue");
+  assert.equal(request(nav("https://elsewhere.net/"), SITES), "abort");
+  assert.equal(request({ method: "GET", url: "https://cdn.elsewhere.net/app.js", navigation: false }, SITES), "continue");
+  assert.equal(request({ method: "POST", url: "https://example.com/cart", navigation: false }, SITES), "abort");
+  assert.equal(request({ method: "POST", url: "https://example.com/cart", navigation: false }, SITES, true), "continue");
+  assert.equal(request({ method: "POST", url: "https://tracker.elsewhere.net/b", navigation: false }, SITES, true), "abort");
+  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false }, []), "continue");
+  assert.equal(request({ method: "GET", url: "data:image/png;base64,AA", navigation: false }, []), "continue");
+  assert.equal(request({ method: "GET", url: "ftp://example.com/", navigation: true }, SITES), "abort");
+  assert.equal(hostOf("not a url"), null);
+});
+
+test("each level's own list, carried down, kept in its file", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "sites-")), "sites.json");
+  const lists = new SiteLists(file);
+  assert.deepEqual(lists.set("home", ["https://www.example.com", "example.com", "news.test.org"]), ["example.com", "news.test.org"]);
+  lists.set("kitchen", ["recipes.test.org"]);
+  assert.deepEqual(lists.of(["kitchen", "home"]), ["example.com", "news.test.org", "recipes.test.org"]);
+  assert.deepEqual(lists.of(["home"]), ["example.com", "news.test.org"]);
+  assert.throws(() => lists.set("home", ["fine.com", "not a site"]), /not a site/);
+  assert.deepEqual(lists.ownOf("home"), ["example.com", "news.test.org"], "a refused list changes nothing");
+  assert.throws(() => lists.set("home", "example.com"), /list/);
+  assert.throws(() => lists.set("../x", []), /level/);
+  assert.throws(() => lists.set("home", Array.from({ length: 101 }, (_, i) => `s${i}.com`)), /At most/);
+  assert.deepEqual(new SiteLists(file).of(["kitchen", "home"]), lists.of(["kitchen", "home"]));
+  lists.set("kitchen", []);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(file, "utf8"))), ["home"]);
+});

@@ -383,6 +383,21 @@ Four walls, none of them the agent's good manners (`src/sandbox.ts`, `src/sandbo
 Each run is logged in `data/sandbox/runs.jsonl` and its root removed when it ends (`--keep` keeps it, `--dry-run`
 pushes nothing, `--hours` stops it, two by default). It refuses to start with under 3 GB free.
 
+### THE SITES: where a browser step may go (E-39)
+
+The rules an automation's browser steps keep on real sites, ruled by the user by multiple choice, 2026-11-30
+(`src/site_rules.ts`). The runner that drives the browser is E-190; these rules are what it asks first.
+
+- **Each tenancy lists its sites**, and a level takes its own list and every level's above it. A site is kept as its bare
+  host (`example.com` also takes `shop.example.com`). A page on no list is never opened.
+- **Reading and gathering run freely** on a listed site: going to a page, reading it, a screenshot, scrolling, filling a
+  field, following a link.
+- **A submit, post or purchase waits for the user**: a button pressed, Enter in a field, an upload, or anything whose
+  words say buy, order, pay, post, send, delete and the like. At the wire too: nothing but a read leaves for a site not
+  ours unless the step that sends it was approved, so a link that turns out to send a form is stopped there.
+- **Our own sites are free to test**, writing included: every name under `daemons.codemusic.ca`, the tailnet (PRAXIS
+  on roverbyteseer among them) and this machine.
+
 ### THE MACHINES: how much work each machine is doing (E-26)
 
 A panel on THE DASHBOARD shows each machine's CPU (its load against its cores), memory and disk, roverbyteseer first as
