@@ -1,7 +1,9 @@
 // E-39: which real sites an automation's browser steps may touch (the user, 2026-11-30, by multiple choice). Each
 // tenancy lists the sites its agents may use, and a level inherits its parents' list; reading and gathering there run
 // freely; a submit, post or purchase waits for the user. Our own sites -- this house's names under daemons.codemusic.ca,
-// the tailnet, this machine -- are free to test, writing included. A site on no list is not reached at all.
+// the tailnet, the house's machines, this machine -- are read freely without being listed; writing runs freely only on a
+// test site the runner is given (a host, or host:port), because PRAXIS, n8n's webhooks and Hermes live on our own hosts
+// too and act on the world. Any other write waits for the user. A site on no list is not reached at all.
 //
 // The runner (E-190) asks step() before each step and request() for every request the page makes, so a click that
 // turns out to send a form is caught at the wire as well as by its words. Nothing here opens a browser.
@@ -12,7 +14,8 @@ import { tailnetIp } from "./sandbox.ts";
 /** this house's public names: every name under it is ours (site/status/sites.json lists them) */
 export const OWN_DOMAIN = "daemons.codemusic.ca";
 const TAILNET_NAME = /^([a-z0-9-]+\.)*[a-z0-9-]+\.ts\.net$/;
-const BARE_NAME = /^[a-z0-9-]{1,63}$/;
+/** the house's machines, called by their plain tailnet names; any other dotless name is no one's */
+export const HOUSE_MACHINES: readonly string[] = ["roverbyteseer", "m2cbook", "im1ac", "daemons-hearth"];
 const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export const SITES_MOST = 100;
 
@@ -35,13 +38,37 @@ export function hostOf(url: string): string | null {
   } catch { return null; }
 }
 
-/** is this host one of ours: under daemons.codemusic.ca, on the tailnet (by address, *.ts.net or a plain machine name such
- *  as roverbyteseer, where PRAXIS answers), or this machine */
-export function ownHost(host: string): boolean {
+/** the port a URL names, its scheme's own when it names none; 0 for no http(s) URL */
+export function portOf(url: string): number {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return 0;
+    return Number(u.port) || (u.protocol === "https:" ? 443 : 80);
+  } catch { return 0; }
+}
+
+/** what the runner counts as ours: the house's machines by name, and the test sites where a write runs freely */
+export type Own = { machines: readonly string[]; tests: readonly string[] };
+export const OWN: Own = { machines: HOUSE_MACHINES, tests: [] };
+
+/** is this host one of ours: under daemons.codemusic.ca, on the tailnet (by address or *.ts.net), one of the house's
+ *  machines by name (roverbyteseer, where PRAXIS answers), or this machine */
+export function ownHost(host: string, machines: readonly string[] = HOUSE_MACHINES): boolean {
   const h = host.toLowerCase();
   if (h === OWN_DOMAIN || h.endsWith(`.${OWN_DOMAIN}`)) return true;
   if (h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".localhost")) return true;
-  return tailnetIp(h) || TAILNET_NAME.test(h) || BARE_NAME.test(h);
+  return tailnetIp(h) || TAILNET_NAME.test(h) || machines.some((m) => m.toLowerCase() === h);
+}
+
+/** is this URL on a test site: one of ours named in tests, as a host (any port) or host:port */
+export function testSite(url: string, own: Own = OWN): boolean {
+  const host = hostOf(url), port = portOf(url);
+  if (!host || !ownHost(host, own.machines)) return false;
+  return own.tests.some((t) => {
+    const e = String(t).trim().toLowerCase();
+    const m = e.match(/^\[([^\]]+)\](?::(\d+))?$/) ?? e.match(/^([^:]+)(?::(\d+))?$/) ?? [e, e];
+    return m[1] === host && (!m[2] || Number(m[2]) === port);
+  });
 }
 
 /** is this host on the list: a listed site, or a name under one (example.com takes shop.example.com) */
@@ -87,30 +114,30 @@ export type Verdict =
   | { go: "ask"; write: Write; why: string }
   | { go: "refuse"; why: string };
 
-/** may this step run now: refused off the list, asked of the user for a write on a listed site, run otherwise */
-export function step(st: Step, sites: readonly string[], page?: string): Verdict {
+/** may this step run now: refused off the list and off our own sites, run for a read or on a test site, asked of the
+ *  user for any other write */
+export function step(st: Step, sites: readonly string[], page?: string, own: Own = OWN): Verdict {
   const url = st.url ?? page ?? "";
   const host = hostOf(url);
   if (!host) return { go: "refuse", why: `${url || "No page"} is not a web address.` };
-  if (ownHost(host)) return { go: "run" };
-  if (!listed(host, sites)) return { go: "refuse", why: `${host} is not on this tenancy's list of sites.` };
+  if (!ownHost(host, own.machines) && !listed(host, sites)) return { go: "refuse", why: `${host} is not on this tenancy's list of sites.` };
   const k = kindOf(st);
-  if (k === "read") return { go: "run" };
+  if (k === "read" || testSite(url, own)) return { go: "run" };
   const what = k === "purchase" ? "a purchase" : k === "post" ? "a post" : "a form sent";
   return { go: "ask", write: k, why: `${st.label ? `"${st.label}" on ` : ""}${host} would be ${what}, so it waits for you.` };
 }
 
 /** what the runner does with one request the page makes: a page itself (a navigation) only on a listed or own site;
- *  anything else it fetches to be read (scripts, pictures) from wherever; and nothing sent to a site not ours unless
- *  the step that sends it was approved. */
-export function request(r: { method: string; url: string; navigation: boolean }, sites: readonly string[], approved = false): "continue" | "abort" {
+ *  anything else it fetches to be read (scripts, pictures) from wherever; and nothing sent anywhere but a test site
+ *  unless the step that sends it was approved, and then only to a listed or own site. */
+export function request(r: { method: string; url: string; navigation: boolean }, sites: readonly string[], approved = false, own: Own = OWN): "continue" | "abort" {
   const host = hostOf(r.url);
   if (!host) return /^(data|blob):/i.test(r.url) ? "continue" : "abort";
-  const mine = ownHost(host), ok = mine || listed(host, sites);
+  const ok = ownHost(host, own.machines) || listed(host, sites);
   const reads = /^(GET|HEAD|OPTIONS)$/i.test(r.method);
   if (r.navigation && !ok) return "abort";
   if (reads) return "continue";
-  return mine || (approved && ok) ? "continue" : "abort";
+  return testSite(r.url, own) || (approved && ok) ? "continue" : "abort";
 }
 
 // ---- the lists, one a tenancy level, carried down --------------------------------------------------------------------

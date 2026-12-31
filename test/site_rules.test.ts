@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hostOf, kindOf, listed, ownHost, request, siteOf, SiteLists, step } from "../src/site_rules.ts";
+import { hostOf, kindOf, listed, ownHost, portOf, request, siteOf, SiteLists, step, testSite } from "../src/site_rules.ts";
 
 const SITES = ["example.com", "recipes.test.org"];
 
@@ -26,6 +26,24 @@ test("a listed site takes the names under it, and nothing beside it", () => {
 test("our own: the house's names, the tailnet and this machine; not the house's look-alikes", () => {
   for (const h of ["daemons.codemusic.ca", "status.daemons.codemusic.ca", "roverbyteseer", "box.tail1234.ts.net", "100.101.1.2", "localhost", "127.0.0.1"]) assert.ok(ownHost(h), h);
   for (const h of ["codemusic.ca", "daemons.codemusic.ca.evil.net", "evildaemons.codemusic.ca.io", "8.8.8.8", "example.com"]) assert.ok(!ownHost(h), h);
+  for (const h of ["router", "printer", "com", "intranet"]) assert.ok(!ownHost(h), `a dotless name not the house's: ${h}`);
+  assert.ok(ownHost("im1ac") && ownHost("RoverByteSeer"));
+  assert.ok(ownHost("kitchen-pi", ["kitchen-pi"]) && !ownHost("roverbyteseer", ["kitchen-pi"]), "the runner may name the machines");
+});
+
+const TESTS = { machines: ["roverbyteseer"], tests: ["127.0.0.1:4740", "roverbyteseer:4999", "[::1]:5000", "test.daemons.codemusic.ca"] };
+
+test("a test site: one of ours, named, by host or host:port", () => {
+  assert.equal(portOf("http://127.0.0.1:4740/x"), 4740);
+  assert.equal(portOf("https://example.com/"), 443);
+  assert.ok(testSite("http://127.0.0.1:4740/save", TESTS));
+  assert.ok(!testSite("http://127.0.0.1:8645/webhook", TESTS), "Hermes's webhook is ours but no test site");
+  assert.ok(!testSite("http://roverbyteseer:3333/issues/1.json", TESTS), "PRAXIS is ours but no test site");
+  assert.ok(testSite("http://roverbyteseer:4999/", TESTS));
+  assert.ok(testSite("http://[::1]:5000/", TESTS) && !testSite("http://[::1]:5001/", TESTS));
+  assert.ok(testSite("https://test.daemons.codemusic.ca/any", TESTS));
+  assert.ok(!testSite("https://example.com/", { machines: [], tests: ["example.com"] }), "a test site must be ours");
+  assert.ok(!testSite("http://127.0.0.1:4740/save"), "none by default");
 });
 
 test("reading and gathering run freely; a button pressed is a write unless shown otherwise", () => {
@@ -52,8 +70,12 @@ test("a step: refused off the list, asked for a write, run for a read or on our 
   assert.equal(buy.go, "ask");
   assert.equal(buy.go === "ask" && buy.write, "purchase");
   assert.match(buy.go === "ask" ? buy.why : "", /waits for you/);
-  assert.deepEqual(step({ do: "click", label: "Post comment" }, [], "https://eudaimonia.daemons.codemusic.ca/x"), { go: "run" });
-  assert.deepEqual(step({ do: "submit" }, [], "http://roverbyteseer:3333/issues/1"), { go: "run" });
+  assert.deepEqual(step({ do: "goto", url: "http://roverbyteseer:3333/issues/1" }, []), { go: "run" }, "our own read without a list");
+  assert.equal(step({ do: "click", label: "Post comment" }, [], "https://eudaimonia.daemons.codemusic.ca/x").go, "ask", "a write on our own live site waits");
+  assert.equal(step({ do: "submit" }, [], "http://roverbyteseer:3333/issues/1").go, "ask", "PRAXIS holds real tickets");
+  assert.equal(step({ do: "goto", url: "http://router/" }, []).go, "refuse");
+  assert.deepEqual(step({ do: "submit" }, [], "http://127.0.0.1:4740/x", TESTS), { go: "run" }, "a test site is free to write");
+  assert.equal(step({ do: "submit" }, [], "http://127.0.0.1:8645/x", TESTS).go, "ask");
 });
 
 test("at the wire: pages only where allowed, reads from anywhere, nothing sent out unless approved", () => {
@@ -64,7 +86,11 @@ test("at the wire: pages only where allowed, reads from anywhere, nothing sent o
   assert.equal(request({ method: "POST", url: "https://example.com/cart", navigation: false }, SITES), "abort");
   assert.equal(request({ method: "POST", url: "https://example.com/cart", navigation: false }, SITES, true), "continue");
   assert.equal(request({ method: "POST", url: "https://tracker.elsewhere.net/b", navigation: false }, SITES, true), "abort");
-  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false }, []), "continue");
+  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false }, []), "abort", "our own live site: not unless approved");
+  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false }, [], true), "continue");
+  assert.equal(request({ method: "POST", url: "http://127.0.0.1:8645/webhook", navigation: false }, []), "abort");
+  assert.equal(request({ method: "POST", url: "http://127.0.0.1:4740/save", navigation: false }, [], false, TESTS), "continue");
+  assert.equal(request({ method: "POST", url: "http://printer/scan", navigation: false }, [], true), "abort");
   assert.equal(request({ method: "GET", url: "data:image/png;base64,AA", navigation: false }, []), "continue");
   assert.equal(request({ method: "GET", url: "ftp://example.com/", navigation: true }, SITES), "abort");
   assert.equal(hostOf("not a url"), null);

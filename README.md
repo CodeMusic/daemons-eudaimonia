@@ -395,8 +395,11 @@ The rules an automation's browser steps keep on real sites, ruled by the user by
 - **A submit, post or purchase waits for the user**: a button pressed, Enter in a field, an upload, or anything whose
   words say buy, order, pay, post, send, delete and the like. At the wire too: nothing but a read leaves for a site not
   ours unless the step that sends it was approved, so a link that turns out to send a form is stopped there.
-- **Our own sites are free to test**, writing included: every name under `daemons.codemusic.ca`, the tailnet (PRAXIS
-  on roverbyteseer among them) and this machine.
+- **Our own sites are read freely**, listed or not: every name under `daemons.codemusic.ca`, the tailnet by address or
+  `*.ts.net`, the house's machines by name (roverbyteseer, M2cBook, iM1ac, daemons-hearth; no other dotless name) and
+  this machine. **Writing runs freely only on a test site** the runner is given (a host, or `host:port`), none by
+  default: PRAXIS, n8n's webhooks and Hermes answer on our own hosts too, and a write there acts on the world, so it
+  waits for the user like any other.
 
 ### THE MACHINES: how much work each machine is doing (E-26)
 
