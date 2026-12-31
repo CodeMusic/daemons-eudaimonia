@@ -76,7 +76,7 @@ export async function main(args: string[], answers = async (url: string) => { tr
   copyFileSync(file, file + ".before"); chmodSync(file + ".before", 0o600);
   if (told !== env) put(envFile, told);     // first: a key the book knows and nobody has could not be found again
   put(file, JSON.stringify(book, null, 1) + "\n");
-  return `added ${what}. Its key is ${keyName(lane)} in ${envFile}; the book before is ${file}.before. Start the replica again.`;
+  return `added ${what}. Its key is ${keyName(lane)} in ${envFile}; the book before is ${file}.before. Start the replica again. A site that reads another keys file needs that line there too.`;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)))

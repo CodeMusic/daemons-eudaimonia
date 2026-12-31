@@ -312,7 +312,13 @@ API lives on as **the door**, so `tools/tickets.py`, the lanes' keys (`~/.redmin
   launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/ca.codemusic.praxis-replica.plist
   ```
 
-  Restart the site too, so that it reads the new key. Then move the channel to its own Field on THE COMPANY. It is paid from
+  The site on roverbyteseer reads its keys from `~/.eudaimonia-site.env`, so put the new key's line there too (nothing is printed):
+
+  ```sh
+  grep '^REDMINE_KEY_WRITER=' ~/.redmine.env >> ~/.eudaimonia-site.env
+  ```
+
+  Restart the site, so that it reads the new key; its log then counts one channel more. Then move the channel to its own Field on THE COMPANY. It is paid from
   the first cycle that ends after its daemon came.
 - **The backup**: `backupPraxis.sh` copies PRAXIS's databases while the replica runs, and keeps them 14 days.
 
