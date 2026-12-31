@@ -400,6 +400,9 @@ The rules an automation's browser steps keep on real sites, ruled by the user by
   this machine. **Writing runs freely only on a test site** the runner is given (a host, or `host:port`), none by
   default: PRAXIS, n8n's webhooks and Hermes answer on our own hosts too, and a write there acts on the world, so it
   waits for the user like any other.
+- **A page not ours may not fetch from our own machines**, not even to read: a picture, script, fetch or frame on
+  someone else's page, or its script setting the page's location, cannot reach PRAXIS, n8n or Hermes. Only the runner's
+  own navigation (a step's goto, or a link the step follows) or a page of ours may.
 
 ### THE MACHINES: how much work each machine is doing (E-26)
 

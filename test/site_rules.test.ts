@@ -100,7 +100,13 @@ test("at the wire: pages only where allowed, reads from anywhere, nothing sent o
   assert.equal(request(hook, SITES), "abort", "no page named: not ours");
   assert.equal(request({ method: "GET", url: "http://100.64.0.7/x.png", navigation: false, page: "https://example.com/" }, SITES), "abort", "a tailnet address from outside");
   assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false, page: "https://example.com/" }, SITES, true), "abort", "an approved step's outside page may not post to ours");
-  assert.equal(request(nav("http://127.0.0.1:5678/webhook/x"), SITES), "continue", "goto one of ours is a read (E-190 decides if GET webhooks ask)");
+  assert.equal(request({ ...nav("http://127.0.0.1:5678/webhook/x"), runner: true }, SITES), "continue", "the runner's goto to one of ours is a read (E-190 decides if GET webhooks ask)");
+  assert.equal(request({ ...nav("http://127.0.0.1:5678/webhook/x"), runner: true, page: "https://example.com/" }, SITES), "continue", "a link the step follows from outside to ours");
+  // a navigation the runner did not start: a frame, or a script setting location
+  assert.equal(request({ ...nav("http://127.0.0.1:8645/webhook"), page: "https://example.com/" }, SITES), "abort", "a subframe's navigation from outside to ours");
+  assert.equal(request({ ...nav("http://roverbyteseer:3333/issues"), page: "https://example.com/" }, SITES), "abort", "a script setting location from outside to ours");
+  assert.equal(request({ ...nav("http://127.0.0.1:8645/webhook") }, SITES), "abort", "no page named and not the runner's: not ours");
+  assert.equal(request({ ...nav("http://roverbyteseer:3333/issues"), page: "http://roverbyteseer:3333/" }, SITES), "continue", "a page of ours navigating within ours");
   assert.equal(hostOf("not a url"), null);
 });
 

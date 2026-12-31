@@ -5,6 +5,9 @@
 // test site the runner is given (a host, or host:port), because PRAXIS, n8n's webhooks and Hermes live on our own hosts
 // too and act on the world. Any other write waits for the user. A site on no list is not reached at all.
 //
+// A page not ours may not fetch from our own machines, not even to read: a picture, script or frame on someone else's
+// page cannot reach PRAXIS, n8n or Hermes; only the runner's own navigation, or a page of ours, may.
+//
 // The runner (E-190) asks step() before each step and request() for every request the page makes, so a click that
 // turns out to send a form is caught at the wire as well as by its words. Nothing here opens a browser.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -128,17 +131,19 @@ export function step(st: Step, sites: readonly string[], page?: string, own: Own
 }
 
 /** what the runner does with one request the page makes: a page itself (a navigation) only on a listed or own site;
- *  anything else it fetches to be read (scripts, pictures) from wherever but our own machines, which only a page of
- *  ours may fetch from (a GET webhook acts on the world); and nothing sent anywhere but a test site unless the step
- *  that sends it was approved, and then only to a listed or own site. page is the URL of the page making it. */
-export function request(r: { method: string; url: string; navigation: boolean; page?: string }, sites: readonly string[], approved = false, own: Own = OWN): "continue" | "abort" {
+ *  anything else it fetches to be read (scripts, pictures) from wherever but our own machines; and nothing sent anywhere
+ *  but a test site unless the step that sends it was approved, and then only to a listed or own site. Our own machines
+ *  are reached only by a navigation the runner itself started (runner: the step's goto, or a link the step follows) or
+ *  from a page of ours (page: the URL of the page making it): a frame, a script setting location, a picture or a fetch
+ *  on someone else's page may not reach them, not even to read, since a GET webhook acts on the world. */
+export function request(r: { method: string; url: string; navigation: boolean; page?: string; runner?: boolean }, sites: readonly string[], approved = false, own: Own = OWN): "continue" | "abort" {
   const host = hostOf(r.url);
   if (!host) return /^(data|blob):/i.test(r.url) ? "continue" : "abort";
   const mine = ownHost(host, own.machines);
   const ok = mine || listed(host, sites);
   const reads = /^(GET|HEAD|OPTIONS)$/i.test(r.method);
   if (r.navigation && !ok) return "abort";
-  if (!r.navigation && mine) {
+  if (mine && !(r.navigation && r.runner)) {
     const from = hostOf(r.page ?? "");
     if (!from || !ownHost(from, own.machines)) return "abort";
   }
