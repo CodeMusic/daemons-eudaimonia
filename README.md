@@ -383,6 +383,30 @@ Four walls, none of them the agent's good manners (`src/sandbox.ts`, `src/sandbo
 Each run is logged in `data/sandbox/runs.jsonl` and its root removed when it ends (`--keep` keeps it, `--dry-run`
 pushes nothing, `--hours` stops it, two by default). It refuses to start with under 3 GB free.
 
+### THE SITES: where a browser step may go (E-39)
+
+The rules an automation's browser steps keep on real sites, ruled by the user by multiple choice, 2026-11-30
+(`src/site_rules.ts`). The runner that drives the browser is E-190; these rules are what it asks first.
+
+- **Each tenancy lists its sites**, and a level takes its own list and every level's above it. A site is kept as its bare
+  host (`example.com` also takes `shop.example.com`). A page on no list is never opened.
+- **Reading and gathering run freely** on a listed site: going to a page, reading it, a screenshot, scrolling, filling a
+  field, following a link.
+- **A submit, post or purchase waits for the user**: a button pressed, Enter in a field, an upload, or anything whose
+  words say buy, order, pay, post, send, delete and the like. At the wire too: nothing but a read leaves for a site not
+  ours unless the step that sends it was approved, so a link that turns out to send a form is stopped there.
+- **Our own sites are read freely**, listed or not: every name under `daemons.codemusic.ca`, the tailnet by address or
+  `*.ts.net`, the house's machines by name (roverbyteseer, M2cBook, iM1ac, daemons-hearth; no other dotless name) and
+  this machine. **Writing runs freely only on a test site** the runner is given (a host, or `host:port`), none by
+  default: PRAXIS, n8n's webhooks and Hermes answer on our own hosts too, and a write there acts on the world, so it
+  waits for the user like any other.
+- **A page not ours may not fetch from our own machines**, not even to read: a picture, script, fetch or frame on
+  someone else's page, or its script setting the page's location, cannot reach PRAXIS, n8n or Hermes. Only the runner's
+  own navigation (a step's goto, or a link the step follows) or a page of ours may.
+  The same holds for this machine and the house's LAN however they are written (0.0.0.0, 127.0.0.2, [::ffff:127.0.0.1],
+  10.x, 192.168.x, link-local); those addresses are guarded, but are not sites of ours, so the runner goes there only if
+  they are listed. A name that resolves to one is the runner's to catch, by the address it connects to (E-190).
+
 ### THE MACHINES: how much work each machine is doing (E-26)
 
 A panel on THE DASHBOARD shows each machine's CPU (its load against its cores), memory and disk, roverbyteseer first as
