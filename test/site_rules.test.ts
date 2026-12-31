@@ -87,12 +87,20 @@ test("at the wire: pages only where allowed, reads from anywhere, nothing sent o
   assert.equal(request({ method: "POST", url: "https://example.com/cart", navigation: false }, SITES, true), "continue");
   assert.equal(request({ method: "POST", url: "https://tracker.elsewhere.net/b", navigation: false }, SITES, true), "abort");
   assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false }, []), "abort", "our own live site: not unless approved");
-  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false }, [], true), "continue");
+  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false, page: "https://daemons.codemusic.ca/" }, [], true), "continue");
   assert.equal(request({ method: "POST", url: "http://127.0.0.1:8645/webhook", navigation: false }, []), "abort");
-  assert.equal(request({ method: "POST", url: "http://127.0.0.1:4740/save", navigation: false }, [], false, TESTS), "continue");
+  assert.equal(request({ method: "POST", url: "http://127.0.0.1:4740/save", navigation: false, page: "http://127.0.0.1:4740/" }, [], false, TESTS), "continue");
   assert.equal(request({ method: "POST", url: "http://printer/scan", navigation: false }, [], true), "abort");
   assert.equal(request({ method: "GET", url: "data:image/png;base64,AA", navigation: false }, []), "continue");
   assert.equal(request({ method: "GET", url: "ftp://example.com/", navigation: true }, SITES), "abort");
+  // an outside page may not reach our own machines, even to read: a GET webhook acts on the world
+  const hook = { method: "GET", url: "http://127.0.0.1:8645/webhook", navigation: false };
+  assert.equal(request({ ...hook, page: "https://example.com/" }, SITES), "abort", "a listed outside page's GET to our own machine");
+  assert.equal(request({ ...hook, page: "http://roverbyteseer:3333/" }, SITES), "continue", "a page of ours reads from ours");
+  assert.equal(request(hook, SITES), "abort", "no page named: not ours");
+  assert.equal(request({ method: "GET", url: "http://100.64.0.7/x.png", navigation: false, page: "https://example.com/" }, SITES), "abort", "a tailnet address from outside");
+  assert.equal(request({ method: "POST", url: "https://daemons.codemusic.ca/api/x", navigation: false, page: "https://example.com/" }, SITES, true), "abort", "an approved step's outside page may not post to ours");
+  assert.equal(request(nav("http://127.0.0.1:5678/webhook/x"), SITES), "continue", "goto one of ours is a read (E-190 decides if GET webhooks ask)");
   assert.equal(hostOf("not a url"), null);
 });
 

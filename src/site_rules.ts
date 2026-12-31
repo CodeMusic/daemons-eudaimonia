@@ -128,14 +128,20 @@ export function step(st: Step, sites: readonly string[], page?: string, own: Own
 }
 
 /** what the runner does with one request the page makes: a page itself (a navigation) only on a listed or own site;
- *  anything else it fetches to be read (scripts, pictures) from wherever; and nothing sent anywhere but a test site
- *  unless the step that sends it was approved, and then only to a listed or own site. */
-export function request(r: { method: string; url: string; navigation: boolean }, sites: readonly string[], approved = false, own: Own = OWN): "continue" | "abort" {
+ *  anything else it fetches to be read (scripts, pictures) from wherever but our own machines, which only a page of
+ *  ours may fetch from (a GET webhook acts on the world); and nothing sent anywhere but a test site unless the step
+ *  that sends it was approved, and then only to a listed or own site. page is the URL of the page making it. */
+export function request(r: { method: string; url: string; navigation: boolean; page?: string }, sites: readonly string[], approved = false, own: Own = OWN): "continue" | "abort" {
   const host = hostOf(r.url);
   if (!host) return /^(data|blob):/i.test(r.url) ? "continue" : "abort";
-  const ok = ownHost(host, own.machines) || listed(host, sites);
+  const mine = ownHost(host, own.machines);
+  const ok = mine || listed(host, sites);
   const reads = /^(GET|HEAD|OPTIONS)$/i.test(r.method);
   if (r.navigation && !ok) return "abort";
+  if (!r.navigation && mine) {
+    const from = hostOf(r.page ?? "");
+    if (!from || !ownHost(from, own.machines)) return "abort";
+  }
   if (reads) return "continue";
   return testSite(r.url, own) || (approved && ok) ? "continue" : "abort";
 }
