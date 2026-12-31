@@ -191,6 +191,18 @@ a row in the d-SUITE's list. Not the top bar, which is full.
 
 The first four are made. The rest are titles, for the user to change, and each is its own ticket when its turn comes.
 
+## Season two, proposed: who does what
+
+Asked for by the user, 31 December 2026: shows about bands, Fields and daemon channels, and one about the blog, *"if that aligns
+with our harvest map"*. Titles only, for the user to change. No script is written until a title is chosen, and none is in the list as COMING yet.
+
+1. **Whose field is it?** Bands, Fields and channels, a Conductor and a Navigator: a ticket comes to the wrong gate and finds its way.
+   Helps: `company`, `hr`. New set: `company`.
+2. **A new hand at Half Acre**: a channel planned, given its daemon and its Field, and its first ticket. What goes wrong: it is woken
+   before it has a Field. Helps: `company`, `dashboard`.
+3. **News from the farm**: a post, from a ticket to PUBLISH: the draft, its one reader, and who has the last word. Helps: `dashboard`. New
+   set: `write`. Written after the first real post, so that it shows what truly happens.
+
 ## Built in this order
 
 1. The model, the sets and the player, with episode one playing as words alone. **The user watches it on a throwaway
