@@ -8,7 +8,7 @@ import type { HrSettings } from "./hr.ts";
 import { retiredNow } from "./company.ts";
 import { LANES } from "./redmine.ts";
 
-export type Cycle = { name: string; weeks: number };
+export type Cycle = { name: string; weeks: number; end: string };
 /** the first cycle that is paid (the user, 2026-12-21, T-782); null pays nobody */
 export const PAID_FROM: string | null = "R1C2F";
 
@@ -18,10 +18,11 @@ export function ended(daemons: string, from: string): Promise<Cycle[]> {
   }));
 }
 
-/** pays what is owed for these cycles; how many were paid now */
-export function payday(log: CompanyLog, settings: HrSettings, cycles: Cycle[]): number {
+/** pays what is owed for these cycles; how many were paid now. `joined`: when a channel's daemon came, or null while it has
+ *  none: a new channel is not paid for the cycles that ended before it. */
+export function payday(log: CompanyLog, settings: HrSettings, cycles: Cycle[], joined: (lane: string) => string | null): number {
   const { salaries } = settings.view();
   let n = 0;
-  for (const c of cycles) for (const l of LANES) if (!log.temp(l) && !retiredNow(l) && log.pay(l, salaries[log.paidAs(l)] * c.weeks, `salary ${c.name}`)) n++;
+  for (const c of cycles) for (const l of LANES) if ((joined(l) ?? "9999").slice(0, 10) <= c.end && !log.temp(l) && !retiredNow(l) && log.pay(l, salaries[log.paidAs(l)] * c.weeks, `salary ${c.name}`)) n++;
   return n;
 }

@@ -70,7 +70,7 @@ test("a channel removed is in no Field, is woken no more and is not paid; it com
   assert.deepEqual([again.view().some((x) => x.lanes.includes("game")), again.retired().map((r) => [r.lane, r.field])], [false, [["game", "field-1"]]], "and it isn't put back as a lost one is");
   assert.deepEqual([retiredNow("game"), homeOf("game").id, log.available().game], [true, "field-1", { on: false, why: "retired" }]);
   assert.doesNotThrow(() => log.view("user"));
-  assert.equal(payday(log, new HrSettings(join(dir(), "hr.json")), [{ name: "R1C2F", weeks: 1 }]), LANES.length - 1);
+  assert.equal(payday(log, new HrSettings(join(dir(), "hr.json")), [{ name: "R1C2F", weeks: 1, end: "2026-12-13" }], () => "2026-11-17"), LANES.length - 1);
   log.setPlace("person:ada", { role: "navigator", band: "band-1", was: null, daemon: 1 });
   assert.deepEqual(log.navigators("band-1"), [], "its daemon has no channel to write from");
   assert.throws(() => f.act({ do: "lane-remove", lane: "game" }), /No such channel/);

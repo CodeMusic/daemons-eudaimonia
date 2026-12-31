@@ -345,6 +345,7 @@ const resonance = new Resonance({ root: DAEMONS });   // E-106: RESONANCE (and E
 // DAEBOOK (DAEMONS docs/superpowers/specs/2026-12-14-daebook-design.md): ON THE CLOCK's record, read off the company log,
 // the Fields, the reporting line, HR and RESONANCE; and the app's door, its visitors kept in a database of their own
 const reporting = new Reporting(join(data, "reporting.json"));
+const joined = (l: string) => accounts.list().find((a) => a.kind === "agent" && a.name === l)?.made ?? null;
 const workLife = new WorkLife({
   lanes: LANES,
   entries: () => companyLog.view("user").entries,
@@ -353,7 +354,7 @@ const workLife = new WorkLife({
   lines: () => lines((l) => companyLog.role(l), reporting.engineers, companyLog.cadence(), { navigators: (b) => companyLog.navigators(b), prefers: (l) => fields.note(l).reports }),
   releases: () => new Releases(egg).list(),
   solos: () => resonance.solos(),
-  joined: (l) => accounts.list().find((a) => a.kind === "agent" && a.name === l)?.made ?? null,
+  joined,
   wage: (r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? null,
   wages: () => SALARIED.map((r) => (hrSettings.view().salaries as Record<string, number>)[r] ?? 0),
   daysOff: (l) => { const d = companyLog.daysOff(l); return { taken: d.taken, allowance: d.allowance }; },
@@ -500,7 +501,7 @@ if (process.platform === "darwin") try { execFileSync("tmutil", ["addexclusion",
 // T-782: payday
 const pay = async () => {
   if (!PAID_FROM) return;
-  try { const n = payday(companyLog, hrSettings, await ended(DAEMONS, PAID_FROM)); if (n) say(`PAYDAY: ${n} paid`); } catch (e) { say(`PAYDAY: not this hour (${(e as Error).message})`); }
+  try { const n = payday(companyLog, hrSettings, await ended(DAEMONS, PAID_FROM), joined); if (n) say(`PAYDAY: ${n} paid`); } catch (e) { say(`PAYDAY: not this hour (${(e as Error).message})`); }
 };
 void pay();
 setInterval(() => void pay(), 3600_000).unref();
