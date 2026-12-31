@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hostOf, kindOf, listed, ownHost, portOf, request, siteOf, SiteLists, step, testSite } from "../src/site_rules.ts";
+import { hostOf, kindOf, listed, ownHost, portOf, privateAddr, request, siteOf, SiteLists, step, testSite } from "../src/site_rules.ts";
 
 const SITES = ["example.com", "recipes.test.org"];
 
@@ -125,4 +125,20 @@ test("each level's own list, carried down, kept in its file", () => {
   assert.deepEqual(new SiteLists(file).of(["kitchen", "home"]), lists.of(["kitchen", "home"]));
   lists.set("kitchen", []);
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(file, "utf8"))), ["home"]);
+});
+
+test("this machine and the house's LAN by any spelling: guarded from a page not ours, never a site of ours", () => {
+  const SITES = ["example.com"];
+  const spellings = ["http://0.0.0.0:5678/webhook/x", "http://127.0.0.2:5678/webhook/x", "http://[::ffff:127.0.0.1]:5678/x",
+    "http://10.0.0.143:8080/x", "http://192.168.1.10/x", "http://172.20.0.5/x", "http://169.254.169.254/x",
+    "http://[fe80::1]/x", "http://[fd00::1]/x", "http://[::]/x"];
+  for (const url of spellings) {
+    assert.equal(request({ method: "GET", url, navigation: false, page: "https://example.com/" }, SITES), "abort", `${url} from outside`);
+    assert.equal(request({ method: "GET", url, navigation: true, page: "https://example.com/" }, SITES), "abort", `${url} as a frame from outside`);
+    assert.equal(request({ method: "GET", url, navigation: false, page: "http://roverbyteseer:3333/" }, SITES), "continue", `${url} from a page of ours`);
+    assert.equal(request({ method: "GET", url, navigation: true, runner: true }, SITES), "abort", `${url}: not a site of ours, and not listed`);
+  }
+  assert.equal(request({ method: "GET", url: "http://2130706433:5678/x", navigation: false, page: "https://example.com/" }, SITES), "abort", "127.0.0.1 as a number, from outside");
+  assert.ok(privateAddr("[::ffff:7f00:1]") && privateAddr("10.1.2.3") && !privateAddr("8.8.8.8") && !privateAddr("example.com"));
+  assert.equal(request({ method: "GET", url: "https://cdn.example.org/a.png", navigation: false, page: "https://example.com/" }, SITES), "continue", "a public read from anywhere still runs");
 });

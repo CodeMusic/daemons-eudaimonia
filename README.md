@@ -403,6 +403,9 @@ The rules an automation's browser steps keep on real sites, ruled by the user by
 - **A page not ours may not fetch from our own machines**, not even to read: a picture, script, fetch or frame on
   someone else's page, or its script setting the page's location, cannot reach PRAXIS, n8n or Hermes. Only the runner's
   own navigation (a step's goto, or a link the step follows) or a page of ours may.
+  The same holds for this machine and the house's LAN however they are written (0.0.0.0, 127.0.0.2, [::ffff:127.0.0.1],
+  10.x, 192.168.x, link-local); those addresses are guarded, but are not sites of ours, so the runner goes there only if
+  they are listed. A name that resolves to one is the runner's to catch, by the address it connects to (E-190).
 
 ### THE MACHINES: how much work each machine is doing (E-26)
 

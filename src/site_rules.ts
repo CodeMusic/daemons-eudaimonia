@@ -11,6 +11,7 @@
 // The runner (E-190) asks step() before each step and request() for every request the page makes, so a click that
 // turns out to send a form is caught at the wire as well as by its words. Nothing here opens a browser.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { BlockList, isIP } from "node:net";
 import { Refused } from "./accounts.ts";
 import { tailnetIp } from "./sandbox.ts";
 
@@ -61,6 +62,20 @@ export function ownHost(host: string, machines: readonly string[] = HOUSE_MACHIN
   if (h === OWN_DOMAIN || h.endsWith(`.${OWN_DOMAIN}`)) return true;
   if (h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".localhost")) return true;
   return tailnetIp(h) || TAILNET_NAME.test(h) || machines.some((m) => m.toLowerCase() === h);
+}
+
+/** loopback, private, link-local and unspecified addresses, and their ::ffff: forms: this machine and the house's LAN
+ *  however they are written (0.0.0.0, 127.0.0.2, [::ffff:127.0.0.1], 10.0.0.143) */
+const PRIVATE = new BlockList();
+for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16]] as const) PRIVATE.addSubnet(a, n, "ipv4");
+for (const [a, n] of [["::", 128], ["::1", 128], ["::", 96], ["fc00::", 7], ["fe80::", 10]] as const) PRIVATE.addSubnet(a, n, "ipv6");
+
+/** is this host an address on this machine or the house's LAN? Such an address is guarded as ours from a page not ours,
+ *  but is not a site of ours: the runner does not go there unlisted. A name that resolves to one (localtest.me,
+ *  127.0.0.1.nip.io, DNS rebinding) is not caught here: the runner checks the address it connects to (E-190). */
+export function privateAddr(host: string): boolean {
+  const h = host.replace(/^\[|\]$/g, "").toLowerCase(), v = isIP(h);
+  return v !== 0 && PRIVATE.check(h, v === 4 ? "ipv4" : "ipv6");
 }
 
 /** is this URL on a test site: one of ours named in tests, as a host (any port) or host:port */
@@ -135,7 +150,11 @@ export function step(st: Step, sites: readonly string[], page?: string, own: Own
  *  but a test site unless the step that sends it was approved, and then only to a listed or own site. Our own machines
  *  are reached only by a navigation the runner itself started (runner: the step's goto, or a link the step follows) or
  *  from a page of ours (page: the URL of the page making it): a frame, a script setting location, a picture or a fetch
- *  on someone else's page may not reach them, not even to read, since a GET webhook acts on the world. */
+ *  on someone else's page may not reach them, not even to read, since a GET webhook acts on the world; nor any
+ *  loopback or private address, by whatever spelling.
+ *
+ *  A read goes anywhere else, so a page's own script can carry what a step filled in to a site on no list, in a query
+ *  string, without asking: until E-190 settles it, an automation must not fill in anything personal. */
 export function request(r: { method: string; url: string; navigation: boolean; page?: string; runner?: boolean }, sites: readonly string[], approved = false, own: Own = OWN): "continue" | "abort" {
   const host = hostOf(r.url);
   if (!host) return /^(data|blob):/i.test(r.url) ? "continue" : "abort";
@@ -143,7 +162,7 @@ export function request(r: { method: string; url: string; navigation: boolean; p
   const ok = mine || listed(host, sites);
   const reads = /^(GET|HEAD|OPTIONS)$/i.test(r.method);
   if (r.navigation && !ok) return "abort";
-  if (mine && !(r.navigation && r.runner)) {
+  if ((mine || privateAddr(host)) && !(r.navigation && r.runner)) {
     const from = hostOf(r.page ?? "");
     if (!from || !ownHost(from, own.machines)) return "abort";
   }
