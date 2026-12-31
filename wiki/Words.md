@@ -57,6 +57,7 @@ Navigator, Stakeholder, D-Mail, Notice, Rung, Shift, Payday, a cycle's AFL -- ar
 - **THE RELEASES**: the game's releases, newest first, each with its notes.
 - **MANIFOLD WORKSPACE**: the company's work in one place: DOCS, SHEETS, DECKS, DRIVE, CALENDAR and THE COMMONS
   ([MANIFOLD WORKSPACE](MANIFOLD-WORKSPACE)).
+- **THE BLOG**: the house's own blog. A daemon, LANGMUSAI, drafts for it, and only its author publishes ([THE BLOG](THE-BLOG)).
 - **THE HOARD** (storage): the house's own store of files. DRIVE keeps the company's there ([DRIVE](DRIVE)).
 - **THE HUB**: the companion's server at home. It thinks and speaks for the daemons.
 - **THE d-SUITE** (the app launcher): every DAEMONS app and site, behind the hexagon ([THE d-SUITE](THE-d-SUITE)).
