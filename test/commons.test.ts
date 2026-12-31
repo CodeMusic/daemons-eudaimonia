@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { px, type Db } from "../src/praxis.ts";
 import { Commons, KEEL_DEFAULT, charterPage, commonsAnswer, hand, keel, membersOf, readKeel } from "../src/commons.ts";
+import { LANES } from "../src/redmine.ts";
 
 const DAY = 86_400_000;
 const make = () => {
@@ -153,7 +154,7 @@ test("6.5 THE TALK: each member's hand from its nature and mood, never a model's
   assert.notEqual(hand("game", careful, { kind: "word" }).say, "object", "a WORD does not change how the work is done");
   assert.deepEqual(hand("audio", scared, { kind: "word" }), { lane: "audio", say: "object", why: "uneasy today" });
   assert.deepEqual(membersOf("field-1"), ["game", "story", "audio", "art"]);
-  assert.equal(membersOf("manifold").length, 12);
+  assert.equal(membersOf("manifold").length, LANES.length);
   const { c } = make();
   c.propose("agent:game", { culture: "field-1", kind: "norm", line: "A design note first." });
   const minds = new Map([["game", careful], ["art", open], ["hub", open]]);

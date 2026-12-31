@@ -105,7 +105,7 @@ test("over HTTP: the Navigator sends; a Conductor gives on; a lane's key reads t
     assert.equal((await post({ cookie }, { ticket: "T-1", field: "field-3" })).status, 200);
     assert.equal(said.pop(), "Sent by admin on THE ROUTE: from MANIFOLD, in no band yet to Engineering > Platform.");
     const r = await get("/api/ticket/T-1/route", { cookie });
-    assert.deepEqual([r.at.field, r.canSend, r.bands[0].fields[2].lanes.length], ["field-3", true, 4]);
+    assert.deepEqual([r.at.field, r.canSend, r.bands[0].fields[2].lanes.length], ["field-3", true, 5]);
     assert.equal((await post({ cookie }, { ticket: "T-2", band: "band-2" })).status, 409);       // being worked
     assert.equal((await post({ cookie }, { ticket: "T-2", band: "band-2", sure: true })).status, 200);
     assert.equal((await post({ cookie }, { ticket: "T-9", band: "band-2" })).status, 404);
@@ -117,6 +117,6 @@ test("over HTTP: the Navigator sends; a Conductor gives on; a lane's key reads t
     open[0].status = "In progress";
     assert.equal((await post({ "x-redmine-key": "key-hub" }, { ticket: "T-1", lane: "docs", sure: true })).status, 409);   // a Conductor never moves work in hand
     const org = await get("/api/company/org", { "x-redmine-key": "key-ops" });
-    assert.deepEqual([org.company, org.fields[2], org.workers.ops], ["MANIFOLD", { id: "field-3", name: "Platform", band: "band-1", lanes: ["hub", "playground", "docs", "ops"], conductor: "hub", conductors: ["hub"] }, "claude"]);
+    assert.deepEqual([org.company, org.fields[2], org.workers.ops], ["MANIFOLD", { id: "field-3", name: "Platform", band: "band-1", lanes: ["hub", "playground", "docs", "ops", "writer"], conductor: "hub", conductors: ["hub"] }, "claude"]);
   } finally { server.close(); }
 });

@@ -12,6 +12,7 @@ import { Avatars } from "../src/avatars.ts";
 import { CompanyLog } from "../src/company_log.ts";
 import { Hr, HrSettings } from "../src/hr.ts";
 import { makeServer } from "../src/server.ts";
+import { LANES } from "../src/redmine.ts";
 
 const U = "person:admin";
 function make() {
@@ -69,7 +70,7 @@ test("over HTTP: read by anyone, its private half and its dials by an admin", as
   try {
     for (const h of [{}, { authorization: `Bearer ${agent.secret}` }] as Record<string, string>[]) {
       const v = await get(h);
-      assert.deepEqual([v.people.length, v.people.every((p: { private: unknown }) => p.private === null), v.settings], [12, true, null]);
+      assert.deepEqual([v.people.length, v.people.every((p: { private: unknown }) => p.private === null), v.settings], [LANES.length, true, null]);
       assert.ok((await post(h)).status >= 401);
     }
     const signin = await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) });

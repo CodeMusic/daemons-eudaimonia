@@ -12,6 +12,7 @@ import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { CompanyLog, FORM } from "../src/company_log.ts";
 import { makeServer } from "../src/server.ts";
+import { LANES } from "../src/redmine.ts";
 
 const praxis = () => new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" });
 const fresh = (o = {}) => new CompanyLog(praxis(), o);
@@ -228,7 +229,7 @@ test("a lane reads others' roles and rungs, never their self-reviews, 1:1s or ti
   assert.deepEqual(c.view({ lane: "app" }).entries.find((e) => e.kind === "RUNG")!.notes, [], "nor its reasons");
   assert.equal(c.view("user").entries.length, 5);
   assert.throws(() => c.oneOnOne("game", "game", "me"), /someone else/);
-  assert.equal(c.view("user").daemons.length, 12);
+  assert.equal(c.view("user").daemons.length, LANES.length);
 });
 
 test("over HTTP: a lane by its key only asks; an admin, signed in, rules; an agent account never does", async () => {
@@ -263,7 +264,7 @@ test("over HTTP: a lane by its key only asks; an admin, signed in, rules; an age
     assert.equal(c.holds("game", "open-tickets"), false);
     assert.equal((await post({ cookie, origin: base }, grant)).status, 200);
     assert.equal(c.holds("game", "open-tickets"), true);
-    assert.equal((await (await fetch(url, { headers: key })).json()).daemons.length, 12);
+    assert.equal((await (await fetch(url, { headers: key })).json()).daemons.length, LANES.length);
     assert.equal((await (await fetch(url, { headers: key })).json()).you, "game", "D-Mail asks whose key it is");
     assert.equal((await fetch(url, { headers: { cookie } })).status, 200);
     assert.deepEqual((await (await fetch(base + "/api/company/available", { headers: key })).json()).lanes.game, { on: true });

@@ -301,6 +301,19 @@ API lives on as **the door**, so `tools/tickets.py`, the lanes' keys (`~/.redmin
   copies from Redmine what the door must know (`data/praxis/door.json`: people, fields, states; keys only as hashes).
   `src/door_check.ts` asks both the same things and lists what differs. `src/door_back.ts` is the way back: what the door took
   since the switch, put into Redmine; it only says what it would do without `--write`.
+- **A new channel**, in this order. Name it in `src/redmine.ts` (`LANES`), in a Field of `src/company.ts` that every install
+  has, and in the three lists in `web/`; in DAEMONS, in `tools/org.py` and `tools/presence_beat.py`. Deploy both. Then, on
+  roverbyteseer, give it its PRAXIS user and key, which needs the replica stopped for a moment:
+
+  ```sh
+  node src/door_lane.ts writer LANGMUSAI                                   # what it would do
+  launchctl bootout "gui/$(id -u)/ca.codemusic.praxis-replica"
+  node src/door_lane.ts writer LANGMUSAI --write
+  launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/ca.codemusic.praxis-replica.plist
+  ```
+
+  Restart the site too, so that it reads the new key. Then move the channel to its own Field on THE COMPANY. It is paid from
+  the first cycle that ends after its daemon came.
 - **The backup**: `backupPraxis.sh` copies PRAXIS's databases while the replica runs, and keeps them 14 days.
 
 ### THE SPACES: the tickets here (E-10)

@@ -13,7 +13,7 @@ type Lane = (typeof LANES)[number];
 export const FIELDS: readonly { id: string; name: string; about: string; lanes: readonly Lane[] }[] = [
   { id: "field-1", name: "Worlds", about: "What people enter and play", lanes: ["game", "story", "audio", "art"] },
   { id: "field-2", name: "Companions", about: "What lives alongside people", lanes: ["app", "esp32", "pi-zero", "body"] },
-  { id: "field-3", name: "Platform", about: "What everything else runs on", lanes: ["hub", "playground", "docs", "ops"] },
+  { id: "field-3", name: "Platform", about: "What everything else runs on", lanes: ["hub", "playground", "docs", "ops", "writer"] },
 ];
 
 // THE ORG (the user, 2026-12-17): MANIFOLD (the company) > BAND (a division) > FIELD (a long-standing team within one

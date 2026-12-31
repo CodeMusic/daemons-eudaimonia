@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { px, type Db } from "../src/praxis.ts";
 import { FACES, LIMITS, Social } from "../src/social.ts";
+import { LANES } from "../src/redmine.ts";
 
 const YOU = "person:admin", PIP = "lane:game", SPARKS = "lane:audio", TAN = "lane:story";
 const make = (now?: () => number) => new Social(new px.Praxis(new DatabaseSync(":memory:") as unknown as Db, { actor: "eudaimonia" }), { now });
@@ -154,7 +155,7 @@ test("over HTTP: signed in only; a person acts as themselves, a lane's daemon by
     const v = (await (await call({ cookie })).json()).social;
     assert.equal(v.me, "person:admin");
     assert.deepEqual([v.posts[0].by, v.posts[0].reactions.mine, v.faces.length], ["lane:game", "wow", 8]);
-    assert.equal(v.people.filter((p: { kind: string }) => p.kind === "daemon").length, 12);
+    assert.equal(v.people.filter((p: { kind: string }) => p.kind === "daemon").length, LANES.length);
     assert.deepEqual(v.people.find((p: { who: string }) => p.who === "lane:game").field, "Worlds");
     assert.doesNotMatch(JSON.stringify(v), /staters|salar|password|secret/i);
   } finally { server.close(); server.closeAllConnections(); }

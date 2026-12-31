@@ -2,7 +2,7 @@
 // that it keeps a minute, and that it says so when Redmine is away. Nothing here reaches the real one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RedmineReader, redmineEnv, waitsOnUser } from "../src/redmine.ts";
+import { LANES, RedmineReader, redmineEnv, waitsOnUser } from "../src/redmine.ts";
 import { Refused } from "../src/accounts.ts";
 
 const PROJECT_IDS: Record<string, number> = { daemons: 2, companion: 3, eudaimonia: 4, embodied: 5 };
@@ -73,7 +73,7 @@ test("the board: each lane at work or asleep, what waits on the user, each proje
   assert.deepEqual(game.done.map((t) => t.id), ["T-9"]);
   assert.equal(game.working[0].title, "A title for T-10");          // the id is not said twice
   assert.equal(b.lanes.find((l) => l.lane === "art")!.working.length, 0);
-  assert.equal(b.lanes.length, 12);   // E-25: and body
+  assert.equal(b.lanes.length, LANES.length);
   assert.deepEqual(b.waiting.map((t) => t.id).sort(), ["T-13", "T-14"]);   // T-15 is blocked on a ticket, not the user
   assert.deepEqual(b.projects.map((p) => [p.ident, p.open, p.closed, p.working]),
                    [["daemons", 6, 41, 1], ["companion", 150, 40, 0], ["eudaimonia", 1, 41, 1], ["embodied", 0, 40, 0]]);
@@ -95,7 +95,7 @@ test("a minute's cache, shared by callers at the same moment; the last board, ma
   setDown(true);
   const stale = await r.board();
   assert.equal(stale.stale, true);
-  assert.equal(stale.lanes.length, 12);
+  assert.equal(stale.lanes.length, LANES.length);
   const cold = new RedmineReader("http://redmine.test", "k", { fetch: f });
   await assert.rejects(cold.board(), (e: unknown) => e instanceof Refused && e.status === 503);
 });
