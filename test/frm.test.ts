@@ -21,6 +21,10 @@ function daemons() {
   put("FRM/R1C1F Forward/T-604.mp3", "0123456789");
   put("FRM/R1C1F Forward/T-604.json", JSON.stringify({ name: "colour | by song", lane: "game", tickets: ["T-604", "T-605"] }));
   put("FRM/R1C1F Forward/C-510.json", JSON.stringify({ name: "a room", lane: "nobody", tickets: ["C-510"] }));
+  put("FRM/R3L Latent/demo.html", "<!doctype html><html><body>latent</body></html>\n");
+  put("FRM/R3L Latent/T-1.mp3", "0123456789");
+  put("FRM/R3L Forward/demo.html", "<!doctype html><html><body>wrong word</body></html>\n");
+  put("FRM/R1C1F Horizon/demo.html", "<!doctype html><html><body>wrong word</body></html>\n");
   put("gfx/daemons/bootrom_front.png", "png");
   put("qa/screenshots/2026-11-22/a picture.png", "png");
   put("qa/screenshots/private/secret.png", "secret");
@@ -36,6 +40,17 @@ test("only the FRM's own pages, sounds and public pictures are found", () => {
   for (const p of ["FRM/refinement.html", "FRM/R1C1F%20Forward/T-604.json", "qa/screenshots/private/secret.png", "qa/screenshots/2026-11-22/linked.png",
                    "qa/screenshots/2026-11-22/..%2Fprivate%2Fsecret.png", "docs/private/HANDOFF.md", "FRM/../docs/private/HANDOFF.md", "%", ""])
     assert.equal(f.find(p), null, p);
+});
+
+test("a LATENT cycle's ShowCase is served", () => {
+  const f = new Frm({ root: daemons() });
+  const page = f.find("FRM/R3L%20Latent/demo.html");
+  assert.deepEqual([page?.kind, page?.page, page?.cycle], ["demo", true, "R3L"]);
+  assert.equal(f.find("FRM/R3L%20Latent/T-1.mp3")?.cycle, "R3L");
+  assert.equal(f.find("FRM/R3L%20Forward/demo.html"), null);      // a cycle's folder says its own kind
+  assert.equal(f.find("FRM/R1C1F%20Horizon/demo.html"), null);
+  assert.ok(f.shown().includes("R3L"));
+  assert.match(f.words("demo", "R3L") ?? "", /latent/);
 });
 
 test("a demo's own script is allowed by its hash; a retro's is not", () => {
