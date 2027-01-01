@@ -61,7 +61,7 @@ export function initiativeForm({ space, it = null, done, cancel }) {
     b.disabled = true; err.textContent = "";
     const v = Object.fromEntries(["title", "outcome", "why", "description", "measures", "owner", "target", "state"].map((k) => [k, f[k].value]));
     try {
-      if (!it) done?.((await api("POST", `/api/space/${encodeURIComponent(space.prefix)}/initiatives`, v)).item);
+      if (!it) { const { item } = await api("POST", `/api/space/${encodeURIComponent(space.prefix)}/initiatives`, v); done?.(item); }
       else {
         let item = it;
         for (const k of ["title", "outcome", "why", "description", "measures", "owner", "target"])
