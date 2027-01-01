@@ -1,7 +1,7 @@
 // E-58: STOP's files, and which pull requests wait on the user to merge. E-50: how near a ticket is to being picked up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
@@ -68,4 +68,12 @@ test("a woken lane's pull request is known by its branch, in our own repository 
   const c = new Changes({ repos: [{ name: "DAEMONS", dir: "/d", title: "D" }], git: async () => "",
     fetch: async (u) => ({ ok: true, status: 200, json: async () => (u.includes("/reviews") ? [] : pulls) }) });
   assert.deepEqual((await c.view()).pulls.map((x) => [x.number, x.woken]), [[1, { lane: "pi-zero", ticket: "C-9" }], [2, null], [3, null]]);
+});
+
+test("no page does its work inside an optional call, where nothing runs when there is nobody to tell", () => {
+  // STOP EVERYTHING and LET THEM WORK AGAIN sent nothing: after?.(await turnStop(...)) skips the await when `after` is missing
+  const web = join(import.meta.dirname, "..", "web"), bad: string[] = [];
+  for (const f of readdirSync(web).filter((x) => x.endsWith(".js")))
+    readFileSync(join(web, f), "utf8").split("\n").forEach((l, i) => { if (/\?\.\(\(*\s*await\b/.test(l)) bad.push(`${f}:${i + 1}`); });
+  assert.deepEqual(bad, []);
 });

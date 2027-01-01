@@ -321,7 +321,7 @@ async function turnStop(which, on) {
 function stopButton(which, after) {
   const on = which === "all" ? stop.all : stop.lanes[which], b = el("button", { class: on ? "" : "danger" },
     which === "all" ? (on ? "LET THEM WORK AGAIN" : "STOP EVERYTHING") : on ? "LET THIS CHANNEL WORK AGAIN" : "STOP THIS CHANNEL");
-  b.addEventListener("click", async () => { b.disabled = true; after?.(await turnStop(which, !on)); });
+  b.addEventListener("click", async () => { b.disabled = true; const said = await turnStop(which, !on); after?.(said); });   // not inside after?.(): with no `after`, nothing in it is run
   return b;
 }
 function drawStop(error) {
