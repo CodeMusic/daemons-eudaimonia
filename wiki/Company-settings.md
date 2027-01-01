@@ -47,7 +47,8 @@ The company's sectors, each with its Fields inside, and each Field with its chan
 - **REMOVE** takes away an empty one, after asking. One at work says what it holds, and what to move first.
 - **WAITING HERE** lists the tickets waiting at that level, with where each may go next.
 - **PLAN IT** keeps a place for a new channel, then opens its page so you can say the rest, its daemon too. It works once
-  it is named in the site's code and has a PRAXIS user and key (the README, *A new channel*).
+  it is named in the site's code and has a PRAXIS user and key (the README, *A new channel*). The blog's channels that nobody
+  works yet are under **NOT SEATED YET** on every Field's page.
 
 ### A channel's page
 

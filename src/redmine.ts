@@ -17,7 +17,9 @@ export const PROJECTS = [
 ] as const;
 /** the prefixes Redmine's projects give their tickets: T- C- E- B- */
 export const MIRRORED = PROJECTS.map((p) => p.prefix) as readonly string[];
-export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer"] as const;
+export const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer", "checker", "plates", "reader", "outward", "inward"] as const;
+/** THE EDITORIAL BAND's, named before anybody works them: each is in no Field until an admin seats it (company.ts unseated()) */
+export const LATER: readonly string[] = ["checker", "plates", "reader", "outward", "inward"];
 /** The fields a ticket's modal shows, in this order (tools/tickets.py's FIELD_NAMES, less its bookkeeping). */
 export const SHOWN = ["State", "Blocked on", "Why not yet", "See", "Where", "From", "Commits", "Pull request", "Needs approval", "Branch", "Closed by", "Estimate", "Testing"];
 export const TICKET_ID = /^[TCEB]-\d{1,5}$/;

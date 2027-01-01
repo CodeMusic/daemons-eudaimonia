@@ -303,7 +303,8 @@ API lives on as **the door**, so `tools/tickets.py`, the lanes' keys (`~/.redmin
   since the switch, put into Redmine; it only says what it would do without `--write`.
 - **A new channel**, in this order. Name it in `src/redmine.ts` (`LANES`), in a Field of `src/company.ts` that every install
   has, and in the three lists in `web/`; in DAEMONS, in `tools/org.py` and `tools/presence_beat.py`. Deploy both. Then, on
-  roverbyteseer, give it its PRAXIS user and key, which needs the replica stopped for a moment:
+  roverbyteseer, give it its PRAXIS user and key, which needs the replica stopped for a moment. (The blog's others, `LATER` in
+  `src/redmine.ts`, are named already: start here, and then seat each under NOT SEATED YET on its Field's page.)
 
   ```sh
   node src/door_lane.ts writer LANGMUSAI                                   # what it would do
@@ -460,7 +461,8 @@ Field's for each Conductor's. A seat's page
 gives its daemon a nickname, a role, what it works on, its daemon, its Field, what works it, and its session's page on claude.ai: the
 page its heartbeat said (`POST /api/presence/<lane> {session, beat, url?}`), else one an admin wrote. A seat whose lane has
 a PRAXIS user and key is in one Field, or **retired** (E-149): in none, woken no more, unpaid, its open tickets shown as
-waiting at the Field it left and nothing written on them, until `lane-restore` puts it back. **Plan a channel** keeps a place
+waiting at the Field it left and nothing written on them, until `lane-restore` puts it back. One named and never
+seated (`unseated()`) is in no Field, on no list and never woken; `lane-restore` seats it, once its account is there. **Plan a channel** keeps a place
 for one that has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
 
 **What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. Any harness added under HARNESSES

@@ -204,7 +204,7 @@ import { type GamePlayer, which } from "./player.ts";
 import { type Machines, shaped } from "./machines.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
-import { company, type Fields, fieldsNow, type LaneNote, lines, openAdmins, type Reporting, providerUrl, retiredNow } from "./company.ts";   // E-59, E-95
+import { company, type Fields, fieldsNow, type LaneNote, lines, openAdmins, type Reporting, providerUrl, retiredNow, unseatedNow } from "./company.ts";   // E-59, E-95
 import { endpoints, goesOut, type HarnessKeys, keyOf, kindOf, KINDS, money, readiness, tryHarness } from "./harnesses.ts";   // E-150
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
@@ -494,7 +494,7 @@ export function makeServer(o: Options): Server {
   };
   const laneCards = () => {
     const agents = o.accounts.agents(), all = o.fields?.view() ?? fieldsNow(), fieldNames = new Map(all.map((f) => [f.id, f.name]));
-    return LANES.map((l) => {
+    return LANES.filter((l) => !unseatedNow(l)).map((l) => {
       const id = agents.get(l) ?? null, d = id == null ? null : o.avatars.daemon(id), f = all.find((x) => (x.lanes as readonly string[]).includes(l));
       return { who: `lane:${l}`, kind: "daemon", lane: l, daemon: id, species: d?.name ?? null, types: d?.types ?? [], category: d?.category ?? null,
                colour: (d && o.avatars.groups.find((g) => g.type === d.types[0])?.colour) ?? null,
@@ -527,7 +527,7 @@ export function makeServer(o: Options): Server {
       id: f.id, name: f.name, about: f.about, icon: f.icon, band: f.band, conductors: seats(f.conductors, { field: f.id }), lanes: [...f.lanes.map(lane),
         ...f.planned.map((p) => { const n = o.fields!.note(p.lane), id = n.daemon || null;   // E-154: a planned channel's daemon, kept in its note
           return { lane: p.lane, harness: false, account: null, daemon: id, daemonName: id == null ? null : o.avatars.daemon(id)?.name ?? null, nickname: calls(id), temp: id != null && n.temp === id, role: o.companyLog?.role(p.lane) ?? "engineer", title: n.title, duty: n.role, worker: n.worker, link: n.session, about: p.about, ...own(n), session: n.session || null, presence: null }; })] })) })),
-      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), workers: o.fields!.workers(), kinds: KINDS, cadence: o.companyLog?.cadence() ?? null, cadenceName: ((d) => (d == null ? null : o.avatars.daemon(d)?.name ?? null))(o.companyLog?.cadence() ?? null),   // E-157: REPORTING names it
+      retired: o.fields!.retired().map((r) => ({ ...lane(r.lane), field: r.field, at: r.at })), unseated: o.fields!.unseated().map((l) => ({ lane: l, ready: lane(l).account !== null })), workers: o.fields!.workers(), kinds: KINDS, cadence: o.companyLog?.cadence() ?? null, cadenceName: ((d) => (d == null ? null : o.avatars.daemon(d)?.name ?? null))(o.companyLog?.cadence() ?? null),   // E-157: REPORTING names it
       providers: o.fields!.providers().map((p) => { const today = o.fields!.ledger.today(p.id);   // E-150: that a key is kept, and never the key; E-152: whether it is ready, and its day
         return { ...p, keyed: o.harnessKeys?.has(p.id, p.url) ?? false, asks: endpoints(p.kind, p.url), out: goesOut(p), today: { ...today, spent: money(today.spent) }, ...readiness(p, today.spent) }; }) };
   };
@@ -674,7 +674,7 @@ export function makeServer(o: Options): Server {
   // a share asked for names its Fields and bands; it is kept by their ids (E-132)
   const withShare = (b: Record<string, any>) => (b?.share === undefined || !o.fields ? b : { ...b, share: placed(b.share, sharedWith()) });
   // THE ROUTE reads the org as it stands, and who conducts each Field
-  const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view(), retired: o.fields!.retired() },
+  const routeNow = () => ({ org: { bands: o.fields!.bands(), fields: o.fields!.view(), retired: [...o.fields!.retired(), ...o.fields!.unseated().map((lane) => ({ lane, field: "", at: "" }))] },
     conductorOf: (f: { lanes: string[] }) => f.lanes.find((l) => o.companyLog?.role(l) === "resolution-conductor") ?? null });
   /** any of a Field's Conductors acts for it (E-147) */
   const conducts = (f: { lanes: string[] } | null, lane: string) => !!f && f.lanes.includes(lane) && o.companyLog?.role(lane) === "resolution-conductor";
@@ -1172,7 +1172,7 @@ export function makeServer(o: Options): Server {
     const channelNow = (l: string, v: { on: boolean }) => {
       if (!o.fields) return { on: v.on };
       const n = o.fields.note(l), hours = o.hours?.lane(n), works = o.fields.workers().find((w) => w.id === n.worker), at = o.presence?.of(l).state;
-      const why = o.fields.retired().some((r) => r.lane === l) ? "retired" : works && !works.runs ? `worked by ${works.name}: ${works.why}`
+      const why = o.fields.retired().some((r) => r.lane === l) ? "retired" : o.fields.unseated().includes(l) ? "not seated yet" : works && !works.runs ? `worked by ${works.name}: ${works.why}`
         : hours && !hours.on && n.hours ? hours.why : null;
       return { on: v.on && !why, ...(why ? { why } : {}), ...(n.session && at && at !== "offline" ? { busy: "its linked session is still open" } : {}), ...(hours ? { hours: { on: hours.on, why: hours.why, fermata: hours.fermata } } : {}), ...(n.limit ? { limit: n.limit } : {}) };
     };
@@ -2349,6 +2349,8 @@ export function makeServer(o: Options): Server {
     }
     if (path === "/api/company" && method === "POST" && o.fields && typeof body.do === "string") {   // THE ORG: bands, Fields and lanes
       if (!me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      if (body.do === "lane-restore" && o.fields.unseated().includes(String(body.lane)) && !o.accounts.list().some((a) => a.kind === "agent" && a.name === body.lane))
+        throw new Refused(`The ${body.lane} channel has no daemon or key yet: THE BLOG's page in the wiki has the step.`, 409);
       // a Field's Resolution Conductor keeps its Field: its role is given away before it moves
       if (/^lane-(move|remove)$/.test(body.do) && o.companyLog && (LANES as readonly string[]).includes(String(body.lane)) && o.companyLog.role(String(body.lane)) === "resolution-conductor"
           && (body.do === "lane-remove" || !o.fields.view().find((f) => f.id === body.field)?.lanes.includes(String(body.lane))))

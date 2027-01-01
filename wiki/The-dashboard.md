@@ -11,7 +11,7 @@ green circle, **PRAXIS**, which opens THE SPACES on this page (E-82, E-86).
 
 - **Each project's progress**: DAEMONS, THE COMPANION, EUDAIMONIA and DAEMONS EMBODIED, closed against open, and how many tickets are at
   work.
-- **THE CHANNELS**: one tile for each channel (game, story, audio, art, app, hub, esp32, pi-zero, playground, body, docs, ops, writer), drawn
+- **THE CHANNELS**: one tile for each channel (game, story, audio, art, app, hub, esp32, pi-zero, playground, body, docs, ops, writer, and the blog's others once they are seated), drawn
   with **its daemon**.
   - **At work**: a session of the channel is working now (E-48), so its daemon types at a keyboard. The tile names its ticket.
   - **Getting a coffee**: it finished its turn and waits, or has been quiet for a few minutes.

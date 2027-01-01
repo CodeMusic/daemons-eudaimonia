@@ -15,7 +15,7 @@ const TABS = ["campaigns", "quests", "challenges", "daemons"];
 const SHOWN = [["open=1", "Every open one"], ["status=Backlog", "Backlog"], ["status=Revolution Backlog", "Revolution Backlog"], ["status=Cycle Backlog", "Cycle Backlog"],
   ["status=Latent Backlog", "Latent Backlog"], ["status=Ready for Development", "Ready for Development"], ["status=In progress", "In progress"], ["status=Awaiting Feedback", "Awaiting Feedback"], ["status=Code Review", "Code Review"], ["status=Re-Open", "Re-Open"],
   ["status=Done", "Done"], ["status=Duplicate", "Duplicate"], ["status=Cancelled", "Cancelled"], ["status=Closed", "Closed (before Done)"]];
-const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer"];
+const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer", "checker", "plates", "reader", "outward", "inward"];
 const PREFIX = { daemons: "T", companion: "C", eudaimonia: "E", embodied: "B" };
 let v = null, year = new Date().getFullYear(), tab = TABS.find((x) => `#${x}` === location.hash) ?? "campaigns";
 /** the Challenges the tab lists, and how far */

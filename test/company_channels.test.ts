@@ -16,7 +16,7 @@ import { HrSettings } from "../src/hr.ts";
 import { payday } from "../src/payday.ts";
 import { px, type Db } from "../src/praxis.ts";
 import { Presences } from "../src/presence.ts";
-import { LANES, type Ticket } from "../src/redmine.ts";
+import { LANES, LATER, type Ticket } from "../src/redmine.ts";
 import { chain, placeOf, Sends, sendTo } from "../src/routing.ts";
 import { makeServer } from "../src/server.ts";
 
@@ -70,7 +70,7 @@ test("a channel removed is in no Field, is woken no more and is not paid; it com
   assert.deepEqual([again.view().some((x) => x.lanes.includes("game")), again.retired().map((r) => [r.lane, r.field])], [false, [["game", "field-1"]]], "and it isn't put back as a lost one is");
   assert.deepEqual([retiredNow("game"), homeOf("game").id, log.available().game], [true, "field-1", { on: false, why: "retired" }]);
   assert.doesNotThrow(() => log.view("user"));
-  assert.equal(payday(log, new HrSettings(join(dir(), "hr.json")), [{ name: "R1C2F", weeks: 1, end: "2026-12-13" }], () => "2026-11-17"), LANES.length - 1);
+  assert.equal(payday(log, new HrSettings(join(dir(), "hr.json")), [{ name: "R1C2F", weeks: 1, end: "2026-12-13" }], () => "2026-11-17"), LANES.length - LATER.length - 1);
   log.setPlace("person:ada", { role: "navigator", band: "band-1", was: null, daemon: 1 });
   assert.deepEqual(log.navigators("band-1"), [], "its daemon has no channel to write from");
   assert.throws(() => f.act({ do: "lane-remove", lane: "game" }), /No such channel/);
@@ -139,5 +139,44 @@ test("over HTTP: what THE METRONOME is told of each channel, and a Conductor is 
     log.setRole("person:ada", "game", "resolution-conductor");
     assert.match((await post({ do: "lane-remove", lane: "game", field: "field-1" })).error, /Resolution Conductor/);
     assert.equal((await post({ do: "lane-restore", lane: "audio", field: "field-3" })).org.retired.length, 0);
+  } finally { server.close(); server.closeAllConnections(); }
+});
+
+test("a channel named before anybody works it is in no Field, paid nothing and woken never, until it is seated in one", async () => {
+  const file = join(dir(), "fields.json");
+  writeFileSync(file, JSON.stringify({ v: 2, bands: [{ id: "band-1", name: "Editorial", about: "" }], fields: [{ id: "field-1", name: "Voices", about: "", band: "band-1", lanes: ["writer"], planned: [{ lane: "plates", about: "planned by hand" }] }] }));
+  const f = new Fields(file), log = new CompanyLog(praxis(), { daemonOf: (l) => LANES.indexOf(l as "game") + 1 });
+  useFields(f);
+  assert.deepEqual([f.unseated(), f.retired(), f.view()[0].planned], [[...LATER], [], []]);
+  assert.ok(f.view()[0].lanes.includes("game"), "one the file lost still goes back");
+  assert.deepEqual([retiredNow("plates"), log.available().plates.on, retiredNow("writer")], [true, false, false]);
+  assert.throws(() => f.act({ do: "lane-add", field: "field-1", lane: "plates", about: "" }), /NOT SEATED YET/);
+  assert.throws(() => f.act({ do: "lane-restore", lane: "plates" }), /Field/);
+  f.act({ do: "lane-restore", lane: "plates", field: "field-1" });
+  const again = new Fields(file);
+  assert.deepEqual([again.view()[0].lanes.includes("plates"), again.unseated().includes("plates")], [true, false]);
+  again.act({ do: "lane-remove", lane: "plates" });
+  assert.deepEqual([again.unseated().includes("plates"), again.retired().map((r) => r.lane)], [false, ["plates"]], "removed is not the same as never seated");
+});
+
+test("over HTTP: a channel is seated only once it has its account, which its daemon and key give it", async () => {
+  const at = dir(), accounts = new Accounts(null, 1 << 10), fields = new Fields();
+  writeFileSync(join(at, "cards.json"), JSON.stringify({ type_colours: { GROWTH: "#1" }, cards: { 1: { number: "001", name: "D1", types: ["GROWTH"], category: "T", art: { front: "x.png" }, native: null } } }));
+  await accounts.open(); useFields(fields);
+  const log = new CompanyLog(praxis(), { daemonOf: () => null });
+  const server = makeServer({ accounts, avatars: new Avatars(join(at, "cards.json"), at), web: at, fields, companyLog: log, laneOf: async (k: string) => (k === "k-ops" ? "ops" : null), log: () => {} });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, admin = accounts.byName("admin")!;
+  delete admin.mustChange; delete admin.firstPassword;
+  try {
+    const signin = await fetch(base + "/api/signin", { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ name: "admin", password: "admin" }) });
+    const cookie = signin.headers.get("set-cookie")!.split(";")[0];
+    const seat = async () => { const r = await fetch(base + "/api/company", { method: "POST", headers: { "content-type": "application/json", origin: base, cookie }, body: JSON.stringify({ do: "lane-restore", lane: "checker", field: "field-3" }) }); return { status: r.status, ...(await r.json() as any) }; };
+    const told = async () => ((await (await fetch(base + "/api/company/available", { headers: { "x-redmine-key": "k-ops" } })).json()) as any).lanes.checker;
+    const no = await seat();
+    assert.deepEqual([no.status, /no daemon or key yet/.test(no.error), (await told()).on], [409, true, false]);
+    await accounts.laneDaemon("checker", 1);
+    const yes = await seat();
+    assert.deepEqual([yes.status, yes.org.unseated.map((u: any) => u.lane), (await told()).on], [200, LATER.filter((l) => l !== "checker"), true]);
   } finally { server.close(); server.closeAllConnections(); }
 });

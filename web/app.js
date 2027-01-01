@@ -3,7 +3,7 @@
 // EGG is egg.js's, THE DASHBOARD dashboard.js's (it asks this file who is here, and borrows the daemon picker).
 import { $, api, el } from "./ui.js";
 import { forChannel, said } from "./company_held.js";
-const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer"];
+const LANES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer", "checker", "plates", "reader", "outward", "inward"];
 let me = null, limited = false, groups = null, held = [], areas = null;
 /** Who is signed in (dashboard.js): their account as the page sees it, or null. */
 export const whoami = () => me;
