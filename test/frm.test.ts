@@ -23,6 +23,8 @@ function daemons() {
   put("FRM/R1C1F Forward/C-510.json", JSON.stringify({ name: "a room", lane: "nobody", tickets: ["C-510"] }));
   put("FRM/R3L Latent/demo.html", "<!doctype html><html><body>latent</body></html>\n");
   put("FRM/R3L Latent/T-1.mp3", "0123456789");
+  put("FRM/R3L Latent/retro.html", "<!doctype html><html><body>latent, looked back on</body></html>\n");
+  put("FRM/R1C3H Horizon/demo.html", "<!doctype html><html><body>horizon</body></html>\n");
   put("FRM/R3L Forward/demo.html", "<!doctype html><html><body>wrong word</body></html>\n");
   put("FRM/R1C1F Horizon/demo.html", "<!doctype html><html><body>wrong word</body></html>\n");
   put("gfx/daemons/bootrom_front.png", "png");
@@ -51,6 +53,10 @@ test("a LATENT cycle's ShowCase is served", () => {
   assert.equal(f.find("FRM/R1C1F%20Horizon/demo.html"), null);
   assert.ok(f.shown().includes("R3L"));
   assert.match(f.words("demo", "R3L") ?? "", /latent/);
+  const retro = f.find("FRM/R3L%20Latent/retro.html");
+  assert.deepEqual([retro?.kind, retro?.page, retro?.cycle], ["retro", true, "R3L"]);
+  const horizon = f.find("FRM/R1C3H%20Horizon/demo.html");
+  assert.deepEqual([horizon?.kind, horizon?.page, horizon?.cycle], ["demo", true, "R1C3H"]);
 });
 
 test("a demo's own script is allowed by its hash; a retro's is not", () => {
