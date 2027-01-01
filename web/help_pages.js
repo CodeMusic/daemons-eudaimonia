@@ -65,6 +65,7 @@ export const PAGES = {
     map: [["shut", "✕", 12, 1, 1, 1], ["tabs", "The tabs", 1, 1, 11, 1], ["crumbs", "Company → Band → Field → Channel", 1, 2, 12, 1], ["page", "The tab's own page", 1, 3, 12, 3], ["save", "SAVE", 9, 6, 4, 1]],
     quests: [["Go down to one channel", "page", "BANDS, then a band, a Field and a channel. Each page lists the tickets waiting there."],
       ["Give a band its Navigator, or a Field a second Conductor", "page", "Each place is a card. Press an empty one and choose a daemon; TEMP if it is only standing in. One with no channel gets one: name it in the picker."],
+      ["Make a band for the blog", "page", "BANDS, then Editorial under ADD A BAND. Story is the game's world, not the blog. THE BLOG's page has every step."],
       ["Move a channel to another Field", "page", "On the channel's page, choose its Field. Its open tickets go with it."],
       ["Give a planned channel its daemon", "page", "On its page, CHOOSE A DAEMON. A greyed one is placed already: rest on it to see where."],
       ["Tell one channel when to work, and how much", "page", "On the channel's page: its own days and hours, FERMATA, and a limit under USAGE MONITOR."],

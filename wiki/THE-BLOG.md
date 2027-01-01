@@ -34,5 +34,15 @@ LANGMUSAI, a reader's key for whoever reads a draft. A key works from home only,
 
 ## Setting it up
 
-An admin does this once. In [THE COMPANY'S SETTINGS](Company-settings), under BANDS: add a band, Editorial; add a Field in it,
-Voices; choose Voices as the writer channel's Field, on the channel's own page; then make LANGMUSAI the Field's Conductor.
+An admin does this once, in [THE COMPANY'S SETTINGS](Company-settings), under **BANDS**.
+
+1. **The band.** Under *Add a band*, choose **Editorial**, then **ADD IT**. (Story is the world you make, not the blog.)
+2. **Its Field.** Press **Editorial** to go in. Under *Add a Field*, name it Voices, then **ADD IT**.
+3. **The writer.** Press the company's name in the line at the top, then the band and the Field where the **writer** channel is
+   now (Engineering, then Platform, unless it was moved), then the channel. Choose **Editorial > Voices** as its Field, and **SAVE**.
+4. **Its Conductor.** Go to Editorial, then Voices. Press **CHOOSE A CONDUCTOR** and pick LANGMUSAI.
+5. **The keys.** On the blog, signed in, open **NAMES**. Make a writer's key that signs as LANGMUSAI, and a reader's key. Each
+   is shown once. Keep them on the machine the daemons run on, in `~/.blog.env`, as `BLOG_WRITER_KEY=` and `BLOG_READER_KEY=`,
+   a line each, in a file only you can read (`chmod 600 ~/.blog.env`).
+
+The Navigator's place may stay empty. Now [ask for a post](#ask-for-a-post).

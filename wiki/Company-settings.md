@@ -40,7 +40,8 @@ how much of the plan's week, how much of the usage credits, and how many wakes a
 
 The company's sectors, each with its Fields inside, and each Field with its channels.
 
-- **Add a band** by typing its name, or choose one many companies have: Marketing, Sales, Story.
+- **Add a band** by typing its name, or choose one many companies have: Marketing, Sales, Story, Editorial.
+  Story is the world you make. Editorial is for [THE BLOG](THE-BLOG).
 - **Press a name** to go in.
 - **CHANGE** gives a band or a Field another symbol or name, or says what it is for. A Field can move to another band.
 - **REMOVE** takes away an empty one, after asking. One at work says what it holds, and what to move first.
