@@ -17,7 +17,11 @@ import { type Detail, LANES, PROJECTS, TICKET_ID } from "./redmine.ts";
 export const KINDS = ["index", "demo", "retro"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Public = Record<Kind, boolean>;
-const CYCLE = String.raw`(R\d{1,3}C\d{1,2}[FH]) (?:Forward|Horizon)`;
+// a cycle's name (R1C1F, R1C1H, or R3L for a LATENT one) and its folder: the name, then the word its last letter says
+const NAME = String.raw`R\d{1,3}(?:C\d{1,2}[FH]|L)`;
+const CYCLE = String.raw`(${NAME}) (?:(?<=F )Forward|(?<=H )Horizon|(?<=L )Latent)`;
+const NAMED = new RegExp(`^${NAME}$`), IN = new RegExp(`^FRM/${CYCLE}/`), FOLDER = new RegExp(`^${CYCLE}$`);
+const folderOf = (c: string) => `${c} ${c.endsWith("F") ? "Forward" : c.endsWith("H") ? "Horizon" : "Latent"}`;
 const PAGE = new RegExp(`^FRM/(?:(index)|${CYCLE}/(demo|retro))\\.html$`);
 const ASSETS: [RegExp, string][] = [
   [new RegExp(`^FRM/${CYCLE}/[TCEB]-\\d{1,5}\\.mp3$`), "audio/mpeg"],
@@ -114,7 +118,7 @@ export class Frm {
     if (!existsSync(path)) return null;
     // a link out of the folder it stands in is not followed
     if (realpathSync(path) !== join(realpathSync(this.root), ...rel.split("/")) || path.includes(`${sep}private${sep}`)) return null;
-    return { kind: (page ? page[1] ?? page[3] : "demo") as Kind, path, type, page: !!page, cycle: page ? page[2] ?? null : /^FRM\/(R\d{1,3}C\d{1,2}[FH]) /.exec(rel)?.[1] ?? null };
+    return { kind: (page ? page[1] ?? page[3] : "demo") as Kind, path, type, page: !!page, cycle: page ? page[2] ?? null : IN.exec(rel)?.[1] ?? null };
   }
 
   /** A page as it is sent, its own script allowed by its hash, and the feedback's script beside it on a demo. */
@@ -132,19 +136,19 @@ export class Frm {
   /** E-162: the cycles that have a ShowCase */
   shown(): string[] {
     const at = join(this.root, "FRM");
-    return existsSync(at) ? readdirSync(at).map((d) => /^(R\d{1,3}C\d{1,2}[FH]) /.exec(d)?.[1]).filter((c): c is string => !!c && !!this.folder(c)) : [];
+    return existsSync(at) ? readdirSync(at).map((d) => FOLDER.exec(d)?.[1]).filter((c): c is string => !!c && !!this.folder(c)) : [];
   }
 
   private folder(cycle: unknown): string | null {
     const c = String(cycle ?? "");
-    const dir = /^R\d{1,3}C\d{1,2}[FH]$/.test(c) ? join(this.root, "FRM", `${c} ${c.endsWith("H") ? "Horizon" : "Forward"}`) : "";
+    const dir = NAMED.test(c) ? join(this.root, "FRM", folderOf(c)) : "";
     return dir && existsSync(join(dir, "demo.html")) ? dir : null;
   }
 
   /** E-164: a page's words as a reader meets them, or null where there is none */
   words(kind: Kind, cycle: string | null): string | null {
-    if (kind !== "index" && !/^R\d{1,3}C\d{1,2}[FH]$/.test(cycle ?? "")) return null;
-    const file = join(this.root, "FRM", ...(kind === "index" ? ["index.html"] : [`${cycle} ${cycle!.endsWith("H") ? "Horizon" : "Forward"}`, `${kind}.html`]));
+    if (kind !== "index" && !NAMED.test(cycle ?? "")) return null;
+    const file = join(this.root, "FRM", ...(kind === "index" ? ["index.html"] : [folderOf(cycle!), `${kind}.html`]));
     return existsSync(file) ? pageWords(readFileSync(file, "utf8")) : null;
   }
   /** E-164: the lanes that show something at a cycle's demo */

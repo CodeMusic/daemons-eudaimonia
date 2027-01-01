@@ -3,7 +3,7 @@
 import { api, el } from "./ui.js";
 import "./spot.js";
 
-const cycle = /\/(R\d+C\d+[FH])(?:%20| )/.exec(location.pathname)?.[1];
+const cycle = /\/(R\d+(?:C\d+[FH]|L))(?:%20| )/.exec(location.pathname)?.[1];
 const me = cycle ? await api("GET", "/api/me").catch(() => null) : null;
 
 // ---- ASK ABOUT THIS FEATURE (E-28) ----------------------------------------------------------------------------------
