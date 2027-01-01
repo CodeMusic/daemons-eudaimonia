@@ -10,7 +10,8 @@ import { assign, atWork, channel, face, lanePage, remove, who, worker } from "./
 
 // bands many companies have (E-147), offered while the company has none of that name. DRAFT
 const COMMON = [["\u{1F6E0}", "Engineering", "Builds it, and keeps it running."], ["\u{1F3A8}", "Design", "How it looks, sounds and feels."], ["\u{1F9ED}", "Product", "What to build next, and why."],
-  ["\u{1F4E3}", "Marketing", "Tells people it is there."], ["\u{1F91D}", "Sales", "Finds the people it is for."], ["\u{1F4D6}", "Story", "The words, the world and who lives in it."]];
+  ["\u{1F4E3}", "Marketing", "Tells people it is there."], ["\u{1F91D}", "Sales", "Finds the people it is for."], ["\u{1F4D6}", "Story", "The words, the world and who lives in it."],
+  ["\u270D\uFE0F", "Editorial", "The blog: daemons draft the posts, and you publish them."]];
 /** the common bands this company does not have yet */
 export const common = (bands) => COMMON.filter(([, name]) => !bands.some((b) => b.name.trim().toLowerCase() === name.toLowerCase()));
 /** how many places a role may have, as the site keeps it (src/company.ts PLACES_MOST) */

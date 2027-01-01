@@ -124,7 +124,7 @@ test("who reports to whom: Conductors share a Field's channels, and a band's Nav
 });
 
 test("the common bands offered are the ones the company does not have", () => {
-  assert.deepEqual(common([{ name: "engineering" }, { name: "Design" }, { name: "Product" }]).map((x: string[]) => x[1]), ["Marketing", "Sales", "Story"]);
+  assert.deepEqual(common([{ name: "engineering" }, { name: "Design" }, { name: "Product" }]).map((x: string[]) => x[1]), ["Marketing", "Sales", "Story", "Editorial"]);
 });
 
 test("over HTTP: an admin fills places and channels, TEMP or not; too few places and other people are refused", async () => {
