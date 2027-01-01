@@ -14,7 +14,7 @@ import { CompanyLog } from "../src/company_log.ts";
 import { HrSettings } from "../src/hr.ts";
 import { payday } from "../src/payday.ts";
 import { px, type Db } from "../src/praxis.ts";
-import { LANES } from "../src/redmine.ts";
+import { LANES, LATER } from "../src/redmine.ts";
 import { makeServer } from "../src/server.ts";
 import { common } from "../web/company_bands.js";
 
@@ -98,7 +98,7 @@ test("TEMP: it works, and has no pay for the role, no days off and no review; it
   assert.deepEqual([log.role("game"), log.paidAs("game")], [CONDUCTOR, "engineer"], "standing in as Conductor it is paid as before");
   fields.act({ do: "lane-temp", lane: "story", temp: 2 });
   assert.equal(log.temp("story"), true);
-  assert.equal(payday(log, settings, [{ name: "R1C2F", weeks: 1, end: "2026-12-13" }], () => "2026-11-17"), LANES.length - 1);
+  assert.equal(payday(log, settings, [{ name: "R1C2F", weeks: 1, end: "2026-12-13" }], () => "2026-11-17"), LANES.length - LATER.length - 1);
   assert.equal(log.bank("story").paid, 0);
   assert.throws(() => log.askTimeOff("story", "2027-01-04", "2027-01-05", "rest"), /no days off/);
   assert.throws(() => log.selfReview("story", "I did well"), /no review/);

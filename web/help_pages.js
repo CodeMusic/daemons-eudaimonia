@@ -23,6 +23,7 @@ export const PAGES = {
     map: [["tabs", "COMMS · CEREMONIES · SOCIAL · RESONANCE", 1, 1, 12, 1], ["progress", "Each project's progress", 1, 2, 12, 1], ["channels", "THE CHANNELS", 1, 3, 12, 2], ["waiting", "WAITING ON YOU", 1, 5, 6, 2], ["talking", "AGENTS TALKING", 7, 5, 6, 2], ["praxis", "PRAXIS: THE SPACES", 1, 7, 12, 1], ["changes", "THE CHANGES", 1, 8, 6, 1], ["releases", "THE RELEASES", 7, 8, 6, 1]],
     quests: [["Answer a question a channel has asked you", "waiting", "Everything that needs your decision waits here. Answer it, and the ticket goes back to its channel."],
       ["See whether a post for the blog is ready for you", "waiting", "The writer asks here, with the draft's number. You read it, change it and publish it on the blog's own WRITE page."],
+      ["Ask for a post on the blog", "waiting", "On the blog, signed in, open THE DESK: about one thing, one of a type, or a surprise. Its ticket appears here within the half hour."],
       ["Hear from a daemon what it is doing", "channels", "Point at its picture and press ▶, and it tells you itself. Its tile opens what is at work, next and lately done."],
       ["See what two daemons are working out between them", "talking", "Their questions, consults and reviews, as they talk."],
       ["Open HR or a ceremony", "tabs", "COMMS holds HR, FIELDS and D-MAIL. CEREMONIES holds every meeting."],

@@ -8,11 +8,11 @@ import type { AddressInfo } from "node:net";
 import { Accounts } from "../src/accounts.ts";
 import { Avatars } from "../src/avatars.ts";
 import { company, FIELDS, Fields, lines, Reporting } from "../src/company.ts";
-import { LANES } from "../src/redmine.ts";
+import { LANES, LATER } from "../src/redmine.ts";
 import { makeServer } from "../src/server.ts";
 
 test("every lane is in exactly one Field, and every Field has more than one", () => {
-  assert.deepEqual(FIELDS.flatMap((f) => f.lanes).sort(), [...LANES].sort());
+  assert.deepEqual(FIELDS.flatMap((f) => f.lanes).sort(), LANES.filter((l) => !LATER.includes(l)).sort());
   for (const f of FIELDS) assert.ok(f.lanes.length > 1, f.name);
 });
 
@@ -77,7 +77,7 @@ test("E-95: an engineer reports to its Conductor, or the Navigator as set; a Fie
   const n = by(lines(role, "navigator", 7));
   assert.equal(n.game, "navigator NAVIGATORS");
   assert.equal(n.cadence, "navigator NAVIGATORS");
-  assert.equal(lines(role, "conductor", null).length, LANES.length);
+  assert.equal(lines(role, "conductor", null).length, LANES.length - LATER.length);
   const file = join(mkdtempSync(join(tmpdir(), "eud-rep-")), "reporting.json"), r = new Reporting(file);
   assert.equal(r.engineers, "conductor");
   r.set("navigator");
@@ -99,7 +99,7 @@ test("the org: bands and Fields added, renamed, removed; a lane moved, described
   assert.deepEqual([studio.band, studio.lanes, studio.planned], ["band-2", ["art"], [{ lane: "motion", about: "animation" }]]);
   assert.deepEqual(again.note("art"), { title: "", role: "", about: "every sprite", session: "https://claude.ai/code/session_01abc", worker: "claude", temp: 0, daemon: 0, hours: null, fermata: false, limit: null, reports: "" });
   assert.equal(again.bands().find((b) => b.id === "band-4")!.name, "Reach");
-  assert.deepEqual(again.view().flatMap((x) => x.lanes).sort(), [...LANES].sort());   // still: every lane in exactly one Field
+  assert.deepEqual(again.view().flatMap((x) => x.lanes).sort(), LANES.filter((l) => !LATER.includes(l)).sort());   // still: every lane in exactly one Field
   for (const b of [{ do: "band-remove", band: "band-2" },                          // it has a Field
                    { do: "field-remove", field: "field-4" },                       // it has lanes
                    { do: "lane-remove", lane: "nope" },                             // a harnessed lane is moved, never removed
@@ -118,7 +118,7 @@ test("the org: E-59's file is read as it was, and a file that lost a lane gets i
   assert.deepEqual(new Fields(old).view().map((x) => [x.name, x.band]), [["Worlds", "band-1"], ["Friends", "band-1"], ["Platform", "band-1"]]);
   writeFileSync(lost, JSON.stringify({ v: 2, bands: [{ id: "band-1", name: "Eng", about: "" }], fields: [{ id: "field-7", name: "All", about: "", band: "band-x", lanes: ["game", "game", "nope"], planned: [] }], notes: {} }));
   const v = new Fields(lost).view();
-  assert.deepEqual(v.flatMap((x) => x.lanes).sort(), [...LANES].sort());
+  assert.deepEqual(v.flatMap((x) => x.lanes).sort(), LANES.filter((l) => !LATER.includes(l)).sort());
   assert.equal(v[0].band, "band-1");
 });
 

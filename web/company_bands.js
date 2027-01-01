@@ -137,6 +137,10 @@ function fieldPage(c) {
       : el("p", { class: "cs-dim" }, "No channels yet. Plan one here, or move one in from its own page."),
     gone.length > 0 && el("h3", {}, "REMOVED"), gone.map((r) => el("div", { class: "cs-row" }, face(r, 40), el("div", { class: "cs-grow" }, el("b", {}, who(r)), el("small", {}, `The ${r.lane} channel \u00B7 removed ${new Date(r.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`)),
       el("button", { "aria-label": `Bring back the ${r.lane} channel`, onclick: () => c.run(async () => { await c.post({ do: "lane-restore", lane: r.lane, field: field.id }); await readRoute(c); }, `The ${r.lane} channel is back, with its tickets.`) }, "BRING IT BACK"))),
+    // the blog's channels, named and not in any Field yet (src/redmine.ts LATER): one can be seated once it has its daemon and key
+    org.unseated?.length > 0 && el("h3", {}, "NOT SEATED YET"), (org.unseated ?? []).map((l) => el("div", { class: "cs-row" }, el("div", { class: "cs-grow" }, el("b", {}, `The ${l.lane} channel`),
+      el("small", {}, l.ready ? "It has its daemon and its key" : "It needs its daemon and key first: THE BLOG's page in the wiki has the step")),
+      el("button", { disabled: !l.ready, "aria-label": `Seat the ${l.lane} channel in ${field.name}`, onclick: () => c.run(async () => { await c.post({ do: "lane-restore", lane: l.lane, field: field.id }); await readRoute(c); }, `The ${l.lane} channel is in ${field.name}.`) }, "SEAT IT HERE"))),
     el("form", { class: "cs-box", onsubmit: async (ev) => {
       ev.preventDefault();
       if (await c.run(() => c.post({ do: "lane-add", field: field.id, lane: name.value, about: about.value }))) { await c.go({ tab: "bands", band: band.id, field: field.id, lane: name.value.trim().toLowerCase() }); c.say("It is planned. Say the rest here."); }

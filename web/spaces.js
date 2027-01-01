@@ -9,7 +9,7 @@ import { initiativeForm, initiativeList } from "./initiatives.js";   // INITIATI
 
 const VIEWS = ["list", "board", "roadmap"];
 const LIST_MOST = 150, DONE_MOST = 12, NEXT_MOST = 5;
-const ROLES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer"];
+const ROLES = ["game", "story", "audio", "art", "app", "hub", "esp32", "pi-zero", "playground", "body", "docs", "ops", "writer", "checker", "plates", "reader", "outward", "inward"];
 let spaces = [], canMake = false, why = "";
 let current = null;   // { prefix, view, data: { space, rows, canEdit }, inits: [initiative rows], filter: { q, lane, closed }, making }
 

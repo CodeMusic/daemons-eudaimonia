@@ -10,7 +10,7 @@
 // user, a signed-in admin, rules. Pay is an amount on a PAY item, never PRAXIS's awards: those are ARETE, the user's own.
 // Every word DRAFT.
 import { Refused } from "./accounts.ts";
-import { bandsNow, fieldsNow, homeOf, lanesNow, retiredNow } from "./company.ts";
+import { bandsNow, fieldsNow, homeOf, lanesNow, retiredNow, unseatedNow } from "./company.ts";
 import { DEFAULT_EMPLOYER, EMPLOYERS, employerOf, isEmployer, POSTS, TEACHING_LADDER, WEEKDAYS, type Employer } from "./employers.ts";
 import { isLane } from "./mind.ts";
 import { px, type Form, type Item, type Praxis, type Space } from "./praxis.ts";
@@ -495,7 +495,7 @@ export class CompanyLog {
   /** which lanes are on now, for whatever wakes them (T-780). A lane with no shift set is on. */
   available(at = this.now()): Record<string, { on: boolean; why: string | null }> {
     return Object.fromEntries(LANES.map((l) => {
-      if (retiredNow(l)) return [l, { on: false, why: "retired" }];   // E-149
+      if (retiredNow(l)) return [l, { on: false, why: unseatedNow(l) ? "not seated yet" : "retired" }];   // E-149
       const s = this.shift(l), local = clock(at, s?.zone ?? "UTC");
       if (this.items("AWAY", l).some((i) => i.state === "approved" && str(i.fields.from) <= local.day && local.day <= str(i.fields.to)))
         return [l, { on: false, why: "time off" }];
@@ -736,7 +736,7 @@ export class CompanyLog {
       notes: reader === "user" || i.fields.lane === reader.lane ? this.p.notes(i.id).map((n) => ({ by: n.actor, text: n.text })) : [],
     }));
     const on = this.available(), navigators = Object.fromEntries(bandsNow().map((b) => [b.id, this.navigators(b.id)]));
-    return { cadence: this.cadence(), daemons: LANES.map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, navigators: navigators[this.field(l).band], rungs: this.rungs(l), shift: this.shift(l),
+    return { cadence: this.cadence(), daemons: LANES.filter((l) => !unseatedNow(l)).map((l) => ({ lane: l, role: this.role(l), field: this.field(l).id, navigators: navigators[this.field(l).band], rungs: this.rungs(l), shift: this.shift(l),
                                           // why a daemon is away is its own
                                           on: on[l].on,
                                           // the daemon apps, stage 2: MANIFOLD first, then any second job

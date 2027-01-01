@@ -7,7 +7,7 @@ import { type Accounts, Refused } from "./accounts.ts";
 import { Ledger } from "./harness_ledger.ts";
 import { atHome, type Harness, KINDS, kindOf, type Price, readiness } from "./harnesses.ts";
 import { type Day, dayOf } from "./hours.ts";
-import { LANES } from "./redmine.ts";
+import { LANES, LATER } from "./redmine.ts";
 
 type Lane = (typeof LANES)[number];
 export const FIELDS: readonly { id: string; name: string; about: string; lanes: readonly Lane[] }[] = [
@@ -103,7 +103,7 @@ function whole(v: unknown): State {
   const retired: Retired[] = [];
   for (const r of Array.isArray(o.retired) ? o.retired as Retired[] : []) if (known.has(r?.lane) && !seen.has(r.lane)) { seen.add(r.lane); retired.push({ lane: r.lane, field: String(r.field ?? ""), at: String(r.at ?? "") }); }
   // a harnessed lane the file lost goes back where it was first, or to the first Field: it is never in none, unless it is retired
-  for (const l of LANES) if (!seen.has(l)) {
+  for (const l of LANES) if (!seen.has(l) && !LATER.includes(l)) {
     const home = FIELDS.find((f) => (f.lanes as readonly string[]).includes(l))!;
     let f = fields.find((x) => x.id === home.id) ?? fields[0];
     if (!f) { f = { id: home.id, name: home.name, about: home.about, icon: FIELD_ICONS[home.id] ?? "", band: bands[0].id, conductors: 1, lanes: [], planned: [] }; fields.push(f); }
@@ -145,6 +145,8 @@ export class Fields {
   note(lane: string): LaneNote { return { ...NOTE, ...this.s.notes[lane] }; }
   /** E-149: the channels removed, newest first */
   retired(): Retired[] { return this.s.retired.map((r) => ({ ...r })); }
+  /** the channels named and not in a Field yet, nor ever: nobody meets, pays or wakes them until lane-restore seats one */
+  unseated(): string[] { return LATER.filter((l) => !this.s.fields.some((f) => f.lanes.includes(l)) && !this.s.retired.some((r) => r.lane === l)); }
   /** E-148: what the user calls a daemon, or "". It goes with the daemon wherever it sits */
   nickname(daemon: number | null): string { return daemon === null ? "" : this.s.nicknames[daemon] ?? ""; }
   nicknames(): Record<string, string> { return { ...this.s.nicknames }; }
@@ -255,6 +257,7 @@ export class Fields {
         const to = field(b.field), l = line(b.lane).toLowerCase(), about = line(b.about);
         if (!/^[a-z][a-z0-9-]{0,19}$/.test(l)) throw new Refused("A channel's name is 1 to 20 small letters, digits and dashes, a letter first.");
         if (about.length > ABOUT_MOST) throw new Refused(`What it works on is ${ABOUT_MOST} letters at most.`);
+        if (this.unseated().includes(l)) throw new Refused("That one waits under NOT SEATED YET: seat it there.", 409);
         if (everyLane().includes(l) || (LANES as readonly string[]).includes(l)) throw new Refused("Another channel has that name.", 409);
         if (s.fields.reduce((n, f) => n + f.planned.length, 0) >= PLANNED_MOST) throw new Refused(`${PLANNED_MOST} planned channels at most.`, 409);
         // E-155: planned with its daemon, for one given a Conductor's or a Navigator's place that had no channel
@@ -271,6 +274,7 @@ export class Fields {
       }
       case "lane-restore": {   // E-149: a retired channel comes back, to the Field it left or another
         const r = s.retired.find((x) => x.lane === b.lane);
+        if (!r && this.unseated().includes(String(b.lane))) { field(b.field).lanes.push(String(b.lane)); break; }
         if (!r) throw new Refused("No such retired channel.", 404);
         field(b.field ?? r.field).lanes.push(r.lane); s.retired = s.retired.filter((x) => x !== r); break;
       }
@@ -321,7 +325,9 @@ export function lanesNow(): string[] { return fieldsNow().flatMap((f) => [...f.l
 /** E-148: whether this daemon is only standing in in this channel */
 export function standsIn(lane: string, daemon: number | null): boolean { return daemon !== null && live?.note(lane).temp === daemon; }
 /** E-149: whether a channel has been removed: in no Field, and woken no more */
-export function retiredNow(lane: string): boolean { return !!live?.retired().some((r) => r.lane === lane); }
+export function retiredNow(lane: string): boolean { return unseatedNow(lane) || !!live?.retired().some((r) => r.lane === lane); }
+/** named, and never yet in a Field: it is on no list of who works here */
+export function unseatedNow(lane: string): boolean { return live ? live.unseated().includes(lane) : LATER.includes(lane); }
 /** the Field a channel is in, or the one it left, or the first: a retired channel's history still has a home */
 export function homeOf(lane: string): FieldRow {
   const all = fieldsNow();
