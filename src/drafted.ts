@@ -152,7 +152,7 @@ export function agentFrom(v: Record<string, unknown> | null, role: string, o: { 
   if (!walls.length) guesses.push("It works in no tenancy yet: add the ones it may act in.");
   return {
     name, role: seat, does: words(v?.does, 200) || role, daemon: { id: d.id, name: d.name, types: d.types },
-    why: d.fitted ? words(v?.why, 200) : "", voice: `${d.name}'s own, as the hub speaks for its kind`,
+    why: d.fitted ? words(v?.why, 200) : "", voice: voiceOf(d.name),
     walls: { tenancies: walls, always: Object.values(OUTWARD) }, mind: SITE_MIND, guesses,
   };
 }
@@ -162,6 +162,9 @@ export async function draftAgent(role0: unknown, think: Think, o: Parameters<typ
   const types = o.avatars.groups.map((g) => g.type);
   return agentFrom(jsonIn(await think(agentSystem(types, o.tenancies.map((t) => t.title)), `The role: ${role}`, DRAFT_TOKENS)), role, o);
 }
+
+/** the daemon's own voice at the hub, until T-666's persona library: always read from the daemon, never from a client */
+export const voiceOf = (daemon: string) => `${daemon}'s own, as the hub speaks for its kind`;
 
 // ---- the hire, once an admin takes the draft ------------------------------------------------------------------------
 
@@ -187,7 +190,7 @@ export class Hires {
     if (!role || !does) throw new Refused("Say its role and what it carries.");
     if (this.kept.length >= HIRES_MOST) throw new Refused(`${HIRES_MOST} agents have been hired here already.`, 409);
     const made = await accounts.make(by, String(d.name ?? ""), "agent", false, id);   // refuses a held daemon or a taken name
-    const h: Hire = { account: made.account.id, name: made.account.name, role, does, daemon: id, voice: words(d.voice, 120) || `${o.avatars.daemon(id)!.name}'s own`,
+    const h: Hire = { account: made.account.id, name: made.account.name, role, does, daemon: id, voice: voiceOf(o.avatars.daemon(id)!.name),
                       walls, mind: SITE_MIND, by: by.id, at: this.now().toISOString() };
     this.kept = [...this.kept, h]; this.keep();
     return { hire: h, account: made.account, secret: made.secret };

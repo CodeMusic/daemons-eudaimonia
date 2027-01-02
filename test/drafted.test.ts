@@ -94,11 +94,20 @@ test("only an admin's yes makes the agent, its daemon checked again, and its hir
   assert.ok(r.secret);
   assert.deepEqual(r.hire.walls.tenancies, ["GDN"]);
   assert.equal(r.hire.mind, SITE_MIND);
+  assert.equal(r.hire.voice, "SPROUT's own, as the hub speaks for its kind");
   // the same daemon again: refused by the accounts, and no card kept
   await assert.rejects(hires.take(admin, { ...draft, name: "other" }, accounts, { avatars: a, tenancies: [] }), refused(409));
   assert.equal(hires.list().length, 1);
   assert.equal(new Hires(file).of(r.account.id)?.role, "WORKER");
   assert.equal(JSON.parse(readFileSync(file, "utf8")).length, 1);
+});
+
+test("the hire's voice is the chosen daemon's, whatever voice the draft sent", async () => {
+  const a = avatars(), accounts = new Accounts(null, 1 << 10); await accounts.open();
+  const admin = accounts.byName("admin")!, hires = new Hires(null);
+  const r = await hires.take(admin, { name: "SCOUT", role: "WORKER", does: "Looks around.", daemon: { id: 1 }, voice: "ANOTHER's own, or any words at all" },
+    accounts, { avatars: a, tenancies: [] });
+  assert.equal(r.hire.voice, `${a.daemon(1)!.name}'s own, as the hub speaks for its kind`);
 });
 
 test("the API: a sentence drafted and nothing kept; only a fully signed-in admin hires, and once per daemon", async () => {

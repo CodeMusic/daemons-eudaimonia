@@ -287,7 +287,7 @@ function drawHire(d, tenancies) {
     el("button", { type: "button", onclick: async () => {
       let blocked = new Map(); try { blocked = forChannel((await api("GET", "/api/company")).org, d.name); } catch { /* no company here */ }
       $("pick-title").textContent = `A DAEMON FOR ${d.name.toUpperCase()}`;
-      picker($("pick-picker"), d.daemon.id, (id) => { const n = daemonName(id); d.daemon = { id, name: n ?? `#${id}`, types: [] }; d.why = ""; $("pick").close(); drawHire(d, tenancies); },
+      picker($("pick-picker"), d.daemon.id, (id) => { const n = daemonName(id); d.daemon = { id, name: n ?? `#${id}`, types: [] }; d.why = ""; d.voice = `${d.daemon.name}'s own, as the hub speaks for its kind`; $("pick").close(); drawHire(d, tenancies); },
              await heldFor({ kind: "agent", avatar: null }, blocked));
       $("pick").showModal();
     } }, "ANOTHER DAEMON"));
