@@ -165,6 +165,12 @@
 //   POST /api/tenancy/<id>/act {do: make | state | set | note | ask, ...}   E-38: a change, routed by the level's run mode:
 //                                    done, or proposed to WAITING ON YOU; what leaves the walls is always asked; STOP refuses
 //   GET  /api/tenancies/waiting      E-38: WAITING ON YOU across every tenancy   POST {proposal, take}  a person rules on one
+// DRAFTED BY DESCRIPTION (E-42, drafted.ts): the house model drafts, nothing is kept until a person takes it:
+//   POST /api/drafts/type {sentence}      a job: a draft type for the builder, and what it guessed
+//   POST /api/drafts/agent {role}         (admin) a job: a draft agent -- a free daemon that fits, its voice, walls and mind
+//   GET  /api/drafts/job/<id>             the asker's own job: {state: thinking | done | failed, result?, error?}
+//   POST /api/drafts/agent/take {draft}   (admin) the agent hired: its account made and its hire card kept
+//   GET  /api/hires                       (admin) every hire card
 //
 // WORKING MEMORY for the agents (E-12, mind.ts): what each lane's daemon has in mind now, written as the lane by
 // tools/tickets.py with the lane's own Redmine key (X-Redmine-Key), shown on its page and tile to someone signed in:
@@ -247,6 +253,7 @@ import { checkPage, type School } from "./school.ts";
 import type { Courses } from "./courses.ts";   // CALLOW SCHOOL stage 4: a member's own course and its teacher   // CALLOW SCHOOL, the daemon apps stage 3   // DAEBOOK stage 1: the filter and the door
 import { BEATS, type Beat, type Presences } from "./presence.ts";
 import { type Inline, Jobs, type Tiiny } from "./tiiny.ts";
+import { draftAgent, draftType, Hires, said } from "./drafted.ts";   // E-42
 import { type Copilot, Refusal } from "./copilot.ts";
 import type { Changes } from "./changes.ts";
 import type { Tests } from "./tests.ts";   // E-54
@@ -363,6 +370,8 @@ export type Options = { accounts: Accounts; avatars: Avatars; web: string; log?:
                         /** E-65: the company as people read it */ hr?: Hr | null;
                         /** the CALLOW SCHOOL design (2026-12-20): a candidate teacher as the hire card shows it (faculty.ts) */
                         hireCard?: ((whose: string) => TeacherCard | null) | null;
+                        /** E-42: the agents hired from a drafted role, each with its hire card (null: none kept here) */
+                        hires?: Hires | null;
                         /** E-48: each lane's presence, from its sessions' heartbeats (null: none kept here) */
                         presence?: Presences | null;
                         /** T-661: THE TIINY for Redmine's readers, and which Redmine user a key is (null: no model here) */
@@ -440,7 +449,8 @@ export function makeServer(o: Options): Server {
   const wornAt = (cycle: string | null) => (cycle !== null && o.farmMarks?.noted(cycle)) || wornNow();
   const quietFor = (cycle: string | null) => (o.farmMarks && wornAt(cycle)?.mark ? `/farm-mark-quiet${cycle ? `?cycle=${cycle}` : ""}` : "");
   const tiinyJobs = new Jobs();   // T-661
-  const enhanceJobs = new Jobs();   // INITIATIVES: the sparkles' rewrites, each the asking account's alone
+  const enhanceJobs = new Jobs();
+  const draftJobs = new Jobs();   // E-42: drafts by description, each the asking account's alone   // INITIATIVES: the sparkles' rewrites, each the asking account's alone
   const secure = (req: IncomingMessage) => (isPublic(req) ? "; Secure" : "");
   // the front page frames the playground's page, on this same host, as THE EASTER EGG's player (egg.js)
   const port = o.player ?? 4740;
@@ -2208,6 +2218,48 @@ export function makeServer(o: Options): Server {
         log(`${addr} ${me.name} asked the house model to enhance a ${what}${only ? ` (${only})` : ""}`);
         return json(res, { job: enhanceJobs.start(mine, () => tiiny.enhance(what, clean, only)) }, 202);
       }
+    }
+
+    // E-42: DRAFTED BY DESCRIPTION. A sentence becomes a draft type for the builder, a role a draft agent; the house model
+    // suggests the words, code picks a free daemon and the walls, and nothing exists until a person keeps the type or an admin
+    // takes the agent (which makes its account here, as POST /api/accounts does, and keeps its hire card).
+    const draftAt = /^\/api\/drafts\/(type|agent|agent\/take|job\/([0-9a-f]{24}))$/.exec(path);
+    if (draftAt && o.hires !== undefined) {
+      const admin = inside && !!me.admin && me.kind === "person";
+      if (draftAt[2] && method === "GET") {
+        const j = draftJobs.get(mine, draftAt[2]);
+        if (!j) throw new Refused("No such draft (they are kept half an hour).", 404);
+        return json(res, j);
+      }
+      if (method !== "POST") throw new Refused("Send it as a POST.", 405);
+      if (!o.tenancies) throw new Refused("This site keeps no PRAXIS.", 503);
+      const tenancies = o.tenancies.list().map((t) => ({ title: t.title, prefix: t.prefix }));
+      if (draftAt[1] === "agent/take") {
+        if (!admin || !o.hires) throw new Refused("Only an admin hires an agent.", 403);
+        const d = body.draft as { name?: unknown; daemon?: { id?: unknown } } | undefined;
+        if (o.fields && d?.daemon?.id != null) free(avatar(d.daemon.id), forChannel(orgNow(), String(d.name ?? "")));   // E-155
+        const r = await o.hires.take(me, body.draft, o.accounts, { avatars: o.avatars, tenancies });
+        log(`${addr} ${me.name} hired the agent ${r.account.name} (${r.hire.role})`);
+        if (r.account.avatar != null) await toRedmine(r.account.name, r.account.avatar);
+        return json(res, r, 201);
+      }
+      if (!o.tiiny) throw new Refused("This site has no model to ask (LITELLM_KEY, or roverbyteseer's ~/.litellm.env).", 503);
+      const tiiny = o.tiiny, think = (s: string, u: string, n: number) => tiiny.think(s, u, n);
+      if (draftAt[1] === "type") {
+        if (!changes) throw new Refused("Sign in fully first: this account can change nothing yet.", 403);   // DRAFT
+        const inUse = o.tenancies.states();
+        log(`${addr} ${me.name} asked for a type drafted from a sentence`);
+        return json(res, { job: draftJobs.start(mine, async () => ({ type: await draftType(body.sentence, think, inUse) })) }, 202);
+      }
+      if (!admin || !o.hires) throw new Refused("Only an admin hires an agent.", 403);
+      said(body.role, "the agent is for");   // refused now, not in the job
+      const taken = o.accounts.holders(), names = (n: string) => !!o.accounts.byName(n);
+      log(`${addr} ${me.name} asked for an agent drafted from a role`);
+      return json(res, { job: draftJobs.start(mine, async () => ({ agent: await draftAgent(body.role, think, { avatars: o.avatars, taken, names, tenancies }) })) }, 202);
+    }
+    if (path === "/api/hires" && method === "GET") {   // E-42
+      if (!inside || !me.admin || me.kind !== "person") throw new Refused("Only an admin, signed in, can do that.", 403);
+      return json(res, { hires: o.hires?.list() ?? [] });
     }
 
     if (o.tenancies && method === "POST") {

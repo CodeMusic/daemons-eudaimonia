@@ -265,6 +265,58 @@ makeForm.addEventListener("submit", (ev) => {
   });
 });
 
+// E-42: HIRE AN AGENT from a role. The house model drafts it; code chose the daemon (free, of a type that fits) and the
+// walls (only tenancies that exist). The admin changes what they like, and only HIRE IT makes the account.
+const hireForm = $("hire-form");
+hireForm.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  busy(hireForm, async () => {
+    const { job } = await api("POST", "/api/drafts/agent", { role: hireForm.role.value });
+    let j; do { await new Promise((r) => setTimeout(r, 1500)); j = await api("GET", `/api/drafts/job/${job}`); } while (j.state === "thinking");
+    if (j.state === "failed") throw new Error(j.error);
+    let tenancies = []; try { tenancies = (await api("GET", "/api/tenancies")).tenancies; } catch { /* none here */ }
+    drawHire(j.result.agent, tenancies);
+  });
+});
+function drawHire(d, tenancies) {
+  const box = $("hire-draft"), err = el("p", { class: "error", role: "alert" });
+  const input = (label, key, attrs = {}) => el("label", {}, label, el("input", { value: d[key], oninput: (e) => (d[key] = e.target.value), ...attrs }));
+  const walls = new Set(d.walls.tenancies);
+  const daemonRow = el("div", { class: "row" }, sprite(d.daemon.id, 64), el("div", { class: "grow" }, el("b", {}, d.daemon.name), el("small", {}, ` ${d.daemon.types.join(" / ")}`),
+    d.why && el("p", { class: "dim small" }, d.why)),
+    el("button", { type: "button", onclick: async () => {
+      let blocked = new Map(); try { blocked = forChannel((await api("GET", "/api/company")).org, d.name); } catch { /* no company here */ }
+      $("pick-title").textContent = `A DAEMON FOR ${d.name.toUpperCase()}`;
+      picker($("pick-picker"), d.daemon.id, (id) => { const n = daemonName(id); d.daemon = { id, name: n ?? `#${id}`, types: [] }; d.why = ""; d.voice = `${d.daemon.name}'s own, as the hub speaks for its kind`; $("pick").close(); drawHire(d, tenancies); },
+             await heldFor({ kind: "agent", avatar: null }, blocked));
+      $("pick").showModal();
+    } }, "ANOTHER DAEMON"));
+  box.hidden = false;
+  box.replaceChildren(el("h3", {}, "THE DRAFT"),
+    d.guesses.length ? el("ul", { class: "dim small" }, d.guesses.map((g) => el("li", {}, g))) : null,
+    input("Name", "name", { autocapitalize: "none", spellcheck: "false" }), input("Its seat", "role"), input("What it carries", "does"),
+    daemonRow,
+    el("p", { class: "small" }, el("b", {}, "Voice: "), d.voice),
+    el("fieldset", {}, el("legend", {}, "Its walls: the tenancies it may act in"),
+      tenancies.length ? tenancies.map((t) => el("label", { class: "check" },
+        el("input", { type: "checkbox", checked: walls.has(t.prefix), onchange: (e) => (e.target.checked ? walls.add(t.prefix) : walls.delete(t.prefix)) }), `${t.title} (${t.prefix}-)`))
+        : el("p", { class: "dim small" }, "No tenancies yet."),
+      el("p", { class: "dim small" }, `Always asked of a person: ${d.walls.always.join(", ")}.`)),
+    el("p", { class: "small" }, el("b", {}, "Mind: "), d.mind),
+    err,
+    el("div", { class: "actions" },
+      el("button", { type: "button", onclick: () => { box.hidden = true; box.replaceChildren(); } }, "NOT NOW"),
+      el("button", { type: "button", class: "primary", onclick: async (ev) => {
+        ev.target.disabled = true; err.textContent = "";
+        try {
+          const r = await api("POST", "/api/drafts/agent/take", { draft: { ...d, walls: { tenancies: [...walls] } } });
+          box.hidden = true; box.replaceChildren(); hireForm.reset();
+          showSecret(r.account, r.secret);
+          await drawAccounts();
+        } catch (e) { err.textContent = e.message; ev.target.disabled = false; }
+      } }, "HIRE IT")));
+}
+
 // E-80: who sees what the daemons have in mind, and the machines at work
 async function drawSight() {
   $("sight-error").textContent = "";
