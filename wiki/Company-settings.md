@@ -109,8 +109,13 @@ THE DAEMON** on a channel's, planned or not. Find one by name, by type, or by th
 What can work a channel. **THE METRONOME wakes Claude's channels, and those of any other harness once its TEST has passed.**
 Choose one under **Worked by** on a channel's page. Its row here says whether it is ready to be woken, and if not, why.
 
-- **Add a harness**: OpenRouter, an OpenAI-compatible address, Ollama or LM Studio. Give it a symbol, a name, its address
-  and a model. The address is the one the site's own machine uses, so `localhost` means that machine, not yours.
+- **Add a harness**: OpenRouter, an OpenAI-compatible address, Ollama, LM Studio, or one of the game's own minds: **the Tiiny**,
+  **seer** or **the mind hub**. Give it a symbol, a name, its address and a model. The address is the one the site's own
+  machine uses, so `localhost` means that machine, not yours. **OpenRouter costs money, so choosing it asks first**, whether you
+  add it here or choose it under Worked by.
+- **The mind hub** has no key and no model of its own. It asks the companion's hub which mind the hub is using and whether it
+  is well, then speaks through your Tiiny or seer harness, with that one's key. When the hub can't say, it tries the Tiiny,
+  then seer. It never uses OpenRouter, and its TEST says which mind answered. Add a Tiiny or seer harness first.
 - **Its key**, if it needs one, is kept apart from everything else and is never shown again. The site says only that one is
   kept. It goes only to the address you gave it for: change the address to another place and it asks for a new key.
   **FORGET ITS KEY** takes it away.
@@ -140,7 +145,8 @@ MONITOR**, since every wake it takes is one of the company's for the day.
 much, each day. What each answer really cost is added up; its row shows what was spent today, and at the most it stops until
 tomorrow. An answer that doesn't say what it cost is counted as the most it could be.
 
-OpenRouter says its own prices, and TEST reads them. Ollama and LM Studio at home are free: leave the prices empty. **An
+OpenRouter says its own prices, and TEST reads them. Ollama, LM Studio, the Tiiny and seer at home are free: leave the prices
+empty. **seer's models named `or-` are OpenRouter's**: they leave the house and cost money, so they need their prices typed. **An
 OpenAI-compatible address needs its prices typed, 0 in both if it is free**, even one in your own house, since it may pass
 questions on to one that costs. Until then it is not woken.
 

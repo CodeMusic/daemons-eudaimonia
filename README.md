@@ -466,8 +466,12 @@ seated (`unseated()`) is in no Field, on no list and never woken; `lane-restore`
 for one that has neither yet (they are made by hand). A Field's Resolution Conductor gives its role away before it moves.
 
 **What works a seat** (E-121): Claude unless its page says another, woken by THE METRONOME. Any harness added under HARNESSES
-can be chosen; the Tiiny is one by its address, not by its name. **A harness**
-(E-150, `src/harnesses.ts`) is an OpenRouter, OpenAI-compatible, Ollama or LM Studio address with a symbol and a model.
+can be chosen. **A harness**
+(E-150, `src/harnesses.ts`) is an OpenRouter, OpenAI-compatible, Ollama, LM Studio, Tiiny or seer address with a symbol and a model,
+or **the mind hub** (E-193, `src/harness_minds.ts`): engineAi's `DAEMONS_MIND=mind`. It asks the companion's hub
+(`GET /api/talk/settings`, with the site's `DAEMONS_HUB_KEY`) which mind it uses and whether it is well, then works through this
+site's Tiiny or seer harness with that one's key, falling back to the Tiiny, then seer. It never reaches OpenRouter: seer's
+`or-*` models are OpenRouter's, count as leaving the house, and are passed over. Choosing OpenRouter asks first.
 **Its key is never in `fields.json`, an answer or a log**: it is in `~/.eudaimonia-harnesses.json` (0600, outside the site's
 data and its backups; `EUDAIMONIA_HARNESS_KEYS` moves it), bound to the address it was given for, and the site says only that
 one is kept. TEST (`POST /api/company/harness`) lists its models, follows no redirect, and says nothing of what it answered.

@@ -5,7 +5,7 @@ import { sure, tell } from "./ask.js";
 import { pickDaemon } from "./company_pick.js";
 import { forChannel } from "./company_held.js";
 import { dayBoxes, numberBox } from "./company_hours.js";
-import { allHarnesses } from "./company_harnesses.js";
+import { allHarnesses, paid as costs, paidOk } from "./company_harnesses.js";
 
 export const who = (l) => l.nickname || l.title || l.daemonName || l.lane;
 export const face = (l, size) => (l.daemon != null ? el("img", { class: "cs-face", src: `/sprite/${l.daemon}.png`, width: size, height: size, alt: "" }) : el("span", { class: "cs-mark", "aria-hidden": "true" }, "\u25CB"));
@@ -79,6 +79,8 @@ export function lanePage(c, { band, field, lane: l, open, moved }) {
   day.node.hidden = !l.hours;
   const keep = async () => {
     const moves = home.value !== field.id, other = works.value !== worker(c, l).id, its = { hours: theirs.checked ? null : day.read(), limit: limit.read() };   // what is wrong is said before anything is sent
+    const paid = other && costs(c.v.org.providers.find((x) => x.id === works.value));   // E-193: asked before it is chosen
+    if (paid && !(await paidOk())) throw new Error("Nothing was changed.");
     if ((moves || other) && l.presence?.state === "working" && !(await sure(`${who(l).toUpperCase()} IS WORKING NOW`, `Change its ${moves ? "Field" : "harness"} anyway?`, "CHANGE IT"))) throw new Error("Nothing was changed.");
     if (moves) { await c.post({ do: "lane-move", lane: l.lane, field: home.value }); c.at.field = home.value; c.at.band = org.bands.find((b) => b.fields.some((f) => f.id === home.value)).id; moved(); }
     await c.post({ do: "lane-edit", lane: l.lane, role: duty.value, about: about.value, session: link.value, worker: works.value, fermata: fermata.checked, reports: moves ? "" : reports.value, ...its });

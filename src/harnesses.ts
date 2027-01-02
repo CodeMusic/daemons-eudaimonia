@@ -7,13 +7,17 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "n
 import { dirname } from "node:path";
 import { Refused } from "./accounts.ts";
 
-export type Kind = "openrouter" | "openai" | "ollama" | "lmstudio";
+export type Kind = "openrouter" | "openai" | "ollama" | "lmstudio" | "mind" | "tiiny" | "seer";
 /** `address`: where that kind usually is; `keyed`: it has no use without a key */
 export const KINDS: { id: Kind; name: string; icon: string; address: string; keyed: boolean }[] = [
   { id: "openrouter", name: "OpenRouter", icon: "\u{1F500}", address: "https://openrouter.ai/api/v1", keyed: true },
   { id: "openai", name: "An OpenAI-compatible address", icon: "\u{1F50C}", address: "", keyed: false },
   { id: "ollama", name: "Ollama", icon: "\u{1F999}", address: "http://localhost:11434", keyed: false },
-  { id: "lmstudio", name: "LM Studio", icon: "\u{1F9EA}", address: "http://localhost:1234/v1", keyed: false }];
+  { id: "lmstudio", name: "LM Studio", icon: "\u{1F9EA}", address: "http://localhost:1234/v1", keyed: false },
+  // E-193: the game's own minds, as engineAi's DAEMONS_MIND names them (harness_minds.ts). The mind hub has no key of its own
+  { id: "mind", name: "The mind hub", icon: "\u{1F9E0}", address: "http://daemons-hearth:4730", keyed: false },
+  { id: "tiiny", name: "The Tiiny", icon: "\u{1F4E6}", address: "http://openai.api.tiiny/v1", keyed: true },
+  { id: "seer", name: "seer", icon: "\u{1F52E}", address: "http://roverbyteseer:4000/v1", keyed: true }];
 export const kindOf = (v: unknown): Kind => KINDS.find((k) => k.id === v)?.id ?? "openai";
 
 /** where its models are listed, where it is spoken to, and (OpenRouter's list is open to all) where its key is checked. Ollama is
@@ -21,14 +25,16 @@ export const kindOf = (v: unknown): Kind => KINDS.find((k) => k.id === v)?.id ??
 export function endpoints(kind: Kind, url: string): { models: string; chat: string; key?: string } {
   const at = url.replace(/\/+$/, "");
   if (kind === "ollama") { const root = at.replace(/\/v1$/, ""); return { models: `${root}/api/tags`, chat: `${root}/api/chat` }; }
+  // E-193: the hub is asked which mind; it is spoken to through the Tiiny's or seer's harness
+  if (kind === "mind") return { models: `${at}/api/talk/settings`, chat: `${at}/api/talk/settings` };
   return { models: `${at}/models`, chat: `${at}/chat/completions`, ...(kind === "openrouter" ? { key: `${at}/key` } : {}) };
 }
 
-/** an address of this house: this machine, its network, the tailnet, or a bare name */
+/** an address of this house: this machine, its network, the tailnet, a bare name, or the Tiiny's own (openai.api.tiiny) */
 export function atHome(url: string): boolean {
   let host = "";
   try { host = new URL(url).hostname; } catch { return false; }
-  return !host.includes(".") || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(host) || /\.(local|ts\.net)$/.test(host);
+  return !host.includes(".") || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(host) || /\.(local|ts\.net|tiiny)$/.test(host);
 }
 
 // E-152: what one may do and spend. A PRICE is dollars for a million tokens, read and written.
@@ -36,7 +42,9 @@ export type Price = { in: number; out: number };
 /** `code`: it may change code, not only answer; `most`: dollars a day; `tested`: when its TEST last passed, or "" */
 export type Harness = { id: string; name: string; kind: Kind; url: string; model: string; code: boolean; most: number; price: Price | null; tested: string };
 /** what it reads leaves the house: an address outside it, or one of Ollama's models that runs in Ollama's cloud */
-export const goesOut = (h: Pick<Harness, "kind" | "url" | "model">) => !atHome(h.url) || (h.kind === "ollama" && /[:-]cloud$/.test(h.model));
+export const goesOut = (h: Pick<Harness, "kind" | "url" | "model">) => !atHome(h.url) || (h.kind === "ollama" && /[:-]cloud$/.test(h.model)) || (h.kind === "seer" && paidOnSeer(h.model));
+/** E-193: seer's LiteLLM names OpenRouter's models or-*: they leave the house, and cost money */
+export const paidOnSeer = (model: string) => /^or-/i.test(model);
 export const money = (n: number) => (Number.isFinite(n) ? `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}` : "an amount that can't be read");
 /** may it be woken now, and if not why. `costs`: it takes money, or may; `left`: what is left of today's */
 export type Ready = { runs: boolean; why: string; costs: boolean; left: number };
@@ -44,7 +52,7 @@ export function readiness(h: Harness, spent: number): Ready {
   // Ollama and LM Studio run here; any other address may pass a question on to one that costs, even one of this house
   const known = h.price ?? (h.kind === "openai" || goesOut(h) ? null : { in: 0, out: 0 }), costs = !known || known.in > 0 || known.out > 0 || spent > 0;
   const left = Math.max(0, h.most - spent), no = (why: string): Ready => ({ runs: false, why, costs, left });
-  if (!h.model) return no("it has no model yet");
+  if (!h.model && h.kind !== "mind") return no("it has no model yet");   // E-193: the mind hub may use each mind's own
   if (!h.tested) return no("its TEST has not passed yet");
   if (!known) return no(`its prices are not known: ${h.kind === "openrouter" ? "TEST reads them" : "type them on its page, 0 if it is free"}`);
   if (!costs) return { runs: true, why: "", costs, left };
