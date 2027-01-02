@@ -39,7 +39,8 @@ function draw() {
           el("span", { class: "space-views" },
             canMake && (t.starter || t.canEdit) && el("button", { class: "link", onclick: () => openBuilder(t) }, t.starter ? "START FROM" : "EDIT"),
             canMake && el("button", { class: "link", onclick: () => openTenancy(t) }, "MAKE A TENANCY"))))),
-        canMake && el("button", { class: "link make-space", onclick: () => openBuilder(null) }, "+ A TYPE OF YOUR OWN")),
+        canMake && el("button", { class: "link make-space", onclick: () => openBuilder(null) }, "+ A TYPE OF YOUR OWN"),
+        canMake && el("button", { class: "link make-space", onclick: openDescribe }, "+ DESCRIBE IT IN A SENTENCE")),
       el("div", {},
         el("h4", {}, "TENANCIES"),
         tenancies.length ? el("ul", { class: "tree" }, tenancies.map(branch)) : el("p", { class: "dim" }, "None yet. Make one from a type."))));
@@ -71,11 +72,29 @@ const done = async () => { $("types-dialog").close(); await load(); };
 
 // ---- the builder ----------------------------------------------------------------------------------------------------
 
+// E-42: a type drafted from a sentence by the house model, opened in the builder: nothing is kept until KEEP THIS TYPE
+function openDescribe() {
+  const said = el("textarea", { id: "type-sentence", rows: 3, maxlength: 300, placeholder: "I want to track my garden" });
+  const go = el("button", { class: "primary", onclick: async () => {
+    go.disabled = true; go.textContent = "DRAFTING…";
+    try {
+      const { job } = await api("POST", "/api/drafts/type", { sentence: said.value });
+      let j; do { await new Promise((r) => setTimeout(r, 1500)); j = await api("GET", `/api/drafts/job/${job}`); } while (j.state === "thinking");
+      if (j.state === "failed") throw new Error(j.error);
+      const { form, guesses } = j.result.type;
+      openBuilder({ name: form.tenancy.type, form, drafted: true, guesses });
+    } catch (e) { fail(e); go.disabled = false; go.textContent = "DRAFT IT"; }
+  } }, "DRAFT IT");
+  show("Describe it", el("label", {}, "What do you want to keep track of? Say it in a sentence.", said),
+    el("p", { class: "dim small" }, "The house model drafts a type from it: its items, their states, its levels and who runs it. You change what you like before it is kept."),
+    el("div", { class: "actions" }, go));
+}
+
 function openBuilder(from) {
   const f = from ? structuredClone(from.form) : null;
   const draft = {
-    name: from && !from.starter ? from.name : from ? `${from.name} (mine)` : "",
-    version: from && !from.starter ? from.form.version + 1 : 1,
+    name: from && (!from.starter || from.drafted) ? from.name : from ? `${from.name} (mine)` : "",
+    version: from?.drafted ? 1 : from && !from.starter ? from.form.version + 1 : 1,
     levels: f ? f.tenancy.levels.join(", ") : "Space, Project",
     mode: f ? f.tenancy.mode : "hybrid",
     components: new Set(f ? f.tenancy.components : ["board", "points"]),
@@ -85,7 +104,9 @@ function openBuilder(from) {
   const body = el("div", { class: "builder" });
   const redraw = () => body.replaceChildren(...builderParts(draft, redraw));
   redraw();
-  show(from && !from.starter ? `Edit ${from.name}` : "A type of your own", body,
+  const guessed = from?.guesses?.length ? el("div", { class: "box-note" }, el("p", { class: "dim small" }, "DRAFTED FROM YOUR SENTENCE. What it guessed:"),
+    el("ul", { class: "dim small" }, from.guesses.map((g) => el("li", {}, g)))) : from?.drafted ? el("p", { class: "dim small" }, "DRAFTED FROM YOUR SENTENCE. Change what you like.") : null;
+  show(from?.drafted ? "A drafted type" : from && !from.starter ? `Edit ${from.name}` : "A type of your own", ...(guessed ? [guessed] : []), body,
     el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => save(draft).catch(fail) }, "KEEP THIS TYPE")));
 }
 

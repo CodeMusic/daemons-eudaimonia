@@ -110,6 +110,9 @@ export class Tiiny {
     return said;
   }
 
+  /** E-42: one question to the house model, its words back (drafted.ts) */
+  think(system: string, user: string, maxTokens: number): Promise<string> { return this.chat(system, user, maxTokens); }
+
   /** FLESH OUT: a DRAFT for the reader to accept; `note` is the text the plugin adds as a note if they do */
   async fleshOut(t: Detail | (Inline & { id?: string })): Promise<Draft> {
     const id = "id" in t && t.id ? t.id : null;
