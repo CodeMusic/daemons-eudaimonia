@@ -206,6 +206,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { Avatars } from "./avatars.ts";
 import { company, type Fields, fieldsNow, type LaneNote, lines, openAdmins, type Reporting, providerUrl, retiredNow, unseatedNow } from "./company.ts";   // E-59, E-95
 import { endpoints, goesOut, type HarnessKeys, keyOf, kindOf, KINDS, money, readiness, tryHarness } from "./harnesses.ts";   // E-150
+import { resolveMind } from "./harness_minds.ts";   // E-193
 import type { WorkingHours } from "./hours.ts";   // E-88
 import type { CompanyLog } from "./company_log.ts";   // E-61
 import { forCadence, forChannel, forPlace } from "../web/company_held.js";   // E-155: one rule for the pickers and for here
@@ -2341,7 +2342,10 @@ export function makeServer(o: Options): Server {
       const had = o.fields.providers().find((p) => p.id === body.provider), url = providerUrl(body.url ?? had?.url);
       if (!url) throw new Refused("Its address begins https:// (http:// only at home), with no key in it.");
       const key = keyOf(body.key) || (had ? o.harnessKeys?.get(had.id, url) ?? "" : "");
-      const kind = kindOf(body.kind ?? had?.kind), model = String(body.model ?? had?.model ?? "").trim().slice(0, 100), said = await tryHarness({ kind, url, model, key }, o.harnessFetch);
+      const kind = kindOf(body.kind ?? had?.kind), model = String(body.model ?? had?.model ?? "").trim().slice(0, 100);
+      const said = kind !== "mind" ? await tryHarness({ kind, url, model, key }, o.harnessFetch)   // E-193: the mind hub asks the hub, then speaks through another
+        : (({ stand: _, key: __, ...t }) => t)(await resolveMind({ ...(had ?? { id: "", name: "", code: false, most: 0, price: null, tested: "" }), kind, url, model },
+            { hub: o.hub ?? null, harnesses: o.fields.providers(), key: (h) => o.harnessKeys?.get(h.id, h.url) ?? "", fetch: o.harnessFetch }));
       // E-152: a TEST of it just as it is kept is what lets it be woken; a TEST of what is only typed is not
       const now = o.fields.providers().find((p) => p.id === had?.id);
       if (now && now.url === url && now.kind === kind && now.model === model && key === (o.harnessKeys?.get(now.id, url) ?? "")) o.fields.tested(now.id, said.ok ? new Date().toISOString() : "", said.price);

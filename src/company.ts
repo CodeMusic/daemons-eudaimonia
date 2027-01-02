@@ -51,7 +51,7 @@ export type Retired = { lane: string; field: string; at: string };
 export type Provider = Harness & { icon: string };
 export type Worker = { id: string; name: string; icon: string; runs: boolean; why: string };
 const CLAUDE = "claude", WORKERS: Worker[] = [{ id: CLAUDE, name: "Claude, woken by THE METRONOME", icon: "\u{1F3BC}", runs: true, why: "" },
-  { id: "tiiny", name: "The Tiiny", icon: "\u{1F4E6}", runs: false, why: "it has no runner of its own: add its address as a harness" }];
+  { id: "tiiny", name: "The Tiiny", icon: "\u{1F4E6}", runs: false, why: "it has no runner of its own: add it under Add a harness, as The Tiiny" }];   // DRAFT
 type State = { bands: Band[]; fields: FieldRow[]; notes: Record<string, LaneNote>; providers: Provider[]; nicknames: Record<string, string>; retired: Retired[] };
 
 const NAME_MOST = 40, ABOUT_MOST = 400, BANDS_MOST = 12, FIELDS_MOST = 40, PLANNED_MOST = 40, ROLE_MOST = 60, PROVIDERS_MOST = 20, NICKNAME_MOST = 24;

@@ -22,6 +22,9 @@ import { Checks } from "./harness_tests.ts";
 import { envIn, freePorts, pathIn, toolsOf, walls } from "./harness_walls.ts";
 import { answerOf, by, byFile, diffWords, type Job, oneLine, plain, systemWords, ticketWords, toolsFor } from "./harness_words.ts";
 import { goesOut, HarnessKeys, money, readiness, tryHarness } from "./harnesses.ts";
+import { Fields } from "./company.ts";
+import { hubEnv } from "./downdrift.ts";
+import { resolveMind } from "./harness_minds.ts";
 
 const run = promisify(execFile), ROOT = resolve(import.meta.dirname, "..");
 const TURNS = 80, TURNS_ANSWER = 30, HOURS = 2, BEAT = 30_000, TRIES = 3, KEEP_DAYS = 14;
@@ -36,7 +39,7 @@ const rest = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), room = (at
 const outOf = (e: unknown) => { const x = e as { stderr?: string; stdout?: string; message?: string }; return String(x.stderr || x.stdout || x.message || e).trim().split("\n").slice(-3).join(" ").slice(0, 300); };
 
 export class Run {
-  private readonly j: Job; private readonly dry: boolean; private readonly key: string; private readonly ledger: Ledger;
+  private readonly j: Job; private readonly dry: boolean; private key: string; private readonly ledger: Ledger;
   private readonly id: string; private readonly dir: string; private readonly root: string; private readonly kit: string;
   /** `stop`: nothing more of it goes anywhere; `late`: it asks the model nothing more, and what it has is handed over */
   private readonly stop = new AbortController(); private readonly late = new AbortController(); private readonly branch: string;
@@ -115,6 +118,16 @@ export class Run {
     if (wrong) throw wrong;
   }
 
+  /** E-193: the mind hub works through the Tiiny's or seer's harness, as the hub says now; its day and its walls stay its own */
+  private async standIn() {
+    const envFile = process.env.REDMINE_ENV || join(homedir(), ".redmine.env"), keys = new HarnessKeys(process.env.EUDAIMONIA_HARNESS_KEYS || join(homedir(), ".eudaimonia-harnesses.json"));
+    const harnesses = new Fields(process.env.EUDAIMONIA_FIELDS || join(ROOT, "data", "eudaimonia", "fields.json")).providers();
+    const s = await resolveMind(this.j.harness, { hub: existsSync(envFile) ? hubEnv(readFileSync(envFile, "utf8")) : null, harnesses, key: (x) => keys.get(x.id, x.url) });
+    if (!s.ok || !s.stand) throw new Error(`the mind hub found no mind that answers: ${s.words}`);
+    this.say(s.words);
+    this.j.harness = s.stand; this.key = s.key ?? "";
+  }
+
   // ---- before it begins ----------------------------------------------------------------------------------------------------
   /** everything it needs, and each wall leaned on. Throws, saying what is missing */
   private async ready(): Promise<void> {
@@ -124,8 +137,11 @@ export class Run {
     if (j.asked?.choices.includes("Ready to merge")) throw new Error("a harness signs nothing");
     if (goesOut(h)) j.charter = "";
     if (this.room() < ROOM.begin) throw new Error("the disk is nearly full");
-    const t = await tryHarness({ kind: h.kind, url: h.url, model: h.model, key: this.key });
-    if (!t.ok) throw new Error(`its TEST fails now: ${t.words}`);
+    if (h.kind === "mind") await this.standIn();
+    else {
+      const t = await tryHarness({ kind: h.kind, url: h.url, model: h.model, key: this.key });
+      if (!t.ok) throw new Error(`its TEST fails now: ${t.words}`);
+    }
     for (const d of ["home", "tmp", "out"]) mkdirSync(join(this.root, d), { recursive: true });
     const home = homedir(), projects = process.env.EUDAIMONIA_PROJECTS || join(home, "Projects");
     const places = { projects, run: this.dir, root: this.root, kit: this.kit, remote: process.env.EUDAIMONIA_HARNESS_REMOTE || undefined };
